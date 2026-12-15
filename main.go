@@ -272,8 +272,27 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 	if useEdgeTTS {
 		pcmBytes, sampleRate, edgeSRT, err = callEdgeTTS(r.Context(), req.Voice, appliedText, appliedStyle)
 		if err != nil {
-			writeError(w, http.StatusBadGateway, "Native Khmer TTS failed: "+err.Error())
-			return
+			// Retry once for transient Edge TTS WebSocket blips
+			time.Sleep(800 * time.Millisecond)
+			pcmBytes, sampleRate, edgeSRT, err = callEdgeTTS(r.Context(), req.Voice, appliedText, appliedStyle)
+		}
+		if err != nil {
+			// Auto-failover to Gemini TTS (Charon) if API keys are available
+			keys := s.resolveKeys(req.APIKey)
+			if len(keys) > 0 {
+				log.Printf("edge_tts failed (%v); failing over to Gemini TTS Charon", err)
+				req.Model = "gemini-2.5-flash-preview-tts"
+				req.Voice = "Charon"
+				promptText := appliedText
+				if style := strings.TrimSpace(appliedStyle); style != "" {
+					promptText = strings.TrimRight(style, ":") + ":\n\n" + appliedText
+				}
+				pcmBytes, sampleRate, err = s.callGeminiTTS(r.Context(), req.Model, req.Voice, promptText, keys)
+			}
+			if err != nil {
+				writeError(w, http.StatusBadGateway, "Native Khmer TTS failed: "+err.Error())
+				return
+			}
 		}
 	} else {
 		keys := s.resolveKeys(req.APIKey)
