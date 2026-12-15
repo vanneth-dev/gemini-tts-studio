@@ -45,7 +45,22 @@ If the user asks to research via **Web Search** (`search_web`) or **NotebookLM**
 
 ---
 
-## 2. Step-by-Step Pipeline
+## 2. Reusable Master Template & Self-Learning Memory (Faster Every Video!)
+
+Maintain a persistent reusable Remotion base at **`~/.remotion-video-template/`** so Video #2, #3, #4... build **3x–5x faster** and automatically improve in quality:
+
+1. **Check Template & Load Learnings First:**
+   - Check if `~/.remotion-video-template/` exists.
+   - If `~/.remotion-video-template/learnings.json` exists, **read it before writing any code** and automatically apply all saved user preferences (caption size/position, safe-zone margins, SFX volume bias, color theme, pacing, Khmer font tweaks, favorite animation styles).
+2. **First Video (No Template Yet):**
+   - Build the full Remotion project with reusable building blocks (`SafeLayout`, `CaptionPill`, `AnimatedGrid`, `SpringCard`, `TerminalBox`, `PipelineFlow`, `SfxTrack`), bundled `Noto Sans Khmer` + `JetBrains Mono`, peak-normalized `public/sfx/*.wav`, and `scripts/align_audio.py`.
+   - After rendering succeeds, save the clean reusable scaffold (including `package.json`, `node_modules`, `public/fonts/`, `public/sfx/`, `src/components/`, `scripts/`, minus video-specific `voiceover*`, `timings.json`, and `.mp4`) into **`~/.remotion-video-template/`** and initialize **`~/.remotion-video-template/learnings.json`**.
+3. **Second, Third, ... Videos (Fast Path):**
+   - Copy the lightweight template files from `~/.remotion-video-template/` into the new project folder and **symlink `node_modules`** (`ln -s ~/.remotion-video-template/node_modules ./node_modules`) so there is **ZERO `npm install` wait** and zero re-synthesizing of `public/sfx/` or fonts!
+   - Focus 100% of effort on the new topic's `src/timings.json` and custom animated scenes.
+   - Whenever you build a better reusable component or fix a visual/sync bug, sync that improvement back into `~/.remotion-video-template/` so all future videos benefit.
+
+## 3. Step-by-Step Pipeline
 
 ### Step 1: Audio Processing -> `public/voiceover_processed.mp3` (Keep Voice Clean & Human!)
 1. Measure original duration with `ffprobe`.
@@ -114,3 +129,8 @@ If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`) usin
    - `ffprobe` confirms expected resolution (`1080x1920` or `1920x1080`), `60fps`, H.264 + AAC `48kHz`, and video duration matches `voiceover_processed.mp3` (within `0.5s` outro tail).
    - Re-check sampled timestamps in the final `.mp4` (spoken audio vs rendered frame CC + visual); if any sync drift `> 0.25s` is found, fix `src/timings.json` and re-render before finishing.
    - Report final file path, size, speed multiplier, SFX count, and exact duration.
+
+### Step 7: Self-Learning Feedback Loop (Improve Quality Every Run)
+After delivering the final `.mp4`, ask the user briefly in Khmer:
+- *"វីដេអូនេះពេញចិត្តទេ? បើមានចំណុចណាចង់កែសម្រាប់វីដេអូក្រោយ (ឧ. ទំហំអក្សរ CC, កម្រិត SFX, ពណ៌, ល្បឿន Animation) ប្រាប់ខ្ញុំមក ខ្ញុំនឹងចាំទុកក្នុង Template សម្រាប់វីដេអូក្រោយៗ!"*
+- Whenever the user gives feedback (or when you fix a rendering/sync/styling issue during the run), append a concise rule to **`~/.remotion-video-template/learnings.json`** and update the reusable components in **`~/.remotion-video-template/`** so the next video is automatically faster, cleaner, and closer to the user's exact taste.
