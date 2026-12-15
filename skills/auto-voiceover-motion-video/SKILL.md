@@ -30,16 +30,18 @@ Scan the working directory and user attachments first:
 - **Optional:** `sfx/*.wav` or `sfx/*.mp3` — if absent, synthesize peak-normalized SFX in `public/sfx/` (Step 4).
 - **Optional:** `*.pdf` / `*.pptx` — **CONTENT REFERENCE ONLY.** Read for structure and terminology; **NEVER** convert slides to PNGs or embed slide screenshots. Every visual must be built natively in code.
 
-### Pre-Flight Clarification in Khmer (MANDATORY When Anything Is Unclear or Missing)
-If **no voiceover audio file is attached/found**, OR if the user's prompt is short, cut off, or missing key preferences (unless they explicitly say *"auto / ធ្វើតែម្ដង / skip questions"*), **do NOT guess or start rendering yet**. Ask all unclear questions together in **natural, friendly Khmer** (only ask what is missing):
+### Pre-Flight Clarification, Topic Ideas & Research in Khmer (MANDATORY When Unclear or Missing)
+If **no voiceover audio file is attached/found**, OR if the user's prompt is short, cut off, or missing key preferences (unless they explicitly say *"auto / ធ្វើតែម្ដង / skip questions"*), **do NOT guess or start rendering yet**. **ALWAYS reply in natural, friendly Khmer** (NEVER default to English):
 
-1. **ឯកសារសំឡេង (Voiceover):** សូមភ្ជាប់ ឬប្រាប់ទីតាំង file `.mp3`/`.wav` (ឬចង់ឱ្យខ្ញុំសរសេរ Script + បង្កើតសំឡេងថ្មីតាម Gemini TTS Studio មុនទេ?)
-2. **ប្រធានបទ / Script / CC:** តើវីដេអូនិយាយអំពីអ្វី? មាន `.srt` / `.txt` / `.pdf` / `.pptx` សម្រាប់ជាគោលទេ?
-3. **ទំហំ & រយៈពេលវីដេអូ:** 9:16 បញ្ឈរ (Reels/TikTok) ឬ 16:9 ផ្តេក (YouTube)? ចង់រក្សាល្បឿនដើម ឬបង្កើនល្បឿនឱ្យសល់ប្រហែល `60s`–`90s`?
-4. **ស្ទីលរូបភាព & SFX:** យក Dark Tech + SFX ពេញលេញ (Default) ឬចង់កែពណ៌ Theme / កម្រិតសំឡេង SFX?
-5. **ឈ្មោះ File ចេញ:** ចង់ដាក់ឈ្មោះ `.mp4` ថាអ្វី?
+1. **បើមិនទាន់មានឯកសារ ឬប្រធានបទ (Recommend Topics):** ណែនាំ **ប្រធានបទ ៤–៥ ជម្រើស** ដែលងាយធ្វើវីដេអូ Animation ស្អាតៗ (ឧ. Tech / AI / Coding tips) ឱ្យអ្នកប្រើរើសបានភ្លាមៗ។
+2. **ជួយស្រាវជ្រាវ (Research via Web Search ឬ NotebookLM):** សួរថាចង់ឱ្យខ្ញុំជួយ **Research ព័ត៌មានថ្មីៗតាម Web Search** ឬប្រើប្រភពពី **NotebookLM / PDF / PPTX / Link** ហើយសរសេរ Script + បង្កើតសំឡេង (`Gemini TTS Studio`) ឱ្យតែម្ដងទេ?
+3. **សួរសំណួរខ្លីៗជាភាសាខ្មែរ (សួរតែចំណុចដែលមិនទាន់ច្បាស់):**
+   - **ឯកសារសំឡេង (Voiceover):** មាន file `.mp3`/`.wav` ស្រាប់ទេ? ឬចង់ឱ្យខ្ញុំជួយ Research + សរសេរ Script + Generate សំឡេងថ្មីឱ្យ?
+   - **ប្រធានបទ / ប្រភព:** រើសប្រធានបទណាមួយ ឬភ្ជាប់ `.srt` / `.txt` / `.pdf` / `.pptx` / NotebookLM notes?
+   - **ទំហំ & រយៈពេល:** 9:16 បញ្ឈរ (Reels/TikTok) ឬ 16:9 ផ្តេក (YouTube)? រក្សាល្បឿនដើម (`1.0x` ងាយស្តាប់) ឬបង្កើនតិចៗ (`<= 1.20x`)?
+   - **ស្ទីលរូបភាព & SFX:** យក Dark Tech + SFX ពេញលេញ (Default) ឬចង់កែពណ៌ Theme / ឈ្មោះ File `.mp4`?
 
-After the user answers, **summarize the clean, confirmed plan back in Khmer** so both sides are 100% aligned before starting Step 1.
+If the user asks to research via **Web Search** (`search_web`) or **NotebookLM**, gather the accurate facts first, then **summarize the clean, confirmed plan back in Khmer** so both sides are 100% aligned before starting Step 1.
 
 ---
 

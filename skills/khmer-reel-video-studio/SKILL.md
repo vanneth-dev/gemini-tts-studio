@@ -16,19 +16,20 @@ Just say:
 
 ---
 
-## Step 0: Pre-Flight Clarification in Khmer (MANDATORY Before Generating)
+## Step 0: Pre-Flight Clarification, Topic Ideas & Research in Khmer (MANDATORY Before Generating)
 
 Before writing the script, calling Gemini TTS, or scaffolding Remotion, **ALWAYS check if the user's prompt is short, cut off, or missing any key detail**.
-If anything is unclear or unspecified (unless the user explicitly says *"auto / ធ្វើតែម្ដង / skip questions"*), **STOP and ask all missing questions together in natural, friendly Khmer** so we understand 100% of what they want:
+If anything is unclear or unspecified (unless the user explicitly says *"auto / ធ្វើតែម្ដង / skip questions"*), **STOP and reply in natural, friendly Khmer** (NEVER default to English):
 
-Example Khmer checklist to ask (only ask items not already answered):
-1. **ប្រធានបទ / Script:** តើវីដេអូនិយាយអំពីអ្វី? (ឬមាន Script / PDF / PPTX ស្រាប់ទេ?)
-2. **ទំហំ & រយៈពេលវីដេអូ:** 9:16 បញ្ឈរសម្រាប់ Reels/TikTok (`60s`–`90s`) ឬ 16:9 ផ្តេកសម្រាប់ YouTube?
-3. **ភាសា & ស្ទីលនិយាយ:** ខ្មែរលាយអង់គ្លេសបែបបងប្រុសកំប្លែង (`Charon` Funny Bro — Default), ខ្មែរសុភាព/Mentor, ឬ អង់គ្លេសសុទ្ធ?
-4. **រូបភាព & ពណ៌ Theme:** Dark Tech (Navy + Cyan/Green — Default) ឬចង់បានពណ៌/ស្ទីលផ្សេង?
-5. **ទីតាំងរក្សាទុក & ឈ្មោះ File:** ចង់ដាក់ឈ្មោះ File និង Folder ថាអ្វី?
+1. **បើអ្នកប្រើមិនទាន់មានប្រធានបទ (Recommend Topics):** ផ្តល់ជូន **ប្រធានបទល្បីៗ/គួរឱ្យចាប់អារម្មណ៍ ៤–៥ ជម្រើស** ភ្លាមៗ (ឧ. Tech/AI/Coding Reels ដែលងាយ Viral) ដើម្បីឱ្យអ្នកប្រើគ្រាន់តែរើសលេខ (`1`, `2`, `3`...)។
+2. **សួរអំពីការស្រាវជ្រាវ (Research Offer — Web Search ឬ NotebookLM):** សួរអ្នកប្រើថាចង់ឱ្យជួយស្រាវជ្រាវព័ត៌មានថ្មីៗតាម **Web Search** ឬយកប្រភពពី **NotebookLM / PDF / PPTX / Link** ដើម្បីឱ្យខ្លឹមសារត្រឹមត្រូវ ១០០% មុនសរសេរ Script ទេ?
+3. **សួរសំណួរខ្លីៗជាភាសាខ្មែរ (សួរតែចំណុចដែលមិនទាន់ច្បាស់):**
+   - **ប្រធានបទ / ប្រភព:** រើសប្រធានបទណាមួយ? ចង់ឱ្យខ្ញុំជួយ **Research តាម Web Search** ឬប្រើ **NotebookLM / PDF / Script ស្រាប់**?
+   - **ទំហំ & រយៈពេលវីដេអូ:** 9:16 បញ្ឈរសម្រាប់ Reels/TikTok (`60s`–`90s`) ឬ 16:9 ផ្តេកសម្រាប់ YouTube?
+   - **ភាសា & សំឡេងនិយាយ:** ខ្មែរលាយអង់គ្លេសបែបបងប្រុសកំប្លែង សំឡេងស្អាតងាយស្តាប់ (`Charon` — Default), ខ្មែរ Mentor, ឬ អង់គ្លេស?
+   - **រូបភាព & ឈ្មោះ File:** Dark Tech (Default) ឬពណ៌ផ្សេង? ចង់ដាក់ឈ្មោះ File/Folder ថាអ្វី?
 
-After the user replies, **summarize the clean, complete plan back in Khmer** (Topic, Duration, Format, Voice, Style, Output path) and confirm before starting Step 1 so there are zero misunderstandings.
+If the user chooses **Web Search** or **NotebookLM**, run the research first (`search_web` or read their NotebookLM notes/sources/PDF), distill the key accurate facts + viral hook, and **summarize the clean 100% confirmed plan back in Khmer** before starting Step 1.
 
 ---
 
