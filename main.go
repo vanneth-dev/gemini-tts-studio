@@ -31,6 +31,7 @@ var rateRegex = regexp.MustCompile(`rate=(\d+)`)
 type Server struct {
 	cfg        AppConfig
 	memory     *MemoryStore
+	videoJobs  *VideoJobManager
 	httpClient *http.Client
 }
 
@@ -83,8 +84,9 @@ func main() {
 	}
 
 	srv := &Server{
-		cfg:    cfg,
-		memory: newMemoryStore(cfg.MemoryPath),
+		cfg:       cfg,
+		memory:    newMemoryStore(cfg.MemoryPath),
+		videoJobs: newVideoJobManager(),
 		httpClient: &http.Client{
 			Timeout: 5 * time.Minute,
 		},
@@ -107,6 +109,9 @@ func main() {
 	mux.HandleFunc("DELETE /api/memory/rules/{id}", srv.handleDeleteRule)
 	mux.HandleFunc("POST /api/feedback", srv.handleFeedback)
 	mux.HandleFunc("POST /api/improve", srv.handleImprove)
+	mux.HandleFunc("POST /api/video/generate", srv.handleStartVideoJob)
+	mux.HandleFunc("GET /api/video/jobs/{id}", srv.handleGetVideoJob)
+	mux.HandleFunc("POST /api/video/jobs/{id}/cancel", srv.handleCancelVideoJob)
 	mux.Handle("GET /", http.FileServer(http.FS(webRoot)))
 
 	addr := "127.0.0.1:" + cfg.Port
@@ -811,4 +816,48 @@ func (s *Server) handleImprove(w http.ResponseWriter, r *http.Request) {
 		"changesSummary": res.ChangesSummary,
 		"agentUsed":      res.AgentUsed,
 	})
+}
+
+func (s *Server) handleStartVideoJob(w http.ResponseWriter, r *http.Request) {
+	var req VideoGenRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 2<<20)).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid JSON body.")
+		return
+	}
+	if strings.TrimSpace(req.Topic) == "" && strings.TrimSpace(req.Script) == "" && strings.TrimSpace(req.SourceBaseName) == "" {
+		writeError(w, http.StatusBadRequest, "Provide a topic, paste a script, or select an existing voiceover first.")
+		return
+	}
+
+	job, err := s.startVideoJob(req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":  true,
+		"job": job,
+	})
+}
+
+func (s *Server) handleGetVideoJob(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(r.PathValue("id"))
+	job, ok := s.videoJobs.get(id)
+	if !ok {
+		writeError(w, http.StatusNotFound, "Video job not found.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":  true,
+		"job": job,
+	})
+}
+
+func (s *Server) handleCancelVideoJob(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(r.PathValue("id"))
+	if !s.videoJobs.cancelJob(id) {
+		writeError(w, http.StatusNotFound, "Running video job not found.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

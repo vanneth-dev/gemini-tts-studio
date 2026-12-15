@@ -62,8 +62,25 @@
   const deleteDialog = document.getElementById("delete-dialog");
   const deleteDialogBody = document.getElementById("delete-dialog-body");
 
+  const videoTopicInput = document.getElementById("video-topic");
+  const videoDurationSelect = document.getElementById("video-duration");
+  const videoFormatSelect = document.getElementById("video-format");
+  const videoStyleSelect = document.getElementById("video-style");
+  const videoThemeSelect = document.getElementById("video-theme");
+  const videoUseSelectedToggle = document.getElementById("video-use-selected");
+  const videoSelectedLabel = document.getElementById("video-selected-label");
+  const genVideoBtn = document.getElementById("gen-video-btn");
+  const genVideoSpinner = document.getElementById("gen-video-spinner");
+  const genVideoBtnLabel = document.getElementById("gen-video-btn-label");
+  const cancelVideoBtn = document.getElementById("cancel-video-btn");
+  const videoJobStatusBox = document.getElementById("video-job-status");
+  const videoJobMeta = document.getElementById("video-job-meta");
+  const videoJobLog = document.getElementById("video-job-log");
+
   let presets = [];
   let activeBaseName = "";
+  let activeVideoJobId = "";
+  let videoPollTimer = null;
   let activeCues = [];
   let activeSrtRaw = "";
   let selectedRating = "";
@@ -197,6 +214,9 @@
 
   function selectAudio(group, autoplay = false) {
     activeBaseName = group.baseName;
+    if (videoSelectedLabel) {
+      videoSelectedLabel.textContent = group.baseName || "none";
+    }
     const playable = group.mp3File || group.wavFile;
     if (!playable) return;
 
@@ -791,4 +811,107 @@
       setStatus("Failed to load studio config: " + err.message, "error");
     }
   })();
+
+  function stopVideoPolling() {
+    if (videoPollTimer) {
+      clearInterval(videoPollTimer);
+      videoPollTimer = null;
+    }
+  }
+
+  function setVideoBusy(busy) {
+    genVideoBtn.disabled = busy;
+    genVideoSpinner.hidden = !busy;
+    genVideoBtnLabel.textContent = busy ? "Building Video..." : "Gen Full Video (Local AI Agent)";
+    cancelVideoBtn.hidden = !busy;
+  }
+
+  async function pollVideoJob(jobId) {
+    try {
+      const res = await fetch(`/api/video/jobs/${encodeURIComponent(jobId)}`);
+      const data = await res.json();
+      if (!res.ok || !data.ok) return;
+      const job = data.job;
+      videoJobStatusBox.hidden = false;
+      videoJobLog.textContent = job.log || "";
+      videoJobLog.scrollTop = videoJobLog.scrollHeight;
+
+      if (job.status === "running") {
+        videoJobMeta.textContent = `Running via [${job.agent}] · Folder: ${job.projectDir}`;
+      } else if (job.status === "done") {
+        stopVideoPolling();
+        setVideoBusy(false);
+        videoJobMeta.textContent = job.videoFile
+          ? `Done via [${job.agent}] · Video: ${job.videoFile}`
+          : `Done via [${job.agent}] · Output: ${job.projectDir}`;
+        setStatus(`Full video ready in ${job.projectDir}`, "success");
+      } else {
+        stopVideoPolling();
+        setVideoBusy(false);
+        videoJobMeta.textContent = `${job.status.toUpperCase()} via [${job.agent}]: ${job.error || "Stopped"}`;
+        setStatus(`Video generation ${job.status}: ${job.error || "Stopped"}`, "error");
+      }
+    } catch {
+      // keep polling on transient network blip
+    }
+  }
+
+  genVideoBtn.addEventListener("click", async () => {
+    const topic = videoTopicInput.value.trim();
+    const script = scriptTextarea.value.trim();
+    const sourceBaseName = videoUseSelectedToggle.checked ? activeBaseName : "";
+    if (!topic && !script && !sourceBaseName) {
+      setStatus("Enter a Video Topic, paste a Script, or select an existing Voiceover first.", "error");
+      videoTopicInput.focus();
+      return;
+    }
+
+    stopVideoPolling();
+    setVideoBusy(true);
+    videoJobStatusBox.hidden = false;
+    videoJobMeta.textContent = `Launching local AI agent (${localAgentSelect.value || "auto"})...`;
+    videoJobLog.textContent = "";
+
+    try {
+      const res = await fetch("/api/video/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic,
+          script,
+          sourceBaseName,
+          format: videoFormatSelect.value,
+          duration: videoDurationSelect.value,
+          visualStyle: videoStyleSelect.value,
+          theme: videoThemeSelect.value,
+          voice: voiceSelect.value,
+          model: modelSelect.value,
+          agent: localAgentSelect.value || "auto",
+          projectName: filenameInput.value.trim() || sourceBaseName,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || "Failed to start video job");
+
+      activeVideoJobId = data.job.id;
+      videoJobMeta.textContent = `Running via [${data.job.agent}] · Folder: ${data.job.projectDir}`;
+      videoJobLog.textContent = data.job.log || "";
+      setStatus(`Local AI agent [${data.job.agent}] is building your full video in ${data.job.projectDir}...`, "info");
+
+      videoPollTimer = setInterval(() => pollVideoJob(activeVideoJobId), 2000);
+    } catch (err) {
+      setVideoBusy(false);
+      videoJobMeta.textContent = `Error: ${err.message}`;
+      setStatus(err.message, "error");
+    }
+  });
+
+  cancelVideoBtn.addEventListener("click", async () => {
+    if (!activeVideoJobId) return;
+    await fetch(`/api/video/jobs/${encodeURIComponent(activeVideoJobId)}/cancel`, { method: "POST" });
+    stopVideoPolling();
+    setVideoBusy(false);
+    videoJobMeta.textContent = "Canceled by user.";
+    setStatus("Video generation canceled.", "info");
+  });
 })();

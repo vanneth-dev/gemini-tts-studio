@@ -129,6 +129,78 @@
 
         <div class="status-bar" id="status-bar" role="status" aria-live="polite" hidden></div>
       </form>
+
+      <div class="video-gen-box">
+        <div class="video-gen-header">
+          <div>
+            <h3>1-Click Full Video (Local AI Agent)</h3>
+            <p class="hint">Runs your local AI agent (agy / codex / claude) to build full Remotion .mp4 + Hook Cover + Khmer CC + SFX + post.txt</p>
+          </div>
+        </div>
+
+        <div class="form-row two-col">
+          <div class="field">
+            <label for="video-topic">Video Topic (optional if using Script or Selected Voiceover)</label>
+            <input type="text" id="video-topic" placeholder="e.g. Docker for Beginners in Khmer, Git & GitHub...">
+          </div>
+          <div class="field">
+            <label for="video-duration">Target Duration</label>
+            <select id="video-duration">
+              <option value="45-60s">45–60s (Recommended — Viral Reels)</option>
+              <option value="75-90s" selected>75–90s (Balanced Tech Tutorial)</option>
+              <option value="2-3min">2–3 min (Deep Dive YouTube)</option>
+              <option value="original">Original Voiceover Speed (1.0x)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row three-col">
+          <div class="field">
+            <label for="video-format">Format</label>
+            <select id="video-format">
+              <option value="9:16" selected>9:16 Vertical (Reels / TikTok)</option>
+              <option value="16:9">16:9 Landscape (YouTube)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="video-style">Visual Style</label>
+            <select id="video-style">
+              <option value="Pure Motion Graphics" selected>Pure Motion Graphics (SVG/Code)</option>
+              <option value="AI Explainer Images + Motion">AI Explainer Images + Motion</option>
+              <option value="Hybrid + Video Slices">Hybrid + Video Slices</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="video-theme">Background Theme</label>
+            <select id="video-theme">
+              <option value="Dark Tech Navy" selected>Dark Tech Navy (Default)</option>
+              <option value="Cyber Neon Purple">Cyber Neon Purple</option>
+              <option value="Clean Studio Light">Clean Studio Light</option>
+              <option value="Charcoal Amber">Charcoal Amber</option>
+              <option value="Animated Gradient Mesh">Animated Gradient Mesh</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="video-gen-actions">
+          <label class="toggle-inline" for="video-use-selected">
+            <input type="checkbox" id="video-use-selected" checked>
+            <span>Use selected voiceover (<span id="video-selected-label">none</span>)</span>
+          </label>
+          <div class="video-btn-group">
+            <button type="button" class="btn btn-primary" id="gen-video-btn">
+              <span class="spinner" id="gen-video-spinner" hidden aria-hidden="true"></span>
+              <span id="gen-video-btn-label">Gen Full Video (Local AI Agent)</span>
+            </button>
+            <button type="button" class="btn btn-danger-outline" id="cancel-video-btn" hidden>Cancel</button>
+          </div>
+        </div>
+
+        <div class="video-job-status" id="video-job-status" hidden>
+          <div class="video-job-meta" id="video-job-meta"></div>
+          <pre class="video-job-log" id="video-job-log"></pre>
+        </div>
+      </div>
     </section>
 
     <aside class="sidebar">
