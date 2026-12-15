@@ -1,6 +1,6 @@
 ---
 name: khmer-reel-video-studio
-description: All-in-one video studio skill: turn either a topic/script OR an existing voiceover (.mp3/.wav/.m4a + optional .srt/.pdf/.pptx) into a finished, frame-synced motion-graphics video (.mp4) with Frame-0 Hook Cover, 5 Structurally Distinct Visual Kits, zero-drift Khmer CC, peak-normalized SFX, and a Khmer multi-platform post pack. Triggers on "make full video", "make video from voiceover", "turn mp3 into reel", "animate this voiceover", "create khmer tech video", "remotion video", or "one prompt video".
+description: All-in-one video studio skill to turn a topic, script, or existing voiceover (.mp3/.wav/.m4a + optional .srt/.pdf/.pptx) into a frame-synced motion-graphics video (.mp4) with Frame-0 Hook Cover, 5 Structurally Distinct Visual Kits, zero-drift Khmer CC, peak-normalized SFX, and a Khmer multi-platform post pack. Triggers on make full video, make video from voiceover, turn mp3 into reel, animate this voiceover, create khmer tech video, remotion video, or one prompt video.
 ---
 
 # Khmer Reel & Motion Video Studio (All-in-One)
