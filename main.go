@@ -230,22 +230,24 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Model == "" {
-		req.Model = "gemini-2.5-flash-preview-tts"
+		req.Model = "edge-neural-khmer"
 	}
-	if req.Voice == "" {
-		req.Voice = "Charon"
+	useEdgeTTS := req.Model == "edge-neural-khmer" || strings.HasPrefix(req.Voice, "km-KH-")
+	if useEdgeTTS {
+		req.Model = "edge-neural-khmer"
+		if !strings.HasPrefix(req.Voice, "km-KH-") {
+			req.Voice = "km-KH-PisethNeural"
+		}
+	} else {
+		if req.Voice == "" || strings.HasPrefix(req.Voice, "km-KH-") {
+			req.Voice = "Charon"
+		}
 	}
 	if req.Speed <= 0 {
 		req.Speed = 1.0
 	}
 	if req.Speed < 0.5 || req.Speed > 2.0 {
 		writeError(w, http.StatusBadRequest, "Speed must be between 0.5x and 2.0x.")
-		return
-	}
-
-	keys := s.resolveKeys(req.APIKey)
-	if len(keys) == 0 {
-		writeError(w, http.StatusBadRequest, "No Gemini API key configured. Enter one in API Key Override or set GEMINI_API_KEY in .env.")
 		return
 	}
 
@@ -257,16 +259,34 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 	appliedStyle, appliedText := s.memory.ApplyToPrompt(req.Style, req.Text)
 	appliedMemory := appliedStyle != req.Style || appliedText != req.Text
 
-	promptText := appliedText
-	if style := strings.TrimSpace(appliedStyle); style != "" {
-		style = strings.TrimRight(style, ":")
-		promptText = style + ":\n\n" + appliedText
-	}
+	var pcmBytes []byte
+	var sampleRate int
+	var err error
 
-	pcmBytes, sampleRate, err := s.callGeminiTTS(r.Context(), req.Model, req.Voice, promptText, keys)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, err.Error())
-		return
+	if useEdgeTTS {
+		pcmBytes, sampleRate, err = callEdgeTTS(r.Context(), req.Voice, appliedText)
+		if err != nil {
+			writeError(w, http.StatusBadGateway, "Native Khmer TTS failed: "+err.Error())
+			return
+		}
+	} else {
+		keys := s.resolveKeys(req.APIKey)
+		if len(keys) == 0 {
+			writeError(w, http.StatusBadRequest, "No Gemini API key configured. Enter one in API Key Override or set GEMINI_API_KEY in .env.")
+			return
+		}
+
+		promptText := appliedText
+		if style := strings.TrimSpace(appliedStyle); style != "" {
+			style = strings.TrimRight(style, ":")
+			promptText = style + ":\n\n" + appliedText
+		}
+
+		pcmBytes, sampleRate, err = s.callGeminiTTS(r.Context(), req.Model, req.Voice, promptText, keys)
+		if err != nil {
+			writeError(w, http.StatusBadGateway, err.Error())
+			return
+		}
 	}
 
 	itemDir := filepath.Join(s.cfg.OutputDir, baseName)
@@ -400,6 +420,57 @@ func (s *Server) resolveKeys(override string) []string {
 		return append([]string{override}, s.cfg.APIKeys...)
 	}
 	return s.cfg.APIKeys
+}
+
+func callEdgeTTS(ctx context.Context, voice, text string) ([]byte, int, error) {
+	tmpMP3, err := os.CreateTemp("", "edge-tts-*.mp3")
+	if err != nil {
+		return nil, 0, err
+	}
+	mp3Path := tmpMP3.Name()
+	tmpMP3.Close()
+	defer os.Remove(mp3Path)
+
+	tmpTxt, err := os.CreateTemp("", "edge-tts-*.txt")
+	if err != nil {
+		return nil, 0, err
+	}
+	txtPath := tmpTxt.Name()
+	if _, err := tmpTxt.WriteString(text); err != nil {
+		tmpTxt.Close()
+		os.Remove(txtPath)
+		return nil, 0, err
+	}
+	tmpTxt.Close()
+	defer os.Remove(txtPath)
+
+	cmd := exec.CommandContext(ctx, "python3", "-m", "edge_tts",
+		"--voice", voice,
+		"--file", txtPath,
+		"--write-media", mp3Path,
+	)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return nil, 0, fmt.Errorf("edge_tts error: %v (%s)", err, strings.TrimSpace(string(out)))
+	}
+
+	const targetRate = 24000
+	ffCmd := exec.CommandContext(ctx, "ffmpeg",
+		"-y", "-hide_banner", "-loglevel", "error",
+		"-i", mp3Path,
+		"-af", "highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=11",
+		"-f", "s16le", "-ar", strconv.Itoa(targetRate), "-ac", "1",
+		"pipe:1",
+	)
+	var pcmBuf, errBuf bytes.Buffer
+	ffCmd.Stdout = &pcmBuf
+	ffCmd.Stderr = &errBuf
+	if err := ffCmd.Run(); err != nil {
+		return nil, 0, fmt.Errorf("ffmpeg decode error: %v (%s)", err, strings.TrimSpace(errBuf.String()))
+	}
+	if pcmBuf.Len() == 0 {
+		return nil, 0, errors.New("edge_tts returned empty audio")
+	}
+	return pcmBuf.Bytes(), targetRate, nil
 }
 
 func (s *Server) callGeminiTTS(ctx context.Context, model, voice, promptText string, keys []string) ([]byte, int, error) {

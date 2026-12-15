@@ -69,8 +69,12 @@ Use the local **Gemini TTS Studio** (`/Users/vannethtak/Development/gemini-tts-s
 
 2. **Generate dry voiceover via `POST http://127.0.0.1:8787/api/generate`:**
    - `filename`: `<topic_slug>_voiceover`
-   - `voice`: `"Charon"` *(default best voice for Khmer)*
-   - `model`: `"gemini-2.5-flash-preview-tts"` *(or `"gemini-2.5-pro-preview-tts"` if user requests Pro)*
+   - **Default (100% Native Cambodian Khmer, free, zero Thai accent):**
+     - `model`: `"edge-neural-khmer"`
+     - `voice`: `"km-KH-PisethNeural"` *(Native Khmer Male)* or `"km-KH-SreymomNeural"` *(Native Khmer Female)*
+   - **Optional (if user specifically asks for Gemini TTS):**
+     - `model`: `"gemini-2.5-flash-preview-tts"` (or `"gemini-2.5-pro-preview-tts"`)
+     - `voice`: `"Charon"`
    - `speed`: `1.0`
    - `enableSfx`: **`false`** *(CRITICAL: keep voiceover 100% dry so Remotion places frame-locked SFX without double-SFX!)*
    - `style`:

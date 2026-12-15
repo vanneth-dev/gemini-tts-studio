@@ -501,6 +501,22 @@
     speedValue.textContent = `${Number(speedInput.value).toFixed(2)}x`;
   });
 
+  modelSelect.addEventListener("change", () => {
+    if (modelSelect.value === "edge-neural-khmer" && !voiceSelect.value.startsWith("km-KH-")) {
+      voiceSelect.value = "km-KH-PisethNeural";
+    } else if (modelSelect.value !== "edge-neural-khmer" && voiceSelect.value.startsWith("km-KH-")) {
+      voiceSelect.value = "Charon";
+    }
+  });
+
+  voiceSelect.addEventListener("change", () => {
+    if (voiceSelect.value.startsWith("km-KH-")) {
+      modelSelect.value = "edge-neural-khmer";
+    } else if (modelSelect.value === "edge-neural-khmer") {
+      modelSelect.value = "gemini-2.5-flash-preview-tts";
+    }
+  });
+
   localAgentSelect.addEventListener("change", () => {
     localStorage.setItem("tts_local_agent", localAgentSelect.value);
   });
