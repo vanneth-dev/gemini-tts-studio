@@ -33,6 +33,13 @@
   const playerLinks = document.getElementById("player-links");
   const downloadMp3Link = document.getElementById("download-mp3-link");
   const downloadWavLink = document.getElementById("download-wav-link");
+  const downloadSrtLink = document.getElementById("download-srt-link");
+  const downloadVttLink = document.getElementById("download-vtt-link");
+  const copySrtBtn = document.getElementById("copy-srt-btn");
+  const ccLiveBox = document.getElementById("cc-live-box");
+  const ccLiveText = document.getElementById("cc-live-text");
+  const ccDetails = document.getElementById("cc-details");
+  const ccRawText = document.getElementById("cc-raw-text");
 
   const feedbackForm = document.getElementById("feedback-form");
   const rateGoodBtn = document.getElementById("rate-good-btn");
@@ -54,6 +61,8 @@
 
   let presets = [];
   let activeBaseName = "";
+  let activeCues = [];
+  let activeSrtRaw = "";
   let selectedRating = "";
   let pendingDeleteBase = "";
   let timerHandle = null;
@@ -111,6 +120,78 @@
     rateBadBtn.setAttribute("aria-pressed", String(rating === "bad"));
   }
 
+  function parseSRT(srtText) {
+    const cues = [];
+    const blocks = srtText.replace(/\r\n/g, "\n").trim().split(/\n\n+/);
+    const toSec = (ts) => {
+      const m = ts.trim().match(/(\d+):(\d+):(\d+)[,.](\d+)/);
+      if (!m) return 0;
+      return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4]) / 1000;
+    };
+    for (const block of blocks) {
+      const lines = block.split("\n");
+      if (lines.length < 3) continue;
+      const times = lines[1].split("-->");
+      if (times.length !== 2) continue;
+      cues.push({
+        start: toSec(times[0]),
+        end: toSec(times[1]),
+        text: lines.slice(2).join(" "),
+      });
+    }
+    return cues;
+  }
+
+  async function loadSubtitles(srtFile) {
+    activeCues = [];
+    activeSrtRaw = "";
+    if (!srtFile) {
+      ccLiveBox.hidden = true;
+      ccDetails.hidden = true;
+      copySrtBtn.hidden = true;
+      return;
+    }
+    try {
+      const res = await fetch(`/api/audio/${encodeURIComponent(srtFile)}?t=${Date.now()}`);
+      if (!res.ok) throw new Error("not found");
+      const text = await res.text();
+      activeSrtRaw = text;
+      activeCues = parseSRT(text);
+      ccRawText.textContent = text;
+      ccLiveText.textContent = activeCues[0]?.text || "Play audio to preview synced subtitles...";
+      ccLiveBox.hidden = false;
+      ccDetails.hidden = false;
+      copySrtBtn.hidden = false;
+    } catch {
+      ccLiveBox.hidden = true;
+      ccDetails.hidden = true;
+      copySrtBtn.hidden = true;
+    }
+  }
+
+  audioPlayer.addEventListener("timeupdate", () => {
+    if (activeCues.length === 0) return;
+    const t = audioPlayer.currentTime;
+    const match = activeCues.find((c) => t >= c.start && t <= c.end);
+    if (match) {
+      ccLiveText.textContent = match.text;
+    }
+  });
+
+  copySrtBtn.addEventListener("click", async () => {
+    if (!activeSrtRaw) return;
+    try {
+      await navigator.clipboard.writeText(activeSrtRaw);
+      const old = copySrtBtn.textContent;
+      copySrtBtn.textContent = "Copied!";
+      setTimeout(() => {
+        copySrtBtn.textContent = old;
+      }, 1500);
+    } catch {
+      setStatus("Could not copy SRT to clipboard.", "error");
+    }
+  });
+
   function selectAudio(group, autoplay = false) {
     activeBaseName = group.baseName;
     const playable = group.mp3File || group.wavFile;
@@ -138,6 +219,20 @@
     } else {
       downloadWavLink.hidden = true;
     }
+    if (group.srtFile) {
+      downloadSrtLink.hidden = false;
+      downloadSrtLink.href = `/api/audio/${encodeURIComponent(group.srtFile)}?download=1`;
+    } else {
+      downloadSrtLink.hidden = true;
+    }
+    if (group.vttFile) {
+      downloadVttLink.hidden = false;
+      downloadVttLink.href = `/api/audio/${encodeURIComponent(group.vttFile)}?download=1`;
+    } else {
+      downloadVttLink.hidden = true;
+    }
+
+    loadSubtitles(group.srtFile);
 
     if (autoplay) {
       audioPlayer.play().catch(() => {});
@@ -276,6 +371,14 @@
         dlWav.href = `/api/audio/${encodeURIComponent(item.wavFile)}?download=1`;
         dlWav.textContent = "WAV";
         actionsEl.appendChild(dlWav);
+      }
+
+      if (item.srtFile) {
+        const dlSrt = document.createElement("a");
+        dlSrt.className = "btn btn-subtle btn-sm";
+        dlSrt.href = `/api/audio/${encodeURIComponent(item.srtFile)}?download=1`;
+        dlSrt.textContent = "SRT";
+        actionsEl.appendChild(dlSrt);
       }
 
       const delBtn = document.createElement("button");
@@ -596,9 +699,10 @@
       }
 
       const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-      const memNote = data.appliedMemory ? " (learned rules applied)" : "";
+      const memNote = data.appliedMemory ? " · learned rules applied" : "";
+      const ccNote = data.srtFile ? ` · ${data.cueCount} CC cues (.srt/.vtt)` : "";
       setStatus(
-        `Saved ${data.mp3File} & ${data.wavFile} (${formatDuration(data.durationSec)}) in ${elapsed}s${memNote}.`,
+        `Saved ${data.mp3File}, ${data.wavFile} (${formatDuration(data.durationSec)}) in ${elapsed}s${ccNote}${memNote}.`,
         "success"
       );
 

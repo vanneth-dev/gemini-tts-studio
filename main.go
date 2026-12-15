@@ -50,6 +50,9 @@ type GenerateResponse struct {
 	BaseName      string  `json:"baseName"`
 	MP3File       string  `json:"mp3File"`
 	WAVFile       string  `json:"wavFile"`
+	SRTFile       string  `json:"srtFile,omitempty"`
+	VTTFile       string  `json:"vttFile,omitempty"`
+	CueCount      int     `json:"cueCount,omitempty"`
 	DurationSec   float64 `json:"durationSec"`
 	ModelUsed     string  `json:"modelUsed"`
 	Voice         string  `json:"voice"`
@@ -61,6 +64,8 @@ type AudioGroup struct {
 	BaseName    string  `json:"baseName"`
 	MP3File     string  `json:"mp3File,omitempty"`
 	WAVFile     string  `json:"wavFile,omitempty"`
+	SRTFile     string  `json:"srtFile,omitempty"`
+	VTTFile     string  `json:"vttFile,omitempty"`
 	MP3Size     int64   `json:"mp3Size,omitempty"`
 	WAVSize     int64   `json:"wavSize,omitempty"`
 	DurationSec float64 `json:"durationSec"`
@@ -132,7 +137,7 @@ func (s *Server) handleListFiles(w http.ResponseWriter, r *http.Request) {
 		}
 		name := entry.Name()
 		ext := strings.ToLower(filepath.Ext(name))
-		if ext != ".mp3" && ext != ".wav" {
+		if ext != ".mp3" && ext != ".wav" && ext != ".srt" && ext != ".vtt" {
 			continue
 		}
 		info, err := entry.Info()
@@ -145,15 +150,20 @@ func (s *Server) handleListFiles(w http.ResponseWriter, r *http.Request) {
 			g = &AudioGroup{BaseName: base}
 			groups[base] = g
 		}
-		if ext == ".mp3" {
+		switch ext {
+		case ".mp3":
 			g.MP3File = name
 			g.MP3Size = info.Size()
-		} else {
+		case ".wav":
 			g.WAVFile = name
 			g.WAVSize = info.Size()
 			if dur, err := readWAVDuration(filepath.Join(s.cfg.OutputDir, name)); err == nil {
 				g.DurationSec = dur
 			}
+		case ".srt":
+			g.SRTFile = name
+		case ".vtt":
+			g.VTTFile = name
 		}
 		if info.ModTime().Unix() > g.modUnix {
 			g.modUnix = info.ModTime().Unix()
@@ -163,6 +173,9 @@ func (s *Server) handleListFiles(w http.ResponseWriter, r *http.Request) {
 
 	list := make([]AudioGroup, 0, len(groups))
 	for _, g := range groups {
+		if g.MP3File == "" && g.WAVFile == "" {
+			continue
+		}
 		list = append(list, *g)
 	}
 	sort.Slice(list, func(i, j int) bool {
@@ -229,12 +242,22 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 
 	wavName := baseName + ".wav"
 	mp3Name := baseName + ".mp3"
+	srtName := baseName + ".srt"
+	vttName := baseName + ".vtt"
 	wavPath := filepath.Join(s.cfg.OutputDir, wavName)
 	mp3Path := filepath.Join(s.cfg.OutputDir, mp3Name)
+	srtPath := filepath.Join(s.cfg.OutputDir, srtName)
+	vttPath := filepath.Join(s.cfg.OutputDir, vttName)
 
 	if err := encodeAudio(r.Context(), pcmBytes, sampleRate, req.Speed, wavPath, mp3Path); err != nil {
 		writeError(w, http.StatusInternalServerError, "Failed to encode audio: "+err.Error())
 		return
+	}
+
+	cues, subErr := generateSubtitles(appliedText, wavPath, srtPath, vttPath)
+	if subErr != nil {
+		srtName = ""
+		vttName = ""
 	}
 
 	dur, _ := readWAVDuration(wavPath)
@@ -253,6 +276,9 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		BaseName:      baseName,
 		MP3File:       mp3Name,
 		WAVFile:       wavName,
+		SRTFile:       srtName,
+		VTTFile:       vttName,
+		CueCount:      len(cues),
 		DurationSec:   dur,
 		ModelUsed:     req.Model,
 		Voice:         req.Voice,
@@ -264,17 +290,22 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleServeAudio(w http.ResponseWriter, r *http.Request) {
 	filename := filepath.Base(r.PathValue("filename"))
 	ext := strings.ToLower(filepath.Ext(filename))
-	if filename == "." || filename == "/" || (ext != ".mp3" && ext != ".wav") {
-		writeError(w, http.StatusBadRequest, "Invalid audio filename.")
+	if filename == "." || filename == "/" || (ext != ".mp3" && ext != ".wav" && ext != ".srt" && ext != ".vtt") {
+		writeError(w, http.StatusBadRequest, "Invalid media filename.")
 		return
 	}
 
 	fullPath := filepath.Join(s.cfg.OutputDir, filename)
 	if _, err := os.Stat(fullPath); err != nil {
-		writeError(w, http.StatusNotFound, "Audio file not found.")
+		writeError(w, http.StatusNotFound, "File not found.")
 		return
 	}
 
+	if ext == ".vtt" {
+		w.Header().Set("Content-Type", "text/vtt; charset=utf-8")
+	} else if ext == ".srt" {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	}
 	if r.URL.Query().Get("download") == "1" {
 		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	}
@@ -289,7 +320,7 @@ func (s *Server) handleDeleteFile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	deleted := 0
-	for _, ext := range []string{".mp3", ".wav"} {
+	for _, ext := range []string{".mp3", ".wav", ".srt", ".vtt"} {
 		p := filepath.Join(s.cfg.OutputDir, baseName+ext)
 		if err := os.Remove(p); err == nil {
 			deleted++

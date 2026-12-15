@@ -117,10 +117,21 @@
         <div class="player-box">
           <p class="player-title" id="player-title">No file selected</p>
           <audio id="audio-player" controls preload="metadata"></audio>
+          <div class="cc-live-box" id="cc-live-box" hidden>
+            <span class="cc-badge">CC</span>
+            <p class="cc-live-text" id="cc-live-text">Play audio to preview synced subtitles...</p>
+          </div>
           <div class="player-links" id="player-links" hidden>
             <a id="download-mp3-link" class="btn btn-subtle btn-sm" href="#">Download MP3</a>
             <a id="download-wav-link" class="btn btn-subtle btn-sm" href="#">Download WAV</a>
+            <a id="download-srt-link" class="btn btn-subtle btn-sm" href="#" hidden>Download SRT</a>
+            <a id="download-vtt-link" class="btn btn-subtle btn-sm" href="#" hidden>Download VTT</a>
+            <button type="button" id="copy-srt-btn" class="btn btn-subtle btn-sm" hidden>Copy CC</button>
           </div>
+          <details class="cc-details" id="cc-details" hidden>
+            <summary>View Full SRT Subtitle Text</summary>
+            <pre class="cc-raw-text" id="cc-raw-text"></pre>
+          </details>
 
           <form id="feedback-form" class="feedback-box" hidden>
             <div class="feedback-header">
