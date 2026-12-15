@@ -1,13 +1,13 @@
 ---
 name: khmer-reel-video-studio
-description: All-in-one video studio skill: turn either a topic/script OR an existing voiceover (.mp3/.wav/.m4a + optional .srt/.pdf/.pptx) into a finished, frame-synced motion-graphics video (.mp4) with Frame-0 Hook Cover, 5 Auto-Rotating Visual Kits, Khmer-safe CC, peak-normalized SFX, and a Khmer multi-platform post pack. Triggers on "make full video", "make video from voiceover", "turn mp3 into reel", "animate this voiceover", "create khmer tech video", "remotion video", or "one prompt video".
+description: All-in-one video studio skill: turn either a topic/script OR an existing voiceover (.mp3/.wav/.m4a + optional .srt/.pdf/.pptx) into a finished, frame-synced motion-graphics video (.mp4) with Frame-0 Hook Cover, 5 Structurally Distinct Visual Kits, zero-drift Khmer CC, peak-normalized SFX, and a Khmer multi-platform post pack. Triggers on "make full video", "make video from voiceover", "turn mp3 into reel", "animate this voiceover", "create khmer tech video", "remotion video", or "one prompt video".
 ---
 
 # Khmer Reel & Motion Video Studio (All-in-One)
 
 One single skill for **every** video workflow:
 - **Starting from a topic / idea / script:** Research -> Khmer Comedy Script -> User Approval -> 100% Native Khmer Voiceover -> Full Video + Thumbnail + Khmer Post Pack.
-- **Starting from an existing `voiceover.mp3` (+ optional `captions.srt`):** Skips script & TTS and builds the frame-synced motion-graphics `.mp4` + Hook Cover + SFX + Post Pack directly.
+- **Starting from an existing `voiceover.mp3` (+ optional `captions.srt`):** Skips script & TTS and builds the frame-synced `.mp4` + Hook Cover + SFX + Post Pack directly.
 
 ## Quick 1-Line Usage
 - *"Make a full Khmer tech Reel video about Docker"*
@@ -21,7 +21,7 @@ One single skill for **every** video workflow:
 Scan the current workspace and attachments first:
 - **Existing audio found (`*.mp3`, `*.wav`, `*.m4a`):** Enter **Voiceover-to-Video Mode** (skip Steps 1–2 unless user asks to rewrite/regenerate).
 - **No audio found:** Enter **1-Prompt Full Video Mode** (run Steps 1–5).
-- **Optional references:** `*.srt`, `*.vtt`, `*.txt` (exact spoken text reference only; never reuse raw timestamps after trimming/speeding), `*.pdf` / `*.pptx` (**content reference only**—never convert slides to PNGs or embed static screenshots).
+- **Optional references:** `*.srt`, `*.vtt`, `*.txt` (exact spoken text reference only; **NEVER** reuse estimated or pre-speedup timestamps blindly), `*.pdf` / `*.pptx` (**content reference only**—never convert slides to PNGs or embed static screenshots).
 
 ### Pre-Flight Clarification in Khmer (MANDATORY When Unclear or Missing)
 If the user's prompt is short, cut off, or missing details (unless they explicitly say *"auto / ធ្វើតែម្ដង / skip questions"*), **STOP and reply in natural, friendly Khmer** (never default to English):
@@ -34,8 +34,12 @@ If the user's prompt is short, cut off, or missing details (unless they explicit
      3. **`2 – 3 នាទី` (Deep Dive — YouTube / Facebook Video)**
      4. **Original Speed (`1.0x` ងាយស្តាប់) ឬ Custom**
    - **សំឡេងនិយាយ (បើមិនទាន់មាន Audio):** ខ្មែរសុទ្ធ 100% កំប្លែងរស់រវើក (`Piseth` / `Sreymom` — Default) ឬ `Charon` (Gemini)?
-   - **ផ្ទៃខាងក្រោយ (BG) & Visual Kit:** យក **Auto-Rotate ថ្មីកុំឱ្យសាំដូចវីដេអូចាស់** (Default) ឬយក **ដូចវីដេអូចាស់** (Brand Consistency)?
-   - **ស្ទីលរូបភាព & Media:** (1) **Pure Motion Graphics** (SVG/Code/UI), (2) **AI Explainer Images + Motion** (`image-generator` + Ken Burns/Callouts), ឬ (3) **Hybrid + Video Slices**?
+   - **Visual Kit (សំខាន់ — ផ្លាស់ប្តូរទាំង Layout, Header, CC, Animation មិនមែនប្តូរតែពណ៌ BG ទេ!):** រើសមួយណា ឬយក **Auto-Rotate ថ្មី**?
+     1. **Tech Terminal Dark** (macOS Terminal header + live typing + SVG diagrams)
+     2. **Apple Clean Bento Light** (White studio canvas + bold top-left editorial title + Bento cards)
+     3. **Cyber Neon Pop** (Angled neon ribbon + giant stroke kinetic text + punch-in glitch cuts)
+     4. **AI Illustrated Documentary** (Full-bleed AI art + Ken Burns pan/zoom + cinema subtitle scrim)
+     5. **Editorial Whiteboard Sketch** (Cream paper + hand-drawn SVG pen paths + highlighter CC)
 
 ### Security, Dependencies & Untrusted Content Guardrail
 - **Local Dependency Check (Ask Before Installing):** Before building, check if `go`, `ffmpeg`, `ffprobe`, and `node`/`npx` are installed. If anything is missing, **never install silently**—list missing tools in Khmer with the suggested command (`brew install go ffmpeg node` on macOS or `apt` on Linux) and ask the user before installing.
@@ -64,15 +68,15 @@ Keep every project spotless—**final deliverables go strictly inside `output/`*
 ├── src/                       # Clean Remotion TypeScript source
 │   ├── Root.tsx
 │   ├── Video.tsx
-│   ├── timings.json           # Single Source of Truth (scenes, cues, captions, sfx)
-│   ├── components/            # SafeLayout, CaptionPill, SpringCard, SfxTrack
-│   └── scenes/                # One clean file per scene (Scene01Hook.tsx...)
-├── scripts/                   # Go helpers (align_audio.go, gen_sfx.go)
-├── .remotion-template/        # Optional workspace reusable template + learnings.json
+│   ├── timings.json           # Single Source of Truth (ALL timestamps in exact seconds!)
+│   ├── components/            # Kit-specific Header, Caption, Background, SfxTrack
+│   └── scenes/                # Custom scene files for this topic
+├── scripts/                   # Go helpers (align_audio.go, gen_sfx.go, verify_sync.go)
+├── .remotion-template/        # Reusable tooling ONLY (node_modules, fonts, sfx, scripts, learnings.json)
 └── package.json
 ```
 
-*(Delete temporary preview stills or raw un-remuxed `.mp4` intermediates after verification.)*
+*(Delete temporary preview stills or raw intermediates after verification.)*
 
 ---
 
@@ -99,49 +103,70 @@ Use the open-source **Gemini TTS Studio** web app in this repository (or any TTS
 
 ---
 
-## Step 3: Audio Processing, Go Alignment & Pure-Go SFX (Zero Python!)
+## Step 3: ZERO-DRIFT Audio, CC & SFX Synchronization (CRITICAL!)
 
-1. **Process Audio -> `public/audio/voiceover_processed.mp3`:**
-   - Default: **keep `1.0x` natural speed** so every simple word stays crystal-clear.
-   - Only if shortening requested: trim dead air `> 0.30s` (`silenceremove`) and apply pitch-preserving `atempo` clamped to `1.05x–1.20x` (never rushed).
+**NEVER let video or CC run ahead of or behind the voiceover!** Follow these strict rules:
+
+1. **Process Audio FIRST -> `public/audio/voiceover_processed.mp3`:**
+   - Default: **keep `1.0x` natural speed** (do NOT shorten unless the user explicitly asked for a shorter target duration; if shortening, trim silence `> 0.30s` and clamp `atempo` to `1.05x–1.20x` — NEVER map a 120s voiceover into 60s of frames!).
    - Normalize to **`-14 LUFS`** (`48kHz`, stereo `192kbps`).
-   - Measure `exactDurationSec` via `ffprobe`; set `fps = 30` *(Fast Reels Mode default; `60` only if requested)* and `totalFrames = Math.ceil(exactDurationSec * fps) + Math.round(0.4 * fps)`.
-2. **Build Single Source of Truth -> `src/timings.json` (Go + FFmpeg Default):**
-   - Run compiled **Go tool** (`scripts/align_audio.go`) using FFmpeg `silencedetect` + PCM RMS envelope (plus optional local `whisper-cli` / `whisper.cpp` if installed) to lock real spoken timestamps to `assets/captions.srt` (`drift <= 0.15s`).
-   - Export `fps`, `durationSec`, `totalFrames`, contiguous `scenes[]` (with exact spoken `cues[]`), short 2–6 word `captions[]`, and auto-derived `sfxEvents[]`.
-3. **Pure-Go SFX Library -> `public/sfx/*.wav` (< 50ms):**
+   - Measure **`exactAudioSec`** with `ffprobe` on `public/audio/voiceover_processed.mp3`.
+   - Set **ONE single constant** `FPS = 30` *(or `60` if requested)* in `src/timings.json` AND import `timings.fps` directly in `Root.tsx` (NEVER hardcode `30` in one file and `60` in another!).
+   - Set `totalFrames = Math.ceil(exactAudioSec * FPS) + Math.round(0.4 * FPS)`.
+
+2. **Extract REAL Spoken Timestamps (NEVER Blind Character-Ratio Guessing!):**
+   - **Priority 1 (Real Speech Alignment):** Run **Whisper** (`faster-whisper` / `whisper` / `whisper-cli` with `word_timestamps=True`, `language="km"` when Khmer) on `public/audio/voiceover_processed.mp3`, OR if generated via `edge-tts`, capture exact `SentenceBoundary`/`WordBoundary` timestamps directly from `edge-tts --write-subtitles` before any trim!
+   - **Priority 2 (If Whisper unavailable):** Run compiled Go tool (`scripts/align_audio.go`) using FFmpeg `silencedetect` + real speech-onset/pause segments from `public/audio/voiceover_processed.mp3` and snap every sentence/phrase of `assets/captions.srt` to **real detected speech segments** (NOT naive total-character division!).
+   - **Store ALL timestamps in `src/timings.json` in EXACT SECONDS (`startSec`, `endSec`)** alongside `fps`, `durationSec`, and `totalFrames`. Inside Remotion, ALWAYS compute frame positions dynamically with `const toFrame = (sec: number) => Math.round(sec * timings.fps)` so a 30fps/60fps mismatch is **mathematically impossible**!
+
+3. **Hard Sync Assertion Script (MUST PASS Before Rendering!):**
+   Run a verification check (`scripts/verify_sync.go`) and **ABORT if any check fails**:
+   - `Math.abs(timings.durationSec - ffprobeSec("public/audio/voiceover_processed.mp3")) < 0.05`
+   - `scenes[0].startSec === 0` and `Math.abs(scenes[last].endSec - timings.durationSec) < 0.25`
+   - Zero gaps or overlaps between consecutive scenes and captions (`caption[i].endSec <= caption[i+1].startSec + 0.02`)
+   - Last caption ends within `0.5s` of the actual end of speech (proving captions did NOT finish early or run faster than audio!)
+   - Every `sfxEvent.sec` is derived directly from its matching `scene.startSec` or `cue.sec` (so SFX lands on the exact millisecond of the visual & spoken word).
+
+4. **Pure-Go SFX Library -> `public/sfx/*.wav` (< 50ms):**
    - Synthesize 6 peak-normalized (`0.90` / `-1 dBFS`, `48kHz`) WAVs in pure Go (`scripts/gen_sfx.go`, stdlib `math` + `encoding/binary`): `whoosh.wav` (`0.38`), `pop.wav` (`0.40`), `keyclick.wav` (`0.35`), `packet.wav` (`0.38`), `error.wav` (`0.50`), `success.wav` (`0.45`).
-   - Mount `<Audio>` on exact integer frames with **3-frame `interpolate()` micro-fades** (zero clicks/pops), `0.33s` (`Math.round(0.33 * fps)` frames) cooldown, subtle `0.80` voice ducking on heavy hits, and optional `-24 dB` (`volume={0.07}`–`0.10`) ducked BGM bed.
+   - Mount `<Audio>` on exact integer frames (`toFrame(ev.sec)`) with **3-frame `interpolate()` micro-fades** (zero clicks/pops), `0.33s` cooldown, subtle `0.80` voice ducking on heavy hits, and optional `-24 dB` (`volume={0.07}`–`0.10`) ducked BGM bed.
 
 ---
 
-## Step 4: Build Scenes (5 Auto-Rotating Visual Kits + High-CTR Frame-0 Hook)
+## Step 4: True Visual Variety — 5 Structurally Distinct Visual Kits (NOT Just Changing BG Color!)
 
-- **Zero CSS Animations:** NEVER use CSS `@keyframes` or `transition:`. Drive 100% of motion with `useCurrentFrame()`, `spring()`, `interpolate()`, and `@remotion/transitions`.
-- **Fast Rendering:** Avoid heavy `backdrop-filter: blur()` and animated `box-shadow` loops; memoize SVG paths with `useMemo()`.
-- **High-CTR Frame-0 Hook Cover Photo:** Render/generate a studio-grade Hook Cover (`public/images/hook_cover.png` via `image-generator` or bold hero graphic) **fully visible on Frame `0`** with a bold 3–6 word Khmer curiosity headline + eye-catching accent badge (`"90% ធ្វើខុស!"`, `"កុំរំលង!"`) inside the safe zone.
-- **2.5s Pattern Interrupt Rule:** Never leave the screen static for more than `2.5s` (`Math.round(2.5 * fps)` frames)—fire a punch-in zoom (`1.00 -> 1.08`), card spring, highlight, or transition every 2–3s.
-- **5 Distinct Auto-Rotating Visual Kits** *(read `lastUsedVisualKit` from `./.remotion-template/learnings.json` and never repeat twice in a row unless user asks)*:
-  1. **Tech Terminal Dark** (Deep Navy `#0F172A`, Cyan/Emerald, live typing terminal & SVG diagrams)
-  2. **Apple Clean Bento Light** (Warm off-white `#F8FAFC`, bold ink Khmer typography, floating Bento cards)
-  3. **Cyber Neon Story** (Deep Violet/Black `#0B061A`, Magenta/Electric Yellow, kinetic punch-ins)
-  4. **AI Illustrated Documentary** (Custom `image-generator` art per scene, Ken Burns zoom/pan, callout pins)
-  5. **Editorial Whiteboard / Sketch** (Cream/Charcoal, hand-drawn animated SVG arrows & highlighter sweeps)
-- **Khmer Font Locking & Phrase CC:** Load `Noto Sans Khmer` via `@remotion/google-fonts/NotoSansKhmer` (`subsets: ["khmer", "latin"]`) or local `public/fonts/*.ttf` with `delayRender()`/`continueRender()`. Highlight logical Khmer phrases + English tech keywords (never split Khmer characters mid-cluster) inside the bottom Reels safe-zone pill (Top 14% header, Center 62% stage with right 12% clear, Bottom 24% CC).
+**CRITICAL ANTI-CLONE RULE:** Never reuse the previous video's `Header`, `CaptionPill`, `Background`, or `Card` layout verbatim and only swap the background hex color! When reusing `./.remotion-template/`, reuse **ONLY tooling (`node_modules`, `public/fonts/`, `public/sfx/`, `scripts/`)**—always build the chosen Visual Kit's **unique layout, header, caption style, and motion language**:
+
+| Visual Kit | Background & Texture | Header Architecture | Caption (CC) Design | Motion & Transition Language |
+|---|---|---|---|---|
+| **1. Tech Terminal Dark** | Deep Navy `#0F172A` + subtle scrolling grid | macOS Terminal window bar (`● ● ● ~/topic`) | Monospace terminal command bar with cyan cursor | Live typing cursor, crisp 1px SVG circuit draw, slide-left cuts |
+| **2. Apple Clean Bento Light** | Crisp Off-White `#F8FAFC` + soft radial light | Minimalist bold top-left editorial headline (NO pill box) | Frosted white floating card, dark ink text + blue highlight | Smooth Apple ease-out Bento grid morph, subtle elevation scale |
+| **3. Cyber Neon Pop** | Deep Violet/Black `#0B061A` + diagonal light beams | Angled neon slash ribbon + live `00:XX` timer | Giant borderless kinetic stroke text + electric yellow pop | Snappy punch-in zooms (`1.0->1.12`), 1-frame flash/glitch cuts |
+| **4. AI Illustrated Documentary** | **Full-bleed 100% custom AI art** (`image-generator`) | Minimalist floating chapter tag + top dark vignette | Cinema bottom gradient scrim + clean white/amber subtitle | Slow cinematic Ken Burns pan/zoom + glowing callout pins |
+| **5. Editorial Whiteboard Sketch** | Warm Cream Paper `#FAF7F2` + subtle paper grain | Notebook top rule + hand-drawn marker underline | Yellow/cyan highlighter sweep behind dark charcoal ink | SVG `stroke-dashoffset` pen-drawing animations + paper wipe |
+
+- Read `lastUsedVisualKit` from `./.remotion-template/learnings.json` and **NEVER repeat the same kit twice in a row** unless the user explicitly asks to keep the same brand style.
+- **Zero CSS Animations:** NEVER use CSS `@keyframes` or `transition:`. Drive 100% of motion with `useCurrentFrame()`, `spring()`, `interpolate()`, and `@remotion/transitions`. Avoid heavy `backdrop-filter: blur()`.
+- **High-CTR Frame-0 Hook Cover Photo:** Frame `0` MUST already show a studio-grade, eye-catching Hook Cover (`public/images/hook_cover.png` or bold kit-matched hero) with a 3–6 word Khmer curiosity headline + accent badge (`"90% ធ្វើខុស!"`, `"កុំរំលង!"`) inside the safe zone.
+- **2.5s Pattern Interrupt Rule:** Never leave the screen static for `> 2.5s`—trigger a zoom, highlight, reveal, or cut every 2–3s.
+- **Khmer Font Locking & Phrase CC:** Load `Noto Sans Khmer` via `@remotion/google-fonts/NotoSansKhmer` (`subsets: ["khmer", "latin"]`) or local `public/fonts/*.ttf` with `delayRender()`/`continueRender()`. Highlight logical Khmer phrases + English tech keywords (never split Khmer characters mid-cluster) inside the vertical safe zones (Top 14%, Center 62% with right 12% clear, Bottom 24%).
 
 ---
 
-## Step 5: Sync Audit, Render, Khmer Post Pack & Optional Learning
+## Step 5: Double-Check Sync Audit, Render & Khmer Post Pack
 
-1. **Sync & Still Audit:** Assert zero scene gaps/overlaps (`lastScene.endFrame === totalFrames`), render 3 preview stills (`npx remotion still`) at early/mid/late cue frames to verify Khmer shaping + audio-CC-visual match, then delete temporary stills.
+1. **Double-Check Audio-CC-Visual Alignment BEFORE Full Render:**
+   - Print a table of 5 checkpoints (`0%`, `25%`, `50%`, `75%`, `95%` of `exactAudioSec`) showing: `Timestamp (s)` | `Frame` | `Spoken Audio Words` | `Displayed CC` | `Active Scene` | `SFX`.
+   - Confirm visually that at EVERY checkpoint, `Displayed CC` matches `Spoken Audio Words` (zero ahead/behind drift!).
+   - Render 3 preview stills (`npx remotion still`) at early, mid, and late checkpoints to verify Khmer shaping, distinct Visual Kit styling (NOT a clone of the old video!), and safe zones — then delete temp stills.
 2. **Render Clean Deliverable -> `output/<name>.mp4`:**
-   - **Remotion (Motion/UI/Code Kits):** `npx remotion render --concurrency=6 --pixel-format=yuv420p` at `30fps` (or `60fps` if requested) + lossless `ffmpeg -y -i raw.mp4 -c copy -movflags +faststart output/<name>.mp4`.
-   - **Ultra-Fast Go + FFmpeg Engine (~5–8s for AI Illustrated / Video-Slice Kits):** Use Go + FFmpeg (`h264_videotoolbox` on macOS or `libx264` + `libass` HarfBuzz Khmer CC + mixed SFX WAV + `movflags +faststart`).
-   - Verify with `ffprobe` (resolution, FPS, H.264 `yuv420p`, AAC `48kHz`, duration match within `0.5s`).
+   - **Remotion:** `npx remotion render --concurrency=6 --pixel-format=yuv420p` + lossless `ffmpeg -y -i raw.mp4 -c copy -movflags +faststart output/<name>.mp4`.
+   - **Ultra-Fast Go + FFmpeg (~5–8s for Kit 4 AI Documentary / Video Slices):** Go + FFmpeg (`h264_videotoolbox` on macOS or `libx264` + `libass` HarfBuzz Khmer CC + mixed SFX WAV + `movflags +faststart`).
+   - Run `ffprobe` on `output/<name>.mp4` to confirm resolution, exact FPS, `yuv420p`, `AAC 48kHz`, and **exact duration match** with `public/audio/voiceover_processed.mp3`.
 3. **Export `output/thumbnail.png`, `output/captions.srt`, and `output/post.txt` (+ Print in Chat in Khmer):**
    - **ចំណងជើង Hook (3 options)** for video title & cover
    - **Facebook Reels / Page** (Khmer hook + bullet summary + `Save / Follow / Comment` CTA + hashtags)
    - **TikTok** (short punchy Khmer hook + trending hashtags)
    - **YouTube Shorts / YouTube** (SEO title, description, chapter timestamps, tags)
    - **Pinned First Comment (Comment សម្រាប់ Pin)** in Khmer
-4. **Optional Workspace Template & Learning (With User Confirmation):** Ask in Khmer if the user wants to save feedback/components into `./.remotion-template/` and `learnings.json`, and write only after explicit confirmation.
+4. **Optional Workspace Learning (With User Confirmation):** Ask in Khmer if the user wants to save `lastUsedVisualKit` and any feedback into `./.remotion-template/learnings.json`, and write only after explicit confirmation.
