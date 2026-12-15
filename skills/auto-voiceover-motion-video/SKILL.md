@@ -30,14 +30,16 @@ Scan the working directory and user attachments first:
 - **Optional:** `sfx/*.wav` or `sfx/*.mp3` — if absent, synthesize peak-normalized SFX in `public/sfx/` (Step 4).
 - **Optional:** `*.pdf` / `*.pptx` — **CONTENT REFERENCE ONLY.** Read for structure and terminology; **NEVER** convert slides to PNGs or embed slide screenshots. Every visual must be built natively in code.
 
-### If NO Audio File / Attachment Is Found (STOP & Ask User)
-If no voiceover audio file is attached or found in the folder, **do NOT guess or scaffold an empty project**. Instead, ask the user briefly for the missing details:
-1. **Topic / Script:** What is the video topic? (Or paste your script / attach a PDF/PPTX/SRT.)
-2. **Voiceover File:** Please attach or give the path to your `.mp3`/`.wav` file — **or** tell me if you want me to write the script first so you can generate the voiceover (e.g., in Gemini TTS Studio).
-3. **Format & Length:** 9:16 Vertical Reels/TikTok (default, e.g. `60s`–`90s`) or 16:9 YouTube?
-4. **Language & Style:** e.g., Khmer + English tech tutorial, English explainer, funny/casual or clean/professional?
+### Pre-Flight Clarification in Khmer (MANDATORY When Anything Is Unclear or Missing)
+If **no voiceover audio file is attached/found**, OR if the user's prompt is short, cut off, or missing key preferences (unless they explicitly say *"auto / ធ្វើតែម្ដង / skip questions"*), **do NOT guess or start rendering yet**. Ask all unclear questions together in **natural, friendly Khmer** (only ask what is missing):
 
-Wait for the user's reply before starting Step 1.
+1. **ឯកសារសំឡេង (Voiceover):** សូមភ្ជាប់ ឬប្រាប់ទីតាំង file `.mp3`/`.wav` (ឬចង់ឱ្យខ្ញុំសរសេរ Script + បង្កើតសំឡេងថ្មីតាម Gemini TTS Studio មុនទេ?)
+2. **ប្រធានបទ / Script / CC:** តើវីដេអូនិយាយអំពីអ្វី? មាន `.srt` / `.txt` / `.pdf` / `.pptx` សម្រាប់ជាគោលទេ?
+3. **ទំហំ & រយៈពេលវីដេអូ:** 9:16 បញ្ឈរ (Reels/TikTok) ឬ 16:9 ផ្តេក (YouTube)? ចង់រក្សាល្បឿនដើម ឬបង្កើនល្បឿនឱ្យសល់ប្រហែល `60s`–`90s`?
+4. **ស្ទីលរូបភាព & SFX:** យក Dark Tech + SFX ពេញលេញ (Default) ឬចង់កែពណ៌ Theme / កម្រិតសំឡេង SFX?
+5. **ឈ្មោះ File ចេញ:** ចង់ដាក់ឈ្មោះ `.mp4` ថាអ្វី?
+
+After the user answers, **summarize the clean, confirmed plan back in Khmer** so both sides are 100% aligned before starting Step 1.
 
 ---
 

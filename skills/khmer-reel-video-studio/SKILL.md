@@ -16,13 +16,19 @@ Just say:
 
 ---
 
-## Step 0: Check User Input (Ask If Empty)
+## Step 0: Pre-Flight Clarification in Khmer (MANDATORY Before Generating)
 
-If the user gives **no topic, no script, and no files/attachments**, ask briefly before starting:
-1. **Topic:** What topic should the video teach/explain?
-2. **Format & Length:** 9:16 Reels/TikTok (`60s`–`90s`, default) or 16:9 YouTube?
-3. **Language & Vibe:** Khmer + English Funny Senior Dev Bro (default), Clean Khmer Mentor, or English?
-4. **Output folder:** Where should the video project be saved? (Default: current working directory or `~/Development/<topic-slug>-video`.)
+Before writing the script, calling Gemini TTS, or scaffolding Remotion, **ALWAYS check if the user's prompt is short, cut off, or missing any key detail**.
+If anything is unclear or unspecified (unless the user explicitly says *"auto / ធ្វើតែម្ដង / skip questions"*), **STOP and ask all missing questions together in natural, friendly Khmer** so we understand 100% of what they want:
+
+Example Khmer checklist to ask (only ask items not already answered):
+1. **ប្រធានបទ / Script:** តើវីដេអូនិយាយអំពីអ្វី? (ឬមាន Script / PDF / PPTX ស្រាប់ទេ?)
+2. **ទំហំ & រយៈពេលវីដេអូ:** 9:16 បញ្ឈរសម្រាប់ Reels/TikTok (`60s`–`90s`) ឬ 16:9 ផ្តេកសម្រាប់ YouTube?
+3. **ភាសា & ស្ទីលនិយាយ:** ខ្មែរលាយអង់គ្លេសបែបបងប្រុសកំប្លែង (`Charon` Funny Bro — Default), ខ្មែរសុភាព/Mentor, ឬ អង់គ្លេសសុទ្ធ?
+4. **រូបភាព & ពណ៌ Theme:** Dark Tech (Navy + Cyan/Green — Default) ឬចង់បានពណ៌/ស្ទីលផ្សេង?
+5. **ទីតាំងរក្សាទុក & ឈ្មោះ File:** ចង់ដាក់ឈ្មោះ File និង Folder ថាអ្វី?
+
+After the user replies, **summarize the clean, complete plan back in Khmer** (Topic, Duration, Format, Voice, Style, Output path) and confirm before starting Step 1 so there are zero misunderstandings.
 
 ---
 
