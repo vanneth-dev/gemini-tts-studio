@@ -25,7 +25,13 @@ If anything is unclear or unspecified (unless the user explicitly says *"auto / 
 2. **សួរអំពីការស្រាវជ្រាវ (Research Offer — Web Search ឬ NotebookLM):** សួរអ្នកប្រើថាចង់ឱ្យជួយស្រាវជ្រាវព័ត៌មានថ្មីៗតាម **Web Search** ឬយកប្រភពពី **NotebookLM / PDF / PPTX / Link** ដើម្បីឱ្យខ្លឹមសារត្រឹមត្រូវ ១០០% មុនសរសេរ Script ទេ?
 3. **សួរសំណួរខ្លីៗជាភាសាខ្មែរ (សួរតែចំណុចដែលមិនទាន់ច្បាស់):**
    - **ប្រធានបទ / ប្រភព:** រើសប្រធានបទណាមួយ? ចង់ឱ្យខ្ញុំជួយ **Research តាម Web Search** ឬប្រើ **NotebookLM / PDF / Script ស្រាប់**?
-   - **ទំហំ & រយៈពេលវីដេអូ:** 9:16 បញ្ឈរសម្រាប់ Reels/TikTok (`60s`–`90s`) ឬ 16:9 ផ្តេកសម្រាប់ YouTube?
+   - **ទំហំ & រយៈពេលវីដេអូ (សួរជានិច្ច + មានជម្រើសណែនាំ):**
+     - Format: `9:16` បញ្ឈរ (Facebook Reels / TikTok / Shorts) ឬ `16:9` ផ្តេក (YouTube)
+     - រយៈពេលវីដេអូ:
+       1. **`45s – 60s` (Recommended — ខ្លី លឿន ងាយ Viral & Watch-to-End ខ្ពស់)**
+       2. **`75s – 90s` (Balanced — បង្រៀន Tech/Coding ច្បាស់ល្អ មិនសាំ)**
+       3. **`2 – 3 នាទី` (Deep Dive — ពន្យល់លម្អិតសម្រាប់ YouTube / Facebook Video)**
+       4. **Custom** (កំណត់វិនាទីខ្លួនឯង ឬយកតាមប្រវែងសំឡេងដើម)
    - **ភាសា & សំឡេងនិយាយ:** ខ្មែរសុទ្ធ 100% ងាយស្តាប់ (`Piseth` / `Sreymom` — Default), ឬ `Charon` (Gemini)?
    - **ផ្ទៃខាងក្រោយ (BG) & ពណ៌ Theme (សួរមុនជានិច្ច ដើម្បីកុំឱ្យសាំដូចវីដេអូចាស់ ឬរក្សា Brand ដូចដើម):**
      1. យក **ដូចវីដេអូចាស់** (រក្សា Brand Channel ដដែល)
@@ -115,7 +121,7 @@ Read and follow **`/Users/vannethtak/.agents/skills/auto-voiceover-motion-video/
    - On Video #2, #3, ... reuse the template + symlink `node_modules` (skipping `npm install`) and auto-apply all rules in `~/.remotion-video-template/learnings.json` so every new video renders much faster and higher quality.
 2. Process `voiceover.mp3` -> `public/voiceover_processed.mp3` (`1.0x` clean human speed by default, or `<= 1.20x` if shortening requested + `-14 LUFS`).
 3. **Listen / analyze** `public/voiceover_processed.mp3` (Whisper `word_timestamps=True` + FFmpeg `silencedetect` / audio inspection) and align `captions.srt` to real spoken timestamps into **`src/timings.json`** (`drift <= 0.15s`).
-4. Build 100% custom-animated Remotion scenes (`1080x1920` 60fps Reels safe-zone layout, frame-driven `spring()`/`interpolate()` — zero CSS animations, local `delayRender`-locked `Noto Sans Khmer` + `JetBrains Mono`, no heavy `backdrop-filter`) driven by `src/timings.json` with a **scroll-stopping Frame-0 Hook Cover Photo** (auto-thumbnail ready on Frame 0), **Khmer-safe phrase/keyword CC highlighting**, frame-locked SFX (`volume={0.35}`–`0.50`, 20-frame cooldown), and optional subtle `-24 dB` ducked BGM bed.
+4. Build 100% custom-animated Remotion scenes (`1080x1920` 60fps Reels safe-zone layout, frame-driven `spring()`/`interpolate()` — zero CSS animations, local `delayRender`-locked `Noto Sans Khmer` + `JetBrains Mono`, no heavy `backdrop-filter`) driven by `src/timings.json` with a **high-CTR, visually stunning Frame-0 Hook Cover Photo** (cinematic lighting, sharp focal subject, bold 3–6 word Khmer curiosity headline + eye-catching accent badge — auto-thumbnail ready on Frame 0), **Khmer-safe phrase/keyword CC highlighting**, frame-locked SFX (`volume={0.35}`–`0.50`, 20-frame cooldown), and optional subtle `-24 dB` ducked BGM bed.
 
 ---
 
