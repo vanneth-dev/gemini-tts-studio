@@ -1,5 +1,5 @@
 {
-  "autoApply": true,
+  "autoApply": false,
   "learnedRules": [
     {
       "id": "2e428d47",
@@ -83,6 +83,17 @@
     }
   ],
   "runs": [
+    {
+      "id": "ebe4f500",
+      "baseName": "js_precision_charon_1216",
+      "voice": "Charon",
+      "model": "gemini-2.5-flash-preview-tts",
+      "speed": 1,
+      "style": "Native Cambodian male, modern Phnom Penh Khmer. Playful older brother explaining code, lively comedic timing, quick clear pace for a 55 second reel. Pause before the joke about forgetting how to add, give one short soft chuckle right after it. Warm finish.",
+      "script": "បងៗ! សូន្យចុចមួយ បូកសូន្យចុចពីរ ស្មើប៉ុន្មាន? សូន្យចុចបី មែនអត់? តែ JavaScript ថា… អត់ទេ!\nអេ៎! ចុះលេខបួនហ្នឹង មកពីណា? រៀន Programming យូរពេក ឥឡូវសូម្បីតែបូកលេខក៏លែងចេះដែរ!\nតាមពិត កុំព្យូទ័ររក្សាទុកលេខជាប្រព័ន្ធគោលពីរ គឺមានតែសូន្យ និងមួយ។\nដូចយើងយកមួយចែកនឹងបី បានសូន្យចុចបី បី បី… អត់ចេះចប់អ៊ីចឹង!\nសូន្យចុចមួយ និងសូន្យចុចពីរ ក៏សរសេរមិនចប់ក្នុងប្រព័ន្ធគោលពីរដែរ។ ដូច្នេះ កុំព្យូទ័រត្រូវបង្គត់លេខ ហើយអាចមានភាពលម្អៀងតិចតួច។\nអ៊ីចឹង បើបងសរសេរប្រព័ន្ធលក់ទំនិញ គិតលុយជាដុល្លារ សាកគិតជាសេនវិញ។ ដប់សេន បូកម្ភៃសេន ស្មើសាមសិបសេន។ ច្បាស់លាស់!\nបញ្ហានេះគេហៅថា Floating Point Precision។ ហើយភាសា Programming ផ្សេងទៀតក៏ជួបដែរ!\nចង់រៀន Programming ងាយៗបែបនេះ កុំភ្លេច Follow ផងណា!",
+      "durationSec": 53.49095833333333,
+      "createdAt": "2026-12-16 02:00"
+    },
     {
       "id": "5141df99",
       "baseName": "sql_nosql_80s_voiceover",
