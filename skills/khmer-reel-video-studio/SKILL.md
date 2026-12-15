@@ -130,7 +130,9 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
 | **5. Editorial Whiteboard Sketch** | Warm Cream Paper `#FAF7F2` + subtle paper grain | Notebook top rule + hand-drawn marker underline | Yellow/cyan highlighter sweep behind dark charcoal ink | SVG `stroke-dashoffset` pen-drawing animations + paper wipe |
 
 - **For Remotion only:** NEVER use CSS `@keyframes` or `transition:`. Drive 100% of motion with `useCurrentFrame()`, `spring()`, `interpolate()`, and `@remotion/transitions`. Avoid heavy `backdrop-filter: blur()`.
-- **High-CTR Frame-0 Hook Cover Photo:** Frame `0` MUST already show a studio-grade, eye-catching Hook Cover (`public/images/hook_cover.png` or bold kit-matched hero) with a 3–6 word Khmer curiosity headline + accent badge (`"90% ធ្វើខុស!"`, `"កុំរំលង!"`) inside the safe zone.
+- **Dedicated High-CTR Cover Thumbnail (`output/thumbnail.png` — NEVER a lazy Frame-0 video screenshot!):**
+  - Design `output/thumbnail.png` (`1080x1920` for Reels/Shorts or `1280x720` for YouTube) as a **standalone, scroll-stopping poster** that makes viewers immediately want to click and watch—**NEVER** just dump a raw screenshot of Frame `0` of the video!
+  - Include: (1) one dramatic, clean focal visual (custom `image-generator` artwork or bold visual contrast like slow red crash vs glowing green rocket), (2) a **giant 2–4 word Khmer power headline** with crisp stroke/shadow readable even as a tiny feed thumbnail, and (3) a punchy curiosity badge (e.g., `"90% ធ្វើខុស!"`, `"100x លឿនជាង!"`, `"កុំរំលង!"`) — zero tiny code lines, zero bottom CC clutter.
 - **2.5s Pattern Interrupt Rule:** Never leave the screen static for `> 2.5s`—trigger a zoom, highlight, reveal, or cut every 2–3s.
 - **Khmer Font Locking & Phrase CC:** Load `Noto Sans Khmer` via `@remotion/google-fonts/NotoSansKhmer` (`subsets: ["khmer", "latin"]`) or local `public/fonts/*.ttf` with `delayRender()`/`continueRender()`. Highlight logical Khmer phrases + English tech keywords (never split Khmer characters mid-cluster) inside the vertical safe zones (Top 14%, Center 62% with right 12% clear, Bottom 24%).
 
@@ -146,7 +148,8 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
    - **For a custom Go project with its own cmd entry point:** Run `go run ./cmd` to generate `assets/subtitles/captions.ass` (styled `Noto Sans Khmer` HarfBuzz captions matching the chosen Visual Kit), mix pure-Go SFX onto `voiceover_processed.mp3`, animate scene visuals (Ken Burns zoom/pan, `xfade` transitions, overlays, Frame-0 Hook Cover), and encode via FFmpeg (`-c:v h264_videotoolbox -b:v 8M` on macOS Apple Silicon or `libx264 -crf 18`, `-pix_fmt yuv420p`, `-c:a aac -b:a 192k`, `-movflags +faststart`).
    - **Optional (If User Requests Remotion):** `npx remotion render --concurrency=6 --pixel-format=yuv420p` + lossless `ffmpeg -y -i raw.mp4 -c copy -movflags +faststart output/<name>.mp4`.
    - Run `ffprobe` on `output/<name>.mp4` to confirm resolution, exact FPS, `yuv420p`, `AAC 48kHz`, and **exact duration match** with `voiceover_processed.mp3`.
-3. **Export `output/thumbnail.png`, `output/captions.srt`, and `output/post.txt` (+ Print in Chat in Khmer):**
+3. **Export Dedicated `output/thumbnail.png`, `output/captions.srt`, and `output/post.txt` (+ Print in Chat in Khmer):**
+   - Generate a **custom, high-CTR `output/thumbnail.png` cover poster** (via `image-generator` + bold Khmer hook overlay or dedicated poster artwork — **NOT** a raw Frame-0 screenshot of the video!), and copy synced subtitles to `output/captions.srt`.
    - **ចំណងជើង Hook (3 options)** for video title & cover
    - **Facebook Reels / Page** (Khmer hook + bullet summary + `Save / Follow / Comment` CTA + hashtags)
    - **TikTok** (short punchy Khmer hook + trending hashtags)

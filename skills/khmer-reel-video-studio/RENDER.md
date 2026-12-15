@@ -22,7 +22,7 @@ cp "$SKILL/scripts/scene.m" scene.m
 python3 "$SKILL/scripts/render.py" --scene scene.m
 ```
 
-Output includes reel.mp4, captions.srt and thumbnail.png. Inspect frame zero, midpoint, transitions and ending. Check every cue by ear, then write output/post.txt for the new subject. The renderer overwrites these generated outputs on rerun. Horizontal layouts and other platforms need a separate renderer.
+Output includes `reel.mp4` and `captions.srt`. For `output/thumbnail.png`, **do NOT use a plain screenshot of Frame 0**—generate a dedicated, high-CTR cover poster (custom focal artwork via `image-generator` + giant 2–4 word Khmer curiosity headline + accent badge) designed to make viewers want to click and watch. Inspect frame zero, midpoint, transitions and ending. Check every cue by ear, then write `output/post.txt` for the new subject. Horizontal layouts and other platforms need a separate renderer.
 
 ## Exact Database Index example
 
