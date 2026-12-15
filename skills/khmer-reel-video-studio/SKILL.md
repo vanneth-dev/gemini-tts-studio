@@ -46,8 +46,11 @@ If the user's prompt is short, cut off, or missing details (unless they explicit
      2. **`75s – 90s` (Balanced — បង្រៀន Tech/Coding ច្បាស់ល្អ)**
      3. **`2 – 3 នាទី` (Deep Dive — YouTube / Facebook Video)**
      4. **Original Speed (`1.0x` ងាយស្តាប់) ឬ Custom**
-   - **សំឡេងនិយាយ (បើមិនទាន់មាន Audio):** ខ្មែរសុទ្ធ 100% កំប្លែងរស់រវើក (`Piseth` / `Sreymom` — Default) ឬ `Charon` (Gemini)?
-   - **Visual Kit (សំខាន់ — ផ្លាស់ប្តូរទាំង Layout, Header, CC, Animation មិនមែនប្តូរតែពណ៌ BG ទេ!):** រើសមួយណា ឬយក **Auto-Rotate ថ្មី**?
+   - **សំឡេង & ស្ទីលនិយាយ (Voice & Voice Style — Option Picker):**
+     - **Voice:** `Charon` *(Gemini TTS — Default, expressive comedy acting)*, `Piseth` *(100% Native Khmer Male, free)*, `Sreymom` *(100% Native Khmer Female, free)*, ឬ `Orus` / `Puck`
+     - **Voice Style:** `Khmer Phnom Penh Comedy Bro (Recommended)`, `Khmer Comedy Reels MAX (Extra Funny)`, `Clean & Natural Standard Khmer`, ឬ `Tech Mentor`
+   - **ស្ទីល Animation & Visual Kit (ណែនាំស្ទីលដែលសមនឹង Topic បំផុតជា `(Recommended)` តែនៅតែឱ្យអ្នកប្រើរើសបាន — ផ្លាស់ប្តូរទាំង Layout, Header, CC, Animation មិនមែនប្តូរតែពណ៌ BG ទេ!):**
+     - Recommend the single best Visual Kit for the topic (e.g., CLI/Code -> `Tech Terminal Dark (Recommended)`, Architecture/AI/Auth -> `AI Illustrated Documentary (Recommended)`, Tips/Compare -> `Apple Clean Bento Light (Recommended)`), while still presenting all 5 choices + `Auto-Rotate`:
      1. **Tech Terminal Dark** (macOS Terminal header + live typing + SVG diagrams)
      2. **Apple Clean Bento Light** (White studio canvas + bold top-left editorial title + Bento cards)
      3. **Cyber Neon Pop** (Angled neon ribbon + giant stroke kinetic text + punch-in glitch cuts)
@@ -97,6 +100,8 @@ Keep every project spotless—**final deliverables go strictly inside `output/`*
 1. **Viral 3-Second Cold-Open Hook:** Never start with a boring intro (*"ថ្ងៃនេះខ្ញុំចង់បង្រៀន..."*). Open immediately on a relatable pain point, funny mistake, or curiosity gap -> clear visual sections (pattern interrupt every 2–3s) -> practical warning/payoff -> warm `Save & Follow` outro.
 2. **Crystal-Clear Spoken-Khmer Rules:**
    - Write short, natural 6–12 word Phnom Penh spoken sentences (witty Bro humor, everyday analogies, clear `។` and `,` pauses) so every simple Khmer & English word is effortless to listen to.
+   - **Spell Out Short Tech Acronyms for Spoken TTS (CRITICAL):** Always expand short acronyms in the **spoken TTS text** so the voice reads them letter-by-letter instead of mangling them into fake words (while keeping clean `JWT`, `API`, `SSH` in on-screen CC subtitles!):
+     - `JWT` -> `J W T` *(never "jut"!)*, `API` -> `A P I`, `SQL` -> `S Q L`, `SSH` -> `S S H`, `CLI` -> `C L I`, `URL` -> `U R L`, `DNS` -> `D N S`, `HTTP/HTTPS` -> `H T T P / H T T P S`, `PR` -> `P R`, `OTP` -> `O T P`, `SSO` -> `S S O`, `SDK` -> `S D K`, `VPS` -> `V P S`, `CI/CD` -> `C I C D`, `UI/UX` -> `U I U X`.
    - Strip awkward TTS tokens: `_` -> space, `/` -> space, `--force` -> `force`, `->` -> `, `, `dotenv` -> `file env`, `gitignore` -> `file gitignore`, `node_modules` -> `node modules`, `&` -> `និង`.
    - Save draft to `assets/script.txt`.
 3. **Mandatory Review Gate (STOP Before Generating):** Show the full script, scene-by-scene visual + SFX plan, and settings summary in Khmer and wait for the user's **OK** or edits before proceeding (unless user explicitly requested auto mode).
@@ -106,8 +111,7 @@ Keep every project spotless—**final deliverables go strictly inside `output/`*
 ## Step 2: Clean Dry Voiceover *(Full Video Mode)*
 
 Use the open-source **Gemini TTS Studio** web app in this repository (or any TTS tool the user prefers—never execute unverified binaries or transmit credentials):
-- **Default (100% Native Cambodian Khmer, free, zero Thai accent):** `model: "edge-neural-khmer"`, `voice: "km-KH-PisethNeural"` (Male) or `"km-KH-SreymomNeural"` (Female), `speed: 1.0`, **`enableSfx: false`** (dry voiceover so Remotion places frame-locked SFX without double-SFX).
-- **Optional:** `Charon` (Gemini TTS) if preferred in the user's running local Web UI.
+- **Default Voice:** `Charon` (Gemini TTS — expressive comedy delivery) **or** `km-KH-PisethNeural` / `km-KH-SreymomNeural` (`edge-neural-khmer` — 100% Native Cambodian Khmer, free, no API key), `speed: 1.0`, **`enableSfx: false`** (dry voiceover so the video engine places frame-locked SFX without double-SFX).
 - **Comedy Style Prompt:**
   > `Cambodian male, authentic modern Khmer Phnom Penh accent—like a hilarious, charismatic Phnom Penh older-brother senior developer ("Bro") roasting and joking with junior devs on Facebook Reels and TikTok. Deliver with bright, lively comedic energy, a cheeky playful smile in your voice, expressive teasing reactions on funny lines, and a crisp tiny beat right before punchlines so every joke lands hard and feels genuinely fun—never dull, flat, or news-anchor boring! Keep every simple Khmer and English word crystal-clear and easy to listen to with authentic non-tonal Cambodian Khmer pronunciation (never Thai), add playful mock-serious drama on warnings, and close with an energetic, friendly Bro invite to Save and Follow.`
 - **Apply Past Voice Learnings First:** Before generating, apply any saved pronunciation fixes, pacing tweaks, and style rules from `./.video-template/voice_learnings.json` (and Gemini TTS Studio's `memory.json` auto-apply) so every day's voiceover builds on all past improvements.

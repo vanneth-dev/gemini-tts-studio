@@ -28,6 +28,52 @@ var webFS embed.FS
 
 var rateRegex = regexp.MustCompile(`rate=(\d+)`)
 
+var techAcronymFixes = []struct {
+	re   *regexp.Regexp
+	repl string
+}{
+	{regexp.MustCompile(`\bCI/CD\b`), "C I C D"},
+	{regexp.MustCompile(`\bUI/UX\b`), "U I U X"},
+	{regexp.MustCompile(`\bHTTPS\b`), "H T T P S"},
+	{regexp.MustCompile(`\bHTTP\b`), "H T T P"},
+	{regexp.MustCompile(`\bJWT\b`), "J W T"},
+	{regexp.MustCompile(`\bAPI\b`), "A P I"},
+	{regexp.MustCompile(`\bSQL\b`), "S Q L"},
+	{regexp.MustCompile(`\bSSH\b`), "S S H"},
+	{regexp.MustCompile(`\bCLI\b`), "C L I"},
+	{regexp.MustCompile(`\bURL\b`), "U R L"},
+	{regexp.MustCompile(`\bDNS\b`), "D N S"},
+	{regexp.MustCompile(`\bSDK\b`), "S D K"},
+	{regexp.MustCompile(`\bORM\b`), "O R M"},
+	{regexp.MustCompile(`\bVPS\b`), "V P S"},
+	{regexp.MustCompile(`\bCPU\b`), "C P U"},
+	{regexp.MustCompile(`\bGPU\b`), "G P U"},
+	{regexp.MustCompile(`\bPR\b`), "P R"},
+	{regexp.MustCompile(`\bUI\b`), "U I"},
+	{regexp.MustCompile(`\bUX\b`), "U X"},
+	{regexp.MustCompile(`\bOTP\b`), "O T P"},
+	{regexp.MustCompile(`\bMFA\b`), "M F A"},
+	{regexp.MustCompile(`\bSSO\b`), "S S O"},
+	{regexp.MustCompile(`\bTTL\b`), "T T L"},
+	{regexp.MustCompile(`\bTLS\b`), "T L S"},
+	{regexp.MustCompile(`\bSSL\b`), "S S L"},
+	{regexp.MustCompile(`\bTCP\b`), "T C P"},
+	{regexp.MustCompile(`\bUDP\b`), "U D P"},
+	{regexp.MustCompile(`\bNPM\b`), "N P M"},
+	{regexp.MustCompile(`\bRSA\b`), "R S A"},
+	{regexp.MustCompile(`\bUUID\b`), "U U I D"},
+	{regexp.MustCompile(`\bRBAC\b`), "R B A C"},
+	{regexp.MustCompile(`\bHMAC\b`), "H M A C"},
+}
+
+func expandTechAcronymsForSpeech(text string) string {
+	out := text
+	for _, f := range techAcronymFixes {
+		out = f.re.ReplaceAllString(out, f.repl)
+	}
+	return out
+}
+
 type Server struct {
 	cfg        AppConfig
 	memory     *MemoryStore
@@ -263,6 +309,7 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 
 	appliedStyle, appliedText := s.memory.ApplyToPrompt(req.Style, req.Text)
 	appliedMemory := appliedStyle != req.Style || appliedText != req.Text
+	spokenText := expandTechAcronymsForSpeech(appliedText)
 
 	var pcmBytes []byte
 	var sampleRate int
@@ -270,11 +317,11 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 	var err error
 
 	if useEdgeTTS {
-		pcmBytes, sampleRate, edgeSRT, err = callEdgeTTS(r.Context(), req.Voice, appliedText, appliedStyle)
+		pcmBytes, sampleRate, edgeSRT, err = callEdgeTTS(r.Context(), req.Voice, spokenText, appliedStyle)
 		if err != nil {
 			// Retry once for transient Edge TTS WebSocket blips
 			time.Sleep(800 * time.Millisecond)
-			pcmBytes, sampleRate, edgeSRT, err = callEdgeTTS(r.Context(), req.Voice, appliedText, appliedStyle)
+			pcmBytes, sampleRate, edgeSRT, err = callEdgeTTS(r.Context(), req.Voice, spokenText, appliedStyle)
 		}
 		if err != nil {
 			// Auto-failover to Gemini TTS (Charon) if API keys are available
@@ -283,9 +330,9 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 				log.Printf("edge_tts failed (%v); failing over to Gemini TTS Charon", err)
 				req.Model = "gemini-2.5-flash-preview-tts"
 				req.Voice = "Charon"
-				promptText := appliedText
+				promptText := spokenText
 				if style := strings.TrimSpace(appliedStyle); style != "" {
-					promptText = strings.TrimRight(style, ":") + ":\n\n" + appliedText
+					promptText = strings.TrimRight(style, ":") + ":\n\n" + spokenText
 				}
 				pcmBytes, sampleRate, err = s.callGeminiTTS(r.Context(), req.Model, req.Voice, promptText, keys)
 			}
@@ -301,10 +348,10 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		promptText := appliedText
+		promptText := spokenText
 		if style := strings.TrimSpace(appliedStyle); style != "" {
 			style = strings.TrimRight(style, ":")
-			promptText = style + ":\n\n" + appliedText
+			promptText = style + ":\n\n" + spokenText
 		}
 
 		pcmBytes, sampleRate, err = s.callGeminiTTS(r.Context(), req.Model, req.Voice, promptText, keys)
