@@ -559,7 +559,7 @@ func callEdgeTTS(ctx context.Context, voice, text, style string) ([]byte, int, s
 	ffCmd := exec.CommandContext(ctx, "ffmpeg",
 		"-y", "-hide_banner", "-loglevel", "error",
 		"-i", mp3Path,
-		"-af", "highpass=f=75,equalizer=f=3200:t=q:w=1.2:g=2.5,loudnorm=I=-15:TP=-1.5:LRA=9",
+		"-af", "highpass=f=75,equalizer=f=3200:t=q:w=1.2:g=2.0,alimiter=limit=0.92:level=false",
 		"-f", "s16le", "-ar", strconv.Itoa(targetRate), "-ac", "1",
 		"pipe:1",
 	)

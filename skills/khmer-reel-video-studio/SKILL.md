@@ -79,7 +79,7 @@ Keep every project spotless—**final deliverables go strictly inside `output/`*
 
 ## Step 2: Clean Dry Voiceover *(Full Video Mode)*
 
-Use the preset above. Prefer Gemini TTS Studio on the configured localhost port (default 8787). Check GET /api/config for available models and keys. POST /api/generate with a unique filename, model gemini-3.8-flash-tts, voice Charon, adapted style, approved text, speed 1.0 and enableSfx false. Verify the returned WAV exists and listen for skipped words. Do not expose API keys. If unavailable use the same voice and custom Style in Google AI Studio. Confirm the download by actual readable file and ffprobe duration. If the browser blocks export, request the WAV attachment once. Resume directly on receipt. Keep the original recording and stage the chosen file at assets/audio/voice.wav.
+Use the preset above. **ONE Continuous Single-Take Rule (CRITICAL — Never Chop or Splice!):** Generate the entire Reel script in **one single continuous TTS call**—never split a 45–90s script into multiple TTS requests and stitch them together (splitting changes pitch/tone between clips and sounds like multiple voices). Keep punctuation smooth and natural without excessive artificial mid-phrase commas. Prefer Gemini TTS Studio on the configured localhost port (default 8787). Check GET /api/config for available models and keys. POST /api/generate with a unique filename, model gemini-3.8-flash-tts, voice Charon, adapted style, approved text, speed 1.0 and enableSfx false. Verify the returned WAV exists and listen for skipped words or choppy breaks. Do not expose API keys. If unavailable use the same voice and custom Style in Google AI Studio. Confirm the download by actual readable file and ffprobe duration. If the browser blocks export, request the WAV attachment once. Resume directly on receipt. Keep the original recording and stage the chosen file at assets/audio/voice.wav.
 
 ## Reusable source
 
@@ -89,11 +89,12 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
 
 **NEVER let video or CC run ahead of or behind the voiceover!** Follow these strict rules:
 
-1. **Process Audio FIRST -> `public/audio/voiceover_processed.mp3`:**
-   - Default: **keep `1.0x` natural speed** (do NOT shorten unless the user explicitly asked for a shorter target duration; if shortening, trim silence `> 0.30s` and clamp `atempo` to `1.05x–1.20x` — NEVER map a 120s voiceover into 60s of frames!).
-   - Normalize to **`-14 LUFS`** (`48kHz`, stereo `192kbps`).
-   - Measure **`exactAudioSec`** with `ffprobe` on `public/audio/voiceover_processed.mp3`.
-   - Set **ONE single constant** `FPS = 30` *(or `60` if requested)* in `src/timings.json` AND import `timings.fps` directly in `Root.tsx` (NEVER hardcode `30` in one file and `60` in another!).
+1. **Keep Voice Smooth & Continuous -> `assets/audio/voiceover_processed.mp3`:**
+   - **Default (NEVER chop voice!):** Keep `1.0x` continuous natural audio and **do NOT run `silenceremove`** (chopping mid-sentence pauses causes harsh intermittent breaks that sound like spliced voices).
+   - Only if the user explicitly asks to speed up: apply gentle pitch-preserving `atempo` (`1.05x–1.18x` max) **without** aggressive silence slicing.
+   - Use smooth loudness leveling (two-pass `loudnorm` or gentle `alimiter` — avoid single-pass dynamic pumping) at `48kHz` stereo `192kbps`.
+   - Measure **`exactAudioSec`** with `ffprobe` on the final voiceover.
+   - Set **ONE single constant** `FPS = 30` *(or `60` if requested)* in `timings.json` (NEVER hardcode `30` in one file and `60` in another!).
    - Set `totalFrames = Math.ceil(exactAudioSec * FPS) + Math.round(0.4 * FPS)`.
 
 2. **Extract REAL Spoken Timestamps (NEVER Blind Character-Ratio Guessing!):**
