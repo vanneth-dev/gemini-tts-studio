@@ -36,28 +36,32 @@ type Server struct {
 }
 
 type GenerateRequest struct {
-	Filename string  `json:"filename"`
-	Model    string  `json:"model"`
-	Voice    string  `json:"voice"`
-	Style    string  `json:"style"`
-	Text     string  `json:"text"`
-	Speed    float64 `json:"speed"`
-	APIKey   string  `json:"apiKey,omitempty"`
+	Filename  string  `json:"filename"`
+	Model     string  `json:"model"`
+	Voice     string  `json:"voice"`
+	Style     string  `json:"style"`
+	Text      string  `json:"text"`
+	Speed     float64 `json:"speed"`
+	EnableSFX bool    `json:"enableSfx"`
+	SFXLevel  string  `json:"sfxLevel"`
+	APIKey    string  `json:"apiKey,omitempty"`
 }
 
 type GenerateResponse struct {
-	OK            bool    `json:"ok"`
-	BaseName      string  `json:"baseName"`
-	MP3File       string  `json:"mp3File"`
-	WAVFile       string  `json:"wavFile"`
-	SRTFile       string  `json:"srtFile,omitempty"`
-	VTTFile       string  `json:"vttFile,omitempty"`
-	CueCount      int     `json:"cueCount,omitempty"`
-	DurationSec   float64 `json:"durationSec"`
-	ModelUsed     string  `json:"modelUsed"`
-	Voice         string  `json:"voice"`
-	OutputDir     string  `json:"outputDir"`
-	AppliedMemory bool    `json:"appliedMemory"`
+	OK            bool       `json:"ok"`
+	BaseName      string     `json:"baseName"`
+	MP3File       string     `json:"mp3File"`
+	WAVFile       string     `json:"wavFile"`
+	SRTFile       string     `json:"srtFile,omitempty"`
+	VTTFile       string     `json:"vttFile,omitempty"`
+	CueCount      int        `json:"cueCount,omitempty"`
+	SFXCount      int        `json:"sfxCount,omitempty"`
+	SFXEvents     []SFXEvent `json:"sfxEvents,omitempty"`
+	DurationSec   float64    `json:"durationSec"`
+	ModelUsed     string     `json:"modelUsed"`
+	Voice         string     `json:"voice"`
+	OutputDir     string     `json:"outputDir"`
+	AppliedMemory bool       `json:"appliedMemory"`
 }
 
 type AudioGroup struct {
@@ -249,8 +253,8 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 	srtPath := filepath.Join(s.cfg.OutputDir, srtName)
 	vttPath := filepath.Join(s.cfg.OutputDir, vttName)
 
-	if err := encodeAudio(r.Context(), pcmBytes, sampleRate, req.Speed, wavPath, mp3Path); err != nil {
-		writeError(w, http.StatusInternalServerError, "Failed to encode audio: "+err.Error())
+	if err := encodeWAV(r.Context(), pcmBytes, sampleRate, req.Speed, wavPath); err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to encode WAV: "+err.Error())
 		return
 	}
 
@@ -258,6 +262,18 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 	if subErr != nil {
 		srtName = ""
 		vttName = ""
+	}
+
+	var sfxEvents []SFXEvent
+	if req.EnableSFX && len(cues) > 0 {
+		if evs, err := mixAutoSFX(wavPath, cues, req.SFXLevel); err == nil {
+			sfxEvents = evs
+		}
+	}
+
+	if err := encodeMP3FromWAV(r.Context(), wavPath, mp3Path); err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to encode MP3: "+err.Error())
+		return
 	}
 
 	dur, _ := readWAVDuration(wavPath)
@@ -279,6 +295,8 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		SRTFile:       srtName,
 		VTTFile:       vttName,
 		CueCount:      len(cues),
+		SFXCount:      len(sfxEvents),
+		SFXEvents:     sfxEvents,
 		DurationSec:   dur,
 		ModelUsed:     req.Model,
 		Voice:         req.Voice,
@@ -449,7 +467,7 @@ func extractAPIError(body []byte, status int) string {
 	return fmt.Sprintf("Gemini API returned HTTP %d", status)
 }
 
-func encodeAudio(ctx context.Context, pcm []byte, rate int, speed float64, wavPath, mp3Path string) error {
+func encodeWAV(ctx context.Context, pcm []byte, rate int, speed float64, wavPath string) error {
 	tmpPCM, err := os.CreateTemp("", "gemini-tts-*.pcm")
 	if err != nil {
 		return err
@@ -472,12 +490,14 @@ func encodeAudio(ctx context.Context, pcm []byte, rate int, speed float64, wavPa
 	if out, err := exec.CommandContext(ctx, "ffmpeg", wavArgs...).CombinedOutput(); err != nil {
 		return fmt.Errorf("ffmpeg wav error: %v (%s)", err, strings.TrimSpace(string(out)))
 	}
+	return nil
+}
 
+func encodeMP3FromWAV(ctx context.Context, wavPath, mp3Path string) error {
 	mp3Args := []string{"-y", "-hide_banner", "-loglevel", "error", "-i", wavPath, "-codec:a", "libmp3lame", "-b:a", "192k", mp3Path}
 	if out, err := exec.CommandContext(ctx, "ffmpeg", mp3Args...).CombinedOutput(); err != nil {
 		return fmt.Errorf("ffmpeg mp3 error: %v (%s)", err, strings.TrimSpace(string(out)))
 	}
-
 	return nil
 }
 

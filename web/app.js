@@ -6,6 +6,8 @@
   const modelSelect = document.getElementById("model");
   const speedInput = document.getElementById("speed");
   const speedValue = document.getElementById("speed-value");
+  const enableSfxToggle = document.getElementById("enable-sfx-toggle");
+  const sfxLevelSelect = document.getElementById("sfx-level");
   const styleTextarea = document.getElementById("style");
   const scriptTextarea = document.getElementById("script-text");
   const scriptStats = document.getElementById("script-stats");
@@ -685,6 +687,8 @@
         style: styleTextarea.value.trim(),
         text,
         speed: Number(speedInput.value),
+        enableSfx: enableSfxToggle.checked,
+        sfxLevel: sfxLevelSelect.value,
         apiKey: apiKeyInput.value.trim(),
       };
 
@@ -701,8 +705,9 @@
       const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
       const memNote = data.appliedMemory ? " · learned rules applied" : "";
       const ccNote = data.srtFile ? ` · ${data.cueCount} CC cues (.srt/.vtt)` : "";
+      const sfxNote = data.sfxCount > 0 ? ` · ${data.sfxCount} auto SFX mixed` : "";
       setStatus(
-        `Saved ${data.mp3File}, ${data.wavFile} (${formatDuration(data.durationSec)}) in ${elapsed}s${ccNote}${memNote}.`,
+        `Saved ${data.mp3File}, ${data.wavFile} (${formatDuration(data.durationSec)}) in ${elapsed}s${sfxNote}${ccNote}${memNote}.`,
         "success"
       );
 

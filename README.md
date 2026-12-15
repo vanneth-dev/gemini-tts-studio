@@ -53,6 +53,8 @@ TTS_PORT=8787
   - Click **Learn** and the built-in Gemini Flash agent distills reusable rules + pronunciation fixes into `memory.json` and upgrades your Style Prompt automatically.
   - **Auto-apply learned rules** automatically applies your active rules and pronunciation fixes to every new generation.
   - **AI Improve Script** polishes your Style Prompt & Khmer/English script using your learned memory *before* generating audio.
+- **Auto Sound Effects (SFX) Mixer (`sfx.go`):**
+  - Automatically synthesizes and mixes copyright-free studio SFX (**Pop**, **Command Click**, **Transition Whoosh**, **Game Coin**, **Warning Boom**, **Comedy Pop**, **Outro Sparkle**) right onto the voiceover timeline using your subtitle cues—with cooldown spacing and **Subtle / Balanced / Punchy** volume control.
 - **Auto CC / Subtitles (`.srt` & `.vtt`):**
   - Automatically generates Reels-friendly Khmer/English `.srt` (CapCut / Premiere / YouTube / Facebook Reels) and `.vtt` subtitles synced to the generated WAV speech bounds.
   - Live CC preview box synced to playback + 1-click **Download SRT**, **Download VTT**, and **Copy CC** buttons.

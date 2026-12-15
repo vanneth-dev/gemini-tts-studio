@@ -67,6 +67,23 @@
           </div>
         </div>
 
+        <div class="form-row two-col">
+          <div class="field">
+            <label class="toggle-inline" for="enable-sfx-toggle">
+              <input type="checkbox" id="enable-sfx-toggle" name="enableSfx" checked>
+              <span>Auto Sound Effects (SFX: pop, click, whoosh, boom, coin)</span>
+            </label>
+          </div>
+          <div class="field">
+            <label for="sfx-level">SFX Volume Mix</label>
+            <select id="sfx-level" name="sfxLevel">
+              <option value="subtle">Subtle (-17 dB)</option>
+              <option value="balanced" selected>Balanced (-13 dB)</option>
+              <option value="punchy">Punchy (-10 dB)</option>
+            </select>
+          </div>
+        </div>
+
         <div class="field">
           <label for="style">Voice style instructions</label>
           <textarea id="style" name="style" rows="3" placeholder="Describe accent, energy, pacing, and pauses..."></textarea>
