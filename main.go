@@ -266,10 +266,11 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 
 	var pcmBytes []byte
 	var sampleRate int
+	var edgeSRT string
 	var err error
 
 	if useEdgeTTS {
-		pcmBytes, sampleRate, err = callEdgeTTS(r.Context(), req.Voice, appliedText, appliedStyle)
+		pcmBytes, sampleRate, edgeSRT, err = callEdgeTTS(r.Context(), req.Voice, appliedText, appliedStyle)
 		if err != nil {
 			writeError(w, http.StatusBadGateway, "Native Khmer TTS failed: "+err.Error())
 			return
@@ -314,7 +315,21 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cues, subErr := generateSubtitles(appliedText, wavPath, srtPath, vttPath)
+	var cues []SubtitleCue
+	var subErr error
+	if edgeSRT != "" {
+		cues = parseSRTCues(edgeSRT, req.Speed)
+		if len(cues) > 0 {
+			if err := os.WriteFile(srtPath, []byte(formatSRT(cues)), 0o644); err != nil {
+				subErr = err
+			} else if err := os.WriteFile(vttPath, []byte(formatVTT(cues)), 0o644); err != nil {
+				subErr = err
+			}
+		}
+	}
+	if len(cues) == 0 {
+		cues, subErr = generateSubtitles(appliedText, wavPath, srtPath, vttPath)
+	}
 	if subErr != nil {
 		srtName = ""
 		vttName = ""
@@ -427,24 +442,32 @@ func (s *Server) resolveKeys(override string) []string {
 	return s.cfg.APIKeys
 }
 
-func callEdgeTTS(ctx context.Context, voice, text, style string) ([]byte, int, error) {
+func callEdgeTTS(ctx context.Context, voice, text, style string) ([]byte, int, string, error) {
 	tmpMP3, err := os.CreateTemp("", "edge-tts-*.mp3")
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 	mp3Path := tmpMP3.Name()
 	tmpMP3.Close()
 	defer os.Remove(mp3Path)
 
+	tmpSRT, err := os.CreateTemp("", "edge-tts-*.srt")
+	if err != nil {
+		return nil, 0, "", err
+	}
+	srtTmpPath := tmpSRT.Name()
+	tmpSRT.Close()
+	defer os.Remove(srtTmpPath)
+
 	tmpTxt, err := os.CreateTemp("", "edge-tts-*.txt")
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 	txtPath := tmpTxt.Name()
 	if _, err := tmpTxt.WriteString(text); err != nil {
 		tmpTxt.Close()
 		os.Remove(txtPath)
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 	tmpTxt.Close()
 	defer os.Remove(txtPath)
@@ -467,10 +490,13 @@ func callEdgeTTS(ctx context.Context, voice, text, style string) ([]byte, int, e
 		"--pitch="+pitchArg,
 		"--file", txtPath,
 		"--write-media", mp3Path,
+		"--write-subtitles", srtTmpPath,
 	)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return nil, 0, fmt.Errorf("edge_tts error: %v (%s)", err, strings.TrimSpace(string(out)))
+		return nil, 0, "", fmt.Errorf("edge_tts error: %v (%s)", err, strings.TrimSpace(string(out)))
 	}
+
+	srtBytes, _ := os.ReadFile(srtTmpPath)
 
 	const targetRate = 24000
 	ffCmd := exec.CommandContext(ctx, "ffmpeg",
@@ -484,12 +510,12 @@ func callEdgeTTS(ctx context.Context, voice, text, style string) ([]byte, int, e
 	ffCmd.Stdout = &pcmBuf
 	ffCmd.Stderr = &errBuf
 	if err := ffCmd.Run(); err != nil {
-		return nil, 0, fmt.Errorf("ffmpeg decode error: %v (%s)", err, strings.TrimSpace(errBuf.String()))
+		return nil, 0, "", fmt.Errorf("ffmpeg decode error: %v (%s)", err, strings.TrimSpace(errBuf.String()))
 	}
 	if pcmBuf.Len() == 0 {
-		return nil, 0, errors.New("edge_tts returned empty audio")
+		return nil, 0, "", errors.New("edge_tts returned empty audio")
 	}
-	return pcmBuf.Bytes(), targetRate, nil
+	return pcmBuf.Bytes(), targetRate, string(srtBytes), nil
 }
 
 func (s *Server) callGeminiTTS(ctx context.Context, model, voice, promptText string, keys []string) ([]byte, int, error) {

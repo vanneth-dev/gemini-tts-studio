@@ -322,3 +322,68 @@ func formatTimestamp(sec float64, msSep string) string {
 	ms := rem % 1000
 	return fmt.Sprintf("%02d:%02d:%02d%s%03d", h, m, s, msSep, ms)
 }
+
+// parseSRTCues parses an SRT string (e.g. from edge_tts --write-subtitles) into SubtitleCues,
+// optionally scaling timestamps by 1/speed when atempo was applied.
+func parseSRTCues(srtRaw string, speed float64) []SubtitleCue {
+	if speed <= 0 {
+		speed = 1.0
+	}
+	srtRaw = strings.ReplaceAll(srtRaw, "\r\n", "\n")
+	blocks := strings.Split(strings.TrimSpace(srtRaw), "\n\n")
+	var cues []SubtitleCue
+	for _, block := range blocks {
+		lines := strings.Split(strings.TrimSpace(block), "\n")
+		if len(lines) < 3 {
+			continue
+		}
+		parts := strings.Split(lines[1], "-->")
+		if len(parts) != 2 {
+			continue
+		}
+		startSec, ok1 := parseSRTTime(parts[0])
+		endSec, ok2 := parseSRTTime(parts[1])
+		if !ok1 || !ok2 {
+			continue
+		}
+		text := strings.TrimSpace(strings.Join(lines[2:], " "))
+		if text == "" {
+			continue
+		}
+		startSec /= speed
+		endSec /= speed
+		if len(cues) > 0 && startSec < cues[len(cues)-1].EndSec {
+			cues[len(cues)-1].EndSec = startSec
+		}
+		if endSec <= startSec {
+			endSec = startSec + 0.2
+		}
+		cues = append(cues, SubtitleCue{
+			Index:    len(cues) + 1,
+			StartSec: startSec,
+			EndSec:   endSec,
+			Text:     text,
+		})
+	}
+	return cues
+}
+
+func parseSRTTime(s string) (float64, bool) {
+	s = strings.TrimSpace(strings.ReplaceAll(s, ",", "."))
+	parts := strings.Split(s, ":")
+	if len(parts) != 3 {
+		return 0, false
+	}
+	var h, m int
+	var sec float64
+	if _, err := fmt.Sscanf(parts[0], "%d", &h); err != nil {
+		return 0, false
+	}
+	if _, err := fmt.Sscanf(parts[1], "%d", &m); err != nil {
+		return 0, false
+	}
+	if _, err := fmt.Sscanf(parts[2], "%f", &sec); err != nil {
+		return 0, false
+	}
+	return float64(h*3600+m*60) + sec, true
+}
