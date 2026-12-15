@@ -35,11 +35,11 @@ If the user's prompt is short, cut off, or missing details (unless they explicit
    - `កំហុសដែល 90% តែងធ្វើ & Pro Tips (Viral Hook)`
    - `ប្រៀបធៀប A vs B (Comparison)`
    - `ពន្យល់ជ្រៅលម្អិត (Deep Dive / How It Works)`
-4. **មានឯកសារ ឬប្រភពយោងទេ? (Reference File / Attachment / Source Link — Option Picker):**
-   - `គ្មានទេ — ឱ្យ AI ជួយ Research តាម Web Search (Recommended)`
+4. **មានឯកសារ ឬប្រភពយោងទេ? (Reference / Sources — Multi-Select `is_multi_select: true`, រើសច្រើនរួមគ្នាបាន ឧ. 1 + 3):**
+   - `ឱ្យ AI ជួយ Research តាម Web Search (Recommended)`
    - `មានឯកសារ / Attachment (PDF, PPTX, TXT, SRT)`
    - `មាន Link / YouTube / NotebookLM Notes`
-   - `គ្មានទេ — សរសេរផ្ទាល់ដោយមិនបាច់ Research`
+   - `គ្មានប្រភពយោងទេ — សរសេរផ្ទាល់ដោយមិនបាច់ Research`
 5. **សួរតែចំណុចដែលមិនទាន់ច្បាស់ជាភាសាខ្មែរ:**
    - **ទំហំ & រយៈពេលវីដេអូ:** `9:16` បញ្ឈរ (Reels/TikTok/Shorts) ឬ `16:9` ផ្តេក (YouTube)?
      1. **`45s – 60s` (Recommended — ខ្លី លឿន ងាយ Viral)**
