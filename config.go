@@ -1,0 +1,135 @@
+package main
+
+import (
+	"bufio"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// AppConfig centralizes all endpoints, models, voices, presets, and runtime settings.
+type AppConfig struct {
+	Port          string
+	OutputDir     string
+	MemoryPath    string
+	GeminiBaseURL string
+	APIKeys       []string
+	AgentModels   []string
+	Models        []OptionItem
+	Voices        []OptionItem
+	StylePresets  []StylePreset
+}
+
+type OptionItem struct {
+	ID          string `json:"id"`
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
+}
+
+type StylePreset struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Prompt string `json:"prompt"`
+}
+
+func loadConfig() AppConfig {
+	loadDotEnv(".env")
+
+	port := strings.TrimSpace(os.Getenv("TTS_PORT"))
+	if port == "" {
+		port = "8787"
+	}
+
+	outDir := strings.TrimSpace(os.Getenv("TTS_OUTPUT_DIR"))
+	if outDir == "" {
+		home, _ := os.UserHomeDir()
+		outDir = filepath.Join(home, "TeleDrive")
+	}
+
+	var keys []string
+	for _, envName := range []string{"GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"} {
+		if k := strings.TrimSpace(os.Getenv(envName)); k != "" {
+			keys = append(keys, k)
+		}
+	}
+
+	memPath := strings.TrimSpace(os.Getenv("TTS_MEMORY_PATH"))
+	if memPath == "" {
+		memPath = "memory.json"
+	}
+
+	return AppConfig{
+		Port:          port,
+		OutputDir:     outDir,
+		MemoryPath:    memPath,
+		GeminiBaseURL: "https://generativelanguage.googleapis.com/v1beta/models",
+		APIKeys:       keys,
+		AgentModels:   []string{"gemini-2.5-flash", "gemini-2.5-flash-lite"},
+		Models: []OptionItem{
+			{ID: "gemini-2.5-flash-preview-tts", Label: "Gemini 2.5 Flash TTS", Description: "Fast, free-tier friendly"},
+			{ID: "gemini-2.5-pro-preview-tts", Label: "Gemini 2.5 Pro TTS", Description: "Highest quality (paid tier)"},
+		},
+		Voices: []OptionItem{
+			{ID: "Puck", Label: "Puck", Description: "Upbeat, lively male"},
+			{ID: "Kore", Label: "Kore", Description: "Clear, bright female"},
+			{ID: "Fenrir", Label: "Fenrir", Description: "Excitable, energetic male"},
+			{ID: "Charon", Label: "Charon", Description: "Deep, informative male"},
+			{ID: "Aoede", Label: "Aoede", Description: "Breezy, friendly female"},
+			{ID: "Zephyr", Label: "Zephyr", Description: "Crisp, clear female"},
+			{ID: "Orus", Label: "Orus", Description: "Firm, confident male"},
+			{ID: "Leda", Label: "Leda", Description: "Youthful, warm female"},
+		},
+		StylePresets: []StylePreset{
+			{
+				ID:     "khmer-funny-bro",
+				Name:   "Khmer Funny Senior Dev (Reels)",
+				Prompt: "Speak in a 100% natural, authentic Cambodian Khmer accent—like a hilarious, friendly senior developer or older brother teasing junior devs while teaching. Use lively, expressive conversational Khmer intonation with natural comedic pauses right before punchlines, playful exaggeration on the funny parts, and clear, smooth pronunciation of English tech terms so it sounds like a real Cambodian tech creator on Facebook Reels.",
+			},
+			{
+				ID:     "khmer-mentor",
+				Name:   "Khmer Tech Mentor (Clear & Fast)",
+				Prompt: "Speak in a clear, energetic, and friendly Khmer tech-mentor voice tailored to fit a fast-paced tutorial video. Start the opening hook with high energy and slight emphasis, then keep a steady, upbeat, medium-fast pace with brief half-second pauses between paragraphs so the voice syncs cleanly with on-screen diagrams. Pronounce English tech terms clearly and naturally without rushing.",
+			},
+			{
+				ID:     "khmer-casual-bro",
+				Name:   "Khmer Casual Older Brother",
+				Prompt: "Speak in a 100% natural, authentic Cambodian Khmer accent—like a friendly, warm older brother chatting casually with junior devs. Keep the tone warm, upbeat, and expressive with steady tutorial pacing and brief natural pauses before key commands.",
+			},
+			{
+				ID:     "english-tutorial",
+				Name:   "English Tech Tutorial (Crisp)",
+				Prompt: "Speak in a clear, engaging, and well-paced tech educator voice suitable for YouTube and Reels tutorials. Keep energy upbeat with crisp pronunciation and clean pauses between sections.",
+			},
+			{
+				ID:     "custom",
+				Name:   "Custom Style",
+				Prompt: "",
+			},
+		},
+	}
+}
+
+func loadDotEnv(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		k = strings.TrimSpace(k)
+		v = strings.Trim(strings.TrimSpace(v), `"'`)
+		if k != "" && os.Getenv(k) == "" {
+			_ = os.Setenv(k, v)
+		}
+	}
+}

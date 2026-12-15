@@ -1,0 +1,41 @@
+{
+  "autoApply": true,
+  "learnedRules": [
+    {
+      "id": "seed-1",
+      "category": "pronunciation",
+      "rule": "Pronounce English Git commands clearly with a brief natural pause before each command.",
+      "enabled": true,
+      "source": "seed",
+      "createdAt": "2026-12-15 19:05"
+    }
+  ],
+  "pronunciationFixes": [
+    {
+      "id": "p-1",
+      "find": "-\u003e",
+      "replace": ", ",
+      "enabled": true
+    },
+    {
+      "id": "p-2",
+      "find": "git push --force",
+      "replace": "git push force",
+      "enabled": true
+    },
+    {
+      "id": "p-3",
+      "find": ".gitignore",
+      "replace": "gitignore",
+      "enabled": true
+    },
+    {
+      "id": "p-4",
+      "find": ".env",
+      "replace": "env",
+      "enabled": true
+    }
+  ],
+  "runs": [],
+  "totalLearnedCount": 0
+}

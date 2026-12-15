@@ -1,0 +1,631 @@
+(() => {
+  const form = document.getElementById("tts-form");
+  const filenameInput = document.getElementById("filename");
+  const presetSelect = document.getElementById("preset");
+  const voiceSelect = document.getElementById("voice");
+  const modelSelect = document.getElementById("model");
+  const speedInput = document.getElementById("speed");
+  const speedValue = document.getElementById("speed-value");
+  const styleTextarea = document.getElementById("style");
+  const scriptTextarea = document.getElementById("script-text");
+  const scriptStats = document.getElementById("script-stats");
+  const scriptError = document.getElementById("script-error");
+  const apiKeyInput = document.getElementById("api-key");
+  const toggleKeyBtn = document.getElementById("toggle-key-btn");
+  const generateBtn = document.getElementById("generate-btn");
+  const generateSpinner = document.getElementById("generate-spinner");
+  const generateBtnLabel = document.getElementById("generate-btn-label");
+  const improveBtn = document.getElementById("improve-btn");
+  const improveSpinner = document.getElementById("improve-spinner");
+  const improveBtnLabel = document.getElementById("improve-btn-label");
+  const clearBtn = document.getElementById("clear-btn");
+  const cleanScriptBtn = document.getElementById("clean-script-btn");
+  const refreshFilesBtn = document.getElementById("refresh-files-btn");
+  const autoApplyToggle = document.getElementById("auto-apply-toggle");
+  const statusBar = document.getElementById("status-bar");
+  const outputDirLabel = document.getElementById("output-dir-label");
+  const keyStatusBadge = document.getElementById("key-status-badge");
+  const memoryBadge = document.getElementById("memory-badge");
+
+  const playerTitle = document.getElementById("player-title");
+  const playerMeta = document.getElementById("player-meta");
+  const audioPlayer = document.getElementById("audio-player");
+  const playerLinks = document.getElementById("player-links");
+  const downloadMp3Link = document.getElementById("download-mp3-link");
+  const downloadWavLink = document.getElementById("download-wav-link");
+
+  const feedbackForm = document.getElementById("feedback-form");
+  const rateGoodBtn = document.getElementById("rate-good-btn");
+  const rateBadBtn = document.getElementById("rate-bad-btn");
+  const feedbackNoteInput = document.getElementById("feedback-note");
+  const feedbackSubmitBtn = document.getElementById("feedback-submit-btn");
+  const feedbackResult = document.getElementById("feedback-result");
+
+  const addRuleForm = document.getElementById("add-rule-form");
+  const newRuleInput = document.getElementById("new-rule-input");
+  const ruleListEl = document.getElementById("rule-list");
+  const memoryCountEl = document.getElementById("memory-count");
+
+  const fileListEl = document.getElementById("file-list");
+  const libraryCountEl = document.getElementById("library-count");
+
+  const deleteDialog = document.getElementById("delete-dialog");
+  const deleteDialogBody = document.getElementById("delete-dialog-body");
+
+  let presets = [];
+  let activeBaseName = "";
+  let selectedRating = "";
+  let pendingDeleteBase = "";
+  let timerHandle = null;
+
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    const isOutside = (e, dialog) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    deleteDialog.addEventListener("pointerdown", (e) => {
+      pressedOutside = isOutside(e, deleteDialog);
+    });
+    deleteDialog.addEventListener("pointerup", (e) => {
+      if (pressedOutside && isOutside(e, deleteDialog)) {
+        deleteDialog.close("cancel");
+      }
+    });
+  }
+
+  function formatDuration(sec) {
+    if (!sec || sec <= 0) return "--:--";
+    const m = Math.floor(sec / 60);
+    const s = Math.round(sec % 60);
+    return `${m}:${String(s).padStart(2, "0")}`;
+  }
+
+  function formatBytes(bytes) {
+    if (!bytes) return "";
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function setStatus(message, type = "info") {
+    statusBar.hidden = false;
+    statusBar.textContent = message;
+    statusBar.className = "status-bar";
+    if (type === "success") statusBar.classList.add("is-success");
+    if (type === "error") statusBar.classList.add("is-error");
+  }
+
+  function updateScriptStats() {
+    const len = scriptTextarea.value.trim().length;
+    const estSec = Math.round(len / 14);
+    scriptStats.textContent = len > 0
+      ? `${len.toLocaleString()} chars · ~${formatDuration(estSec)}`
+      : "0 chars";
+  }
+
+  function setRatingUI(rating) {
+    selectedRating = rating;
+    rateGoodBtn.classList.toggle("is-selected", rating === "good");
+    rateGoodBtn.setAttribute("aria-pressed", String(rating === "good"));
+    rateBadBtn.classList.toggle("is-selected", rating === "bad");
+    rateBadBtn.setAttribute("aria-pressed", String(rating === "bad"));
+  }
+
+  function selectAudio(group, autoplay = false) {
+    activeBaseName = group.baseName;
+    const playable = group.mp3File || group.wavFile;
+    if (!playable) return;
+
+    audioPlayer.src = `/api/audio/${encodeURIComponent(playable)}?t=${Date.now()}`;
+    playerTitle.textContent = group.baseName;
+    playerMeta.textContent = group.durationSec > 0 ? formatDuration(group.durationSec) : "Ready";
+
+    playerLinks.hidden = false;
+    feedbackForm.hidden = false;
+    feedbackResult.hidden = true;
+    feedbackNoteInput.value = "";
+    setRatingUI("");
+
+    if (group.mp3File) {
+      downloadMp3Link.hidden = false;
+      downloadMp3Link.href = `/api/audio/${encodeURIComponent(group.mp3File)}?download=1`;
+    } else {
+      downloadMp3Link.hidden = true;
+    }
+    if (group.wavFile) {
+      downloadWavLink.hidden = false;
+      downloadWavLink.href = `/api/audio/${encodeURIComponent(group.wavFile)}?download=1`;
+    } else {
+      downloadWavLink.hidden = true;
+    }
+
+    if (autoplay) {
+      audioPlayer.play().catch(() => {});
+    }
+    highlightActiveItem();
+  }
+
+  function highlightActiveItem() {
+    for (const el of fileListEl.querySelectorAll(".file-item")) {
+      el.classList.toggle("is-active", el.dataset.base === activeBaseName);
+    }
+  }
+
+  function renderMemory(mem) {
+    const rules = mem.learnedRules || [];
+    const activeCount = rules.filter((r) => r.enabled).length;
+    autoApplyToggle.checked = Boolean(mem.autoApply);
+    memoryBadge.textContent = `Agent Rules: ${activeCount} active`;
+    memoryCountEl.textContent = `${activeCount}/${rules.length} active`;
+
+    ruleListEl.textContent = "";
+    if (rules.length === 0) {
+      const p = document.createElement("p");
+      p.className = "empty-state";
+      p.textContent = "No learned rules yet. Rate a voiceover or add a rule above.";
+      ruleListEl.appendChild(p);
+      return;
+    }
+
+    for (const rule of rules) {
+      const row = document.createElement("div");
+      row.className = "rule-item" + (rule.enabled ? "" : " is-disabled");
+
+      const main = document.createElement("label");
+      main.className = "rule-main";
+
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = Boolean(rule.enabled);
+      cb.addEventListener("change", async () => {
+        const res = await fetch("/api/memory/rules", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: rule.id, enabled: cb.checked }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          renderMemory(data.memory);
+        }
+      });
+
+      const body = document.createElement("span");
+      const tag = document.createElement("span");
+      tag.className = "rule-tag";
+      tag.textContent = rule.category || "style";
+      body.appendChild(tag);
+      body.appendChild(document.createTextNode(rule.rule));
+
+      main.append(cb, body);
+
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "rule-del-btn";
+      del.textContent = "x";
+      del.title = "Remove rule";
+      del.addEventListener("click", async () => {
+        const res = await fetch(`/api/memory/rules/${encodeURIComponent(rule.id)}`, {
+          method: "DELETE",
+        });
+        if (res.ok) {
+          const data = await res.json();
+          renderMemory(data.memory);
+        }
+      });
+
+      row.append(main, del);
+      ruleListEl.appendChild(row);
+    }
+  }
+
+  function renderFileList(files) {
+    libraryCountEl.textContent = `${files.length} ${files.length === 1 ? "file" : "files"}`;
+    fileListEl.textContent = "";
+
+    if (files.length === 0) {
+      const p = document.createElement("p");
+      p.className = "empty-state";
+      p.textContent = "No voiceovers found yet. Generate your first one on the left.";
+      fileListEl.appendChild(p);
+      return;
+    }
+
+    for (const item of files) {
+      const card = document.createElement("div");
+      card.className = "file-item";
+      card.dataset.base = item.baseName;
+      if (item.baseName === activeBaseName) {
+        card.classList.add("is-active");
+      }
+
+      const nameEl = document.createElement("div");
+      nameEl.className = "file-name";
+      nameEl.textContent = item.baseName;
+
+      const metaParts = [];
+      if (item.durationSec > 0) metaParts.push(formatDuration(item.durationSec));
+      if (item.mp3Size) metaParts.push(`MP3 ${formatBytes(item.mp3Size)}`);
+      if (item.wavSize) metaParts.push(`WAV ${formatBytes(item.wavSize)}`);
+      if (item.modTime) metaParts.push(item.modTime);
+
+      const metaEl = document.createElement("div");
+      metaEl.className = "file-meta";
+      metaEl.textContent = metaParts.join(" · ");
+
+      const actionsEl = document.createElement("div");
+      actionsEl.className = "file-actions";
+
+      const playBtn = document.createElement("button");
+      playBtn.type = "button";
+      playBtn.className = "btn btn-subtle btn-sm";
+      playBtn.textContent = "Play";
+      playBtn.addEventListener("click", () => selectAudio(item, true));
+      actionsEl.appendChild(playBtn);
+
+      if (item.mp3File) {
+        const dlMp3 = document.createElement("a");
+        dlMp3.className = "btn btn-subtle btn-sm";
+        dlMp3.href = `/api/audio/${encodeURIComponent(item.mp3File)}?download=1`;
+        dlMp3.textContent = "MP3";
+        actionsEl.appendChild(dlMp3);
+      }
+
+      if (item.wavFile) {
+        const dlWav = document.createElement("a");
+        dlWav.className = "btn btn-subtle btn-sm";
+        dlWav.href = `/api/audio/${encodeURIComponent(item.wavFile)}?download=1`;
+        dlWav.textContent = "WAV";
+        actionsEl.appendChild(dlWav);
+      }
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn btn-danger-outline btn-sm";
+      delBtn.textContent = "Delete";
+      delBtn.addEventListener("click", () => {
+        pendingDeleteBase = item.baseName;
+        deleteDialogBody.textContent = `Delete "${item.baseName}" (.mp3 / .wav) from disk?`;
+        deleteDialog.showModal();
+      });
+      actionsEl.appendChild(delBtn);
+
+      card.append(nameEl, metaEl, actionsEl);
+      fileListEl.appendChild(card);
+    }
+  }
+
+  async function loadConfig() {
+    const res = await fetch("/api/config");
+    const data = await res.json();
+
+    outputDirLabel.textContent = `Output: ${data.outputDir}`;
+    keyStatusBadge.textContent = `API Keys: ${data.keyCount} configured`;
+
+    presets = data.stylePresets || [];
+    presetSelect.textContent = "";
+    for (const p of presets) {
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      opt.textContent = p.name;
+      presetSelect.appendChild(opt);
+    }
+    if (presets.length > 0) {
+      styleTextarea.value = presets[0].prompt;
+    }
+
+    voiceSelect.textContent = "";
+    for (const v of data.voices || []) {
+      const opt = document.createElement("option");
+      opt.value = v.id;
+      opt.textContent = v.description ? `${v.label} — ${v.description}` : v.label;
+      voiceSelect.appendChild(opt);
+    }
+
+    modelSelect.textContent = "";
+    for (const m of data.models || []) {
+      const opt = document.createElement("option");
+      opt.value = m.id;
+      opt.textContent = m.description ? `${m.label} (${m.description})` : m.label;
+      modelSelect.appendChild(opt);
+    }
+  }
+
+  async function loadMemory() {
+    const res = await fetch("/api/memory");
+    const data = await res.json();
+    renderMemory(data);
+    if (data.preferredVoice) {
+      voiceSelect.value = data.preferredVoice;
+    }
+    if (data.preferredSpeed && data.preferredSpeed >= 0.8 && data.preferredSpeed <= 1.35) {
+      speedInput.value = Number(data.preferredSpeed).toFixed(2);
+      speedValue.textContent = `${Number(data.preferredSpeed).toFixed(2)}x`;
+    }
+  }
+
+  async function loadFiles(autoSelectFirst = false) {
+    const res = await fetch("/api/files");
+    const data = await res.json();
+    const files = data.files || [];
+    renderFileList(files);
+    if (autoSelectFirst && files.length > 0 && !activeBaseName) {
+      selectAudio(files[0], false);
+    }
+    return files;
+  }
+
+  presetSelect.addEventListener("change", () => {
+    const match = presets.find((p) => p.id === presetSelect.value);
+    if (match && match.id !== "custom") {
+      styleTextarea.value = match.prompt;
+    }
+  });
+
+  speedInput.addEventListener("input", () => {
+    speedValue.textContent = `${Number(speedInput.value).toFixed(2)}x`;
+  });
+
+  scriptTextarea.addEventListener("input", () => {
+    updateScriptStats();
+    if (scriptTextarea.value.trim()) {
+      scriptTextarea.setAttribute("aria-invalid", "false");
+      scriptError.textContent = "";
+    }
+  });
+
+  autoApplyToggle.addEventListener("change", async () => {
+    await fetch("/api/memory/auto-apply", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ autoApply: autoApplyToggle.checked }),
+    });
+    setStatus(
+      autoApplyToggle.checked
+        ? "Auto-apply enabled: learned rules will automatically guide every generation."
+        : "Auto-apply paused: generating with raw style prompt & script only.",
+      "info"
+    );
+  });
+
+  toggleKeyBtn.addEventListener("click", () => {
+    const showing = apiKeyInput.type === "text";
+    apiKeyInput.type = showing ? "password" : "text";
+    toggleKeyBtn.setAttribute("aria-pressed", String(!showing));
+    toggleKeyBtn.textContent = showing ? "Show" : "Hide";
+  });
+
+  cleanScriptBtn.addEventListener("click", () => {
+    const cleaned = scriptTextarea.value
+      .replace(/^\[[^\]]*\]\s*$/gm, "")
+      .replace(/\s*->\s*/g, ", ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    scriptTextarea.value = cleaned;
+    updateScriptStats();
+    setStatus("Cleaned timestamp headers and arrows from script.", "info");
+  });
+
+  clearBtn.addEventListener("click", () => {
+    scriptTextarea.value = "";
+    updateScriptStats();
+    scriptTextarea.focus();
+  });
+
+  refreshFilesBtn.addEventListener("click", () => {
+    loadFiles(false).then(() => setStatus("File list refreshed.", "info"));
+  });
+
+  rateGoodBtn.addEventListener("click", () => setRatingUI("good"));
+  rateBadBtn.addEventListener("click", () => setRatingUI("bad"));
+
+  feedbackForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!activeBaseName) return;
+    const rating = selectedRating || (feedbackNoteInput.value.trim() ? "bad" : "good");
+    setRatingUI(rating);
+
+    feedbackSubmitBtn.disabled = true;
+    feedbackSubmitBtn.textContent = "Learning...";
+    try {
+      const res = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          baseName: activeBaseName,
+          rating,
+          feedback: feedbackNoteInput.value.trim(),
+          style: styleTextarea.value.trim(),
+          voice: voiceSelect.value,
+          speed: Number(speedInput.value),
+          apiKey: apiKeyInput.value.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || "Learning failed");
+
+      if (data.memory) renderMemory(data.memory);
+      if (data.improvedStyle) {
+        styleTextarea.value = data.improvedStyle;
+      }
+      if (data.suggestedSpeed && data.suggestedSpeed >= 0.8 && data.suggestedSpeed <= 1.35) {
+        speedInput.value = Number(data.suggestedSpeed).toFixed(2);
+        speedValue.textContent = `${Number(data.suggestedSpeed).toFixed(2)}x`;
+      }
+
+      feedbackResult.hidden = false;
+      feedbackResult.textContent = data.summary
+        ? `Learned (${data.learnedCount} new): ${data.summary}`
+        : `Saved "${rating}" rating to agent memory.`;
+      feedbackNoteInput.value = "";
+    } catch (err) {
+      setStatus(err.message, "error");
+    } finally {
+      feedbackSubmitBtn.disabled = false;
+      feedbackSubmitBtn.textContent = "Learn";
+    }
+  });
+
+  addRuleForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const rule = newRuleInput.value.trim();
+    if (!rule) return;
+    const res = await fetch("/api/memory/rules", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ category: "style", rule }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      renderMemory(data.memory);
+      newRuleInput.value = "";
+    }
+  });
+
+  improveBtn.addEventListener("click", async () => {
+    const text = scriptTextarea.value.trim();
+    if (!text) {
+      scriptTextarea.setAttribute("aria-invalid", "true");
+      scriptError.textContent = "Paste a script first so the AI agent can improve it.";
+      scriptTextarea.focus();
+      return;
+    }
+
+    improveBtn.disabled = true;
+    improveSpinner.hidden = false;
+    improveBtnLabel.textContent = "Improving...";
+    setStatus("AI Agent is polishing your style prompt and script using learned memory...", "info");
+
+    try {
+      const res = await fetch("/api/improve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          style: styleTextarea.value.trim(),
+          text,
+          apiKey: apiKeyInput.value.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || "Improve failed");
+
+      if (data.improvedStyle) styleTextarea.value = data.improvedStyle;
+      if (data.improvedScript) {
+        scriptTextarea.value = data.improvedScript;
+        updateScriptStats();
+      }
+      const notes = (data.changesSummary || []).join(" · ");
+      setStatus(notes ? `AI Improved: ${notes}` : "Script and style prompt improved.", "success");
+    } catch (err) {
+      setStatus(err.message, "error");
+    } finally {
+      improveBtn.disabled = false;
+      improveSpinner.hidden = true;
+      improveBtnLabel.textContent = "AI Improve Script";
+    }
+  });
+
+  deleteDialog.addEventListener("close", async () => {
+    const choice = deleteDialog.returnValue;
+    deleteDialog.returnValue = "";
+    if (choice !== "delete" || !pendingDeleteBase) {
+      pendingDeleteBase = "";
+      return;
+    }
+    const target = pendingDeleteBase;
+    pendingDeleteBase = "";
+    try {
+      const res = await fetch(`/api/files/${encodeURIComponent(target)}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Delete failed");
+      if (activeBaseName === target) {
+        activeBaseName = "";
+        audioPlayer.removeAttribute("src");
+        audioPlayer.load();
+        playerTitle.textContent = "No file selected";
+        playerMeta.textContent = "Select or generate audio";
+        playerLinks.hidden = true;
+        feedbackForm.hidden = true;
+      }
+      await loadFiles(false);
+      setStatus(`Deleted "${target}".`, "success");
+    } catch (err) {
+      setStatus(err.message, "error");
+    }
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = scriptTextarea.value.trim();
+    if (!text) {
+      scriptTextarea.setAttribute("aria-invalid", "true");
+      scriptError.textContent = "Please paste or type a script before generating.";
+      scriptTextarea.focus();
+      return;
+    }
+
+    const startTime = Date.now();
+    generateBtn.disabled = true;
+    generateSpinner.hidden = false;
+    generateBtnLabel.textContent = "Generating...";
+    setStatus("Calling Gemini TTS API... (0s elapsed)", "info");
+
+    timerHandle = setInterval(() => {
+      const sec = Math.floor((Date.now() - startTime) / 1000);
+      setStatus(`Generating voiceover with ${voiceSelect.value}... (${sec}s elapsed)`, "info");
+    }, 1000);
+
+    try {
+      const payload = {
+        filename: filenameInput.value.trim(),
+        model: modelSelect.value,
+        voice: voiceSelect.value,
+        style: styleTextarea.value.trim(),
+        text,
+        speed: Number(speedInput.value),
+        apiKey: apiKeyInput.value.trim(),
+      };
+
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `Request failed (${res.status})`);
+      }
+
+      const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+      const memNote = data.appliedMemory ? " (learned rules applied)" : "";
+      setStatus(
+        `Saved ${data.mp3File} & ${data.wavFile} (${formatDuration(data.durationSec)}) in ${elapsed}s${memNote}.`,
+        "success"
+      );
+
+      const files = await loadFiles(false);
+      const created = files.find((f) => f.baseName === data.baseName);
+      if (created) {
+        selectAudio(created, true);
+      }
+    } catch (err) {
+      setStatus(err.message || "Generation failed.", "error");
+    } finally {
+      clearInterval(timerHandle);
+      timerHandle = null;
+      generateBtn.disabled = false;
+      generateSpinner.hidden = true;
+      generateBtnLabel.textContent = "Generate Voiceover";
+    }
+  });
+
+  (async function init() {
+    try {
+      await loadConfig();
+      await loadMemory();
+      await loadFiles(true);
+      updateScriptStats();
+    } catch (err) {
+      setStatus("Failed to load studio config: " + err.message, "error");
+    }
+  })();
+})();

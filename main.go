@@ -1,0 +1,674 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"embed"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+)
+
+//go:embed web/*
+var webFS embed.FS
+
+var rateRegex = regexp.MustCompile(`rate=(\d+)`)
+
+type Server struct {
+	cfg        AppConfig
+	memory     *MemoryStore
+	httpClient *http.Client
+}
+
+type GenerateRequest struct {
+	Filename string  `json:"filename"`
+	Model    string  `json:"model"`
+	Voice    string  `json:"voice"`
+	Style    string  `json:"style"`
+	Text     string  `json:"text"`
+	Speed    float64 `json:"speed"`
+	APIKey   string  `json:"apiKey,omitempty"`
+}
+
+type GenerateResponse struct {
+	OK            bool    `json:"ok"`
+	BaseName      string  `json:"baseName"`
+	MP3File       string  `json:"mp3File"`
+	WAVFile       string  `json:"wavFile"`
+	DurationSec   float64 `json:"durationSec"`
+	ModelUsed     string  `json:"modelUsed"`
+	Voice         string  `json:"voice"`
+	OutputDir     string  `json:"outputDir"`
+	AppliedMemory bool    `json:"appliedMemory"`
+}
+
+type AudioGroup struct {
+	BaseName    string  `json:"baseName"`
+	MP3File     string  `json:"mp3File,omitempty"`
+	WAVFile     string  `json:"wavFile,omitempty"`
+	MP3Size     int64   `json:"mp3Size,omitempty"`
+	WAVSize     int64   `json:"wavSize,omitempty"`
+	DurationSec float64 `json:"durationSec"`
+	ModTime     string  `json:"modTime"`
+	modUnix     int64
+}
+
+func main() {
+	cfg := loadConfig()
+	if err := os.MkdirAll(cfg.OutputDir, 0o755); err != nil {
+		log.Fatalf("failed to ensure output dir %s: %v", cfg.OutputDir, err)
+	}
+
+	srv := &Server{
+		cfg:    cfg,
+		memory: newMemoryStore(cfg.MemoryPath),
+		httpClient: &http.Client{
+			Timeout: 5 * time.Minute,
+		},
+	}
+
+	webRoot, err := fs.Sub(webFS, "web")
+	if err != nil {
+		log.Fatalf("embedded web fs error: %v", err)
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/config", srv.handleConfig)
+	mux.HandleFunc("GET /api/files", srv.handleListFiles)
+	mux.HandleFunc("POST /api/generate", srv.handleGenerate)
+	mux.HandleFunc("GET /api/audio/{filename}", srv.handleServeAudio)
+	mux.HandleFunc("DELETE /api/files/{baseName}", srv.handleDeleteFile)
+	mux.HandleFunc("GET /api/memory", srv.handleGetMemory)
+	mux.HandleFunc("POST /api/memory/auto-apply", srv.handleSetAutoApply)
+	mux.HandleFunc("POST /api/memory/rules", srv.handleUpsertRule)
+	mux.HandleFunc("DELETE /api/memory/rules/{id}", srv.handleDeleteRule)
+	mux.HandleFunc("POST /api/feedback", srv.handleFeedback)
+	mux.HandleFunc("POST /api/improve", srv.handleImprove)
+	mux.Handle("GET /", http.FileServer(http.FS(webRoot)))
+
+	addr := "127.0.0.1:" + cfg.Port
+	log.Printf("Gemini TTS Studio listening on http://%s (output: %s, keys: %d)", addr, cfg.OutputDir, len(cfg.APIKeys))
+	if err := http.ListenAndServe(addr, mux); err != nil {
+		log.Fatalf("server error: %v", err)
+	}
+}
+
+func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"outputDir":    s.cfg.OutputDir,
+		"keyCount":     len(s.cfg.APIKeys),
+		"models":       s.cfg.Models,
+		"voices":       s.cfg.Voices,
+		"stylePresets": s.cfg.StylePresets,
+	})
+}
+
+func (s *Server) handleListFiles(w http.ResponseWriter, r *http.Request) {
+	entries, err := os.ReadDir(s.cfg.OutputDir)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to read output directory: "+err.Error())
+		return
+	}
+
+	groups := make(map[string]*AudioGroup)
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		ext := strings.ToLower(filepath.Ext(name))
+		if ext != ".mp3" && ext != ".wav" {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		base := strings.TrimSuffix(name, filepath.Ext(name))
+		g, ok := groups[base]
+		if !ok {
+			g = &AudioGroup{BaseName: base}
+			groups[base] = g
+		}
+		if ext == ".mp3" {
+			g.MP3File = name
+			g.MP3Size = info.Size()
+		} else {
+			g.WAVFile = name
+			g.WAVSize = info.Size()
+			if dur, err := readWAVDuration(filepath.Join(s.cfg.OutputDir, name)); err == nil {
+				g.DurationSec = dur
+			}
+		}
+		if info.ModTime().Unix() > g.modUnix {
+			g.modUnix = info.ModTime().Unix()
+			g.ModTime = info.ModTime().Format("2006-01-02 15:04")
+		}
+	}
+
+	list := make([]AudioGroup, 0, len(groups))
+	for _, g := range groups {
+		list = append(list, *g)
+	}
+	sort.Slice(list, func(i, j int) bool {
+		return list[i].modUnix > list[j].modUnix
+	})
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"outputDir": s.cfg.OutputDir,
+		"files":     list,
+	})
+}
+
+func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
+	var req GenerateRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 2<<20)).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid JSON request body.")
+		return
+	}
+
+	req.Text = strings.TrimSpace(req.Text)
+	if req.Text == "" {
+		writeError(w, http.StatusBadRequest, "Script text is required.")
+		return
+	}
+	if req.Model == "" {
+		req.Model = "gemini-2.5-flash-preview-tts"
+	}
+	if req.Voice == "" {
+		req.Voice = "Puck"
+	}
+	if req.Speed <= 0 {
+		req.Speed = 1.0
+	}
+	if req.Speed < 0.5 || req.Speed > 2.0 {
+		writeError(w, http.StatusBadRequest, "Speed must be between 0.5x and 2.0x.")
+		return
+	}
+
+	keys := s.resolveKeys(req.APIKey)
+	if len(keys) == 0 {
+		writeError(w, http.StatusBadRequest, "No Gemini API key configured. Enter one in API Key Override or set GEMINI_API_KEY in .env.")
+		return
+	}
+
+	baseName := sanitizeBaseName(req.Filename)
+	if baseName == "" {
+		baseName = "voiceover_" + time.Now().Format("20060102_150405")
+	}
+
+	appliedStyle, appliedText := s.memory.ApplyToPrompt(req.Style, req.Text)
+	appliedMemory := appliedStyle != req.Style || appliedText != req.Text
+
+	promptText := appliedText
+	if style := strings.TrimSpace(appliedStyle); style != "" {
+		style = strings.TrimRight(style, ":")
+		promptText = style + ":\n\n" + appliedText
+	}
+
+	pcmBytes, sampleRate, err := s.callGeminiTTS(r.Context(), req.Model, req.Voice, promptText, keys)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+
+	wavName := baseName + ".wav"
+	mp3Name := baseName + ".mp3"
+	wavPath := filepath.Join(s.cfg.OutputDir, wavName)
+	mp3Path := filepath.Join(s.cfg.OutputDir, mp3Name)
+
+	if err := encodeAudio(r.Context(), pcmBytes, sampleRate, req.Speed, wavPath, mp3Path); err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to encode audio: "+err.Error())
+		return
+	}
+
+	dur, _ := readWAVDuration(wavPath)
+	_, _ = s.memory.RecordRun(GenerationRun{
+		BaseName:    baseName,
+		Voice:       req.Voice,
+		Model:       req.Model,
+		Speed:       req.Speed,
+		Style:       req.Style,
+		Script:      req.Text,
+		DurationSec: dur,
+	})
+
+	writeJSON(w, http.StatusOK, GenerateResponse{
+		OK:            true,
+		BaseName:      baseName,
+		MP3File:       mp3Name,
+		WAVFile:       wavName,
+		DurationSec:   dur,
+		ModelUsed:     req.Model,
+		Voice:         req.Voice,
+		OutputDir:     s.cfg.OutputDir,
+		AppliedMemory: appliedMemory,
+	})
+}
+
+func (s *Server) handleServeAudio(w http.ResponseWriter, r *http.Request) {
+	filename := filepath.Base(r.PathValue("filename"))
+	ext := strings.ToLower(filepath.Ext(filename))
+	if filename == "." || filename == "/" || (ext != ".mp3" && ext != ".wav") {
+		writeError(w, http.StatusBadRequest, "Invalid audio filename.")
+		return
+	}
+
+	fullPath := filepath.Join(s.cfg.OutputDir, filename)
+	if _, err := os.Stat(fullPath); err != nil {
+		writeError(w, http.StatusNotFound, "Audio file not found.")
+		return
+	}
+
+	if r.URL.Query().Get("download") == "1" {
+		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
+	}
+	http.ServeFile(w, r, fullPath)
+}
+
+func (s *Server) handleDeleteFile(w http.ResponseWriter, r *http.Request) {
+	baseName := filepath.Base(r.PathValue("baseName"))
+	if baseName == "" || baseName == "." || baseName == "/" || strings.Contains(baseName, "..") {
+		writeError(w, http.StatusBadRequest, "Invalid file name.")
+		return
+	}
+
+	deleted := 0
+	for _, ext := range []string{".mp3", ".wav"} {
+		p := filepath.Join(s.cfg.OutputDir, baseName+ext)
+		if err := os.Remove(p); err == nil {
+			deleted++
+		}
+	}
+	if deleted == 0 {
+		writeError(w, http.StatusNotFound, "No matching audio files found to delete.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "deleted": deleted})
+}
+
+func (s *Server) resolveKeys(override string) []string {
+	override = strings.TrimSpace(override)
+	if override != "" {
+		return append([]string{override}, s.cfg.APIKeys...)
+	}
+	return s.cfg.APIKeys
+}
+
+func (s *Server) callGeminiTTS(ctx context.Context, model, voice, promptText string, keys []string) ([]byte, int, error) {
+	reqBody := map[string]any{
+		"contents": []map[string]any{
+			{"parts": []map[string]any{{"text": promptText}}},
+		},
+		"generationConfig": map[string]any{
+			"responseModalities": []string{"AUDIO"},
+			"speechConfig": map[string]any{
+				"voiceConfig": map[string]any{
+					"prebuiltVoiceConfig": map[string]any{
+						"voiceName": voice,
+					},
+				},
+			},
+		},
+	}
+
+	bodyBytes, err := json.Marshal(reqBody)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	var lastErr error
+	for idx, key := range keys {
+		url := fmt.Sprintf("%s/%s:generateContent?key=%s", s.cfg.GeminiBaseURL, model, key)
+		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(bodyBytes))
+		if err != nil {
+			return nil, 0, err
+		}
+		httpReq.Header.Set("Content-Type", "application/json")
+
+		resp, err := s.httpClient.Do(httpReq)
+		if err != nil {
+			lastErr = fmt.Errorf("request failed (key #%d): %w", idx+1, err)
+			continue
+		}
+
+		respBytes, readErr := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if readErr != nil {
+			lastErr = fmt.Errorf("read response failed: %w", readErr)
+			continue
+		}
+
+		if resp.StatusCode != http.StatusOK {
+			msg := extractAPIError(respBytes, resp.StatusCode)
+			lastErr = errors.New(msg)
+			if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusForbidden {
+				continue
+			}
+			return nil, 0, lastErr
+		}
+
+		var parsed struct {
+			Candidates []struct {
+				Content struct {
+					Parts []struct {
+						InlineData *struct {
+							MimeType string `json:"mimeType"`
+							Data     string `json:"data"`
+						} `json:"inlineData"`
+					} `json:"parts"`
+				} `json:"content"`
+			} `json:"candidates"`
+		}
+		if err := json.Unmarshal(respBytes, &parsed); err != nil {
+			return nil, 0, fmt.Errorf("failed to parse Gemini response: %w", err)
+		}
+
+		for _, c := range parsed.Candidates {
+			for _, p := range c.Content.Parts {
+				if p.InlineData != nil && p.InlineData.Data != "" {
+					raw, err := base64.StdEncoding.DecodeString(p.InlineData.Data)
+					if err != nil {
+						return nil, 0, fmt.Errorf("failed to decode audio data: %w", err)
+					}
+					rate := 24000
+					if m := rateRegex.FindStringSubmatch(p.InlineData.MimeType); len(m) == 2 {
+						if v, err := strconv.Atoi(m[1]); err == nil && v > 0 {
+							rate = v
+						}
+					}
+					return raw, rate, nil
+				}
+			}
+		}
+
+		return nil, 0, errors.New("Gemini API returned no audio payload")
+	}
+
+	if lastErr == nil {
+		lastErr = errors.New("all Gemini API attempts failed")
+	}
+	return nil, 0, lastErr
+}
+
+func extractAPIError(body []byte, status int) string {
+	var apiErr struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(body, &apiErr); err == nil && apiErr.Error.Message != "" {
+		return fmt.Sprintf("Gemini API (%d): %s", status, apiErr.Error.Message)
+	}
+	return fmt.Sprintf("Gemini API returned HTTP %d", status)
+}
+
+func encodeAudio(ctx context.Context, pcm []byte, rate int, speed float64, wavPath, mp3Path string) error {
+	tmpPCM, err := os.CreateTemp("", "gemini-tts-*.pcm")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmpPCM.Name()
+	defer os.Remove(tmpPath)
+
+	if _, err := tmpPCM.Write(pcm); err != nil {
+		tmpPCM.Close()
+		return err
+	}
+	tmpPCM.Close()
+
+	wavArgs := []string{"-y", "-hide_banner", "-loglevel", "error", "-f", "s16le", "-ar", strconv.Itoa(rate), "-ac", "1", "-i", tmpPath}
+	if speed != 1.0 {
+		wavArgs = append(wavArgs, "-filter:a", fmt.Sprintf("atempo=%.2f", speed))
+	}
+	wavArgs = append(wavArgs, wavPath)
+
+	if out, err := exec.CommandContext(ctx, "ffmpeg", wavArgs...).CombinedOutput(); err != nil {
+		return fmt.Errorf("ffmpeg wav error: %v (%s)", err, strings.TrimSpace(string(out)))
+	}
+
+	mp3Args := []string{"-y", "-hide_banner", "-loglevel", "error", "-i", wavPath, "-codec:a", "libmp3lame", "-b:a", "192k", mp3Path}
+	if out, err := exec.CommandContext(ctx, "ffmpeg", mp3Args...).CombinedOutput(); err != nil {
+		return fmt.Errorf("ffmpeg mp3 error: %v (%s)", err, strings.TrimSpace(string(out)))
+	}
+
+	return nil
+}
+
+func readWAVDuration(path string) (float64, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+
+	header := make([]byte, 44)
+	if _, err := io.ReadFull(f, header); err != nil {
+		return 0, err
+	}
+	if string(header[0:4]) != "RIFF" || string(header[8:12]) != "WAVE" {
+		return 0, errors.New("not a wav file")
+	}
+	byteRate := binary.LittleEndian.Uint32(header[28:32])
+	if byteRate == 0 {
+		return 0, errors.New("invalid byte rate")
+	}
+	info, err := f.Stat()
+	if err != nil {
+		return 0, err
+	}
+	dataSize := info.Size() - 44
+	if dataSize < 0 {
+		dataSize = 0
+	}
+	return float64(dataSize) / float64(byteRate), nil
+}
+
+func sanitizeBaseName(name string) string {
+	name = strings.TrimSpace(name)
+	name = strings.TrimSuffix(name, ".mp3")
+	name = strings.TrimSuffix(name, ".wav")
+	var b strings.Builder
+	for _, r := range name {
+		switch {
+		case unicode.IsLetter(r), unicode.IsMark(r), unicode.IsDigit(r), r == '_', r == '-':
+			b.WriteRune(r)
+		case unicode.IsSpace(r):
+			b.WriteRune('_')
+		}
+	}
+	return strings.Trim(b.String(), "_-")
+}
+
+func writeJSON(w http.ResponseWriter, status int, payload any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]any{
+		"ok":    false,
+		"error": msg,
+	})
+}
+
+func (s *Server) handleGetMemory(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.memory.Snapshot())
+}
+
+func (s *Server) handleSetAutoApply(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		AutoApply bool `json:"autoApply"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid JSON body.")
+		return
+	}
+	if err := s.memory.SetAutoApply(body.AutoApply); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "autoApply": body.AutoApply})
+}
+
+func (s *Server) handleUpsertRule(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID       string `json:"id"`
+		Category string `json:"category"`
+		Rule     string `json:"rule"`
+		Enabled  *bool  `json:"enabled"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid JSON body.")
+		return
+	}
+	if body.ID != "" && body.Enabled != nil {
+		if !s.memory.ToggleRule(body.ID, *body.Enabled) {
+			writeError(w, http.StatusNotFound, "Rule not found.")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "memory": s.memory.Snapshot()})
+		return
+	}
+	if strings.TrimSpace(body.Rule) == "" {
+		writeError(w, http.StatusBadRequest, "Rule text is required.")
+		return
+	}
+	added, err := s.memory.AddRules([]LearnedRule{{
+		Category: body.Category,
+		Rule:     body.Rule,
+		Source:   "user",
+	}}, nil)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "added": added, "memory": s.memory.Snapshot()})
+}
+
+func (s *Server) handleDeleteRule(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(r.PathValue("id"))
+	if id == "" || !s.memory.DeleteRule(id) {
+		writeError(w, http.StatusNotFound, "Rule not found.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "memory": s.memory.Snapshot()})
+}
+
+func (s *Server) handleFeedback(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		BaseName string  `json:"baseName"`
+		Rating   string  `json:"rating"` // "good" | "bad"
+		Feedback string  `json:"feedback"`
+		Style    string  `json:"style"`
+		Voice    string  `json:"voice"`
+		Speed    float64 `json:"speed"`
+		APIKey   string  `json:"apiKey,omitempty"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid JSON body.")
+		return
+	}
+	body.BaseName = strings.TrimSpace(body.BaseName)
+	body.Feedback = strings.TrimSpace(body.Feedback)
+	if body.BaseName == "" {
+		writeError(w, http.StatusBadRequest, "baseName is required.")
+		return
+	}
+	if body.Rating != "good" && body.Rating != "bad" {
+		writeError(w, http.StatusBadRequest, "rating must be 'good' or 'bad'.")
+		return
+	}
+
+	run, ok := s.memory.FindRunByBaseName(body.BaseName)
+	if !ok {
+		run = GenerationRun{
+			BaseName: body.BaseName,
+			Voice:    body.Voice,
+			Speed:    body.Speed,
+			Style:    body.Style,
+		}
+	}
+
+	var learnRes LearnResult
+	learnedCount := 0
+	if body.Feedback != "" || body.Rating == "bad" {
+		keys := s.resolveKeys(body.APIKey)
+		if len(keys) > 0 {
+			res, err := s.runSelfLearningAgent(r.Context(), run, body.Rating, body.Feedback, s.memory.Snapshot(), keys)
+			if err != nil {
+				_ = s.memory.SaveFeedback(body.BaseName, body.Rating, body.Feedback, "")
+				writeError(w, http.StatusBadGateway, "Feedback saved, but AI learning failed: "+err.Error())
+				return
+			}
+			learnRes = res
+			learnedCount, _ = s.memory.AddRules(res.NewRules, res.PronunciationFixes)
+		}
+	}
+
+	if err := s.memory.SaveFeedback(body.BaseName, body.Rating, body.Feedback, learnRes.Summary); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":             true,
+		"learnedCount":   learnedCount,
+		"summary":        learnRes.Summary,
+		"improvedStyle":  learnRes.ImprovedStyle,
+		"suggestedSpeed": learnRes.SuggestedSpeed,
+		"memory":         s.memory.Snapshot(),
+	})
+}
+
+func (s *Server) handleImprove(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Style  string `json:"style"`
+		Text   string `json:"text"`
+		APIKey string `json:"apiKey,omitempty"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 2<<20)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid JSON body.")
+		return
+	}
+	body.Text = strings.TrimSpace(body.Text)
+	if body.Text == "" {
+		writeError(w, http.StatusBadRequest, "Script text is required to improve.")
+		return
+	}
+
+	keys := s.resolveKeys(body.APIKey)
+	if len(keys) == 0 {
+		writeError(w, http.StatusBadRequest, "No Gemini API key configured.")
+		return
+	}
+
+	res, err := s.runAutoImproveAgent(r.Context(), body.Style, body.Text, s.memory.Snapshot(), keys)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "AI Improve failed: "+err.Error())
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":             true,
+		"improvedStyle":  res.ImprovedStyle,
+		"improvedScript": res.ImprovedScript,
+		"changesSummary": res.ChangesSummary,
+	})
+}
