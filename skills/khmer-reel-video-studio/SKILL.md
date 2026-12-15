@@ -25,9 +25,12 @@ Scan the current workspace and attachments first:
 
 ### Pre-Flight Clarification in Khmer (MANDATORY When Unclear or Missing)
 If the user's prompt is short, cut off, or missing details (unless they explicitly say *"auto / ធ្វើតែម្ដង / skip questions"*), **STOP and reply in natural, friendly Khmer** (never default to English):
-1. **បើមិនទាន់មានប្រធានបទ (Recommend Topics):** ផ្តល់ជូន **ប្រធានបទ ៤–៥ ជម្រើស** ដែលងាយ Viral ឱ្យអ្នកប្រើរើសលេខ (`1`, `2`, `3`...)។
-2. **ជួយស្រាវជ្រាវ (Web Search ឬ NotebookLM):** សួរថាចង់ឱ្យជួយ Research ព័ត៌មានថ្មីៗតាម **Web Search** ឬប្រើប្រភពពី **NotebookLM / PDF / PPTX / Link** មុនសរសេរ Script ទេ?
-3. **សួរតែចំណុចដែលមិនទាន់ច្បាស់ជាភាសាខ្មែរ:**
+1. **ប្រភេទខ្លឹមសារ (Category — យកតាម Profile អ្នកប្រើជា Default ហើយអាចប្តូរបាន):**
+   - Automatically infer the user's **default category** from what you already know about them (their workspace, profile/preferences, or past videos — e.g., **Tech / Coding / AI** for a developer) and mark it `(Default — តាម Profile របស់អ្នក)`.
+   - Offer quick category choices: `1. Tech / Coding / AI`, `2. Business / Money / Productivity`, `3. Education / Life Tips / Self-Growth`, `4. Tech & World News / Storytelling`, `5. ប្រធានបទផ្សេង (Custom)`.
+2. **បើមិនទាន់មានប្រធានបទ (Recommend Topics តាម Category):** ផ្តល់ជូន **ប្រធានបទ ៤–៥ ជម្រើស** ដែលងាយ Viral ស្របតាម Category នោះ ឱ្យអ្នកប្រើរើសលេខ (`1`, `2`, `3`...)។
+3. **ជួយស្រាវជ្រាវ (Web Search ឬ NotebookLM):** សួរថាចង់ឱ្យជួយ Research ព័ត៌មានថ្មីៗតាម **Web Search** ឬប្រើប្រភពពី **NotebookLM / PDF / PPTX / Link** មុនសរសេរ Script ទេ?
+4. **សួរតែចំណុចដែលមិនទាន់ច្បាស់ជាភាសាខ្មែរ:**
    - **ទំហំ & រយៈពេលវីដេអូ:** `9:16` បញ្ឈរ (Reels/TikTok/Shorts) ឬ `16:9` ផ្តេក (YouTube)?
      1. **`45s – 60s` (Recommended — ខ្លី លឿន ងាយ Viral)**
      2. **`75s – 90s` (Balanced — បង្រៀន Tech/Coding ច្បាស់ល្អ)**
