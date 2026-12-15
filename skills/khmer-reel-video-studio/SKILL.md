@@ -54,7 +54,7 @@ If the user gave only a **topic** (not a finished script), write a crisp, punchy
 - **Crystal-Clear Human-Talk Script Rules (Easy to Listen):**
   - Write **short, simple spoken-Khmer sentences** the way real Phnom Penh people actually talk to a friend—avoid stiff bookish phrasing or long run-on sentences that make AI rush and slur words.
   - Break every thought into breathable 6–12 word phrases with clear `។` and `,` pauses so the voice sounds calm, clear, and effortless to understand.
-  - Strip awkward TTS tokens: `_` -> space, `/` -> space, `--force` -> `force`, `->` -> `, `, `.env` -> `file env`, `.gitignore` -> `file gitignore`, `node_modules` -> `node modules`, `&` -> `និង`.
+  - Strip awkward TTS tokens: `_` -> space, `/` -> space, `--force` -> `force`, `->` -> `, `, `dotenv` -> `file env`, `gitignore` -> `file gitignore`, `node_modules` -> `node modules`, `&` -> `និង`.
   - Place a brief comma before English CLI commands (e.g., `វាយ, git add,`) so transitions stay clean and unhurried.
 - Save the draft script to `script.txt` in the project folder.
 
@@ -71,57 +71,48 @@ Apply any edits the user requests and re-confirm until they approve!
 
 ## Step 2: Generate Clean Dry Voiceover (`voiceover.mp3` + `captions.srt`)
 
-Use the local **Gemini TTS Studio** (`~/Development/gemini-tts-studio`):
+Generate the voiceover using the user's local **Gemini TTS Studio** (or any TTS tool the user prefers):
 
-1. **Ensure server is running on `http://127.0.0.1:8787`:**
-   - Check `curl -sf http://127.0.0.1:8787/api/config`.
-   - If not running, start it in the background:
-     ```bash
-     cd ~/Development/gemini-tts-studio && ./gemini-tts-studio &
-     ```
-     (If the binary doesn't exist, run `go build -o gemini-tts-studio .` first.)
+1. **Confirm local TTS Studio is running:**
+   - Ask the user to confirm their local **Gemini TTS Studio** web app is running (or ask permission before starting it in their project directory).
+   - Once confirmed, send a voiceover generation request to the studio's `/api/generate` endpoint with:
+     - `filename`: `<topic_slug>_voiceover`
+     - **Default (100% Native Cambodian Khmer, free, zero Thai accent):**
+       - `model`: `"edge-neural-khmer"`
+       - `voice`: `"km-KH-PisethNeural"` *(Native Khmer Male)* or `"km-KH-SreymomNeural"` *(Native Khmer Female)*
+     - **Optional (if user specifically asks for Gemini TTS):**
+       - `model`: `"gemini-2.5-flash-preview-tts"` (or `"gemini-2.5-pro-preview-tts"`)
+       - `voice`: `"Charon"`
+     - `speed`: `1.0`
+     - `enableSfx`: **`false`** *(CRITICAL: keep voiceover 100% dry so Remotion places frame-locked SFX without double-SFX!)*
+     - `style`:
+       > `Cambodian male, authentic modern Khmer Phnom Penh accent—like a hilarious, charismatic Phnom Penh older-brother senior developer ("Bro") roasting and joking with junior devs on Facebook Reels and TikTok. Deliver with bright, lively comedic energy, a cheeky playful smile in your voice, expressive teasing reactions on funny lines, and a crisp tiny beat right before punchlines so every joke lands hard and feels genuinely fun—never dull, flat, or news-anchor boring! Keep every simple Khmer and English word crystal-clear and easy to listen to with authentic non-tonal Cambodian Khmer pronunciation (never Thai), add playful mock-serious drama on warnings, and close with an energetic, friendly Bro invite to Save and Follow.`
+     - `text`: the TTS-ready script from Step 1.
 
-2. **Generate dry voiceover via `POST http://127.0.0.1:8787/api/generate`:**
-   - `filename`: `<topic_slug>_voiceover`
-   - **Default (100% Native Cambodian Khmer, free, zero Thai accent):**
-     - `model`: `"edge-neural-khmer"`
-     - `voice`: `"km-KH-PisethNeural"` *(Native Khmer Male)* or `"km-KH-SreymomNeural"` *(Native Khmer Female)*
-   - **Optional (if user specifically asks for Gemini TTS):**
-     - `model`: `"gemini-2.5-flash-preview-tts"` (or `"gemini-2.5-pro-preview-tts"`)
-     - `voice`: `"Charon"`
-   - `speed`: `1.0`
-   - `enableSfx`: **`false`** *(CRITICAL: keep voiceover 100% dry so Remotion places frame-locked SFX without double-SFX!)*
-   - `style`:
-     > `Cambodian male, authentic modern Khmer Phnom Penh accent—like a hilarious, charismatic Phnom Penh older-brother senior developer ("Bro") roasting and joking with junior devs on Facebook Reels and TikTok. Deliver with bright, lively comedic energy, a cheeky playful smile in your voice, expressive teasing reactions on funny lines, and a crisp tiny beat right before punchlines so every joke lands hard and feels genuinely fun—never dull, flat, or news-anchor boring! Keep every simple Khmer and English word crystal-clear and easy to listen to with authentic non-tonal Cambodian Khmer pronunciation (never Thai), add playful mock-serious drama on warnings, and close with an energetic, friendly Bro invite to Save and Follow.`
-   - `text`: the TTS-ready script from Step 1.
-
-3. **Stage audio & captions into the video project folder:**
-   - Gemini TTS Studio automatically creates a dedicated per-generation folder (`<TTS_OUTPUT_DIR>/<baseName>/`) containing `<baseName>.mp3`, `<baseName>.wav`, `<baseName>.srt`, and `<baseName>.vtt`, and returns that folder path in `outputDir`.
-   - Read `outputDir`, `mp3File`, and `srtFile` from the JSON response.
-   - Copy `<outputDir>/<mp3File>` -> `./voiceover.mp3`
-   - Copy `<outputDir>/<srtFile>` -> `./captions.srt`
+2. **Stage audio & captions into the video project folder:**
+   - Gemini TTS Studio saves each generation into its own folder (`<outputDir>/<baseName>.{mp3,wav,srt,vtt}`).
+   - Copy the generated `.mp3` -> `./voiceover.mp3` and `.srt` -> `./captions.srt` inside the current workspace folder.
    - Verify `voiceover.mp3` is non-empty and readable via `ffprobe`.
 
-4. **Fallback If Gemini TTS Fails / Cannot Run (429 Quota, API Key Error, or Server Down):**
-   - **Do NOT crash or give up.** Immediately tell the user in Khmer what failed (e.g., Gemini API 429 quota / server not running), and hand over a **ready-to-use 3rd-party TTS kit**:
-     - Print the **exact clean `script.txt`** in a copyable code block (and copy to clipboard with `pbcopy` on macOS if available).
+3. **Fallback If Local TTS Fails or Is Offline:**
+   - **Do NOT crash or give up.** Immediately tell the user in Khmer what happened, and hand over a **ready-to-use 3rd-party TTS kit**:
+     - Print the **exact clean `script.txt`** in a copyable code block.
      - Print the **Style Prompt** so they can paste it into **Google AI Studio**, **ElevenLabs**, **Microsoft Edge TTS / Clipchamp (`km-KH-PisethNeural`)**, **CapCut**, or any other TTS tool.
      - Tell the user in Khmer: *"ពេល Generate សំឡេងរួច សូមដាក់ file `.mp3`/`.wav` ចូល Folder នេះ (ឬភ្ជាប់មកទីនេះ) រួចប្រាប់ខ្ញុំថា **រួចហើយ** ខ្ញុំនឹងបន្តធ្វើ Video Animation + Sync CC + SFX ឱ្យភ្លាម!"*
    - Pause until the user provides the `.mp3`/`.wav` file, then continue directly to **Step 3**.
 
-*(If the user only asked for a voiceover and NOT a video, stop here and report the generated folder path `<outputDir>` with its `.mp3`, `.wav`, `.srt`, and `.vtt` files!)*
+*(If the user only asked for a voiceover and NOT a video, stop here and report the generated folder path with its `.mp3`, `.wav`, `.srt`, and `.vtt` files!)*
 
 ---
 
 ## Step 3: Build & Render Frame-Synced Motion Video + SFX (Using Reusable Template)
 
-Read and follow **`~/.agents/skills/auto-voiceover-motion-video/SKILL.md`** using the staged `./voiceover.mp3` and `./captions.srt`:
-1. **Reuse `~/.remotion-video-template/` & `learnings.json` (Go + FFmpeg Tooling Default, Zero Python):**
+Follow the companion **`auto-voiceover-motion-video`** skill workflow using the staged `./voiceover.mp3` and `./captions.srt`:
+1. **Reuse Workspace Template (`./.remotion-template/` or user-chosen template folder) & `learnings.json` (Go + FFmpeg Tooling Default, Zero Python):**
    - Prefer **Go (`go run` / compiled binaries)** + **FFmpeg** over Python for all audio alignment (`align_audio.go`), SFX synthesis (`gen_sfx.go`, < 50ms), and fast AI-image/video-slice rendering (`h264_videotoolbox` + `libass` Khmer CC).
-   - If `~/.remotion-video-template/` does not exist yet (first video), scaffold it cleanly and save it as the master template (pre-installed `node_modules`, compiled Go helpers `bin/`, `Noto Sans Khmer` fonts, peak-normalized `public/sfx/*.wav`, reusable Remotion UI components).
-   - On Video #2, #3, ... reuse the template + symlink `node_modules` (skipping `npm install`) and auto-apply all rules in `~/.remotion-video-template/learnings.json` so every new video renders much faster and higher quality.
+   - Keep all template files and `learnings.json` inside the workspace (or an explicit folder chosen by the user) so Video #2, #3, ... skip redundant setup and automatically apply learned quality preferences.
 2. Process `voiceover.mp3` -> `public/voiceover_processed.mp3` (`1.0x` clean human speed by default, or `<= 1.20x` if shortening requested + `-14 LUFS`).
-3. **Listen / analyze** `public/voiceover_processed.mp3` (Whisper `word_timestamps=True` + FFmpeg `silencedetect` / audio inspection) and align `captions.srt` to real spoken timestamps into **`src/timings.json`** (`drift <= 0.15s`).
+3. **Listen / analyze** `public/voiceover_processed.mp3` (FFmpeg `silencedetect`/RMS envelope or optional Whisper) and align `captions.srt` to real spoken timestamps into **`src/timings.json`** (`drift <= 0.15s`).
 4. Build 100% custom-animated Remotion scenes (`1080x1920`, **`30fps` Fast Mode** by default for 2x–3x faster renders or `60fps` if requested, Reels safe-zone layout, frame-driven `spring()`/`interpolate()` — zero CSS animations, local `delayRender`-locked `Noto Sans Khmer` + `JetBrains Mono`, no heavy `backdrop-filter`) using **5 Auto-Rotating Visual Kits** (`Tech Terminal Dark`, `Apple Clean Bento Light`, `Cyber Neon Story`, `AI Illustrated Documentary`, `Editorial Whiteboard` — reading `lastUsedVisualKit` so no two consecutive videos look identical!) driven by `src/timings.json` with a **high-CTR, visually stunning Frame-0 Hook Cover Photo**, **Khmer-safe phrase/keyword CC highlighting**, frame-locked SFX (`volume={0.35}`–`0.50`, `0.33s` cooldown), and optional subtle `-24 dB` ducked BGM bed.
 
 ---
@@ -144,4 +135,4 @@ Read and follow **`~/.agents/skills/auto-voiceover-motion-video/SKILL.md`** usin
    - Cover thumbnail: `thumbnail.png`
    - Ready-to-post Khmer social pack: `post.txt` (also shown in chat)
    - Voiceover: `voiceover.mp3` & Synced CC: `captions.srt`
-6. **Self-Learning Upgrade:** Ask the user in Khmer for quick feedback on the video/voiceover/SFX, save learned preferences into **`~/.remotion-video-template/learnings.json`** (and Gemini TTS Studio `memory.json` if voice-related), and sync any improved reusable components back into **`~/.remotion-video-template/`** so every next video is faster and higher quality automatically.
+6. **Self-Learning Upgrade:** Ask the user in Khmer for quick feedback on the video/voiceover/SFX, save learned preferences into the workspace template's `learnings.json`, and update reusable components so every next video is faster and higher quality automatically.

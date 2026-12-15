@@ -49,20 +49,20 @@ If the user asks to research via **Web Search** (`search_web`) or **NotebookLM**
 
 ---
 
-## 2. Reusable Master Template & Self-Learning Memory (Faster Every Video!)
+## 2. Reusable Workspace Template & Self-Learning Memory (Faster Every Video!)
 
-Maintain a persistent reusable Remotion base at **`~/.remotion-video-template/`** so Video #2, #3, #4... build **3x–5x faster** and automatically improve in quality:
+Maintain a reusable Remotion base inside the workspace (**`./.remotion-template/`** or an explicit template folder chosen by the user — never write outside the workspace without user approval) so Video #2, #3, #4... build **3x–5x faster** and automatically improve in quality:
 
 1. **Check Template & Load Learnings First:**
-   - Check if `~/.remotion-video-template/` exists.
-   - If `~/.remotion-video-template/learnings.json` exists, **read it before writing any code** and automatically apply all saved user preferences (caption size/position, safe-zone margins, SFX volume bias, color theme, pacing, Khmer font tweaks, favorite animation styles).
+   - Check if `./.remotion-template/` (or the user's chosen template folder) exists.
+   - If `learnings.json` exists inside the template folder, **read it before writing any code** and automatically apply all saved user preferences (caption size/position, safe-zone margins, SFX volume bias, visual kit rotation, pacing, Khmer font tweaks, favorite animation styles).
 2. **First Video (No Template Yet):**
    - Build the full Remotion project with reusable building blocks (`SafeLayout`, `CaptionPill`, `AnimatedGrid`, `SpringCard`, `TerminalBox`, `PipelineFlow`, `SfxTrack`), bundled `Noto Sans Khmer` + `JetBrains Mono`, peak-normalized `public/sfx/*.wav`, and **Go (`go build`) helper binaries** (`scripts/align_audio.go` + `scripts/gen_sfx.go` -> compiled `bin/align_audio` & `bin/gen_sfx`, zero Python dependencies!).
-   - After rendering succeeds, save the clean reusable scaffold (including `package.json`, `node_modules`, `public/fonts/`, `public/sfx/`, `src/components/`, `scripts/`, `bin/`, minus video-specific `voiceover*`, `timings.json`, and `.mp4`) into **`~/.remotion-video-template/`** and initialize **`~/.remotion-video-template/learnings.json`**.
+   - After rendering succeeds, save the clean reusable scaffold (excluding video-specific `voiceover*`, `timings.json`, and `.mp4`) into **`./.remotion-template/`** and initialize **`./.remotion-template/learnings.json`**.
 3. **Second, Third, ... Videos (Fast Path):**
-   - Copy the lightweight template files from `~/.remotion-video-template/` into the new project folder and **symlink `node_modules`** (`ln -s ~/.remotion-video-template/node_modules ./node_modules`) so there is **ZERO `npm install` wait** and zero re-synthesizing of `public/sfx/` or fonts!
+   - Copy the reusable template files and cached `public/sfx/`, `public/fonts/`, and compiled `bin/` helpers from `./.remotion-template/` into the new project folder so setup is nearly instant.
    - Focus 100% of effort on the new topic's `src/timings.json` and custom animated scenes.
-   - Whenever you build a better reusable component or fix a visual/sync bug, sync that improvement back into `~/.remotion-video-template/` so all future videos benefit.
+   - Whenever you build a better reusable component or fix a visual/sync bug, sync that improvement back into `./.remotion-template/` so all future videos benefit.
 
 ## 3. Step-by-Step Pipeline
 
@@ -101,7 +101,7 @@ For each scene, pick the best native Remotion motion-graphics metaphor — **ZER
 - **CRITICAL Remotion Rule:** **NEVER use CSS `@keyframes` or `transition:`** (they desync or freeze in headless Chromium frame-by-frame rendering). Drive 100% of motion with `useCurrentFrame()`, `spring()`, `interpolate()`, and `@remotion/transitions` (`slide`, `fade`, `wipe`).
 - **Performance Rule:** Avoid heavy `backdrop-filter: blur()` and animated multi-layer `box-shadow` loops (they slow Chromium renders 5x–10x). Use crisp semi-transparent glass cards (`rgba(15, 23, 42, 0.88)` + `1px solid rgba(56, 189, 248, 0.28)`) and memoize static SVG geometry with `useMemo()`.
 - **Visual Mode & 5 Distinct Auto-Rotating Visual Kits (Zero Boring Clones!):**
-  - Keep the fast template architecture, `timings.json`, and SFX pipeline, **but read `lastUsedVisualKit` from `~/.remotion-video-template/learnings.json` and NEVER repeat the same Visual Kit twice in a row** unless the user explicitly asks to keep the same brand style.
+  - Keep the fast template architecture, `timings.json`, and SFX pipeline, **but read `lastUsedVisualKit` from the workspace template's `learnings.json` and NEVER repeat the same Visual Kit twice in a row** unless the user explicitly asks to keep the same brand style.
   - Choose (or auto-rotate) from **5 Distinct Visual Kits**:
     1. **Tech Terminal Dark** — Deep Navy (`#0F172A`), Cyan/Emerald accents, live typing terminal & glowing SVG diagrams.
     2. **Apple Clean Bento (Light Mode)** — Crisp warm off-white (`#F8FAFC`), bold ink Khmer typography, clean floating Bento cards & subtle indigo/emerald highlights.
@@ -109,7 +109,7 @@ For each scene, pick the best native Remotion motion-graphics metaphor — **ZER
     4. **AI Illustrated Documentary** — Custom `image-generator` illustrations per scene (`public/images/`), smooth `interpolate()` Ken Burns zoom/pan, glowing callout pins & minimal cinematic captions.
     5. **Editorial Whiteboard / Sketch** — Warm cream/charcoal (`#FAF7F2` / `#18181B`), hand-drawn animated SVG arrows, highlighter sweeps & bold editorial cards.
   - **Video Slices / B-Roll:** When the user supplies screen recordings or B-roll clips (or asks for **Video Slices**), mount them via `@remotion/media` `<Video>` inside rounded device/browser frames with animated highlights and cursor overlays.
-  - Save the chosen kit to `lastUsedVisualKit` in `~/.remotion-video-template/learnings.json` after rendering.
+  - Save the chosen kit to `lastUsedVisualKit` in `learnings.json` after rendering.
 - **Scene Metaphors:**
   - **Hook / Problem:** Shaking warning cards or messy icons popping in on cue, then shattering/wiping into a glowing hero title/logo.
   - **Comparison ("vs", "before/after"):** Split-screen with animated divider, left cross-outs, right clean timeline/cards.
@@ -139,7 +139,7 @@ If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`, 16-b
 ### Step 5: Layout, Safe Zones, Khmer Font Locking & Phrase Highlighting
 - **Khmer Font Loading (CRITICAL — Zero Tofu / Zero Timeout):**
   - When Khmer Unicode (`\u1780-\u17FF`) is present, NEVER rely on a plain HTML `<link>` tag (it races with frame 0 or times out in headless Chromium).
-  - Load **`Noto Sans Khmer`** either via `@remotion/google-fonts/NotoSansKhmer` (`weights: ["400", "700"], subsets: ["khmer", "latin"]`) **OR** (fastest & offline-safe in `~/.remotion-video-template/`) load local `public/fonts/NotoSansKhmer-*.ttf` using the `FontFace` API wrapped in `delayRender()` / `continueRender()`.
+  - Load **`Noto Sans Khmer`** either via `@remotion/google-fonts/NotoSansKhmer` (`weights: ["400", "700"], subsets: ["khmer", "latin"]`) **OR** (fastest & offline-safe) load local `public/fonts/NotoSansKhmer-*.ttf` using the `FontFace` API wrapped in `delayRender()` / `continueRender()`.
   - Load **`JetBrains Mono`** or **`Roboto Mono`** the same way for terminal/code blocks.
 - **Phrase & Keyword Highlighting in CC (Khmer-Safe):**
   - Because Khmer is an **unspaced abugida script** (splitting mid-word breaks vowel/subscript shaping), highlight **logical Khmer phrases / clauses + English tech keywords** in bright cyan (`#38BDF8`) or amber (`#F59E0B`) inside `CaptionPill` synced to `timings.json` — never split Khmer characters mid-cluster!
@@ -173,4 +173,4 @@ If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`, 16-b
 ### Step 7: Self-Learning Feedback Loop (Improve Quality Every Run)
 After delivering the final `.mp4`, ask the user briefly in Khmer:
 - *"វីដេអូនេះពេញចិត្តទេ? បើមានចំណុចណាចង់កែសម្រាប់វីដេអូក្រោយ (ឧ. ទំហំអក្សរ CC, កម្រិត SFX, ពណ៌, ល្បឿន Animation) ប្រាប់ខ្ញុំមក ខ្ញុំនឹងចាំទុកក្នុង Template សម្រាប់វីដេអូក្រោយៗ!"*
-- Whenever the user gives feedback (or when you fix a rendering/sync/styling issue during the run), append a concise rule to **`~/.remotion-video-template/learnings.json`** and update the reusable components in **`~/.remotion-video-template/`** so the next video is automatically faster, cleaner, and closer to the user's exact taste.
+- Whenever the user gives feedback (or when you fix a rendering/sync/styling issue during the run), append a concise rule to **`./.remotion-template/learnings.json`** and update the reusable components in **`./.remotion-template/`** so the next video is automatically faster, cleaner, and closer to the user's exact taste.
