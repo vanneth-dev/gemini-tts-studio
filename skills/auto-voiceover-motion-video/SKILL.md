@@ -88,8 +88,10 @@ Voiceover, video animations, CC subtitles, and SFX MUST all align to the **real 
    - `captions[]`: short 2–6 word phrases `{ startFrame, endFrame, text }` locked to the **exact spoken voiceover timestamps** (using `.srt`/`.txt` spelling so Khmer/English words are 100% accurate).
    - `sfxEvents[]`: `{ frame, type, volume }` **auto-derived directly from `scenes` + `cues`** so every visual transition, pop-in, terminal click, and warning slam shares the **exact same frame** as its SFX and spoken word.
 
-### Step 3: Auto-Design Animated Scenes (100% Frame-Driven by `timings.json`)
+### Step 3: Auto-Design Animated Scenes (100% Frame-Driven + Viral Retention Pacing)
 For each scene, pick the best native Remotion motion-graphics metaphor — **ZERO static images, ZERO CSS animations/transitions**:
+- **Frame-0 Cold-Open Hook:** Frame `0` MUST already show a bold, eye-catching visual (e.g., pain-point explosion, dramatic code error, or hero payoff) — **never** a blank screen or slow fade-in.
+- **2.5-Second Pattern Interrupt Rule:** Never leave the canvas visually static for more than `2.5s` (`150 frames`). Every 2–3 seconds, fire a micro-change: subtle punch-in zoom (`scale 1.00 -> 1.08`), new code/badge spring, glowing focus highlight, SVG path draw, or scene transition.
 - **CRITICAL Remotion Rule:** **NEVER use CSS `@keyframes` or `transition:`** (they desync or freeze in headless Chromium frame-by-frame rendering). Drive 100% of motion with `useCurrentFrame()`, `spring()`, `interpolate()`, and `@remotion/transitions` (`slide`, `fade`, `wipe`).
 - **Performance Rule:** Avoid heavy `backdrop-filter: blur()` and animated multi-layer `box-shadow` loops (they slow Chromium renders 5x–10x). Use crisp semi-transparent glass cards (`rgba(15, 23, 42, 0.88)` + `1px solid rgba(56, 189, 248, 0.28)`) and memoize static SVG geometry with `useMemo()`.
 - **Scene Metaphors:**
@@ -112,7 +114,8 @@ If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`) usin
 - `success.wav` *(two-tone major chime, ~0.38s)* -> Locks, approvals, final CTA (`volume={0.45}`).
 
 **Mixing & Sync Rules:**
-- Mount every SFX via Remotion `<Audio>` inside `<Sequence from={ev.frame}>` driven by `timings.json.sfxEvents`.
+- Mount every SFX via Remotion `<Audio>` inside `<Sequence from={ev.frame}>` driven by `timings.json.sfxEvents` (always on exact integer frames).
+- **Zero Clicks/Pops:** Apply a tiny **3-frame `interpolate()` micro-fade** at the start and end of audio clips/BGM to eliminate waveform click/pop artifacts at sequence boundaries.
 - Enforce a minimum **20-frame (`0.33s`) cooldown** between consecutive SFX (except rapid typing clicks) to prevent muddiness.
 - Keep `voiceover_processed.mp3` at `volume={1.0}` with subtle `0.80` micro-ducking on heavy `error.wav` / `success.wav` hits.
 - **Optional Background Music (BGM) Bed:** If `bgm.mp3`/`bgm.wav` is provided (or the user asks for subtle BGM), layer it underneath at **`volume={0.07}`–`0.10` (`~ -24 dB`)** with smooth 1s fade-in/fade-out and gentle ducking under speech so narration always stays crystal-clear.
@@ -134,7 +137,10 @@ If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`) usin
 2. **Visual, CC & Font Audit:** Render 3 preview stills (`npx remotion still`) at exact spoken cue frames (Scene 1, mid-video cue, late-video cue) and inspect them to confirm:
    - The on-screen animation **and** CC subtitle match the exact words spoken at that timestamp.
    - Clean font shaping (no tofu/broken Khmer glyphs), no text overflow, and Reels safe-zone compliance.
-3. **Final Render & Audio-Video Alignment Check:** Render with `npx remotion render --concurrency=4` (tune concurrency to CPU cores; use `--log=verbose` if any frames render slowly) and verify:
+3. **Final Render, Mobile Faststart & Audio-Video Alignment Check:**
+   - Render with `npx remotion render --concurrency=4 --pixel-format=yuv420p` (use `--log=verbose` if any frames render slowly).
+   - Run a fast lossless remux (`ffmpeg -y -i raw.mp4 -c copy -movflags +faststart final.mp4`) so Facebook Reels, TikTok, Instagram, and Telegram start mobile playback **instantly** without buffering.
+   - Verify with `ffprobe`:
    - `ffprobe` confirms expected resolution (`1080x1920` or `1920x1080`), `60fps`, H.264 + AAC `48kHz`, and video duration matches `voiceover_processed.mp3` (within `0.5s` outro tail).
    - Re-check sampled timestamps in the final `.mp4` (spoken audio vs rendered frame CC + visual); if any sync drift `> 0.25s` is found, fix `src/timings.json` and re-render before finishing.
    - **Auto-Export Cover Thumbnail & Social Post Pack:**

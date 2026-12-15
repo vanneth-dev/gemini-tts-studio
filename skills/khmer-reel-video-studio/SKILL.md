@@ -36,7 +36,8 @@ If the user chooses **Web Search** or **NotebookLM**, run the research first (`s
 ## Step 1: Write TTS-Ready Script + Scene Plan — & Get User Approval (MANDATORY)
 
 If the user gave only a **topic** (not a finished script), write a crisp, punchy script tailored for clean human-like speech (`Charon` / any TTS):
-- **Structure:** Strong 3-second hook -> clear numbered/visual sections -> practical example/warning -> warm `Save & Follow` outro.
+- **Viral 3-Second Cold-Open Hook Structure:**
+  - **NEVER** start with a boring intro (*"ថ្ងៃនេះខ្ញុំចង់បង្រៀន..."*). Open immediately on a relatable pain point, funny mistake, or curiosity gap in the first 3 seconds -> clear numbered/visual sections (visual change every 2–3s) -> practical warning/payoff -> warm `Save & Follow` outro.
 - **Crystal-Clear Human-Talk Script Rules (Easy to Listen):**
   - Write **short, simple spoken-Khmer sentences** the way real Phnom Penh people actually talk to a friend—avoid stiff bookish phrasing or long run-on sentences that make AI rush and slur words.
   - Break every thought into breathable 6–12 word phrases with clear `។` and `,` pauses so the voice sounds calm, clear, and effortless to understand.
