@@ -31,10 +31,19 @@ Edit `.env` in this folder (see `.env.example`):
 ```env
 GEMINI_API_KEY=your_primary_key
 GEMINI_API_KEY_2=your_backup_key   # optional auto-failover on 429/403
-TTS_OUTPUT_DIR=/home/vanneth-tak/TeleDrive
+TTS_OUTPUT_DIR=~/TeleDrive         # macOS: /Users/<you>/TeleDrive | Linux: /home/<you>/TeleDrive
 TTS_PORT=8787
 ```
 
+- **Cross-platform output path:** `~/TeleDrive` (or leaving `TTS_OUTPUT_DIR` blank) automatically resolves to `/Users/<your-username>/TeleDrive` on **macOS** and `/home/<your-username>/TeleDrive` on **Linux**. Even if you copy a Linux `/home/...` path in `.env` onto a Mac, it auto-converts to `/Users/<your-username>/...`.
+- **Running on macOS:**
+  ```bash
+  brew install go ffmpeg
+  git clone https://github.com/vanneth-dev/gemini-tts-studio.git
+  cd gemini-tts-studio
+  cp .env.example .env   # add your GEMINI_API_KEY
+  go build -o gemini-tts-studio . && ./gemini-tts-studio
+  ```
 - All models, voices, and style presets are centralized in `config.go`.
 - You can also override the API key per request under **Optional: API Key Override** in the Web UI.
 

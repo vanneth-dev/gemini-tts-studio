@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -40,11 +41,7 @@ func loadConfig() AppConfig {
 		port = "8787"
 	}
 
-	outDir := strings.TrimSpace(os.Getenv("TTS_OUTPUT_DIR"))
-	if outDir == "" {
-		home, _ := os.UserHomeDir()
-		outDir = filepath.Join(home, "TeleDrive")
-	}
+	outDir := resolveOutputDir(os.Getenv("TTS_OUTPUT_DIR"))
 
 	var keys []string
 	for _, envName := range []string{"GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"} {
@@ -112,6 +109,40 @@ func loadConfig() AppConfig {
 			},
 		},
 	}
+}
+
+func resolveOutputDir(raw string) string {
+	home, _ := os.UserHomeDir()
+	outDir := strings.TrimSpace(raw)
+	if outDir == "" {
+		return filepath.Join(home, "TeleDrive")
+	}
+
+	// Expand ~/... for both macOS (/Users/...) and Linux (/home/...)
+	if outDir == "~" {
+		return home
+	}
+	if strings.HasPrefix(outDir, "~/") {
+		return filepath.Join(home, outDir[2:])
+	}
+
+	// Auto-adapt /home/<user>/... <-> /Users/<user>/... when moving .env between Linux and macOS
+	if runtime.GOOS == "darwin" && strings.HasPrefix(outDir, "/home/") {
+		parts := strings.SplitN(strings.TrimPrefix(outDir, "/home/"), "/", 2)
+		if len(parts) == 2 {
+			return filepath.Join(home, parts[1])
+		}
+		return home
+	}
+	if runtime.GOOS == "linux" && strings.HasPrefix(outDir, "/Users/") {
+		parts := strings.SplitN(strings.TrimPrefix(outDir, "/Users/"), "/", 2)
+		if len(parts) == 2 {
+			return filepath.Join(home, parts[1])
+		}
+		return home
+	}
+
+	return outDir
 }
 
 func loadDotEnv(path string) {
