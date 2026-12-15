@@ -92,7 +92,9 @@ Voiceover, video animations, CC subtitles, and SFX MUST all align to the **real 
 
 ### Step 3: Auto-Design Animated Scenes (100% Frame-Driven + Viral Retention Pacing)
 For each scene, pick the best native Remotion motion-graphics metaphor — **ZERO static images, ZERO CSS animations/transitions**:
-- **Frame-0 Cold-Open Hook:** Frame `0` MUST already show a bold, eye-catching visual (e.g., pain-point explosion, dramatic code error, or hero payoff) — **never** a blank screen or slow fade-in.
+- **Frame-0 Hook Cover Photo (Auto-Thumbnail + Scroll Stopper):**
+  - Generate or render a bold, scroll-stopping **Hook Cover visual** (`public/images/hook_cover.png` via `image-generator` when using AI/Hybrid style, or a high-contrast hero graphic in Pure Motion) and display it **fully visible on Frame `0`** with the big Khmer hook headline inside the safe zone — **never** start on a blank screen, dark fade-in, or half-animated frame.
+  - Export Frame `0` (or the sharpest Hook frame) as `thumbnail.png` so the video's first frame and cover thumbnail match 100% on Facebook Reels, TikTok, and YouTube Shorts.
 - **2.5-Second Pattern Interrupt Rule:** Never leave the canvas visually static for more than `2.5s` (`150 frames`). Every 2–3 seconds, fire a micro-change: subtle punch-in zoom (`scale 1.00 -> 1.08`), new code/badge spring, glowing focus highlight, SVG path draw, or scene transition.
 - **CRITICAL Remotion Rule:** **NEVER use CSS `@keyframes` or `transition:`** (they desync or freeze in headless Chromium frame-by-frame rendering). Drive 100% of motion with `useCurrentFrame()`, `spring()`, `interpolate()`, and `@remotion/transitions` (`slide`, `fade`, `wipe`).
 - **Performance Rule:** Avoid heavy `backdrop-filter: blur()` and animated multi-layer `box-shadow` loops (they slow Chromium renders 5x–10x). Use crisp semi-transparent glass cards (`rgba(15, 23, 42, 0.88)` + `1px solid rgba(56, 189, 248, 0.28)`) and memoize static SVG geometry with `useMemo()`.
