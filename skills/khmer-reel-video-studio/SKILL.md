@@ -124,12 +124,17 @@ Read and follow **`/Users/vannethtak/.agents/skills/auto-voiceover-motion-video/
 1. Verify `src/timings.json` has zero scene gaps/overlaps and `lastScene.endFrame === totalFrames`.
 2. Render 3 preview stills (`npx remotion still`) at early, mid, and late cue frames and verify the on-screen animation + Khmer CC match what is spoken at that exact timestamp.
 3. Render final `<topic_slug>_video.mp4` (`npx remotion render`), verify with `ffprobe` (resolution, 60fps, H.264 + AAC 48kHz, audio/video duration match), and re-check sampled timestamps against audio if any drift `> 0.25s` is detected.
-4. **Auto-Export Thumbnail & Social Post Pack:**
+4. **Auto-Export Thumbnail & Complete Khmer Social Publishing Pack (`post.txt` + Chat Output):**
    - Render `thumbnail.png` from the Hook hero frame (`npx remotion still`).
-   - Generate `post.txt` with a viral Khmer title/hook, short description, and ready-to-paste Facebook Reels / TikTok / YouTube Shorts hashtags.
+   - Save `post.txt` **AND print it directly in the final reply in natural Khmer** ready to copy-paste for all platforms:
+     - **ចំណងជើង Hook (3 options)** — for video title & cover thumbnail
+     - **Facebook Reels / Page** — catchy Khmer hook + bullet summary + `Save / Follow / Comment` CTA + hashtags
+     - **TikTok** — short punchy Khmer caption + high-reach hashtags
+     - **YouTube Shorts / YouTube** — SEO title, description, chapter timestamps, and tags
+     - **Pinned First Comment (Comment សម្រាប់ Pin)** — Khmer engagement question for the comment section
 5. Report all final deliverables:
    - Final video: `<topic_slug>_video.mp4` (duration, resolution, size)
    - Cover thumbnail: `thumbnail.png`
-   - Ready-to-post caption & hashtags: `post.txt`
-   - Voiceover: `voiceover.mp3` & Subtitles: `captions.srt`
+   - Ready-to-post Khmer social pack: `post.txt` (also shown in chat)
+   - Voiceover: `voiceover.mp3` & Synced CC: `captions.srt`
 6. **Self-Learning Upgrade:** Ask the user in Khmer for quick feedback on the video/voiceover/SFX, save learned preferences into **`~/.remotion-video-template/learnings.json`** (and Gemini TTS Studio `memory.json` if voice-related), and sync any improved reusable components back into **`~/.remotion-video-template/`** so every next video is faster and higher quality automatically.

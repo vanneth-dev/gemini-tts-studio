@@ -150,9 +150,15 @@ If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`) usin
    - Verify with `ffprobe`:
    - `ffprobe` confirms expected resolution (`1080x1920` or `1920x1080`), `60fps`, H.264 + AAC `48kHz`, and video duration matches `voiceover_processed.mp3` (within `0.5s` outro tail).
    - Re-check sampled timestamps in the final `.mp4` (spoken audio vs rendered frame CC + visual); if any sync drift `> 0.25s` is found, fix `src/timings.json` and re-render before finishing.
-   - **Auto-Export Cover Thumbnail & Social Post Pack:**
+   - **Auto-Export Cover Thumbnail & Complete Khmer Social Publishing Pack (`post.txt` + Chat Output):**
      - Render `thumbnail.png` from the cleanest Hook hero frame (`npx remotion still`).
-     - Write `post.txt` with a catchy Khmer title/hook, concise summary, and ready-to-paste Facebook Reels / TikTok / YouTube Shorts hashtags.
+     - Write `post.txt` **AND print it directly in the final reply in natural Khmer** so the user can copy-paste straight onto every platform:
+       - **ចំណងជើង Hook (3 options):** 3 catchy Khmer hook titles (for video title & thumbnail overlay).
+       - **Facebook Reels / Page Caption:** Punchy Khmer hook + short bullet takeaways + CTA (`Save ទុក / Follow / Comment`) + Khmer & English hashtags.
+       - **TikTok Caption:** Short 1–2 line viral Khmer hook + trending hashtags.
+       - **YouTube Shorts / YouTube:** SEO Title + Description + Chapters/Timestamps + Tags.
+       - **Pinned Comment (Comment សម្រាប់ Pin):** 1 engaging Khmer question to boost comments & retention.
+       - **CC / Subtitles:** Path to synced `captions.srt` / `.vtt`.
    - Report final file path, `thumbnail.png`, `post.txt`, size, speed multiplier, SFX count, and exact duration.
 
 ### Step 7: Self-Learning Feedback Loop (Improve Quality Every Run)
