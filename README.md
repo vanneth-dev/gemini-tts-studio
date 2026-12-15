@@ -1,68 +1,60 @@
 # Gemini TTS Studio
 
-Lightweight local Web UI (single Go binary, zero external Go dependencies) for generating Khmer & English voiceovers with **Google Gemini TTS** and saving `.mp3` + `.wav` directly to your output folder.
+Lightweight local Web UI (single Go binary, zero external Go dependencies) for generating Khmer & English voiceovers with **Google Gemini TTS**, saving each generation into its own organized folder (`.mp3`, `.wav`, `.srt`, `.vtt`)—plus bundled **Agent Skills** for 1-prompt Remotion motion-graphics videos.
 
-## Quick Start
+## Installation & Quick Start
 
-### 1. Run immediately (pre-built binary)
-```bash
-cd /home/vanneth-tak/Development/gemini-tts-studio
-./gemini-tts-studio
-```
-Then open **http://127.0.0.1:8787** in your browser.
-
-### 2. Or run / rebuild from source
 Requirements: **Go 1.24+** and **ffmpeg** in your `PATH`.
 
+### macOS
 ```bash
-cd /home/vanneth-tak/Development/gemini-tts-studio
-go run .
+brew install go ffmpeg
+git clone https://github.com/vanneth-dev/gemini-tts-studio.git
+cd gemini-tts-studio
+cp .env.example .env   # add your GEMINI_API_KEY
+go build -o gemini-tts-studio . && ./gemini-tts-studio
 ```
 
-Rebuild the standalone binary after edits:
+### Linux (Ubuntu / Debian)
 ```bash
-go build -o gemini-tts-studio .
+sudo apt update && sudo apt install -y golang-go ffmpeg
+git clone https://github.com/vanneth-dev/gemini-tts-studio.git
+cd gemini-tts-studio
+cp .env.example .env   # add your GEMINI_API_KEY
+go build -o gemini-tts-studio . && ./gemini-tts-studio
 ```
+
+Then open **http://127.0.0.1:8787** in your browser.
+
+> Rebuild after code edits with `go build -o gemini-tts-studio .`, or run directly with `go run .`.
+
+---
 
 ## Configuration (`.env`)
 
-Edit `.env` in this folder (see `.env.example`):
+Edit `.env` in the project folder (see `.env.example`):
 
 ```env
 GEMINI_API_KEY=your_primary_key
-GEMINI_API_KEY_2=your_backup_key   # optional auto-failover on 429/403
-TTS_OUTPUT_DIR=~/TeleDrive         # macOS: /Users/<you>/TeleDrive | Linux: /home/<you>/TeleDrive
+GEMINI_API_KEY_2=your_backup_key          # optional auto-failover on 429/403
+TTS_OUTPUT_DIR=~/TeleDrive/GeminiTTS      # macOS: /Users/<you>/... | Linux: /home/<you>/...
 TTS_PORT=8787
+TTS_LOCAL_AGENT=agy                       # optional: agy | codex | claude | gemini | ollama | auto
 ```
 
-- **Cross-platform output path:** `~/TeleDrive` (or leaving `TTS_OUTPUT_DIR` blank) automatically resolves to `/Users/<your-username>/TeleDrive` on **macOS** and `/home/<your-username>/TeleDrive` on **Linux**. Even if you copy a Linux `/home/...` path in `.env` onto a Mac, it auto-converts to `/Users/<your-username>/...`.
-- **Running on macOS:**
-  ```bash
-  brew install go ffmpeg
-  git clone https://github.com/vanneth-dev/gemini-tts-studio.git
-  cd gemini-tts-studio
-  cp .env.example .env   # add your GEMINI_API_KEY
-  go build -o gemini-tts-studio . && ./gemini-tts-studio
+- **Cross-platform output path:** `~/...` resolves to `/Users/<you>/...` on **macOS** and `/home/<you>/...` on **Linux** (and auto-converts `/home/...` <-> `/Users/...` if copied between machines).
+- **Per-generation folders:** Every generation creates its own subfolder:
+  ```text
+  <TTS_OUTPUT_DIR>/<filename>/
+  ├── <filename>.mp3
+  ├── <filename>.wav
+  ├── <filename>.srt
+  └── <filename>.vtt
   ```
+- **Local AI Agents (No Google API needed for Improve / Learn):** Auto-detects installed local CLIs (`agy`, `codex`, `claude`, `gemini`, `ollama`) for **AI Improve Script** and **Rate & Teach Agent**.
 - All models, voices, and style presets are centralized in `config.go`.
-- You can also override the API key per request under **Optional: API Key Override** in the Web UI.
 
-## Features
-- **Self-Learning AI Agent (`memory.json`):**
-  - Rate any generated voiceover (**Good** / **Needs Fix**) and add a note (e.g. *"slower on English commands"* or *"bigger pause before jokes"*).
-  - Click **Learn** and the built-in Gemini Flash agent distills reusable rules + pronunciation fixes into `memory.json` and upgrades your Style Prompt automatically.
-  - **Auto-apply learned rules** automatically applies your active rules and pronunciation fixes to every new generation.
-  - **AI Improve Script** polishes your Style Prompt & Khmer/English script using your learned memory *before* generating audio.
-- **Auto Sound Effects (SFX) Mixer (`sfx.go`):**
-  - Automatically synthesizes and mixes copyright-free studio SFX (**Pop**, **Command Click**, **Transition Whoosh**, **Game Coin**, **Warning Boom**, **Comedy Pop**, **Outro Sparkle**) right onto the voiceover timeline using your subtitle cues—with cooldown spacing and **Subtle / Balanced / Punchy** volume control.
-- **Auto CC / Subtitles (`.srt` & `.vtt`):**
-  - Automatically generates Reels-friendly Khmer/English `.srt` (CapCut / Premiere / YouTube / Facebook Reels) and `.vtt` subtitles synced to the generated WAV speech bounds.
-  - Live CC preview box synced to playback + 1-click **Download SRT**, **Download VTT**, and **Copy CC** buttons.
-- **Style presets** for Khmer tech tutorials & Facebook Reels (or custom prompt)
-- **8 Gemini voices** (`Puck`, `Kore`, `Fenrir`, `Charon`, `Aoede`, `Zephyr`, `Orus`, `Leda`)
-- **Speed adjustment** (`0.80x`–`1.35x`, pitch-preserving via `ffmpeg`)
-- **Clean Timestamps** button to strip `[0:00 - ...]` headers and `->` arrows
-- **Built-in audio player & file library** with per-generation folders (`<TTS_OUTPUT_DIR>/<filename>/`), MP3/WAV/SRT/VTT downloads, and safe delete confirmation
+---
 
 ## Agent Skills (1-Prompt Video & Voiceover Automation)
 
@@ -91,3 +83,18 @@ npx skills add vanneth-dev/gemini-tts-studio --skill auto-voiceover-motion-video
   > *"Make a 9:16 Reel video from this voiceover (80s)"*
 - **No files attached yet:**
   > *"Make a video from voiceover"* *(the skill will automatically ask you for topic, format, length, and voiceover)*
+
+---
+
+## Features
+
+- **Local AI Agent Improve & Self-Learning (`agent.go`, `memory.json`):**
+  - **AI Improve Script** polishes your Style Prompt & Khmer/English script using your local AI CLI (`agy`, `codex`, `claude`, `gemini`, `ollama`) and learned rules—without spending Google API quota.
+  - Rate any voiceover (**Good** / **Needs Fix**) and click **Learn** to distill reusable rules & pronunciation fixes into `memory.json`.
+- **Auto Sound Effects (SFX) Mixer (`sfx.go`):**
+  - Peak-normalized procedural SFX (**Pop**, **Command Click**, **Transition Whoosh**, **Game Coin**, **Warning Boom**, **Comedy Pop**, **Outro Chime**) with smooth voice micro-ducking and **Subtle (-10 dB) / Balanced (-6 dB) / Punchy (-2.5 dB)** controls.
+- **Auto CC / Subtitles (`.srt` & `.vtt`):**
+  - Synced to WAV speech bounds with live CC preview + 1-click **Download SRT**, **Download VTT**, and **Copy CC**.
+- **Khmer Phnom Penh Default Preset:** Defaults to `Charon` with the **Khmer Phnom Penh Funny Bro** style preset for authentic non-tonal Cambodian Khmer delivery.
+- **8 Gemini voices** (`Charon`, `Orus`, `Puck`, `Kore`, `Fenrir`, `Aoede`, `Zephyr`, `Leda`) + pitch-preserving **Speed (`0.80x`–`1.35x`)** via `ffmpeg`.
+- **Built-in audio player & file library** with per-generation folders, MP3/WAV/SRT/VTT downloads, and safe delete confirmation.
