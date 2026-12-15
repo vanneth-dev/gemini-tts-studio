@@ -84,6 +84,28 @@
   ],
   "runs": [
     {
+      "id": "8390e988",
+      "baseName": "test_khmer_native",
+      "voice": "km-KH-PisethNeural",
+      "model": "edge-neural-khmer",
+      "speed": 1,
+      "style": "",
+      "script": "សួស្តី Bro ទាំងអស់គ្នា! ថ្ងៃនេះយើងរៀន Git និង GitHub!",
+      "durationSec": 5.064,
+      "createdAt": "2026-12-15 22:54"
+    },
+    {
+      "id": "7068fa51",
+      "baseName": "docker_60s_voiceover",
+      "voice": "Charon",
+      "model": "gemini-2.5-flash-preview-tts",
+      "speed": 1,
+      "style": "Cambodian male, standard Khmer Phnom Penh accent—like a friendly, warm, and naturally funny Phnom Penh older brother (\"Bro\") chatting casually with a friend. Speak in a super clean, relaxed, easy-to-listen human voice where every simple Khmer and English word is articulated clearly and effortlessly—never rushed, never robotic, never over-acted or singsongy. Keep a comfortable, natural conversational pace with real breathing pauses between phrases, light natural humor with a warm smile in your voice, and smooth, unhurried transitions into English tech terms so viewers can listen comfortably from start to finish.",
+      "script": "ហេឡូ Bro ទាំងអស់គ្នា!\nDeveloper ណាខ្លះ ធ្លាប់និយាយពាក្យថា, លើម៉ាស៊ីនខ្ញុំដើរតើ, ពេល Code ផ្ទុះលើ Server?\nលើ Laptop យើងប្រើ Node 20, តែលើម៉ាស៊ីនមិត្តភក្តិប្រើ Node 16។\nលើ Server វិញ ប្រើ Linux ផ្សេង ខ្វះ Library ទៀត, ចឹងហើយទើប Code រត់អត់កើត!\nដំណោះស្រាយគឺ, Docker!\nគិតស្រួលៗ Docker ដូចប្រអប់កុងតឺន័រដឹកទំនិញអ៊ីចឹង។\nវាខ្ចប់ Code របស់យើង, Library, និង Environment ទាំងអស់ ចូលក្នុងប្រអប់តែមួយ។\nយកទៅដាក់លើ Mac, Windows, ឬ Linux Server ក៏ដើរដូចគ្នា ១០០ ភាគរយហ្មង!\nDocker មានពាក្យសំខាន់តែ ៣ ទេ, ចាំមួយភ្លែត៖\nទីមួយ, Dockerfile, គឺជារូបមន្តប្រាប់ថា App យើងត្រូវការអ្វីខ្លះ។\nទីពីរ, Docker Image, គឺជាកញ្ចប់ Template ដែល Build ចេញពី Dockerfile ដោយវាយ, docker build។\nទីបី, Docker Container, គឺជា App ដែលកំពុងរត់ផ្ទាល់ ពេលយើងវាយ, docker run។\nខុសពី Virtual Machine ធ្ងន់ៗដែលត្រូវបើក OS ទាំងមូល, Docker Container ស្រាលខ្លាំង ហើយបើកដើរក្នុងតែ ១ វិនាទីទេ!\nបើមាន Backend, Database, និង Redis ច្រើនសេវា, ប្រើ, docker compose up, តែមួយបន្ទាត់ រត់ឡើងព្រមគ្នាទាំងអស់!\nច្បាប់ដែកពីរ៖ កុំភ្លេចដាក់ file dockerignore កុំឱ្យ Image ធ្ងន់, ហើយប្រើ Alpine base image ឱ្យតូចស្រាល។\nចាប់ពីថ្ងៃនេះ ឈប់និយាយថា លើម៉ាស៊ីនខ្ញុំដើរតើ ទៀតទៅ, ខ្ចប់ចូល Docker ឱ្យគេហ្មង!\nបើមើលហើយយល់ភ្លាម កុំភ្លេច Save ទុកមើល ហើយជួយ Follow ម្នាក់មួយផងណា Bro!",
+      "durationSec": 76.65095833333334,
+      "createdAt": "2026-12-15 22:50"
+    },
+    {
       "id": "f03eff3e",
       "baseName": "voiceover_20261215_210201",
       "voice": "Charon",
