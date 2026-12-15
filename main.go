@@ -145,18 +145,18 @@ func (s *Server) handleListFiles(w http.ResponseWriter, r *http.Request) {
 	}
 
 	groups := make(map[string]*AudioGroup)
-	for _, entry := range entries {
+	addEntry := func(dir string, entry os.DirEntry) {
 		if entry.IsDir() {
-			continue
+			return
 		}
 		name := entry.Name()
 		ext := strings.ToLower(filepath.Ext(name))
 		if ext != ".mp3" && ext != ".wav" && ext != ".srt" && ext != ".vtt" {
-			continue
+			return
 		}
 		info, err := entry.Info()
 		if err != nil {
-			continue
+			return
 		}
 		base := strings.TrimSuffix(name, filepath.Ext(name))
 		g, ok := groups[base]
@@ -171,7 +171,7 @@ func (s *Server) handleListFiles(w http.ResponseWriter, r *http.Request) {
 		case ".wav":
 			g.WAVFile = name
 			g.WAVSize = info.Size()
-			if dur, err := readWAVDuration(filepath.Join(s.cfg.OutputDir, name)); err == nil {
+			if dur, err := readWAVDuration(filepath.Join(dir, name)); err == nil {
 				g.DurationSec = dur
 			}
 		case ".srt":
@@ -183,6 +183,21 @@ func (s *Server) handleListFiles(w http.ResponseWriter, r *http.Request) {
 			g.modUnix = info.ModTime().Unix()
 			g.ModTime = info.ModTime().Format("2006-01-02 15:04")
 		}
+	}
+
+	for _, entry := range entries {
+		if entry.IsDir() {
+			subDir := filepath.Join(s.cfg.OutputDir, entry.Name())
+			subEntries, err := os.ReadDir(subDir)
+			if err != nil {
+				continue
+			}
+			for _, sub := range subEntries {
+				addEntry(subDir, sub)
+			}
+			continue
+		}
+		addEntry(s.cfg.OutputDir, entry)
 	}
 
 	list := make([]AudioGroup, 0, len(groups))
@@ -254,14 +269,20 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	itemDir := filepath.Join(s.cfg.OutputDir, baseName)
+	if err := os.MkdirAll(itemDir, 0o755); err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to create output folder: "+err.Error())
+		return
+	}
+
 	wavName := baseName + ".wav"
 	mp3Name := baseName + ".mp3"
 	srtName := baseName + ".srt"
 	vttName := baseName + ".vtt"
-	wavPath := filepath.Join(s.cfg.OutputDir, wavName)
-	mp3Path := filepath.Join(s.cfg.OutputDir, mp3Name)
-	srtPath := filepath.Join(s.cfg.OutputDir, srtName)
-	vttPath := filepath.Join(s.cfg.OutputDir, vttName)
+	wavPath := filepath.Join(itemDir, wavName)
+	mp3Path := filepath.Join(itemDir, mp3Name)
+	srtPath := filepath.Join(itemDir, srtName)
+	vttPath := filepath.Join(itemDir, vttName)
 
 	if err := encodeWAV(r.Context(), pcmBytes, sampleRate, req.Speed, wavPath); err != nil {
 		writeError(w, http.StatusInternalServerError, "Failed to encode WAV: "+err.Error())
@@ -313,7 +334,7 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		DurationSec:   dur,
 		ModelUsed:     req.Model,
 		Voice:         req.Voice,
-		OutputDir:     s.cfg.OutputDir,
+		OutputDir:     itemDir,
 		AppliedMemory: appliedMemory,
 	})
 }
@@ -326,10 +347,15 @@ func (s *Server) handleServeAudio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fullPath := filepath.Join(s.cfg.OutputDir, filename)
+	base := strings.TrimSuffix(filename, filepath.Ext(filename))
+	fullPath := filepath.Join(s.cfg.OutputDir, base, filename)
 	if _, err := os.Stat(fullPath); err != nil {
-		writeError(w, http.StatusNotFound, "File not found.")
-		return
+		// Backward compatibility for legacy flat files directly in OutputDir
+		fullPath = filepath.Join(s.cfg.OutputDir, filename)
+		if _, err := os.Stat(fullPath); err != nil {
+			writeError(w, http.StatusNotFound, "File not found.")
+			return
+		}
 	}
 
 	if ext == ".vtt" {
@@ -351,12 +377,16 @@ func (s *Server) handleDeleteFile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	deleted := 0
+	itemDir := filepath.Join(s.cfg.OutputDir, baseName)
 	for _, ext := range []string{".mp3", ".wav", ".srt", ".vtt"} {
-		p := filepath.Join(s.cfg.OutputDir, baseName+ext)
-		if err := os.Remove(p); err == nil {
+		if err := os.Remove(filepath.Join(itemDir, baseName+ext)); err == nil {
+			deleted++
+		}
+		if err := os.Remove(filepath.Join(s.cfg.OutputDir, baseName+ext)); err == nil {
 			deleted++
 		}
 	}
+	_ = os.Remove(itemDir) // removes per-generation folder if empty
 	if deleted == 0 {
 		writeError(w, http.StatusNotFound, "No matching audio files found to delete.")
 		return

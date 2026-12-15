@@ -1,0 +1,92 @@
+---
+name: khmer-reel-video-studio
+description: One-prompt end-to-end video generator that takes a topic (or script) and automatically writes a TTS-ready Khmer/English script, generates a dry Gemini TTS voiceover (.mp3 + .srt) via local Gemini TTS Studio (Charon Phnom Penh Khmer voice), and builds & renders a 100% custom-animated Remotion motion-graphics video (.mp4) with frame-locked SFX and synced CC subtitles. Triggers on "make full video", "generate voiceover and video", "full reel from topic", "create khmer tech video", or "one prompt video".
+---
+
+# Khmer Reel & Motion Video Studio (1-Prompt Full Pipeline)
+
+Turn **one simple prompt** (just a topic, rough idea, or script) into a **finished, ready-to-post `.mp4` video** — handling Script -> Gemini TTS Voiceover -> Synced CC -> Custom Remotion Animations -> Frame-Locked SFX automatically.
+
+## Quick Usage (For the User)
+
+Just say:
+- *"Make a full Khmer tech Reel video about Docker (80s)"*
+- *"Generate voiceover and full video about Git & GitHub"*
+- *"Make a 16:9 YouTube motion video explaining REST API vs GraphQL"*
+
+---
+
+## Step 0: Check User Input (Ask If Empty)
+
+If the user gives **no topic, no script, and no files/attachments**, ask briefly before starting:
+1. **Topic:** What topic should the video teach/explain?
+2. **Format & Length:** 9:16 Reels/TikTok (`60s`–`90s`, default) or 16:9 YouTube?
+3. **Language & Vibe:** Khmer + English Funny Senior Dev Bro (default), Clean Khmer Mentor, or English?
+4. **Output folder:** Where should the video project be saved? (Default: current working directory or `~/Development/<topic-slug>-video`.)
+
+---
+
+## Step 1: Write a TTS-Ready Script
+
+If the user gave only a **topic** (not a finished script), write a crisp, punchy script tailored for `Charon` (Gemini TTS):
+- **Structure:** Strong 3-second hook -> clear numbered/visual sections -> practical example/warning -> warm `Save & Follow` outro.
+- **Khmer TTS Hygiene (CRITICAL for authentic Phnom Penh Khmer without Thai drift):**
+  - Keep sentences short and breathable with clear `។` and `,` pauses.
+  - Strip awkward TTS tokens: `_` -> space, `/` -> space, `--force` -> `force`, `->` -> `, `, `.env` -> `file env`, `.gitignore` -> `file gitignore`, `node_modules` -> `node modules`, `&` -> `និង`.
+  - Place a brief comma before English CLI commands (e.g., `វាយ, git add,`) so transitions stay clean.
+- Save the final script to `script.txt` in the project folder.
+
+---
+
+## Step 2: Generate Clean Dry Voiceover (`voiceover.mp3` + `captions.srt`)
+
+Use the local **Gemini TTS Studio** (`/Users/vannethtak/Development/gemini-tts-studio`):
+
+1. **Ensure server is running on `http://127.0.0.1:8787`:**
+   - Check `curl -sf http://127.0.0.1:8787/api/config`.
+   - If not running, start it in the background:
+     ```bash
+     cd /Users/vannethtak/Development/gemini-tts-studio && ./gemini-tts-studio &
+     ```
+     (If the binary doesn't exist, run `go build -o gemini-tts-studio .` first.)
+
+2. **Generate dry voiceover via `POST http://127.0.0.1:8787/api/generate`:**
+   - `filename`: `<topic_slug>_voiceover`
+   - `voice`: `"Charon"` *(default best voice for Khmer)*
+   - `model`: `"gemini-2.5-flash-preview-tts"` *(or `"gemini-2.5-pro-preview-tts"` if user requests Pro)*
+   - `speed`: `1.0`
+   - `enableSfx`: **`false`** *(CRITICAL: keep voiceover 100% dry so Remotion places frame-locked SFX without double-SFX!)*
+   - `style`:
+     > `Cambodian male, standard Khmer Phnom Penh accent—like a funny, charismatic Phnom Penh older-brother senior developer ("Bro") playfully teasing and explaining coding to friends on Facebook Reels and TikTok. Keep the delivery warm, witty, and genuinely conversational with a natural smile in your voice, never robotic, formal, or overly theatrical. Maintain a steady, crisp pace with light comedic timing and a tiny natural beat right before punchlines so the jokes land effortlessly while keeping authentic non-tonal Khmer pronunciation. Keep transitions between Khmer explanations and English tech terms smooth and clear, pausing briefly before English commands so every step is easy to follow. Use playful mock-serious emphasis on warnings, and close with a warm, friendly Bro-style invite to Save and Follow.`
+   - `text`: the TTS-ready script from Step 1.
+
+3. **Stage audio & captions into the video project folder:**
+   - Gemini TTS Studio automatically creates a dedicated per-generation folder (`<TTS_OUTPUT_DIR>/<baseName>/`) containing `<baseName>.mp3`, `<baseName>.wav`, `<baseName>.srt`, and `<baseName>.vtt`, and returns that folder path in `outputDir`.
+   - Read `outputDir`, `mp3File`, and `srtFile` from the JSON response.
+   - Copy `<outputDir>/<mp3File>` -> `./voiceover.mp3`
+   - Copy `<outputDir>/<srtFile>` -> `./captions.srt`
+   - Verify `voiceover.mp3` is non-empty and readable via `ffprobe`.
+
+*(If the user only asked for a voiceover and NOT a video, stop here and report the generated folder path `<outputDir>` with its `.mp3`, `.wav`, `.srt`, and `.vtt` files!)*
+
+---
+
+## Step 3: Build & Render Frame-Synced Motion Video + SFX
+
+Read and follow **`/Users/vannethtak/.agents/skills/auto-voiceover-motion-video/SKILL.md`** using the staged `./voiceover.mp3` and `./captions.srt`:
+1. Process `voiceover.mp3` -> `public/voiceover_processed.mp3` (`silenceremove` + pitch-preserving `atempo` if target duration requested + `-14 LUFS`).
+2. **Listen / analyze** `public/voiceover_processed.mp3` (Whisper `word_timestamps=True` + FFmpeg `silencedetect` / audio inspection) and align `captions.srt` to real spoken timestamps into **`src/timings.json`** (`drift <= 0.15s`).
+3. Synthesize peak-normalized (`0.90` / `-1 dBFS`) SFX in `public/sfx/` (`whoosh`, `pop`, `keyclick`, `packet`, `error`, `success`) and lock them to `timings.json.sfxEvents` (`volume={0.35}`–`0.50`, 20-frame cooldown).
+4. Build 100% custom-animated Remotion scenes (`1080x1920` 60fps Reels safe-zone layout, `Noto Sans Khmer` + `JetBrains Mono`) driven by `src/timings.json`.
+
+---
+
+## Step 4: Mandatory Sync Audit & Final Delivery
+
+1. Verify `src/timings.json` has zero scene gaps/overlaps and `lastScene.endFrame === totalFrames`.
+2. Render 3 preview stills (`npx remotion still`) at early, mid, and late cue frames and verify the on-screen animation + Khmer CC match what is spoken at that exact timestamp.
+3. Render final `<topic_slug>_video.mp4` (`npx remotion render`), verify with `ffprobe` (resolution, 60fps, H.264 + AAC 48kHz, audio/video duration match), and re-check sampled timestamps against audio if any drift `> 0.25s` is detected.
+4. Report the final paths:
+   - Final video: `<topic_slug>_video.mp4` (duration, resolution, size)
+   - Voiceover: `voiceover.mp3`
+   - Subtitles: `captions.srt`

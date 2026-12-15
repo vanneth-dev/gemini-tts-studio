@@ -1,0 +1,110 @@
+---
+name: auto-voiceover-motion-video
+description: Turn any voiceover audio (.mp3/.wav/.m4a) plus optional captions (.srt/.vtt/.txt) or reference deck (.pdf/.pptx) into a 100% custom-animated Remotion motion-graphics video (.mp4) with frame-locked Sound Effects (SFX) and synced subtitles. Triggers on "make video from voiceover", "turn mp3 into reel", "animate this voiceover", "remotion video", or "build motion graphics video".
+---
+
+# Auto Voiceover-to-Motion-Graphics + Synced SFX Video
+
+Turn a folder containing a voiceover audio file into a finished, frame-accurate motion-graphics `.mp4` with synced subtitles and punchy SFX — using **Remotion (React + TypeScript + SVG/CSS springs)** and **FFmpeg**.
+
+## Quick Usage (For the User)
+
+Drop `voiceover.mp3` (clean/dry, **without** baked-in SFX) + optional `captions.srt` into a folder and say:
+- *"Make a 9:16 Reel video from this voiceover (target 80s)"*
+- *"Make a 16:9 YouTube video at original speed"*
+- *"Build motion graphics video from `voiceover.mp3` and `captions.srt`"*
+
+If the user doesn't specify options, apply these **smart defaults**:
+- **Format:** `1080x1920` (9:16 Reels/TikTok/Shorts), `60fps`, H.264 `yuv420p`, AAC `48kHz`/`192kbps`
+- **Speed:** Keep original speed unless user asks for a target duration (e.g. `60s`, `80s`, `fast reel`)
+- **Theme:** Dark tech (`#0F172A` navy + dot grid, cyan `#38BDF8`, emerald `#10B981`, amber `#F59E0B`, coral `#EF4444`, glassmorphic cards)
+- **Output:** `<voiceover_basename>_motion.mp4` (or user-requested filename)
+
+---
+
+## 1. Auto-Discover Inputs (Or Ask User If Missing)
+
+Scan the working directory and user attachments first:
+- **Required:** First audio file (`voiceover.mp3` preferred, else newest `*.mp3`, `*.wav`, `*.m4a`).
+- **Optional (Recommended):** Matching `*.srt`, `*.vtt`, or `*.txt` — used as **exact spoken text reference** (never trust raw `.srt` timestamps after trimming/speeding audio).
+- **Optional:** `sfx/*.wav` or `sfx/*.mp3` — if absent, synthesize peak-normalized SFX in `public/sfx/` (Step 4).
+- **Optional:** `*.pdf` / `*.pptx` — **CONTENT REFERENCE ONLY.** Read for structure and terminology; **NEVER** convert slides to PNGs or embed slide screenshots. Every visual must be built natively in code.
+
+### If NO Audio File / Attachment Is Found (STOP & Ask User)
+If no voiceover audio file is attached or found in the folder, **do NOT guess or scaffold an empty project**. Instead, ask the user briefly for the missing details:
+1. **Topic / Script:** What is the video topic? (Or paste your script / attach a PDF/PPTX/SRT.)
+2. **Voiceover File:** Please attach or give the path to your `.mp3`/`.wav` file — **or** tell me if you want me to write the script first so you can generate the voiceover (e.g., in Gemini TTS Studio).
+3. **Format & Length:** 9:16 Vertical Reels/TikTok (default, e.g. `60s`–`90s`) or 16:9 YouTube?
+4. **Language & Style:** e.g., Khmer + English tech tutorial, English explainer, funny/casual or clean/professional?
+
+Wait for the user's reply before starting Step 1.
+
+---
+
+## 2. Step-by-Step Pipeline
+
+### Step 1: Audio Processing -> `public/voiceover_processed.mp3`
+1. Measure original duration with `ffprobe`.
+2. **If shortening/speeding up** (user asked for a target duration or fast Reel):
+   - Remove silent gaps `> 0.22s` via FFmpeg `silenceremove` (preserve short natural breaths).
+   - Compute `speed = clamp(trimmed_duration / target_duration, 1.10, 1.50)` and apply pitch-preserving `atempo` (never squeaky/chipmunk).
+3. Normalize loudness to **`-14 LUFS`** (`loudnorm=I=-14:TP=-1.5:LRA=11`) at `48kHz` stereo `192kbps`.
+4. Measure exact final duration (`exactDurationSec`) with `ffprobe` and set:
+   `totalFrames = Math.ceil(exactDurationSec * 60) + 24` (`0.4s` clean outro tail).
+
+### Step 2: Listen to Voiceover + CC & Build `src/timings.json` (Single Source of Truth)
+Voiceover, video animations, CC subtitles, and SFX MUST all align to the **real spoken audio** through **`src/timings.json`** so nothing ever drifts:
+1. **Listen / Analyze the Actual Audio (`public/voiceover_processed.mp3`):**
+   - Run **Whisper** (`faster-whisper` or `openai-whisper` with `word_timestamps=True`; set `language="km"` when Khmer is present) on `public/voiceover_processed.mp3` to hear exact word/phrase start & end times.
+   - Also run FFmpeg `silencedetect` (or speech-energy RMS envelope) to capture exact real pause boundaries and speech start/end.
+   - If the agent has audio-listening capability (`read_file` on audio), listen to key segments of `public/voiceover_processed.mp3` directly to double-check pacing and pronunciation cues.
+2. **Align CC (`.srt`/`.vtt`) to the Real Spoken Audio:**
+   - Match each CC phrase (from `captions.srt` / `.vtt` / `.txt` for exact Khmer/English spelling) to the real Whisper word timestamps + speech-pause boundaries — **never** rely on unverified character-count estimates or pre-speedup `.srt` timestamps.
+   - Verify anchor alignment (Hook, 25%, 50%, 75%, Outro) so every CC line appears on the exact beat the narrator starts speaking it (`drift <= 0.15s`).
+3. Export `src/timings.json` with:
+   - `fps`: `60`, `durationSec`, `totalFrames`
+   - `scenes[]`: contiguous scenes (`scene[0].startFrame = 0`, `lastScene.endFrame = totalFrames`, zero gaps/overlaps), each with `id`, `title`, `startSec`, `endSec`, `startFrame`, `endFrame`, and `cues[]` (`{ key, frame, text }` marking the exact spoken frame of key terms/commands/punchlines).
+   - `captions[]`: short 2–6 word phrases `{ startFrame, endFrame, text }` locked to the **exact spoken voiceover timestamps** (using `.srt`/`.txt` spelling so Khmer/English words are 100% accurate).
+   - `sfxEvents[]`: `{ frame, type, volume }` **auto-derived directly from `scenes` + `cues`** so every visual transition, pop-in, terminal click, and warning slam shares the **exact same frame** as its SFX and spoken word.
+
+### Step 3: Auto-Design Animated Scenes (100% Driven by `timings.json`)
+For each scene, pick the best native Remotion motion-graphics metaphor (`spring()` / `interpolate()`, `0.2s` whip-pan/zoom transitions — zero static images):
+- **Hook / Problem:** Shaking warning cards or messy icons popping in on cue, then shattering/wiping into a glowing hero title/logo.
+- **Comparison ("vs", "before/after"):** Split-screen with animated divider, left cross-outs, right clean timeline/cards.
+- **Steps / Pipeline:** Connected nodes with animated SVG paths and glowing data packets zipping forward on exact cue frames.
+- **CLI / Code:** Dark terminal window with typing cursor and syntax-highlighted command pills popping in as spoken.
+- **App / UI Walkthrough:** Minimalist animated mockup with moving cursor clicking buttons in rhythm with narration.
+- **Trees / Branches / Architecture:** Animated SVG node-and-curve diagrams drawing in real time.
+- **Warnings / "Don't":** Flashing coral-red alert card + bold red `X` slam on the warning punchline.
+- **Summary / Outro:** Spinning workflow ring, rule pills, and animated `Save & Follow!` CTA ending cleanly on `totalFrames`.
+
+### Step 4: Synthesize & Lock Sound Effects (`public/sfx/*.wav`)
+If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`) using Python (`numpy`/`wave`) or FFmpeg, and **peak-normalize every SFX to `0.90` (`-1 dBFS`)** so they are clearly audible over `-14 LUFS` narration:
+- `whoosh.wav` *(band-pass noise sweep, ~0.22s)* -> Scene transitions (`volume={0.38}`).
+- `pop.wav` *(harmonic sine blip 350Hz->850Hz, ~0.09s)* -> Cards, badges, icons springing in (`volume={0.40}`).
+- `keyclick.wav` *(crisp transient click, ~0.035s)* -> Terminal typing & command badges (`volume={0.35}`).
+- `packet.wav` *(upward futuristic chirp, ~0.16s)* -> Moving data packets (`volume={0.38}`).
+- `error.wav` *(low sub-thud + warning buzz, ~0.28s)* -> Warnings, conflicts, red `X` slams (`volume={0.50}`).
+- `success.wav` *(two-tone major chime, ~0.38s)* -> Locks, approvals, final CTA (`volume={0.45}`).
+
+**Mixing & Sync Rules:**
+- Mount every SFX via Remotion `<Audio>` inside `<Sequence from={ev.frame}>` driven by `timings.json.sfxEvents`.
+- Enforce a minimum **20-frame (`0.33s`) cooldown** between consecutive SFX (except rapid typing clicks) to prevent muddiness.
+- Keep `voiceover_processed.mp3` at `volume={1.0}` with subtle `0.80` micro-ducking on heavy `error.wav` / `success.wav` hits.
+
+### Step 5: Layout, Safe Zones & Script Shaping
+- **Typography:** Auto-detect script language. If Khmer Unicode (`\u1780-\u17FF`) is present, bundle/load **`Noto Sans Khmer`** (Google Fonts or `public/fonts/`) for clean vowel/subscript shaping in Chromium. Use **`JetBrains Mono`** / **`Roboto Mono`** for code.
+- **Vertical 9:16 Safe Zones (Reels/TikTok/Shorts):**
+  - **Top 14%:** Persistent topic header pill + subtle progress bar.
+  - **Center 62%:** Main animation stage (keep right 12% margin clear of platform Like/Comment/Share buttons).
+  - **Bottom 24%:** High-contrast animated caption pill positioned above the platform's bottom text overlay.
+
+### Step 6: Mandatory Audio-CC-Video Sync Audit & Render
+1. **Sync Audit:** Print a `src/timings.json` table (`Scene | Start -> End | Spoken Anchor | Cues | SFX`) and assert zero gaps/overlaps, `lastScene.endFrame === totalFrames`, and all `sfxEvents` within `[0, totalFrames - 1]`.
+2. **Visual, CC & Font Audit:** Render 3 preview stills (`npx remotion still`) at exact spoken cue frames (Scene 1, mid-video cue, late-video cue) and inspect them to confirm:
+   - The on-screen animation **and** CC subtitle match the exact words spoken at that timestamp.
+   - Clean font shaping (no tofu/broken Khmer glyphs), no text overflow, and Reels safe-zone compliance.
+3. **Final Render & Audio-Video Alignment Check:** Render with `npx remotion render` and verify:
+   - `ffprobe` confirms expected resolution (`1080x1920` or `1920x1080`), `60fps`, H.264 + AAC `48kHz`, and video duration matches `voiceover_processed.mp3` (within `0.5s` outro tail).
+   - Re-check sampled timestamps in the final `.mp4` (spoken audio vs rendered frame CC + visual); if any sync drift `> 0.25s` is found, fix `src/timings.json` and re-render before finishing.
+   - Report final file path, size, speed multiplier, SFX count, and exact duration.

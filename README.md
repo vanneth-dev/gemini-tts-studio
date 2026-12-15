@@ -62,4 +62,32 @@ TTS_PORT=8787
 - **8 Gemini voices** (`Puck`, `Kore`, `Fenrir`, `Charon`, `Aoede`, `Zephyr`, `Orus`, `Leda`)
 - **Speed adjustment** (`0.80x`–`1.35x`, pitch-preserving via `ffmpeg`)
 - **Clean Timestamps** button to strip `[0:00 - ...]` headers and `->` arrows
-- **Built-in audio player & file library** with MP3/WAV downloads and safe delete confirmation
+- **Built-in audio player & file library** with per-generation folders (`<TTS_OUTPUT_DIR>/<filename>/`), MP3/WAV/SRT/VTT downloads, and safe delete confirmation
+
+## Agent Skills (1-Prompt Video & Voiceover Automation)
+
+This repo bundles two Agent Skills in `skills/` for Antigravity, Claude Code, and Codex:
+- **`khmer-reel-video-studio`**: 1-prompt full pipeline (Topic -> TTS-clean Khmer/English script -> Gemini TTS Studio `Charon` dry voiceover -> custom Remotion motion video + synced CC + frame-locked SFX).
+- **`auto-voiceover-motion-video`**: Turn any `voiceover.mp3` + optional `captions.srt` into a 100% custom-animated Remotion `.mp4` with frame-locked SFX and synced subtitles.
+
+### 1. Easy 1-Command Install
+
+Install both skills globally on any Mac/Linux machine:
+```bash
+npx skills add vanneth-dev/gemini-tts-studio -g
+```
+
+Or install a single skill:
+```bash
+npx skills add vanneth-dev/gemini-tts-studio --skill khmer-reel-video-studio -g
+npx skills add vanneth-dev/gemini-tts-studio --skill auto-voiceover-motion-video -g
+```
+
+### 2. How to Use Them (1-Line Prompts)
+
+- **1-Prompt Full Video (Topic -> Script -> Voiceover -> Video + SFX):**
+  > *"Make a full Khmer tech Reel video about Docker basics (80s)"*
+- **Already have `voiceover.mp3` + `captions.srt` in a folder:**
+  > *"Make a 9:16 Reel video from this voiceover (80s)"*
+- **No files attached yet:**
+  > *"Make a video from voiceover"* *(the skill will automatically ask you for topic, format, length, and voiceover)*
