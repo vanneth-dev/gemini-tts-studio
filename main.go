@@ -269,7 +269,7 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 	var err error
 
 	if useEdgeTTS {
-		pcmBytes, sampleRate, err = callEdgeTTS(r.Context(), req.Voice, appliedText)
+		pcmBytes, sampleRate, err = callEdgeTTS(r.Context(), req.Voice, appliedText, appliedStyle)
 		if err != nil {
 			writeError(w, http.StatusBadGateway, "Native Khmer TTS failed: "+err.Error())
 			return
@@ -427,7 +427,7 @@ func (s *Server) resolveKeys(override string) []string {
 	return s.cfg.APIKeys
 }
 
-func callEdgeTTS(ctx context.Context, voice, text string) ([]byte, int, error) {
+func callEdgeTTS(ctx context.Context, voice, text, style string) ([]byte, int, error) {
 	tmpMP3, err := os.CreateTemp("", "edge-tts-*.mp3")
 	if err != nil {
 		return nil, 0, err
@@ -449,8 +449,22 @@ func callEdgeTTS(ctx context.Context, voice, text string) ([]byte, int, error) {
 	tmpTxt.Close()
 	defer os.Remove(txtPath)
 
+	// Give native Khmer Edge Neural voices lively Reels/comedy energy when style requests fun/comedy
+	lowerStyle := strings.ToLower(style)
+	rateArg := "+0%"
+	pitchArg := "+0Hz"
+	if strings.Contains(lowerStyle, "comedian") || strings.Contains(lowerStyle, "high-energy") || strings.Contains(lowerStyle, "extra") {
+		rateArg = "+13%"
+		pitchArg = "+6Hz"
+	} else if strings.Contains(lowerStyle, "funny") || strings.Contains(lowerStyle, "comedy") || strings.Contains(lowerStyle, "playful") || strings.Contains(lowerStyle, "bro") || strings.Contains(lowerStyle, "reels") {
+		rateArg = "+9%"
+		pitchArg = "+4Hz"
+	}
+
 	cmd := exec.CommandContext(ctx, "python3", "-m", "edge_tts",
 		"--voice", voice,
+		"--rate="+rateArg,
+		"--pitch="+pitchArg,
 		"--file", txtPath,
 		"--write-media", mp3Path,
 	)
@@ -462,7 +476,7 @@ func callEdgeTTS(ctx context.Context, voice, text string) ([]byte, int, error) {
 	ffCmd := exec.CommandContext(ctx, "ffmpeg",
 		"-y", "-hide_banner", "-loglevel", "error",
 		"-i", mp3Path,
-		"-af", "highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=11",
+		"-af", "highpass=f=75,equalizer=f=3200:t=q:w=1.2:g=2.5,loudnorm=I=-15:TP=-1.5:LRA=9",
 		"-f", "s16le", "-ar", strconv.Itoa(targetRate), "-ac", "1",
 		"pipe:1",
 	)

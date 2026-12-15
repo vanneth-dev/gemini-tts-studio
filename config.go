@@ -98,8 +98,13 @@ func loadConfig() AppConfig {
 		StylePresets: []StylePreset{
 			{
 				ID:     "khmer-phnom-penh-charon-funny",
-				Name:   "Khmer Phnom Penh Funny Bro (Charon — Clean & Easy to Listen)",
-				Prompt: "Cambodian male, standard Khmer Phnom Penh accent—like a friendly, warm, and naturally funny Phnom Penh older brother (\"Bro\") chatting casually with a friend. Speak in a super clean, relaxed, easy-to-listen human voice where every simple Khmer and English word is articulated clearly and effortlessly—never rushed, never robotic, never over-acted or singsongy. Keep a comfortable, natural conversational pace with real breathing pauses between phrases, light natural humor with a warm smile in your voice, and smooth, unhurried transitions into English tech terms so viewers can listen comfortably from start to finish.",
+				Name:   "Khmer Phnom Penh Comedy Bro (Funny, Lively & Clear — Default)",
+				Prompt: "Cambodian male, authentic modern Khmer Phnom Penh accent—like a hilarious, charismatic Phnom Penh older-brother senior developer (\"Bro\") roasting and joking with junior devs on Facebook Reels and TikTok. Deliver with bright, lively comedic energy, a cheeky playful smile in your voice, expressive teasing reactions on funny lines, and a crisp tiny beat right before punchlines so every joke lands hard and feels genuinely fun—never dull, flat, or news-anchor boring! Keep every simple Khmer and English word crystal-clear and easy to listen to with authentic non-tonal Cambodian Khmer pronunciation (never Thai), add playful mock-serious drama on warnings, and close with an energetic, friendly Bro invite to Save and Follow.",
+			},
+			{
+				ID:     "khmer-comedy-reels-max",
+				Name:   "Khmer Comedy Reels MAX (Extra Funny & Expressive)",
+				Prompt: "Cambodian male, authentic Phnom Penh Khmer accent—super funny, witty, high-energy Cambodian tech comedian and older brother (\"Bro\") teasing friends about coding disasters on TikTok and Facebook Reels. Use lively comedic storytelling, playful sarcasm, amused chuckling warmth on ridiculous examples, dramatic mock-panic on warnings, and crisp pauses right before punchlines so viewers laugh out loud while still hearing every Khmer and English tech word cleanly and naturally.",
 			},
 			{
 				ID:     "khmer-phnom-penh-charon",

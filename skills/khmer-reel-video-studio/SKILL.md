@@ -92,7 +92,7 @@ Use the local **Gemini TTS Studio** (`~/Development/gemini-tts-studio`):
    - `speed`: `1.0`
    - `enableSfx`: **`false`** *(CRITICAL: keep voiceover 100% dry so Remotion places frame-locked SFX without double-SFX!)*
    - `style`:
-     > `Cambodian male, standard Khmer Phnom Penh accent—like a friendly, warm, and naturally funny Phnom Penh older brother ("Bro") chatting casually with a friend. Speak in a super clean, relaxed, easy-to-listen human voice where every simple Khmer and English word is articulated clearly and effortlessly—never rushed, never robotic, never over-acted or singsongy. Keep a comfortable, natural conversational pace with real breathing pauses between phrases, light natural humor with a warm smile in your voice, and smooth, unhurried transitions into English tech terms so viewers can listen comfortably from start to finish.`
+     > `Cambodian male, authentic modern Khmer Phnom Penh accent—like a hilarious, charismatic Phnom Penh older-brother senior developer ("Bro") roasting and joking with junior devs on Facebook Reels and TikTok. Deliver with bright, lively comedic energy, a cheeky playful smile in your voice, expressive teasing reactions on funny lines, and a crisp tiny beat right before punchlines so every joke lands hard and feels genuinely fun—never dull, flat, or news-anchor boring! Keep every simple Khmer and English word crystal-clear and easy to listen to with authentic non-tonal Cambodian Khmer pronunciation (never Thai), add playful mock-serious drama on warnings, and close with an energetic, friendly Bro invite to Save and Follow.`
    - `text`: the TTS-ready script from Step 1.
 
 3. **Stage audio & captions into the video project folder:**
