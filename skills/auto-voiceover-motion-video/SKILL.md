@@ -112,13 +112,15 @@ If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`) usin
 - Mount every SFX via Remotion `<Audio>` inside `<Sequence from={ev.frame}>` driven by `timings.json.sfxEvents`.
 - Enforce a minimum **20-frame (`0.33s`) cooldown** between consecutive SFX (except rapid typing clicks) to prevent muddiness.
 - Keep `voiceover_processed.mp3` at `volume={1.0}` with subtle `0.80` micro-ducking on heavy `error.wav` / `success.wav` hits.
+- **Optional Background Music (BGM) Bed:** If `bgm.mp3`/`bgm.wav` is provided (or the user asks for subtle BGM), layer it underneath at **`volume={0.07}`–`0.10` (`~ -24 dB`)** with smooth 1s fade-in/fade-out and gentle ducking under speech so narration always stays crystal-clear.
 
-### Step 5: Layout, Safe Zones & Script Shaping
+### Step 5: Layout, Safe Zones, Karaoke CC & Script Shaping
 - **Typography:** Auto-detect script language. If Khmer Unicode (`\u1780-\u17FF`) is present, bundle/load **`Noto Sans Khmer`** (Google Fonts or `public/fonts/`) for clean vowel/subscript shaping in Chromium. Use **`JetBrains Mono`** / **`Roboto Mono`** for code.
+- **Word-by-Word Karaoke Highlighting in CC:** Inside the bottom caption pill (`CaptionPill`), highlight the currently spoken word/phrase in bright cyan (`#38BDF8`) or amber (`#F59E0B`) synced to `timings.json` word timestamps so viewers stay hooked on Reels/TikTok.
 - **Vertical 9:16 Safe Zones (Reels/TikTok/Shorts):**
   - **Top 14%:** Persistent topic header pill + subtle progress bar.
   - **Center 62%:** Main animation stage (keep right 12% margin clear of platform Like/Comment/Share buttons).
-  - **Bottom 24%:** High-contrast animated caption pill positioned above the platform's bottom text overlay.
+  - **Bottom 24%:** High-contrast animated karaoke caption pill positioned above the platform's bottom text overlay.
 
 ### Step 6: Mandatory Audio-CC-Video Sync Audit & Render
 1. **Sync Audit:** Print a `src/timings.json` table (`Scene | Start -> End | Spoken Anchor | Cues | SFX`) and assert zero gaps/overlaps, `lastScene.endFrame === totalFrames`, and all `sfxEvents` within `[0, totalFrames - 1]`.
@@ -128,7 +130,10 @@ If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`) usin
 3. **Final Render & Audio-Video Alignment Check:** Render with `npx remotion render` and verify:
    - `ffprobe` confirms expected resolution (`1080x1920` or `1920x1080`), `60fps`, H.264 + AAC `48kHz`, and video duration matches `voiceover_processed.mp3` (within `0.5s` outro tail).
    - Re-check sampled timestamps in the final `.mp4` (spoken audio vs rendered frame CC + visual); if any sync drift `> 0.25s` is found, fix `src/timings.json` and re-render before finishing.
-   - Report final file path, size, speed multiplier, SFX count, and exact duration.
+   - **Auto-Export Cover Thumbnail & Social Post Pack:**
+     - Render `thumbnail.png` from the cleanest Hook hero frame (`npx remotion still`).
+     - Write `post.txt` with a catchy Khmer title/hook, concise summary, and ready-to-paste Facebook Reels / TikTok / YouTube Shorts hashtags.
+   - Report final file path, `thumbnail.png`, `post.txt`, size, speed multiplier, SFX count, and exact duration.
 
 ### Step 7: Self-Learning Feedback Loop (Improve Quality Every Run)
 After delivering the final `.mp4`, ask the user briefly in Khmer:

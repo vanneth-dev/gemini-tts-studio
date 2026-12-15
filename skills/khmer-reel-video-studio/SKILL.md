@@ -107,7 +107,7 @@ Read and follow **`/Users/vannethtak/.agents/skills/auto-voiceover-motion-video/
    - On Video #2, #3, ... reuse the template + symlink `node_modules` (skipping `npm install`) and auto-apply all rules in `~/.remotion-video-template/learnings.json` so every new video renders much faster and higher quality.
 2. Process `voiceover.mp3` -> `public/voiceover_processed.mp3` (`1.0x` clean human speed by default, or `<= 1.20x` if shortening requested + `-14 LUFS`).
 3. **Listen / analyze** `public/voiceover_processed.mp3` (Whisper `word_timestamps=True` + FFmpeg `silencedetect` / audio inspection) and align `captions.srt` to real spoken timestamps into **`src/timings.json`** (`drift <= 0.15s`).
-4. Build 100% custom-animated Remotion scenes (`1080x1920` 60fps Reels safe-zone layout, `Noto Sans Khmer` + `JetBrains Mono`) driven by `src/timings.json` with frame-locked SFX (`volume={0.35}`–`0.50`, 20-frame cooldown).
+4. Build 100% custom-animated Remotion scenes (`1080x1920` 60fps Reels safe-zone layout, `Noto Sans Khmer` + `JetBrains Mono`) driven by `src/timings.json` with **word-by-word karaoke CC highlighting**, frame-locked SFX (`volume={0.35}`–`0.50`, 20-frame cooldown), and optional subtle `-24 dB` ducked BGM bed.
 
 ---
 
@@ -116,8 +116,12 @@ Read and follow **`/Users/vannethtak/.agents/skills/auto-voiceover-motion-video/
 1. Verify `src/timings.json` has zero scene gaps/overlaps and `lastScene.endFrame === totalFrames`.
 2. Render 3 preview stills (`npx remotion still`) at early, mid, and late cue frames and verify the on-screen animation + Khmer CC match what is spoken at that exact timestamp.
 3. Render final `<topic_slug>_video.mp4` (`npx remotion render`), verify with `ffprobe` (resolution, 60fps, H.264 + AAC 48kHz, audio/video duration match), and re-check sampled timestamps against audio if any drift `> 0.25s` is detected.
-4. Report the final paths:
+4. **Auto-Export Thumbnail & Social Post Pack:**
+   - Render `thumbnail.png` from the Hook hero frame (`npx remotion still`).
+   - Generate `post.txt` with a viral Khmer title/hook, short description, and ready-to-paste Facebook Reels / TikTok / YouTube Shorts hashtags.
+5. Report all final deliverables:
    - Final video: `<topic_slug>_video.mp4` (duration, resolution, size)
-   - Voiceover: `voiceover.mp3`
-   - Subtitles: `captions.srt`
-5. **Self-Learning Upgrade:** Ask the user in Khmer for quick feedback on the video/voiceover/SFX, save learned preferences into **`~/.remotion-video-template/learnings.json`** (and Gemini TTS Studio `memory.json` if voice-related), and sync any improved reusable components back into **`~/.remotion-video-template/`** so every next video is faster and higher quality automatically.
+   - Cover thumbnail: `thumbnail.png`
+   - Ready-to-post caption & hashtags: `post.txt`
+   - Voiceover: `voiceover.mp3` & Subtitles: `captions.srt`
+6. **Self-Learning Upgrade:** Ask the user in Khmer for quick feedback on the video/voiceover/SFX, save learned preferences into **`~/.remotion-video-template/learnings.json`** (and Gemini TTS Studio `memory.json` if voice-related), and sync any improved reusable components back into **`~/.remotion-video-template/`** so every next video is faster and higher quality automatically.
