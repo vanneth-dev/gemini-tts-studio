@@ -87,6 +87,7 @@ func loadConfig() AppConfig {
 		LocalAgents:       localAgents,
 		DefaultLocalAgent: defaultAgent,
 		Models: []OptionItem{
+			{ID: reelModel, Label: "Gemini 3.8 Flash TTS", Description: "Reel voice default"},
 			{ID: "edge-neural-khmer", Label: "Native Khmer Neural TTS", Description: "100% native Cambodian Khmer, free, no API key"},
 			{ID: "gemini-2.5-flash-preview-tts", Label: "Gemini 2.5 Flash TTS", Description: "Fast, free-tier friendly"},
 			{ID: "gemini-2.5-pro-preview-tts", Label: "Gemini 2.5 Pro TTS", Description: "Highest quality (paid tier)"},
@@ -104,9 +105,11 @@ func loadConfig() AppConfig {
 			{ID: "Leda", Label: "Leda (Gemini)", Description: "Youthful, warm female"},
 		},
 		StylePresets: []StylePreset{
+			{ID: "charon-first-take", Name: "Charon · Phnom Penh (soft chuckle)", Prompt: reelStyle},
+			{ID: "charon-no-laugh", Name: "Charon · Phnom Penh (no laughter)", Prompt: "Native Cambodian male, modern Phnom Penh Khmer, playful older brother explaining code, lively comedic timing, crisp clear speech, quick pace for a 60 second reel, brief pause before the punchline, warm finish. Keep a friendly smile without laughing."},
 			{
 				ID:     "khmer-phnom-penh-charon-funny",
-				Name:   "Khmer Phnom Penh Comedy Bro (90-100% Native Human — Default)",
+				Name:   "Khmer Phnom Penh Comedy Bro (Expressive)",
 				Prompt: "100% native Cambodian male with an authentic modern Phnom Penh Khmer accent—sounding 90-100% like a real human older-brother senior developer (\"Bro\") joking and talking naturally with friends on Facebook Reels and TikTok, NEVER like an AI or translated script. Deliver with warm, lively human comedic energy, natural breathing, a cheeky playful smile in your voice, expressive teasing reactions on funny lines, and a crisp tiny beat right before punchlines so every joke lands effortlessly. Keep every Khmer word 100% native non-tonal Cambodian pronunciation (never Thai, never robotic) with smooth, crystal-clear transitions into English tech terms, playful mock-serious drama on warnings, and an energetic friendly Bro invite to Save and Follow.",
 			},
 			{

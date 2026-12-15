@@ -455,6 +455,7 @@
       modelSelect.appendChild(opt);
     }
 
+    voiceSelect.value = "Charon";
     const localAgents = data.localAgents || [];
     localAgentSelect.textContent = "";
     if (localAgents.length === 0) {
@@ -533,7 +534,7 @@
     if (voiceSelect.value.startsWith("km-KH-")) {
       modelSelect.value = "edge-neural-khmer";
     } else if (modelSelect.value === "edge-neural-khmer") {
-      modelSelect.value = "gemini-2.5-flash-preview-tts";
+      modelSelect.value = "gemini-3.8-flash-tts";
     }
   });
 
@@ -883,6 +884,7 @@
           format: videoFormatSelect.value,
           duration: videoDurationSelect.value,
           visualStyle: videoStyleSelect.value,
+          voiceStyle: styleTextarea.value.trim(),
           theme: videoThemeSelect.value,
           voice: voiceSelect.value,
           model: modelSelect.value,

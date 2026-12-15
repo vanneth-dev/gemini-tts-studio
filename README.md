@@ -61,6 +61,8 @@ TTS_LOCAL_AGENT=agy                       # optional: agy | codex | claude | gem
 This repo bundles one unified Agent Skill in `skills/khmer-reel-video-studio/` for Antigravity, Claude Code, and Codex:
 - **`khmer-reel-video-studio`** (All-in-One): Works from **either** a Topic/Script (Research -> Khmer Comedy Script -> Approval -> 100% Native Khmer Voiceover -> Full Video) **or** an existing `voiceover.mp3` + `captions.srt`, outputting a clean `output/` folder (`.mp4`, `thumbnail.png`, `captions.srt`, and Khmer multi-platform `post.txt`).
 
+Start with `$khmer-reel-video-studio` alone for guided Khmer recommendations. Use the [renderer guide](skills/khmer-reel-video-studio/RENDER.md) to reproduce the Database Index reel. Charon is the default for new jobs. The Studio video button runs in automatic mode using the selected settings.
+
 ### 1. Easy 1-Command Install
 
 Install globally on any Mac/Linux machine:

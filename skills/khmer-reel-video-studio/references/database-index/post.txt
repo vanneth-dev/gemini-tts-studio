@@ -1,0 +1,32 @@
+ចំណងជើង
+១. រកតែម្នាក់សោះ ឆែកទាំង ១ លាននាក់ហ្មង?
+២. ហេតុអ្វីដាក់ Index លើលេខទូរសព្ទ?
+៣. PostgreSQL រកឈ្មោះភ្ញៀវតាម B-tree យ៉ាងម៉េច?
+
+Facebook Reels
+ភ្ញៀវប្រាប់លេខទូរសព្ទរួចហើយ តែកុំព្យូទ័រនៅហៅអាប់សង់ទៀត?
+• មើលរបៀប PostgreSQL ឆែកម្តងមួយជួរ។
+• សាកបង្កើត B-tree Index លើ phone ហើយប្រើ EXPLAIN ANALYZE ដើម្បីប្រៀបធៀប។
+រក្សាទុកសាក ហើយប្រាប់ខ្ញុំក្នុង Comment ថា Query របស់អ្នកប្រើ Scan មួយណា។ Follow សម្រាប់វគ្គក្រោយ!
+#PostgreSQL #KhmerCoding #Database
+
+TikTok
+ភ្ញៀវម្នាក់ លេខមួយ ត្រូវឆែក ១ លានជួរ? មើលផ្លូវពណ៌បៃតងក្នុង B-tree!
+#KhmerTech #SQL #LearnCoding #DatabaseIndex
+
+YouTube Shorts
+Database Index ជាអ្វី? | PostgreSQL B-tree ជាភាសាខ្មែរ
+ស្វែងរកអតិថិជនតាមលេខទូរសព្ទ ហើយមើលថាតើ Index ជួយការអាន និងបន្ថែមការងារពេល INSERT យ៉ាងណា។
+00:00 រកភ្ញៀវម្នាក់
+00:12 Sequential Scan
+00:27 B-tree
+00:36 CREATE INDEX
+00:40 តម្លៃនៃការប្រើ Index
+Tags: PostgreSQL, SQL Khmer, Database Index, B-tree
+https://www.postgresql.org/docs/current/indexes-intro.html
+
+Pinned comment
+សាកលើតារាងសាកល្បងដែលមាន phone ជា text។ រត់ Query ខាងក្រោមមុន និងក្រោយបង្កើត Index ហើយមើលថាតើ Scan ប្រែប្រួលទេ។
+EXPLAIN ANALYZE SELECT name FROM customers WHERE phone = '012345678';
+CREATE INDEX idx_customers_phone ON customers (phone);
+បើតារាងតូច PostgreSQL អាចនៅតែជ្រើសរើស Seq Scan។

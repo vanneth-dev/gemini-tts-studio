@@ -280,19 +280,10 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Script text is required.")
 		return
 	}
-	if req.Model == "" {
-		req.Model = "edge-neural-khmer"
-	}
-	useEdgeTTS := req.Model == "edge-neural-khmer" || strings.HasPrefix(req.Voice, "km-KH-")
-	if useEdgeTTS {
-		req.Model = "edge-neural-khmer"
-		if !strings.HasPrefix(req.Voice, "km-KH-") {
-			req.Voice = "km-KH-PisethNeural"
-		}
-	} else {
-		if req.Voice == "" || strings.HasPrefix(req.Voice, "km-KH-") {
-			req.Voice = "Charon"
-		}
+	req.Voice, req.Model = defaultVoiceModel(req.Voice, req.Model)
+	useEdgeTTS := req.Model == "edge-neural-khmer"
+	if req.Voice == reelVoice && strings.TrimSpace(req.Style) == "" {
+		req.Style = reelStyle
 	}
 	if req.Speed <= 0 {
 		req.Speed = 1.0

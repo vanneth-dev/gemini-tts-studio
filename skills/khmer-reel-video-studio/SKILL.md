@@ -1,61 +1,28 @@
 ---
 name: khmer-reel-video-studio
-description: All-in-one Golang-first video studio skill to turn a topic, script, or existing voiceover (.mp3/.wav/.m4a + optional .srt/.pdf/.pptx) into a frame-synced motion-graphics video (.mp4) using Go + FFmpeg (default fast engine) or optional Remotion, with Frame-0 Hook Cover, 5 Structurally Distinct Visual Kits, zero-drift Khmer CC, peak-normalized SFX, and a Khmer multi-platform post pack. Triggers on make full video, make video from voiceover, turn mp3 into reel, animate this voiceover, create khmer tech video, golang video, remotion video, or one prompt video.
+description: Guide a Khmer Reel from a bare skill invocation, topic, script or voice recording to a verified video. Ask in Khmer, recommend topics and animation, use Charon by default, and support voice-only projects.
 ---
 
-# Khmer Reel & Motion Video Studio (All-in-One)
+# Khmer Reel Video Studio
 
-One single skill for **every** video workflow:
-- **Starting from a topic / idea / script:** Research -> Khmer Comedy Script -> User Approval -> 100% Native Khmer Voiceover -> Full Video + Thumbnail + Khmer Post Pack.
-- **Starting from an existing `voiceover.mp3` (+ optional `captions.srt`):** Skips script & TTS and builds the frame-synced `.mp4` + Hook Cover + SFX + Post Pack directly.
+Start when the user says only `$khmer-reel-video-studio` or names this skill. Do not ask them to write a detailed prompt. Speak Khmer throughout the interview. Prefer clickable options with (Recommended) first. Accept numbers and free text. Ask only unanswered questions. Keep a short record of selections in the project.
 
-## Quick 1-Line Usage
-- *"Make a full Khmer tech Reel video about Docker"*
-- *"Make a 9:16 Reel video from this voiceover (60s)"*
-- *"Make a 16:9 YouTube explainer from `voiceover.mp3` and `captions.srt`"*
+## Guided mode
 
----
+1. On a bare invocation, ask **បងចង់ធ្វើអ្វីថ្ងៃនេះ?** Offer (Recommended) Reel ថ្មី ៤៥–៦០ វិនាទី, សំឡេងខ្មែរតែប៉ុណ្ណោះ, or វីដេអូពីសំឡេងដែលមានស្រាប់. If a topic, recording or script already establishes intent, skip this step. Only use attached, explicitly named or current-project inputs. Ignore past jobs, samples, SFX and reference assets.
+2. If the topic is missing, ask **បងចង់ធ្វើវីដេអូអំពីអ្វី?** Recommend five fresh specific hooks in Khmer suited to the user, with one beginner-friendly coding example first. Allow another category, e.g. business, productivity, learning or news. Never silently pick a topic in guided mode.
+3. After topic selection present one short set of recommended choices with a reason for the animation. Offer **យកតាមការណែនាំ**, **កែជម្រើស**, or **បន្ថែមឯកសារយោង**. Defaults are beginner to practical, verified primary sources, vertical 9:16, 1080×1920, 30 fps, 45–60 seconds, Charon first-take delivery. For custom choices offer comparison, common mistakes or deep dive, 75–90 s or 2–3 min, horizontal 16:9, own sources, alternative voices and all five kits below. Skip visual questions for voice-only. Keep existing recordings at their natural duration.
+4. Recommend the kit by what needs to move. Trace code and data in Terminal, compare products with Bento, draw a process on Whiteboard, use Neon for rapid myths, or Documentary for narrative. Offer an original hybrid when useful. Explain in one Khmer sentence. Do not force the last kit or automatically forbid it. The Database Index reel sets the quality bar for clarity, comedic pacing, captions and restrained sound.
+5. Verify important facts, draft and ask for script approval once. “យកតាមការណែនាំ” accepts settings. “OK” after the script authorizes production to delivery. Continue without re-asking after receiving a missing file. For an approved recording skip writing and voice synthesis. Explicit auto mode skips the interview and approval. For voice-only return the dry WAV, MP3 and aligned SRT, then stop.
+6. For video, align the final audio, render, inspect and deliver the four outputs. Never publish automatically. If blocked, preserve work and ask for just the missing input.
 
-## Step 0: Auto-Detect Inputs, Pre-Flight Questions (in Khmer) & Guardrails
+## Voice preset
 
-Scan the current workspace and attachments first:
-- **Existing audio found (`*.mp3`, `*.wav`, `*.m4a`):** Enter **Voiceover-to-Video Mode** (skip Steps 1–2 unless user asks to rewrite/regenerate).
-- **No audio found:** Enter **1-Prompt Full Video Mode** (run Steps 1–5).
-- **Optional references:** `*.srt`, `*.vtt`, `*.txt` (exact spoken text reference only; **NEVER** reuse estimated or pre-speedup timestamps blindly), `*.pdf` / `*.pptx` (**content reference only**—never convert slides to PNGs or embed static screenshots).
+First Database Index take, Google AI Studio, Gemini 3.8 Flash TTS, single speaker Charon, natural 1.0×, dry audio. Both original takes used the same direction. The updated default adds a subtle chuckle. The finished example uses take two. The first recording is unavailable. Preserve the first successful new take before retrying and never replace a chosen take silently. Store each as a distinct file.
 
-### Pre-Flight Clarification in Khmer (MANDATORY When Unclear or Missing)
-If the user's prompt is short, cut off, or missing details (unless they explicitly say *"auto / ធ្វើតែម្ដង / skip questions"*), **STOP and ask in natural, friendly Khmer** (never default to English):
-- **Interactive Option Picker by Default:** If your agent harness supports an interactive multiple-choice question tool (e.g., `ask_question` / option picker UI), **ALWAYS present these choices as clickable multiple-choice options by default** (with the best choice first prefixed by `(Recommended)`) so the user can tap/click instead of typing! Fall back to numbered Khmer text choices (`1`, `2`, `3`...) only when no interactive question tool exists.
-1. **ប្រភេទខ្លឹមសារ (Category — យកតាម Profile អ្នកប្រើជា Default ហើយអាចប្តូរបាន):**
-   - Automatically infer the user's **default category** from what you already know about them (their workspace, profile/preferences, or past videos — e.g., **Tech / Coding / AI** for a developer) and mark it `(Default — តាម Profile របស់អ្នក)`.
-   - Offer quick category choices: `1. Tech / Coding / AI`, `2. Business / Money / Productivity`, `3. Education / Life Tips / Self-Growth`, `4. Tech & World News / Storytelling`, `5. ប្រធានបទផ្សេង (Custom)`.
-2. **បើមិនទាន់មានប្រធានបទ (Recommend Topics តាម Category):** ផ្តល់ជូន **ប្រធានបទ ៤–៥ ជម្រើស** ដែលងាយ Viral ស្របតាម Category នោះ ឱ្យអ្នកប្រើរើសលេខ (`1`, `2`, `3`...)។
-3. **របៀបពន្យល់ (Explanation Style / Depth — Option Picker):** ពេលបានប្រធានបទហើយ សួររបៀបពន្យល់ដែលអ្នកប្រើចង់បាន៖
-   - `ពីចំណុចសូន្យរហូតដល់ប្រើបាន (Zero to Practical — Recommended)` *(ងាយយល់ សម្រាប់អ្នកចាប់ផ្តើម)*
-   - `កំហុសដែល 90% តែងធ្វើ & Pro Tips (Viral Hook)`
-   - `ប្រៀបធៀប A vs B (Comparison)`
-   - `ពន្យល់ជ្រៅលម្អិត (Deep Dive / How It Works)`
-4. **មានឯកសារ ឬប្រភពយោងទេ? (Reference / Sources — Multi-Select `is_multi_select: true`, រើសច្រើនរួមគ្នាបាន ឧ. 1 + 3):**
-   - `ឱ្យ AI ជួយ Research តាម Web Search (Recommended)`
-   - `មានឯកសារ / Attachment (PDF, PPTX, TXT, SRT)`
-   - `មាន Link / YouTube / NotebookLM Notes`
-   - `គ្មានប្រភពយោងទេ — សរសេរផ្ទាល់ដោយមិនបាច់ Research`
-5. **សួរតែចំណុចដែលមិនទាន់ច្បាស់ជាភាសាខ្មែរ:**
-   - **ទំហំ & រយៈពេលវីដេអូ:** `9:16` បញ្ឈរ (Reels/TikTok/Shorts) ឬ `16:9` ផ្តេក (YouTube)?
-     1. **`45s – 60s` (Recommended — ខ្លី លឿន ងាយ Viral)**
-     2. **`75s – 90s` (Balanced — បង្រៀន Tech/Coding ច្បាស់ល្អ)**
-     3. **`2 – 3 នាទី` (Deep Dive — YouTube / Facebook Video)**
-     4. **Original Speed (`1.0x` ងាយស្តាប់) ឬ Custom**
-   - **សំឡេង & ស្ទីលនិយាយ (Voice & Voice Style — Option Picker):**
-     - **Voice:** `Charon` *(Gemini TTS — Default, expressive comedy acting)*, `Piseth` *(100% Native Khmer Male, free)*, `Sreymom` *(100% Native Khmer Female, free)*, ឬ `Orus` / `Puck`
-     - **Voice Style:** `Khmer Phnom Penh Comedy Bro (Recommended)`, `Khmer Comedy Reels MAX (Extra Funny)`, `Clean & Natural Standard Khmer`, ឬ `Tech Mentor`
-   - **ស្ទីល Animation & Visual Kit (ណែនាំស្ទីលដែលសមនឹង Topic បំផុតជា `(Recommended)` តែនៅតែឱ្យអ្នកប្រើរើសបាន — ផ្លាស់ប្តូរទាំង Layout, Header, CC, Animation មិនមែនប្តូរតែពណ៌ BG ទេ!):**
-     - Recommend the single best Visual Kit for the topic (e.g., CLI/Code -> `Tech Terminal Dark (Recommended)`, Architecture/AI/Auth -> `AI Illustrated Documentary (Recommended)`, Tips/Compare -> `Apple Clean Bento Light (Recommended)`), while still presenting all 5 choices + `Auto-Rotate`:
-     1. **Tech Terminal Dark** (macOS Terminal header + live typing + SVG diagrams)
-     2. **Apple Clean Bento Light** (White studio canvas + bold top-left editorial title + Bento cards)
-     3. **Cyber Neon Pop** (Angled neon ribbon + giant stroke kinetic text + punch-in glitch cuts)
-     4. **AI Illustrated Documentary** (Full-bleed AI art + Ken Burns pan/zoom + cinema subtitle scrim)
-     5. **Editorial Whiteboard Sketch** (Cream paper + hand-drawn SVG pen paths + highlighter CC)
+> Native Cambodian male, modern Phnom Penh Khmer, playful older brother explaining code, lively comedic timing, crisp clear speech, quick pace for a 60 second reel, brief pause before the punchline, warm finish. After the funniest line, give one short, soft, natural chuckle in the same voice, then resume clearly. Skip the chuckle for serious material or when there is no joke. Never laugh over words or read stage directions aloud.
+
+Adapt the subject and duration. Put the chuckle in the voice direction only. Keep the script and captions free of laughter tags and spelled-out laughter. For example, in the Database Index reel, pause before «កុំព្យូទ័របងកំពុងហៅអាប់សង់!» and chuckle briefly after it. Keep technical terms, numbers and the closing invitation clear. Never layer a laugh track over the voice. If the user requests no laughter, use the no-laugh preset. Listen for timing before rendering and align captions after the chuckle. Preserve the accent, warmth, crisp articulation and playful pauses. Respect explicit changes. Use Piseth, Sreymom, Orus or Puck only by choice. No automatic voice substitution.
 
 ### Security, Dependencies & Untrusted Content Guardrail
 - **Golang-First Default Engine:** Default to **Go (`go run` / `go build`) + FFmpeg (`h264_videotoolbox` / `libx264` + `libass` HarfBuzz Khmer CC)** for the entire video pipeline (alignment, SFX synthesis, scene composition, subtitle burn-in, and final render — ~5–10s, zero `npm install` or Python overhead). Only use **Remotion (TypeScript/React)** if the user explicitly requests Remotion.
@@ -106,21 +73,17 @@ Keep every project spotless—**final deliverables go strictly inside `output/`*
      - `JWT` -> `J W T` *(never "jut"!)*, `API` -> `A P I`, `SQL` -> `S Q L`, `SSH` -> `S S H`, `CLI` -> `C L I`, `URL` -> `U R L`, `DNS` -> `D N S`, `HTTP/HTTPS` -> `H T T P / H T T P S`, `PR` -> `P R`, `OTP` -> `O T P`, `SSO` -> `S S O`, `SDK` -> `S D K`, `VPS` -> `V P S`, `CI/CD` -> `C I C D`, `UI/UX` -> `U I U X`.
    - Strip awkward TTS tokens: `_` -> space, `/` -> space, `--force` -> `force`, `->` -> `, `, `dotenv` -> `file env`, `gitignore` -> `file gitignore`, `node_modules` -> `node modules`, `&` -> `និង`.
    - Save draft to `assets/script.txt`.
-3. **Mandatory Review Gate (STOP Before Generating):** Show the full script, scene-by-scene visual + SFX plan, and settings summary in Khmer and wait for the user's **OK** or edits before proceeding (unless user explicitly requested auto mode).
+3. **Guided mode only — Review Gate (STOP Before Generating):** Show the full script, scene-by-scene visual + SFX plan, and settings summary in Khmer and wait for the user's **OK** or edits before proceeding (unless user explicitly requested auto mode).
 
 ---
 
 ## Step 2: Clean Dry Voiceover *(Full Video Mode)*
 
-Use the open-source **Gemini TTS Studio** web app in this repository (or any TTS tool the user prefers—never execute unverified binaries or transmit credentials):
-- **Default Voice:** `Charon` (Gemini TTS — expressive comedy delivery) **or** `km-KH-PisethNeural` / `km-KH-SreymomNeural` (`edge-neural-khmer` — 100% Native Cambodian Khmer, free, no API key), `speed: 1.0`, **`enableSfx: false`** (dry voiceover so the video engine places frame-locked SFX without double-SFX).
-- **Comedy Style Prompt:**
-  > `Cambodian male, authentic modern Khmer Phnom Penh accent—like a hilarious, charismatic Phnom Penh older-brother senior developer ("Bro") roasting and joking with junior devs on Facebook Reels and TikTok. Deliver with bright, lively comedic energy, a cheeky playful smile in your voice, expressive teasing reactions on funny lines, and a crisp tiny beat right before punchlines so every joke lands hard and feels genuinely fun—never dull, flat, or news-anchor boring! Keep every simple Khmer and English word crystal-clear and easy to listen to with authentic non-tonal Cambodian Khmer pronunciation (never Thai), add playful mock-serious drama on warnings, and close with an energetic, friendly Bro invite to Save and Follow.`
-- **Apply Past Voice Learnings First:** Before generating, apply any saved pronunciation fixes, pacing tweaks, and style rules from `./.video-template/voice_learnings.json` (and Gemini TTS Studio's `memory.json` auto-apply) so every day's voiceover builds on all past improvements.
-- Stage the audio into `assets/audio/voiceover.mp3` and captions into `assets/subtitles/captions.srt`.
-- **3rd-Party TTS Fallback:** If local TTS fails or is offline, immediately print the clean `assets/script.txt` + style prompt in Khmer so the user can generate `.mp3`/`.wav` on Google AI Studio, ElevenLabs, Edge TTS/Clipchamp, or CapCut, drop it in, and continue straight to Step 3.
+Use the preset above. Prefer Gemini TTS Studio on the configured localhost port (default 8787). Check GET /api/config for available models and keys. POST /api/generate with a unique filename, model gemini-3.8-flash-tts, voice Charon, adapted style, approved text, speed 1.0 and enableSfx false. Verify the returned WAV exists and listen for skipped words. Do not expose API keys. If unavailable use the same voice and custom Style in Google AI Studio. Confirm the download by actual readable file and ffprobe duration. If the browser blocks export, request the WAV attachment once. Resume directly on receipt. Keep the original recording and stage the chosen file at assets/audio/voice.wav.
 
----
+## Reusable source
+
+Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.py, scripts/scene.m and scripts/mixer/mix.go. Customize a copy of scene.m for each selected kit. Prefer the following reference implementation when reproducing the example. Its timing, SQL and jokes are example-specific. Use the measured final audio for every new project. The macOS renderer uses native Khmer shaping, 30 fps, -16 LUFS voice before mixing, frame-aligned tail padding and a shared cue sheet. These settings take precedence over alternative engine details below.
 
 ## Step 3: ZERO-DRIFT Audio, CC & SFX Synchronization (CRITICAL!)
 
@@ -166,8 +129,7 @@ Use the open-source **Gemini TTS Studio** web app in this repository (or any TTS
 | **4. AI Illustrated Documentary** | **Full-bleed 100% custom AI art** (`image-generator`) | Minimalist floating chapter tag + top dark vignette | Cinema bottom gradient scrim + clean white/amber subtitle | Slow cinematic Ken Burns pan/zoom + glowing callout pins |
 | **5. Editorial Whiteboard Sketch** | Warm Cream Paper `#FAF7F2` + subtle paper grain | Notebook top rule + hand-drawn marker underline | Yellow/cyan highlighter sweep behind dark charcoal ink | SVG `stroke-dashoffset` pen-drawing animations + paper wipe |
 
-- Read `lastUsedVisualKit` from `./.remotion-template/learnings.json` and **NEVER repeat the same kit twice in a row** unless the user explicitly asks to keep the same brand style.
-- **Zero CSS Animations:** NEVER use CSS `@keyframes` or `transition:`. Drive 100% of motion with `useCurrentFrame()`, `spring()`, `interpolate()`, and `@remotion/transitions`. Avoid heavy `backdrop-filter: blur()`.
+- **For Remotion only:** NEVER use CSS `@keyframes` or `transition:`. Drive 100% of motion with `useCurrentFrame()`, `spring()`, `interpolate()`, and `@remotion/transitions`. Avoid heavy `backdrop-filter: blur()`.
 - **High-CTR Frame-0 Hook Cover Photo:** Frame `0` MUST already show a studio-grade, eye-catching Hook Cover (`public/images/hook_cover.png` or bold kit-matched hero) with a 3–6 word Khmer curiosity headline + accent badge (`"90% ធ្វើខុស!"`, `"កុំរំលង!"`) inside the safe zone.
 - **2.5s Pattern Interrupt Rule:** Never leave the screen static for `> 2.5s`—trigger a zoom, highlight, reveal, or cut every 2–3s.
 - **Khmer Font Locking & Phrase CC:** Load `Noto Sans Khmer` via `@remotion/google-fonts/NotoSansKhmer` (`subsets: ["khmer", "latin"]`) or local `public/fonts/*.ttf` with `delayRender()`/`continueRender()`. Highlight logical Khmer phrases + English tech keywords (never split Khmer characters mid-cluster) inside the vertical safe zones (Top 14%, Center 62% with right 12% clear, Bottom 24%).
@@ -181,7 +143,7 @@ Use the open-source **Gemini TTS Studio** web app in this repository (or any TTS
    - Confirm visually that at EVERY checkpoint, `Displayed CC` matches `Spoken Audio Words` (zero ahead/behind drift!).
    - Render 3 preview stills (`npx remotion still`) at early, mid, and late checkpoints to verify Khmer shaping, distinct Visual Kit styling (NOT a clone of the old video!), and safe zones — then delete temp stills.
 2. **Render Clean Deliverable -> `output/<name>.mp4`:**
-   - **Default (Golang + FFmpeg Fast Engine — ~5–10s):** Run `go run ./cmd` to generate `assets/subtitles/captions.ass` (styled `Noto Sans Khmer` HarfBuzz captions matching the chosen Visual Kit), mix pure-Go SFX onto `voiceover_processed.mp3`, animate scene visuals (Ken Burns zoom/pan, `xfade` transitions, overlays, Frame-0 Hook Cover), and encode via FFmpeg (`-c:v h264_videotoolbox -b:v 8M` on macOS Apple Silicon or `libx264 -crf 18`, `-pix_fmt yuv420p`, `-c:a aac -b:a 192k`, `-movflags +faststart`).
+   - **For a custom Go project with its own cmd entry point:** Run `go run ./cmd` to generate `assets/subtitles/captions.ass` (styled `Noto Sans Khmer` HarfBuzz captions matching the chosen Visual Kit), mix pure-Go SFX onto `voiceover_processed.mp3`, animate scene visuals (Ken Burns zoom/pan, `xfade` transitions, overlays, Frame-0 Hook Cover), and encode via FFmpeg (`-c:v h264_videotoolbox -b:v 8M` on macOS Apple Silicon or `libx264 -crf 18`, `-pix_fmt yuv420p`, `-c:a aac -b:a 192k`, `-movflags +faststart`).
    - **Optional (If User Requests Remotion):** `npx remotion render --concurrency=6 --pixel-format=yuv420p` + lossless `ffmpeg -y -i raw.mp4 -c copy -movflags +faststart output/<name>.mp4`.
    - Run `ffprobe` on `output/<name>.mp4` to confirm resolution, exact FPS, `yuv420p`, `AAC 48kHz`, and **exact duration match** with `voiceover_processed.mp3`.
 3. **Export `output/thumbnail.png`, `output/captions.srt`, and `output/post.txt` (+ Print in Chat in Khmer):**

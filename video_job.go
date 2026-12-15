@@ -16,6 +16,7 @@ import (
 )
 
 type VideoGenRequest struct {
+	VoiceStyle     string `json:"voiceStyle"`
 	Topic          string `json:"topic"`
 	Script         string `json:"script"`
 	SourceBaseName string `json:"sourceBaseName"`
@@ -293,32 +294,29 @@ func buildFullVideoPrompt(req VideoGenRequest, projectDir string, hasVoiceover b
 	}
 	dur := req.Duration
 	if dur == "" {
-		dur = "75-90s"
+		dur = "45-60s"
 	}
 	style := req.VisualStyle
 	if style == "" {
-		style = "Pure Motion Graphics"
+		style = "AI recommendation"
 	}
 	theme := req.Theme
 	if theme == "" {
-		theme = "Dark Tech Navy"
+		theme = "AI recommendation"
 	}
-	voice := req.Voice
-	if voice == "" {
-		voice = "km-KH-PisethNeural"
+	voice, model := defaultVoiceModel(req.Voice, req.Model)
+	direction := strings.TrimSpace(req.VoiceStyle)
+	if direction == "" && voice == reelVoice {
+		direction = reelStyle
 	}
-	model := req.Model
-	if model == "" {
-		model = "edge-neural-khmer"
-	}
-
 	var b strings.Builder
 	b.WriteString("AUTO MODE (skip pre-flight questions and script approval, execute end-to-end now).\n")
 	b.WriteString("Use the khmer-reel-video-studio skill in this project directory (" + projectDir + ").\n")
+	b.WriteString("Choose the animation and kit by subject when AI recommendation is selected. Explain the choice in the final summary.\n")
 	if hasVoiceover {
 		b.WriteString("public/audio/voiceover.mp3 (and assets/captions.srt if present) are ALREADY staged cleanly — use Voiceover-to-Video Mode (skip TTS).\n")
 	} else {
-		b.WriteString(fmt.Sprintf("Generate a clean dry voiceover via http://127.0.0.1:8787/api/generate using model=%q, voice=%q, enableSfx=false.\n", model, voice))
+		b.WriteString(fmt.Sprintf("Generate a clean dry voiceover via http://127.0.0.1:8787/api/generate using model=%q, voice=%q, style=%q, speed=1, enableSfx=false. Keep performance directions out of the spoken script and captions.\n", model, voice, direction))
 	}
 	if t := strings.TrimSpace(req.Topic); t != "" {
 		b.WriteString("Topic: " + t + "\n")
