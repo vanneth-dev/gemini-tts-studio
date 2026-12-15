@@ -13,6 +13,7 @@ import (
 type AppConfig struct {
 	Port              string
 	OutputDir         string
+	VideoOutputDir    string
 	MemoryPath        string
 	GeminiBaseURL     string
 	APIKeys           []string
@@ -51,6 +52,12 @@ func loadConfig() AppConfig {
 	}
 
 	outDir := resolveOutputDir(os.Getenv("TTS_OUTPUT_DIR"))
+	videoDir := strings.TrimSpace(os.Getenv("TTS_VIDEO_DIR"))
+	if videoDir == "" {
+		videoDir = filepath.Join(filepath.Dir(outDir), "RemotionVideos")
+	} else {
+		videoDir = resolveOutputDir(videoDir)
+	}
 
 	var keys []string
 	for _, envName := range []string{"GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"} {
@@ -73,6 +80,7 @@ func loadConfig() AppConfig {
 	return AppConfig{
 		Port:              port,
 		OutputDir:         outDir,
+		VideoOutputDir:    videoDir,
 		MemoryPath:        memPath,
 		GeminiBaseURL:     "https://generativelanguage.googleapis.com/v1beta/models",
 		APIKeys:           keys,

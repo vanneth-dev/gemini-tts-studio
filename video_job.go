@@ -134,7 +134,7 @@ func (s *Server) startVideoJob(req VideoGenRequest) (*VideoJob, error) {
 	if slug == "" {
 		slug = "video_" + time.Now().Format("20060102_150405")
 	}
-	projectDir := filepath.Join(s.cfg.OutputDir, slug+"_video")
+	projectDir := filepath.Join(s.cfg.VideoOutputDir, slug)
 	if err := os.MkdirAll(projectDir, 0o755); err != nil {
 		return nil, fmt.Errorf("failed to create project folder: %w", err)
 	}

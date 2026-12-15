@@ -119,7 +119,7 @@ func main() {
 	for _, a := range cfg.LocalAgents {
 		agentNames = append(agentNames, a.ID)
 	}
-	log.Printf("Gemini TTS Studio listening on http://%s (output: %s, keys: %d, localAgents: [%s])", addr, cfg.OutputDir, len(cfg.APIKeys), strings.Join(agentNames, ", "))
+	log.Printf("Gemini TTS Studio listening on http://%s (audio: %s, videos: %s, keys: %d, localAgents: [%s])", addr, cfg.OutputDir, cfg.VideoOutputDir, len(cfg.APIKeys), strings.Join(agentNames, ", "))
 	if err := http.ListenAndServe(addr, mux); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
