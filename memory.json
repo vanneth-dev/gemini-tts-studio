@@ -7,7 +7,7 @@
       "rule": "Pronounce English Git commands clearly with a brief natural pause before each command.",
       "enabled": true,
       "source": "seed",
-      "createdAt": "2026-12-15 19:05"
+      "createdAt": "2026-12-15 19:43"
     }
   ],
   "pronunciationFixes": [
@@ -33,6 +33,36 @@
       "id": "p-4",
       "find": ".env",
       "replace": "env",
+      "enabled": true
+    },
+    {
+      "id": "p-5",
+      "find": "node_modules",
+      "replace": "node modules",
+      "enabled": true
+    },
+    {
+      "id": "p-6",
+      "find": "Approve \u0026 Merge",
+      "replace": "Approve និង Merge",
+      "enabled": true
+    },
+    {
+      "id": "p-7",
+      "find": "Pull Request (PR)",
+      "replace": "Pull Request ឬ PR",
+      "enabled": true
+    },
+    {
+      "id": "p-8",
+      "find": "feat/login",
+      "replace": "feat login",
+      "enabled": true
+    },
+    {
+      "id": "p-9",
+      "find": "_",
+      "replace": " ",
       "enabled": true
     }
   ],
