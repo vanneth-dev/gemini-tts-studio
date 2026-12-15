@@ -98,8 +98,10 @@ Keep every project spotless—**final deliverables go strictly inside `output/`*
 ## Step 1: Write TTS-Ready Comedy Script + Scene Plan — & Get Approval *(Full Video Mode)*
 
 1. **Viral 3-Second Cold-Open Hook:** Never start with a boring intro (*"ថ្ងៃនេះខ្ញុំចង់បង្រៀន..."*). Open immediately on a relatable pain point, funny mistake, or curiosity gap -> clear visual sections (pattern interrupt every 2–3s) -> practical warning/payoff -> warm `Save & Follow` outro.
-2. **Crystal-Clear Spoken-Khmer Rules:**
-   - Write short, natural 6–12 word Phnom Penh spoken sentences (witty Bro humor, everyday analogies, clear `។` and `,` pauses) so every simple Khmer & English word is effortless to listen to.
+2. **90–100% Native Human Spoken Khmer Rules (NEVER Direct English-to-Khmer Translation!):**
+   - **Think & write directly in natural Phnom Penh spoken Khmer**—NEVER translate English sentences word-for-word into stiff, formal, bookish Khmer (e.g. avoid robotic textbook phrases like *"វាអនុញ្ញាតឱ្យអ្នកធ្វើការផ្ទៀងផ្ទាត់..."*; say how a real Cambodian person actually speaks: *"វាជួយឱ្យ Server ដឹងភ្លាមថាជារូបយើងពិតប្រាកដ"*).
+   - Use natural everyday Cambodian conversational particles and flow (`ហ្មង`, `អ៊ីចឹង`, `ណា`, `ហ្នឹង`, `ផង`, `សិន`, `កុំទាន់`) plus relatable Phnom Penh analogies so every line sounds **90–100% like a real native Khmer human talking**, never an AI reading a translation.
+   - Keep sentences short and breathable (6–12 words per phrase) with clear `។` and `,` pauses so the voice stays relaxed, funny, and effortless to listen to.
    - **Spell Out Short Tech Acronyms for Spoken TTS (CRITICAL):** Always expand short acronyms in the **spoken TTS text** so the voice reads them letter-by-letter instead of mangling them into fake words (while keeping clean `JWT`, `API`, `SSH` in on-screen CC subtitles!):
      - `JWT` -> `J W T` *(never "jut"!)*, `API` -> `A P I`, `SQL` -> `S Q L`, `SSH` -> `S S H`, `CLI` -> `C L I`, `URL` -> `U R L`, `DNS` -> `D N S`, `HTTP/HTTPS` -> `H T T P / H T T P S`, `PR` -> `P R`, `OTP` -> `O T P`, `SSO` -> `S S O`, `SDK` -> `S D K`, `VPS` -> `V P S`, `CI/CD` -> `C I C D`, `UI/UX` -> `U I U X`.
    - Strip awkward TTS tokens: `_` -> space, `/` -> space, `--force` -> `force`, `->` -> `, `, `dotenv` -> `file env`, `gitignore` -> `file gitignore`, `node_modules` -> `node modules`, `&` -> `និង`.

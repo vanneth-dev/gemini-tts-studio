@@ -106,8 +106,8 @@ func loadConfig() AppConfig {
 		StylePresets: []StylePreset{
 			{
 				ID:     "khmer-phnom-penh-charon-funny",
-				Name:   "Khmer Phnom Penh Comedy Bro (Funny, Lively & Clear — Default)",
-				Prompt: "Cambodian male, authentic modern Khmer Phnom Penh accent—like a hilarious, charismatic Phnom Penh older-brother senior developer (\"Bro\") roasting and joking with junior devs on Facebook Reels and TikTok. Deliver with bright, lively comedic energy, a cheeky playful smile in your voice, expressive teasing reactions on funny lines, and a crisp tiny beat right before punchlines so every joke lands hard and feels genuinely fun—never dull, flat, or news-anchor boring! Keep every simple Khmer and English word crystal-clear and easy to listen to with authentic non-tonal Cambodian Khmer pronunciation (never Thai), add playful mock-serious drama on warnings, and close with an energetic, friendly Bro invite to Save and Follow.",
+				Name:   "Khmer Phnom Penh Comedy Bro (90-100% Native Human — Default)",
+				Prompt: "100% native Cambodian male with an authentic modern Phnom Penh Khmer accent—sounding 90-100% like a real human older-brother senior developer (\"Bro\") joking and talking naturally with friends on Facebook Reels and TikTok, NEVER like an AI or translated script. Deliver with warm, lively human comedic energy, natural breathing, a cheeky playful smile in your voice, expressive teasing reactions on funny lines, and a crisp tiny beat right before punchlines so every joke lands effortlessly. Keep every Khmer word 100% native non-tonal Cambodian pronunciation (never Thai, never robotic) with smooth, crystal-clear transitions into English tech terms, playful mock-serious drama on warnings, and an energetic friendly Bro invite to Save and Follow.",
 			},
 			{
 				ID:     "khmer-comedy-reels-max",

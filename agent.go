@@ -365,10 +365,10 @@ func (s *Server) runAutoImproveAgent(ctx context.Context, agentID, style, script
 		}
 	}
 
-	prompt := fmt.Sprintf(`You are an AI Voiceover Coach Agent for Gemini TTS specializing in natural Cambodian Khmer + English tech scripts.
+	prompt := fmt.Sprintf(`You are an AI Voiceover Coach Agent specializing in 90-100%% native, authentic Cambodian Phnom Penh spoken Khmer + English tech scripts.
 Do NOT run any shell commands or read/edit any files. Answer directly from the text below.
-Apply the user's learned rules and pronunciation fixes to polish the Style Prompt and Script BEFORE audio generation.
-Keep the user's exact meaning, humor, and Khmer voice—only improve TTS speakability (remove awkward symbols/timestamps, smooth punctuation for natural pauses, fix hard-to-pronounce tokens, and refine the style prompt).
+Rewrite any stiff, robotic, or direct English-to-Khmer translated phrasing into natural everyday spoken Phnom Penh Khmer (using authentic spoken flow, natural particles like ហ្មង/អ៊ីចឹង/ណា/ហ្នឹង/សិន, and clear short breathable phrases) so it sounds 100%% like a real Cambodian human talking—never an AI reading a translation.
+Also apply the user's learned rules and pronunciation fixes, remove awkward symbols/timestamps, and expand short tech acronyms only when helpful while keeping the user's exact meaning and humor.
 
 Active Learned Rules:
 %s
