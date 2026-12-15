@@ -57,8 +57,8 @@ Maintain a persistent reusable Remotion base at **`~/.remotion-video-template/`*
    - Check if `~/.remotion-video-template/` exists.
    - If `~/.remotion-video-template/learnings.json` exists, **read it before writing any code** and automatically apply all saved user preferences (caption size/position, safe-zone margins, SFX volume bias, color theme, pacing, Khmer font tweaks, favorite animation styles).
 2. **First Video (No Template Yet):**
-   - Build the full Remotion project with reusable building blocks (`SafeLayout`, `CaptionPill`, `AnimatedGrid`, `SpringCard`, `TerminalBox`, `PipelineFlow`, `SfxTrack`), bundled `Noto Sans Khmer` + `JetBrains Mono`, peak-normalized `public/sfx/*.wav`, and `scripts/align_audio.py`.
-   - After rendering succeeds, save the clean reusable scaffold (including `package.json`, `node_modules`, `public/fonts/`, `public/sfx/`, `src/components/`, `scripts/`, minus video-specific `voiceover*`, `timings.json`, and `.mp4`) into **`~/.remotion-video-template/`** and initialize **`~/.remotion-video-template/learnings.json`**.
+   - Build the full Remotion project with reusable building blocks (`SafeLayout`, `CaptionPill`, `AnimatedGrid`, `SpringCard`, `TerminalBox`, `PipelineFlow`, `SfxTrack`), bundled `Noto Sans Khmer` + `JetBrains Mono`, peak-normalized `public/sfx/*.wav`, and **Go (`go build`) helper binaries** (`scripts/align_audio.go` + `scripts/gen_sfx.go` -> compiled `bin/align_audio` & `bin/gen_sfx`, zero Python dependencies!).
+   - After rendering succeeds, save the clean reusable scaffold (including `package.json`, `node_modules`, `public/fonts/`, `public/sfx/`, `src/components/`, `scripts/`, `bin/`, minus video-specific `voiceover*`, `timings.json`, and `.mp4`) into **`~/.remotion-video-template/`** and initialize **`~/.remotion-video-template/learnings.json`**.
 3. **Second, Third, ... Videos (Fast Path):**
    - Copy the lightweight template files from `~/.remotion-video-template/` into the new project folder and **symlink `node_modules`** (`ln -s ~/.remotion-video-template/node_modules ./node_modules`) so there is **ZERO `npm install` wait** and zero re-synthesizing of `public/sfx/` or fonts!
    - Focus 100% of effort on the new topic's `src/timings.json` and custom animated scenes.
@@ -77,11 +77,10 @@ Maintain a persistent reusable Remotion base at **`~/.remotion-video-template/`*
 4. Measure exact final duration (`exactDurationSec`) with `ffprobe` and set:
    `fps = 30` *(default Fast Mode, or `60` if requested)* and `totalFrames = Math.ceil(exactDurationSec * fps) + Math.round(0.4 * fps)` (`0.4s` clean outro tail).
 
-### Step 2: Listen to Voiceover + CC & Build `src/timings.json` (Single Source of Truth)
+### Step 2: Listen to Voiceover + CC & Build `src/timings.json` (Go + FFmpeg Default — Fast & Zero Python)
 Voiceover, video animations, CC subtitles, and SFX MUST all align to the **real spoken audio** through **`src/timings.json`** so nothing ever drifts:
-1. **Listen / Analyze the Actual Audio (`public/voiceover_processed.mp3`):**
-   - Run **Whisper** (`faster-whisper` or `openai-whisper` with `word_timestamps=True`; set `language="km"` when Khmer is present) on `public/voiceover_processed.mp3` to hear exact word/phrase start & end times.
-   - Also run FFmpeg `silencedetect` (or speech-energy RMS envelope) to capture exact real pause boundaries and speech start/end.
+1. **Analyze the Actual Audio (`public/voiceover_processed.mp3`) Using Go + FFmpeg (Default):**
+   - Run compiled **Go tool** (`bin/align_audio` / `go run scripts/align_audio.go`) which executes FFmpeg `silencedetect` + PCM speech-energy RMS envelope analysis (and optionally invokes local `whisper-cli` / `whisper.cpp` if installed) to extract exact speech start/end and pause boundaries in milliseconds — **prefer Go over Python** for instant execution and zero virtualenv overhead.
    - If the agent has audio-listening capability (`read_file` on audio), listen to key segments of `public/voiceover_processed.mp3` directly to double-check pacing and pronunciation cues.
 2. **Align CC (`.srt`/`.vtt`) to the Real Spoken Audio:**
    - Match each CC phrase (from `captions.srt` / `.vtt` / `.txt` for exact Khmer/English spelling) to the real Whisper word timestamps + speech-pause boundaries — **never** rely on unverified character-count estimates or pre-speedup `.srt` timestamps.
@@ -121,8 +120,8 @@ For each scene, pick the best native Remotion motion-graphics metaphor — **ZER
   - **Warnings / "Don't":** Flashing coral-red alert card + bold red `X` slam on the warning punchline.
   - **Summary / Outro:** Spinning workflow ring, rule pills, and animated `Save & Follow!` CTA ending cleanly on `totalFrames`.
 
-### Step 4: Synthesize & Lock Sound Effects (`public/sfx/*.wav`)
-If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`) using Python (`numpy`/`wave`) or FFmpeg, and **peak-normalize every SFX to `0.90` (`-1 dBFS`)** so they are clearly audible over `-14 LUFS` narration:
+### Step 4: Synthesize & Lock Sound Effects (`public/sfx/*.wav`) — Pure Go Default (< 50ms)
+If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`, 16-bit PCM) using **pure Go** (`scripts/gen_sfx.go` — stdlib `math` + `encoding/binary`, zero external deps, runs in < 50ms; fall back to FFmpeg only if `go` is unavailable), and **peak-normalize every SFX to `0.90` (`-1 dBFS`)** so they are clearly audible over `-14 LUFS` narration:
 - `whoosh.wav` *(band-pass noise sweep, ~0.22s)* -> Scene transitions (`volume={0.38}`).
 - `pop.wav` *(harmonic sine blip 350Hz->850Hz, ~0.09s)* -> Cards, badges, icons springing in (`volume={0.40}`).
 - `keyclick.wav` *(crisp transient click, ~0.035s)* -> Terminal typing & command badges (`volume={0.35}`).
@@ -154,9 +153,10 @@ If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`) usin
 2. **Visual, CC & Font Audit:** Render 3 preview stills (`npx remotion still`) at exact spoken cue frames (Scene 1, mid-video cue, late-video cue) and inspect them to confirm:
    - The on-screen animation **and** CC subtitle match the exact words spoken at that timestamp.
    - Clean font shaping (no tofu/broken Khmer glyphs), no text overflow, and Reels safe-zone compliance.
-3. **Final Render (3x Faster), Mobile Faststart & Audio-Video Alignment Check:**
-   - Render with `npx remotion render --concurrency=6 --pixel-format=yuv420p` at `30fps` default (or `60fps` if requested; use `--log=verbose` if any frames render slowly).
-   - Run a fast remux (`ffmpeg -y -i raw.mp4 -c copy -movflags +faststart final.mp4` — or Apple Silicon `-c:v h264_videotoolbox -b:v 8M` if re-encoding) so Facebook Reels, TikTok, Instagram, and Telegram start mobile playback **instantly** without buffering.
+3. **Final Render (Fastest Engine), Mobile Faststart & Audio-Video Alignment Check:**
+   - **Remotion (Motion Graphics / Code / UI Kits):** Render with `npx remotion render --concurrency=6 --pixel-format=yuv420p` at `30fps` default (or `60fps` if requested; use `--log=verbose` if any frames render slowly).
+   - **Ultra-Fast Go + FFmpeg Engine (~5–8s for AI Illustrated Documentary / Video-Slice Kits):** When rendering AI-image Ken Burns or video-slice Reels without complex interactive UI DOM, use **Go + FFmpeg** (`-c:v h264_videotoolbox` on macOS Apple Silicon or `libx264` + `libass` HarfBuzz Khmer subtitles + mixed SFX WAV) for 5x–10x faster renders.
+   - Run a fast remux (`ffmpeg -y -i raw.mp4 -c copy -movflags +faststart final.mp4`) so Facebook Reels, TikTok, Instagram, and Telegram start mobile playback **instantly** without buffering.
    - Verify with `ffprobe` that resolution (`1080x1920` or `1920x1080`), target FPS (`30fps` default or `60fps`), H.264 `yuv420p` + AAC `48kHz`, and video duration match `voiceover_processed.mp3` (within `0.5s` outro tail).
    - Re-check sampled timestamps in the final `.mp4` (spoken audio vs rendered frame CC + visual); if any sync drift `> 0.25s` is found, fix `src/timings.json` and re-render before finishing.
    - **Auto-Export Cover Thumbnail & Complete Khmer Social Publishing Pack (`post.txt` + Chat Output):**

@@ -116,8 +116,9 @@ Use the local **Gemini TTS Studio** (`~/Development/gemini-tts-studio`):
 ## Step 3: Build & Render Frame-Synced Motion Video + SFX (Using Reusable Template)
 
 Read and follow **`~/.agents/skills/auto-voiceover-motion-video/SKILL.md`** using the staged `./voiceover.mp3` and `./captions.srt`:
-1. **Reuse `~/.remotion-video-template/` & `learnings.json`:**
-   - If `~/.remotion-video-template/` does not exist yet (first video), scaffold it cleanly and save it as the master template (pre-installed `node_modules`, `Noto Sans Khmer` fonts, peak-normalized `public/sfx/*.wav`, reusable Remotion UI components).
+1. **Reuse `~/.remotion-video-template/` & `learnings.json` (Go + FFmpeg Tooling Default, Zero Python):**
+   - Prefer **Go (`go run` / compiled binaries)** + **FFmpeg** over Python for all audio alignment (`align_audio.go`), SFX synthesis (`gen_sfx.go`, < 50ms), and fast AI-image/video-slice rendering (`h264_videotoolbox` + `libass` Khmer CC).
+   - If `~/.remotion-video-template/` does not exist yet (first video), scaffold it cleanly and save it as the master template (pre-installed `node_modules`, compiled Go helpers `bin/`, `Noto Sans Khmer` fonts, peak-normalized `public/sfx/*.wav`, reusable Remotion UI components).
    - On Video #2, #3, ... reuse the template + symlink `node_modules` (skipping `npm install`) and auto-apply all rules in `~/.remotion-video-template/learnings.json` so every new video renders much faster and higher quality.
 2. Process `voiceover.mp3` -> `public/voiceover_processed.mp3` (`1.0x` clean human speed by default, or `<= 1.20x` if shortening requested + `-14 LUFS`).
 3. **Listen / analyze** `public/voiceover_processed.mp3` (Whisper `word_timestamps=True` + FFmpeg `silencedetect` / audio inspection) and align `captions.srt` to real spoken timestamps into **`src/timings.json`** (`drift <= 0.15s`).
