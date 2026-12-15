@@ -107,7 +107,7 @@ Read and follow **`/Users/vannethtak/.agents/skills/auto-voiceover-motion-video/
    - On Video #2, #3, ... reuse the template + symlink `node_modules` (skipping `npm install`) and auto-apply all rules in `~/.remotion-video-template/learnings.json` so every new video renders much faster and higher quality.
 2. Process `voiceover.mp3` -> `public/voiceover_processed.mp3` (`1.0x` clean human speed by default, or `<= 1.20x` if shortening requested + `-14 LUFS`).
 3. **Listen / analyze** `public/voiceover_processed.mp3` (Whisper `word_timestamps=True` + FFmpeg `silencedetect` / audio inspection) and align `captions.srt` to real spoken timestamps into **`src/timings.json`** (`drift <= 0.15s`).
-4. Build 100% custom-animated Remotion scenes (`1080x1920` 60fps Reels safe-zone layout, `Noto Sans Khmer` + `JetBrains Mono`) driven by `src/timings.json` with **word-by-word karaoke CC highlighting**, frame-locked SFX (`volume={0.35}`–`0.50`, 20-frame cooldown), and optional subtle `-24 dB` ducked BGM bed.
+4. Build 100% custom-animated Remotion scenes (`1080x1920` 60fps Reels safe-zone layout, frame-driven `spring()`/`interpolate()` — zero CSS animations, local `delayRender`-locked `Noto Sans Khmer` + `JetBrains Mono`, no heavy `backdrop-filter`) driven by `src/timings.json` with **Khmer-safe phrase/keyword CC highlighting**, frame-locked SFX (`volume={0.35}`–`0.50`, 20-frame cooldown), and optional subtle `-24 dB` ducked BGM bed.
 
 ---
 

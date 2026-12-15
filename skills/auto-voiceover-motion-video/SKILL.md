@@ -88,16 +88,19 @@ Voiceover, video animations, CC subtitles, and SFX MUST all align to the **real 
    - `captions[]`: short 2–6 word phrases `{ startFrame, endFrame, text }` locked to the **exact spoken voiceover timestamps** (using `.srt`/`.txt` spelling so Khmer/English words are 100% accurate).
    - `sfxEvents[]`: `{ frame, type, volume }` **auto-derived directly from `scenes` + `cues`** so every visual transition, pop-in, terminal click, and warning slam shares the **exact same frame** as its SFX and spoken word.
 
-### Step 3: Auto-Design Animated Scenes (100% Driven by `timings.json`)
-For each scene, pick the best native Remotion motion-graphics metaphor (`spring()` / `interpolate()`, `0.2s` whip-pan/zoom transitions — zero static images):
-- **Hook / Problem:** Shaking warning cards or messy icons popping in on cue, then shattering/wiping into a glowing hero title/logo.
-- **Comparison ("vs", "before/after"):** Split-screen with animated divider, left cross-outs, right clean timeline/cards.
-- **Steps / Pipeline:** Connected nodes with animated SVG paths and glowing data packets zipping forward on exact cue frames.
-- **CLI / Code:** Dark terminal window with typing cursor and syntax-highlighted command pills popping in as spoken.
-- **App / UI Walkthrough:** Minimalist animated mockup with moving cursor clicking buttons in rhythm with narration.
-- **Trees / Branches / Architecture:** Animated SVG node-and-curve diagrams drawing in real time.
-- **Warnings / "Don't":** Flashing coral-red alert card + bold red `X` slam on the warning punchline.
-- **Summary / Outro:** Spinning workflow ring, rule pills, and animated `Save & Follow!` CTA ending cleanly on `totalFrames`.
+### Step 3: Auto-Design Animated Scenes (100% Frame-Driven by `timings.json`)
+For each scene, pick the best native Remotion motion-graphics metaphor — **ZERO static images, ZERO CSS animations/transitions**:
+- **CRITICAL Remotion Rule:** **NEVER use CSS `@keyframes` or `transition:`** (they desync or freeze in headless Chromium frame-by-frame rendering). Drive 100% of motion with `useCurrentFrame()`, `spring()`, `interpolate()`, and `@remotion/transitions` (`slide`, `fade`, `wipe`).
+- **Performance Rule:** Avoid heavy `backdrop-filter: blur()` and animated multi-layer `box-shadow` loops (they slow Chromium renders 5x–10x). Use crisp semi-transparent glass cards (`rgba(15, 23, 42, 0.88)` + `1px solid rgba(56, 189, 248, 0.28)`) and memoize static SVG geometry with `useMemo()`.
+- **Scene Metaphors:**
+  - **Hook / Problem:** Shaking warning cards or messy icons popping in on cue, then shattering/wiping into a glowing hero title/logo.
+  - **Comparison ("vs", "before/after"):** Split-screen with animated divider, left cross-outs, right clean timeline/cards.
+  - **Steps / Pipeline:** Connected nodes with animated SVG paths and glowing data packets zipping forward on exact cue frames.
+  - **CLI / Code:** Dark terminal window with typing cursor and syntax-highlighted command pills popping in as spoken.
+  - **App / UI Walkthrough:** Minimalist animated mockup with moving cursor clicking buttons in rhythm with narration.
+  - **Trees / Branches / Architecture:** Animated SVG node-and-curve diagrams drawing in real time.
+  - **Warnings / "Don't":** Flashing coral-red alert card + bold red `X` slam on the warning punchline.
+  - **Summary / Outro:** Spinning workflow ring, rule pills, and animated `Save & Follow!` CTA ending cleanly on `totalFrames`.
 
 ### Step 4: Synthesize & Lock Sound Effects (`public/sfx/*.wav`)
 If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`) using Python (`numpy`/`wave`) or FFmpeg, and **peak-normalize every SFX to `0.90` (`-1 dBFS`)** so they are clearly audible over `-14 LUFS` narration:
@@ -114,20 +117,24 @@ If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`) usin
 - Keep `voiceover_processed.mp3` at `volume={1.0}` with subtle `0.80` micro-ducking on heavy `error.wav` / `success.wav` hits.
 - **Optional Background Music (BGM) Bed:** If `bgm.mp3`/`bgm.wav` is provided (or the user asks for subtle BGM), layer it underneath at **`volume={0.07}`–`0.10` (`~ -24 dB`)** with smooth 1s fade-in/fade-out and gentle ducking under speech so narration always stays crystal-clear.
 
-### Step 5: Layout, Safe Zones, Karaoke CC & Script Shaping
-- **Typography:** Auto-detect script language. If Khmer Unicode (`\u1780-\u17FF`) is present, bundle/load **`Noto Sans Khmer`** (Google Fonts or `public/fonts/`) for clean vowel/subscript shaping in Chromium. Use **`JetBrains Mono`** / **`Roboto Mono`** for code.
-- **Word-by-Word Karaoke Highlighting in CC:** Inside the bottom caption pill (`CaptionPill`), highlight the currently spoken word/phrase in bright cyan (`#38BDF8`) or amber (`#F59E0B`) synced to `timings.json` word timestamps so viewers stay hooked on Reels/TikTok.
+### Step 5: Layout, Safe Zones, Khmer Font Locking & Phrase Highlighting
+- **Khmer Font Loading (CRITICAL — Zero Tofu / Zero Timeout):**
+  - When Khmer Unicode (`\u1780-\u17FF`) is present, NEVER rely on a plain HTML `<link>` tag (it races with frame 0 or times out in headless Chromium).
+  - Load **`Noto Sans Khmer`** either via `@remotion/google-fonts/NotoSansKhmer` (`weights: ["400", "700"], subsets: ["khmer", "latin"]`) **OR** (fastest & offline-safe in `~/.remotion-video-template/`) load local `public/fonts/NotoSansKhmer-*.ttf` using the `FontFace` API wrapped in `delayRender()` / `continueRender()`.
+  - Load **`JetBrains Mono`** or **`Roboto Mono`** the same way for terminal/code blocks.
+- **Phrase & Keyword Highlighting in CC (Khmer-Safe):**
+  - Because Khmer is an **unspaced abugida script** (splitting mid-word breaks vowel/subscript shaping), highlight **logical Khmer phrases / clauses + English tech keywords** in bright cyan (`#38BDF8`) or amber (`#F59E0B`) inside `CaptionPill` synced to `timings.json` — never split Khmer characters mid-cluster!
 - **Vertical 9:16 Safe Zones (Reels/TikTok/Shorts):**
   - **Top 14%:** Persistent topic header pill + subtle progress bar.
   - **Center 62%:** Main animation stage (keep right 12% margin clear of platform Like/Comment/Share buttons).
-  - **Bottom 24%:** High-contrast animated karaoke caption pill positioned above the platform's bottom text overlay.
+  - **Bottom 24%:** High-contrast animated caption pill positioned above the platform's bottom text overlay.
 
 ### Step 6: Mandatory Audio-CC-Video Sync Audit & Render
 1. **Sync Audit:** Print a `src/timings.json` table (`Scene | Start -> End | Spoken Anchor | Cues | SFX`) and assert zero gaps/overlaps, `lastScene.endFrame === totalFrames`, and all `sfxEvents` within `[0, totalFrames - 1]`.
 2. **Visual, CC & Font Audit:** Render 3 preview stills (`npx remotion still`) at exact spoken cue frames (Scene 1, mid-video cue, late-video cue) and inspect them to confirm:
    - The on-screen animation **and** CC subtitle match the exact words spoken at that timestamp.
    - Clean font shaping (no tofu/broken Khmer glyphs), no text overflow, and Reels safe-zone compliance.
-3. **Final Render & Audio-Video Alignment Check:** Render with `npx remotion render` and verify:
+3. **Final Render & Audio-Video Alignment Check:** Render with `npx remotion render --concurrency=4` (tune concurrency to CPU cores; use `--log=verbose` if any frames render slowly) and verify:
    - `ffprobe` confirms expected resolution (`1080x1920` or `1920x1080`), `60fps`, H.264 + AAC `48kHz`, and video duration matches `voiceover_processed.mp3` (within `0.5s` outro tail).
    - Re-check sampled timestamps in the final `.mp4` (spoken audio vs rendered frame CC + visual); if any sync drift `> 0.25s` is found, fix `src/timings.json` and re-render before finishing.
    - **Auto-Export Cover Thumbnail & Social Post Pack:**
