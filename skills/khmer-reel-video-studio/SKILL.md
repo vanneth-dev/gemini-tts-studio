@@ -36,10 +36,11 @@ After the user replies, **summarize the clean, complete plan back in Khmer** (To
 
 If the user gave only a **topic** (not a finished script), write a crisp, punchy script tailored for `Charon` (Gemini TTS):
 - **Structure:** Strong 3-second hook -> clear numbered/visual sections -> practical example/warning -> warm `Save & Follow` outro.
-- **Khmer TTS Hygiene (CRITICAL for authentic Phnom Penh Khmer without Thai drift):**
-  - Keep sentences short and breathable with clear `។` and `,` pauses.
+- **Crystal-Clear Human-Talk Script Rules (Easy to Listen):**
+  - Write **short, simple spoken-Khmer sentences** the way real Phnom Penh people actually talk to a friend—avoid stiff bookish phrasing or long run-on sentences that make AI rush and slur words.
+  - Break every thought into breathable 6–12 word phrases with clear `។` and `,` pauses so the voice sounds calm, clear, and effortless to understand.
   - Strip awkward TTS tokens: `_` -> space, `/` -> space, `--force` -> `force`, `->` -> `, `, `.env` -> `file env`, `.gitignore` -> `file gitignore`, `node_modules` -> `node modules`, `&` -> `និង`.
-  - Place a brief comma before English CLI commands (e.g., `វាយ, git add,`) so transitions stay clean.
+  - Place a brief comma before English CLI commands (e.g., `វាយ, git add,`) so transitions stay clean and unhurried.
 - Save the final script to `script.txt` in the project folder.
 
 ---
@@ -63,7 +64,7 @@ Use the local **Gemini TTS Studio** (`/Users/vannethtak/Development/gemini-tts-s
    - `speed`: `1.0`
    - `enableSfx`: **`false`** *(CRITICAL: keep voiceover 100% dry so Remotion places frame-locked SFX without double-SFX!)*
    - `style`:
-     > `Cambodian male, standard Khmer Phnom Penh accent—like a funny, charismatic Phnom Penh older-brother senior developer ("Bro") playfully teasing and explaining coding to friends on Facebook Reels and TikTok. Keep the delivery warm, witty, and genuinely conversational with a natural smile in your voice, never robotic, formal, or overly theatrical. Maintain a steady, crisp pace with light comedic timing and a tiny natural beat right before punchlines so the jokes land effortlessly while keeping authentic non-tonal Khmer pronunciation. Keep transitions between Khmer explanations and English tech terms smooth and clear, pausing briefly before English commands so every step is easy to follow. Use playful mock-serious emphasis on warnings, and close with a warm, friendly Bro-style invite to Save and Follow.`
+     > `Cambodian male, standard Khmer Phnom Penh accent—like a friendly, warm, and naturally funny Phnom Penh older brother ("Bro") chatting casually with a friend. Speak in a super clean, relaxed, easy-to-listen human voice where every simple Khmer and English word is articulated clearly and effortlessly—never rushed, never robotic, never over-acted or singsongy. Keep a comfortable, natural conversational pace with real breathing pauses between phrases, light natural humor with a warm smile in your voice, and smooth, unhurried transitions into English tech terms so viewers can listen comfortably from start to finish.`
    - `text`: the TTS-ready script from Step 1.
 
 3. **Stage audio & captions into the video project folder:**

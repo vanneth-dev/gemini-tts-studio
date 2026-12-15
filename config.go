@@ -95,8 +95,8 @@ func loadConfig() AppConfig {
 		StylePresets: []StylePreset{
 			{
 				ID:     "khmer-phnom-penh-charon-funny",
-				Name:   "Khmer Phnom Penh Funny Bro (Charon — Default)",
-				Prompt: "Cambodian male, standard Khmer Phnom Penh accent—like a funny, charismatic Phnom Penh older-brother senior developer (\"Bro\") playfully teasing and explaining coding to friends on Facebook Reels and TikTok. Keep the delivery warm, witty, and genuinely conversational with a natural smile in your voice, never robotic, formal, or overly theatrical. Maintain a steady, crisp pace with light comedic timing and a tiny natural beat right before punchlines so the jokes land effortlessly while keeping authentic non-tonal Khmer pronunciation. Keep transitions between Khmer explanations and English tech terms smooth and clear, pausing briefly before English Git commands so every step is easy to follow. Use playful mock-serious emphasis on warnings, and close with a warm, friendly Bro-style invite to Save and Follow.",
+				Name:   "Khmer Phnom Penh Funny Bro (Charon — Clean & Easy to Listen)",
+				Prompt: "Cambodian male, standard Khmer Phnom Penh accent—like a friendly, warm, and naturally funny Phnom Penh older brother (\"Bro\") chatting casually with a friend. Speak in a super clean, relaxed, easy-to-listen human voice where every simple Khmer and English word is articulated clearly and effortlessly—never rushed, never robotic, never over-acted or singsongy. Keep a comfortable, natural conversational pace with real breathing pauses between phrases, light natural humor with a warm smile in your voice, and smooth, unhurried transitions into English tech terms so viewers can listen comfortably from start to finish.",
 			},
 			{
 				ID:     "khmer-phnom-penh-charon",

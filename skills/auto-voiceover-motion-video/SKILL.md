@@ -45,12 +45,14 @@ After the user answers, **summarize the clean, confirmed plan back in Khmer** so
 
 ## 2. Step-by-Step Pipeline
 
-### Step 1: Audio Processing -> `public/voiceover_processed.mp3`
+### Step 1: Audio Processing -> `public/voiceover_processed.mp3` (Keep Voice Clean & Human!)
 1. Measure original duration with `ffprobe`.
-2. **If shortening/speeding up** (user asked for a target duration or fast Reel):
-   - Remove silent gaps `> 0.22s` via FFmpeg `silenceremove` (preserve short natural breaths).
-   - Compute `speed = clamp(trimmed_duration / target_duration, 1.10, 1.50)` and apply pitch-preserving `atempo` (never squeaky/chipmunk).
-3. Normalize loudness to **`-14 LUFS`** (`loudnorm=I=-14:TP=-1.5:LRA=11`) at `48kHz` stereo `192kbps`.
+2. **Preserve Natural, Easy-to-Listen Human Speech:**
+   - Default: **keep original speed (`1.0x`)** so every simple word stays crystal-clear and comfortable to listen to.
+   - Only if the user explicitly asks to shorten/speed up:
+     - Trim only long dead-air gaps `> 0.30s` via FFmpeg `silenceremove` (preserve natural human breathing pauses so it never sounds chopped or stressful).
+     - Compute `speed = clamp(trimmed_duration / target_duration, 1.05, 1.20)` using pitch-preserving `atempo` — **never** push past `1.20x` where simple Khmer/English words become rushed or hard to listen to.
+3. Normalize loudness cleanly to **`-14 LUFS`** (`loudnorm=I=-14:TP=-1.5:LRA=11`) at `48kHz` stereo `192kbps` (no harsh compression or artifacts).
 4. Measure exact final duration (`exactDurationSec`) with `ffprobe` and set:
    `totalFrames = Math.ceil(exactDurationSec * 60) + 24` (`0.4s` clean outro tail).
 
