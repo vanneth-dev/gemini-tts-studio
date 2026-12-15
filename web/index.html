@@ -67,19 +67,25 @@
           </div>
         </div>
 
-        <div class="form-row two-col">
+        <div class="form-row three-col">
           <div class="field">
             <label class="toggle-inline" for="enable-sfx-toggle">
               <input type="checkbox" id="enable-sfx-toggle" name="enableSfx" checked>
-              <span>Auto Sound Effects (SFX: pop, click, whoosh, boom, coin)</span>
+              <span>Auto Sound Effects (SFX)</span>
             </label>
           </div>
           <div class="field">
             <label for="sfx-level">SFX Volume Mix</label>
             <select id="sfx-level" name="sfxLevel">
-              <option value="subtle">Subtle (-17 dB)</option>
-              <option value="balanced" selected>Balanced (-13 dB)</option>
-              <option value="punchy">Punchy (-10 dB)</option>
+              <option value="subtle">Subtle (-10 dB)</option>
+              <option value="balanced" selected>Balanced (-6 dB)</option>
+              <option value="punchy">Punchy (-2.5 dB)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="local-agent">Local AI Agent (Improve / Learn)</label>
+            <select id="local-agent" name="agent">
+              <option value="auto">Loading local agents...</option>
             </select>
           </div>
         </div>

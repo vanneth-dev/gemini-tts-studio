@@ -5,7 +5,6 @@ import (
 	"context"
 	"embed"
 	"encoding/base64"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -111,19 +110,30 @@ func main() {
 	mux.Handle("GET /", http.FileServer(http.FS(webRoot)))
 
 	addr := "127.0.0.1:" + cfg.Port
-	log.Printf("Gemini TTS Studio listening on http://%s (output: %s, keys: %d)", addr, cfg.OutputDir, len(cfg.APIKeys))
+	var agentNames []string
+	for _, a := range cfg.LocalAgents {
+		agentNames = append(agentNames, a.ID)
+	}
+	log.Printf("Gemini TTS Studio listening on http://%s (output: %s, keys: %d, localAgents: [%s])", addr, cfg.OutputDir, len(cfg.APIKeys), strings.Join(agentNames, ", "))
 	if err := http.ListenAndServe(addr, mux); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
 }
 
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
+	localAgents := detectLocalAgents()
+	defaultAgent := s.cfg.DefaultLocalAgent
+	if defaultAgent == "" && len(localAgents) > 0 {
+		defaultAgent = localAgents[0].ID
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"outputDir":    s.cfg.OutputDir,
-		"keyCount":     len(s.cfg.APIKeys),
-		"models":       s.cfg.Models,
-		"voices":       s.cfg.Voices,
-		"stylePresets": s.cfg.StylePresets,
+		"outputDir":         s.cfg.OutputDir,
+		"keyCount":          len(s.cfg.APIKeys),
+		"localAgents":       localAgents,
+		"defaultLocalAgent": defaultAgent,
+		"models":            s.cfg.Models,
+		"voices":            s.cfg.Voices,
+		"stylePresets":      s.cfg.StylePresets,
 	})
 }
 
@@ -208,7 +218,7 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		req.Model = "gemini-2.5-flash-preview-tts"
 	}
 	if req.Voice == "" {
-		req.Voice = "Puck"
+		req.Voice = "Charon"
 	}
 	if req.Speed <= 0 {
 		req.Speed = 1.0
@@ -266,7 +276,10 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 
 	var sfxEvents []SFXEvent
 	if req.EnableSFX && len(cues) > 0 {
-		if evs, err := mixAutoSFX(wavPath, cues, req.SFXLevel); err == nil {
+		evs, err := mixAutoSFX(wavPath, cues, req.SFXLevel)
+		if err != nil {
+			log.Printf("auto SFX mix failed for %s: %v", baseName, err)
+		} else {
 			sfxEvents = evs
 		}
 	}
@@ -502,32 +515,14 @@ func encodeMP3FromWAV(ctx context.Context, wavPath, mp3Path string) error {
 }
 
 func readWAVDuration(path string) (float64, error) {
-	f, err := os.Open(path)
+	wav, err := readWAVChunks(path)
 	if err != nil {
 		return 0, err
 	}
-	defer f.Close()
-
-	header := make([]byte, 44)
-	if _, err := io.ReadFull(f, header); err != nil {
-		return 0, err
-	}
-	if string(header[0:4]) != "RIFF" || string(header[8:12]) != "WAVE" {
-		return 0, errors.New("not a wav file")
-	}
-	byteRate := binary.LittleEndian.Uint32(header[28:32])
-	if byteRate == 0 {
+	if wav.byteRate <= 0 {
 		return 0, errors.New("invalid byte rate")
 	}
-	info, err := f.Stat()
-	if err != nil {
-		return 0, err
-	}
-	dataSize := info.Size() - 44
-	if dataSize < 0 {
-		dataSize = 0
-	}
-	return float64(dataSize) / float64(byteRate), nil
+	return float64(len(wav.pcm)) / float64(wav.byteRate), nil
 }
 
 func sanitizeBaseName(name string) string {
@@ -630,7 +625,7 @@ func (s *Server) handleFeedback(w http.ResponseWriter, r *http.Request) {
 		Style    string  `json:"style"`
 		Voice    string  `json:"voice"`
 		Speed    float64 `json:"speed"`
-		APIKey   string  `json:"apiKey,omitempty"`
+		Agent    string  `json:"agent,omitempty"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid JSON body.")
@@ -660,17 +655,14 @@ func (s *Server) handleFeedback(w http.ResponseWriter, r *http.Request) {
 	var learnRes LearnResult
 	learnedCount := 0
 	if body.Feedback != "" || body.Rating == "bad" {
-		keys := s.resolveKeys(body.APIKey)
-		if len(keys) > 0 {
-			res, err := s.runSelfLearningAgent(r.Context(), run, body.Rating, body.Feedback, s.memory.Snapshot(), keys)
-			if err != nil {
-				_ = s.memory.SaveFeedback(body.BaseName, body.Rating, body.Feedback, "")
-				writeError(w, http.StatusBadGateway, "Feedback saved, but AI learning failed: "+err.Error())
-				return
-			}
-			learnRes = res
-			learnedCount, _ = s.memory.AddRules(res.NewRules, res.PronunciationFixes)
+		res, err := s.runSelfLearningAgent(r.Context(), body.Agent, run, body.Rating, body.Feedback, s.memory.Snapshot())
+		if err != nil {
+			_ = s.memory.SaveFeedback(body.BaseName, body.Rating, body.Feedback, "")
+			writeError(w, http.StatusBadGateway, "Feedback saved, but local AI learning failed: "+err.Error())
+			return
 		}
+		learnRes = res
+		learnedCount, _ = s.memory.AddRules(res.NewRules, res.PronunciationFixes)
 	}
 
 	if err := s.memory.SaveFeedback(body.BaseName, body.Rating, body.Feedback, learnRes.Summary); err != nil {
@@ -684,15 +676,16 @@ func (s *Server) handleFeedback(w http.ResponseWriter, r *http.Request) {
 		"summary":        learnRes.Summary,
 		"improvedStyle":  learnRes.ImprovedStyle,
 		"suggestedSpeed": learnRes.SuggestedSpeed,
+		"agentUsed":      learnRes.AgentUsed,
 		"memory":         s.memory.Snapshot(),
 	})
 }
 
 func (s *Server) handleImprove(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Style  string `json:"style"`
-		Text   string `json:"text"`
-		APIKey string `json:"apiKey,omitempty"`
+		Style string `json:"style"`
+		Text  string `json:"text"`
+		Agent string `json:"agent,omitempty"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 2<<20)).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid JSON body.")
@@ -704,15 +697,9 @@ func (s *Server) handleImprove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	keys := s.resolveKeys(body.APIKey)
-	if len(keys) == 0 {
-		writeError(w, http.StatusBadRequest, "No Gemini API key configured.")
-		return
-	}
-
-	res, err := s.runAutoImproveAgent(r.Context(), body.Style, body.Text, s.memory.Snapshot(), keys)
+	res, err := s.runAutoImproveAgent(r.Context(), body.Agent, body.Style, body.Text, s.memory.Snapshot())
 	if err != nil {
-		writeError(w, http.StatusBadGateway, "AI Improve failed: "+err.Error())
+		writeError(w, http.StatusBadGateway, "Local AI Improve failed: "+err.Error())
 		return
 	}
 
@@ -721,5 +708,6 @@ func (s *Server) handleImprove(w http.ResponseWriter, r *http.Request) {
 		"improvedStyle":  res.ImprovedStyle,
 		"improvedScript": res.ImprovedScript,
 		"changesSummary": res.ChangesSummary,
+		"agentUsed":      res.AgentUsed,
 	})
 }

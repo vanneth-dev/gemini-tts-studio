@@ -8,6 +8,7 @@
   const speedValue = document.getElementById("speed-value");
   const enableSfxToggle = document.getElementById("enable-sfx-toggle");
   const sfxLevelSelect = document.getElementById("sfx-level");
+  const localAgentSelect = document.getElementById("local-agent");
   const styleTextarea = document.getElementById("style");
   const scriptTextarea = document.getElementById("script-text");
   const scriptStats = document.getElementById("script-stats");
@@ -433,6 +434,36 @@
       opt.textContent = m.description ? `${m.label} (${m.description})` : m.label;
       modelSelect.appendChild(opt);
     }
+
+    const localAgents = data.localAgents || [];
+    localAgentSelect.textContent = "";
+    if (localAgents.length === 0) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "No local AI agents found";
+      localAgentSelect.appendChild(opt);
+      localAgentSelect.disabled = true;
+    } else {
+      localAgentSelect.disabled = false;
+      const autoOpt = document.createElement("option");
+      autoOpt.value = "auto";
+      autoOpt.textContent = `Auto (${localAgents[0].id} -> failover)`;
+      localAgentSelect.appendChild(autoOpt);
+      for (const a of localAgents) {
+        const opt = document.createElement("option");
+        opt.value = a.id;
+        opt.textContent = a.label;
+        localAgentSelect.appendChild(opt);
+      }
+      const savedAgent = localStorage.getItem("tts_local_agent");
+      if (savedAgent && (savedAgent === "auto" || localAgents.some((a) => a.id === savedAgent))) {
+        localAgentSelect.value = savedAgent;
+      } else if (data.defaultLocalAgent && localAgents.some((a) => a.id === data.defaultLocalAgent)) {
+        localAgentSelect.value = data.defaultLocalAgent;
+      } else {
+        localAgentSelect.value = "auto";
+      }
+    }
   }
 
   async function loadMemory() {
@@ -468,6 +499,10 @@
 
   speedInput.addEventListener("input", () => {
     speedValue.textContent = `${Number(speedInput.value).toFixed(2)}x`;
+  });
+
+  localAgentSelect.addEventListener("change", () => {
+    localStorage.setItem("tts_local_agent", localAgentSelect.value);
   });
 
   scriptTextarea.addEventListener("input", () => {
@@ -542,7 +577,7 @@
           style: styleTextarea.value.trim(),
           voice: voiceSelect.value,
           speed: Number(speedInput.value),
-          apiKey: apiKeyInput.value.trim(),
+          agent: localAgentSelect.value,
         }),
       });
       const data = await res.json();
@@ -558,8 +593,9 @@
       }
 
       feedbackResult.hidden = false;
+      const via = data.agentUsed ? ` via ${data.agentUsed}` : "";
       feedbackResult.textContent = data.summary
-        ? `Learned (${data.learnedCount} new): ${data.summary}`
+        ? `Learned (${data.learnedCount} new${via}): ${data.summary}`
         : `Saved "${rating}" rating to agent memory.`;
       feedbackNoteInput.value = "";
     } catch (err) {
@@ -595,10 +631,11 @@
       return;
     }
 
+    const selectedAgent = localAgentSelect.value || "auto";
     improveBtn.disabled = true;
     improveSpinner.hidden = false;
     improveBtnLabel.textContent = "Improving...";
-    setStatus("AI Agent is polishing your style prompt and script using learned memory...", "info");
+    setStatus(`Local AI Agent (${selectedAgent}) is polishing your style prompt and script...`, "info");
 
     try {
       const res = await fetch("/api/improve", {
@@ -607,7 +644,7 @@
         body: JSON.stringify({
           style: styleTextarea.value.trim(),
           text,
-          apiKey: apiKeyInput.value.trim(),
+          agent: selectedAgent,
         }),
       });
       const data = await res.json();
@@ -619,7 +656,8 @@
         updateScriptStats();
       }
       const notes = (data.changesSummary || []).join(" · ");
-      setStatus(notes ? `AI Improved: ${notes}` : "Script and style prompt improved.", "success");
+      const via = data.agentUsed ? ` via ${data.agentUsed}` : "";
+      setStatus(notes ? `AI Improved${via}: ${notes}` : `Script and style prompt improved${via}.`, "success");
     } catch (err) {
       setStatus(err.message, "error");
     } finally {

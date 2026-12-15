@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
+	"os"
+	"os/exec"
 	"strings"
 )
 
@@ -17,93 +17,300 @@ type LearnResult struct {
 	PronunciationFixes []PronunciationFix `json:"pronunciationFixes"`
 	ImprovedStyle      string             `json:"improvedStyle"`
 	SuggestedSpeed     float64            `json:"suggestedSpeed,omitempty"`
+	AgentUsed          string             `json:"agentUsed,omitempty"`
 }
 
 type ImproveResult struct {
 	ImprovedStyle  string   `json:"improvedStyle"`
 	ImprovedScript string   `json:"improvedScript"`
 	ChangesSummary []string `json:"changesSummary"`
+	AgentUsed      string   `json:"agentUsed,omitempty"`
 }
 
-func (s *Server) callAgentJSON(ctx context.Context, prompt string, keys []string) (string, error) {
-	reqBody := map[string]any{
-		"contents": []map[string]any{
-			{"parts": []map[string]any{{"text": prompt}}},
-		},
-		"generationConfig": map[string]any{
-			"temperature":      0.3,
-			"responseMimeType": "application/json",
-		},
-	}
-	bodyBytes, err := json.Marshal(reqBody)
-	if err != nil {
-		return "", err
+func (s *Server) resolveLocalAgentQueue(requested string) ([]LocalAgent, error) {
+	agents := detectLocalAgents()
+	if len(agents) == 0 {
+		return nil, errors.New("no local AI agents found (install agy, codex, claude, gemini, or ollama)")
 	}
 
-	var lastErr error
-	for _, model := range s.cfg.AgentModels {
-		for _, key := range keys {
-			url := fmt.Sprintf("%s/%s:generateContent?key=%s", s.cfg.GeminiBaseURL, model, key)
-			req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(bodyBytes))
-			if err != nil {
-				return "", err
-			}
-			req.Header.Set("Content-Type", "application/json")
-
-			resp, err := s.httpClient.Do(req)
-			if err != nil {
-				lastErr = err
-				continue
-			}
-			respBytes, readErr := io.ReadAll(resp.Body)
-			resp.Body.Close()
-			if readErr != nil {
-				lastErr = readErr
-				continue
-			}
-			if resp.StatusCode != http.StatusOK {
-				lastErr = errors.New(extractAPIError(respBytes, resp.StatusCode))
-				if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusForbidden {
-					continue
+	req := strings.ToLower(strings.TrimSpace(requested))
+	if req == "" || req == "auto" {
+		if def := strings.ToLower(strings.TrimSpace(s.cfg.DefaultLocalAgent)); def != "" && def != "auto" {
+			var ordered []LocalAgent
+			for _, a := range agents {
+				if a.ID == def {
+					ordered = append(ordered, a)
 				}
-				return "", lastErr
 			}
+			for _, a := range agents {
+				if a.ID != def {
+					ordered = append(ordered, a)
+				}
+			}
+			if len(ordered) > 0 {
+				return ordered, nil
+			}
+		}
+		return agents, nil
+	}
 
-			var parsed struct {
-				Candidates []struct {
-					Content struct {
-						Parts []struct {
-							Text string `json:"text"`
-						} `json:"parts"`
-					} `json:"content"`
-				} `json:"candidates"`
+	for _, a := range agents {
+		if a.ID == req {
+			return []LocalAgent{a}, nil
+		}
+	}
+	return nil, fmt.Errorf("local AI agent %q is not installed on this machine", requested)
+}
+
+func (s *Server) callLocalAgentJSON(ctx context.Context, requestedAgent, prompt string) (string, string, error) {
+	queue, err := s.resolveLocalAgentQueue(requestedAgent)
+	if err != nil {
+		return "", "", err
+	}
+
+	var errs []string
+	for _, agent := range queue {
+		raw, runErr := runLocalAgentCLI(ctx, agent, prompt)
+		if runErr != nil {
+			errs = append(errs, fmt.Sprintf("%s: %v", agent.ID, runErr))
+			continue
+		}
+		jsonStr, parseErr := extractJSONObject(raw)
+		if parseErr != nil {
+			errs = append(errs, fmt.Sprintf("%s: %v", agent.ID, parseErr))
+			continue
+		}
+		return jsonStr, agent.ID, nil
+	}
+
+	return "", "", errors.New("local AI agent failed: " + strings.Join(errs, " | "))
+}
+
+func runLocalAgentCLI(ctx context.Context, agent LocalAgent, prompt string) (string, error) {
+	switch agent.ID {
+	case "agy":
+		cmd := exec.CommandContext(ctx, agent.Path,
+			"--disable-slash-commands",
+			"--effort", "low",
+			"--output-format", "text",
+			"-p", prompt,
+		)
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			msg := strings.TrimSpace(stderr.String())
+			if msg == "" {
+				msg = strings.TrimSpace(stdout.String())
 			}
-			if err := json.Unmarshal(respBytes, &parsed); err != nil {
-				return "", err
+			return "", fmt.Errorf("%v (%s)", err, truncateSnippet(msg, 240))
+		}
+		out := strings.TrimSpace(stdout.String())
+		if out == "" {
+			return "", errors.New("empty response")
+		}
+		return out, nil
+
+	case "codex":
+		tmpFile, err := os.CreateTemp("", "tts-codex-*.txt")
+		if err != nil {
+			return "", err
+		}
+		tmpPath := tmpFile.Name()
+		tmpFile.Close()
+		defer os.Remove(tmpPath)
+
+		cmd := exec.CommandContext(ctx, agent.Path,
+			"exec",
+			"--ephemeral",
+			"--skip-git-repo-check",
+			"--sandbox", "read-only",
+			"-o", tmpPath,
+			"-",
+		)
+		cmd.Stdin = strings.NewReader(prompt)
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			msg := strings.TrimSpace(stderr.String())
+			if msg == "" {
+				msg = strings.TrimSpace(stdout.String())
 			}
-			for _, c := range parsed.Candidates {
-				for _, p := range c.Content.Parts {
-					if strings.TrimSpace(p.Text) != "" {
-						return strings.TrimSpace(p.Text), nil
+			return "", fmt.Errorf("%v (%s)", err, truncateSnippet(msg, 240))
+		}
+		data, err := os.ReadFile(tmpPath)
+		if err != nil {
+			return "", err
+		}
+		out := strings.TrimSpace(string(data))
+		if out == "" {
+			out = strings.TrimSpace(stdout.String())
+		}
+		if out == "" {
+			return "", errors.New("empty response")
+		}
+		return out, nil
+
+	case "claude":
+		cmd := exec.CommandContext(ctx, agent.Path,
+			"-p",
+			"--output-format", "text",
+		)
+		cmd.Stdin = strings.NewReader(prompt)
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			msg := strings.TrimSpace(stderr.String())
+			if msg == "" {
+				msg = strings.TrimSpace(stdout.String())
+			}
+			return "", fmt.Errorf("%v (%s)", err, truncateSnippet(msg, 240))
+		}
+		out := strings.TrimSpace(stdout.String())
+		if out == "" {
+			return "", errors.New("empty response")
+		}
+		return out, nil
+
+	case "gemini":
+		cmd := exec.CommandContext(ctx, agent.Path, "-p", prompt)
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			msg := strings.TrimSpace(stderr.String())
+			if msg == "" {
+				msg = strings.TrimSpace(stdout.String())
+			}
+			return "", fmt.Errorf("%v (%s)", err, truncateSnippet(msg, 240))
+		}
+		out := strings.TrimSpace(stdout.String())
+		if out == "" {
+			return "", errors.New("empty response")
+		}
+		return out, nil
+
+	case "ollama":
+		model := strings.TrimSpace(os.Getenv("TTS_OLLAMA_MODEL"))
+		if model == "" {
+			if listOut, err := exec.CommandContext(ctx, agent.Path, "list").Output(); err == nil {
+				lines := strings.Split(strings.TrimSpace(string(listOut)), "\n")
+				if len(lines) >= 2 {
+					fields := strings.Fields(lines[1])
+					if len(fields) > 0 {
+						model = fields[0]
 					}
 				}
 			}
-			lastErr = errors.New("agent returned empty response")
 		}
+		if model == "" {
+			return "", errors.New("no Ollama model installed (set TTS_OLLAMA_MODEL or run ollama pull)")
+		}
+		cmd := exec.CommandContext(ctx, agent.Path, "run", model)
+		cmd.Stdin = strings.NewReader(prompt)
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			msg := strings.TrimSpace(stderr.String())
+			return "", fmt.Errorf("%v (%s)", err, truncateSnippet(msg, 240))
+		}
+		out := strings.TrimSpace(stdout.String())
+		if out == "" {
+			return "", errors.New("empty response")
+		}
+		return out, nil
+
+	default:
+		return "", fmt.Errorf("unsupported local agent %q", agent.ID)
 	}
-	if lastErr == nil {
-		lastErr = errors.New("agent call failed")
-	}
-	return "", lastErr
 }
 
-func (s *Server) runSelfLearningAgent(ctx context.Context, run GenerationRun, rating, feedback string, mem AgentMemoryData, keys []string) (LearnResult, error) {
+func extractJSONObject(raw string) (string, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "", errors.New("empty agent output")
+	}
+
+	// Fast path: already valid JSON object
+	if strings.HasPrefix(s, "{") && json.Valid([]byte(s)) {
+		return s, nil
+	}
+
+	// Strip ```json ... ``` or ``` ... ``` fences if present
+	if idx := strings.Index(s, "```"); idx != -1 {
+		rest := s[idx+3:]
+		if nl := strings.IndexByte(rest, '\n'); nl != -1 {
+			rest = rest[nl+1:]
+		}
+		if end := strings.Index(rest, "```"); end != -1 {
+			candidate := strings.TrimSpace(rest[:end])
+			if strings.HasPrefix(candidate, "{") && json.Valid([]byte(candidate)) {
+				return candidate, nil
+			}
+		}
+	}
+
+	// Scan for balanced outermost JSON object
+	start := strings.IndexByte(s, '{')
+	if start == -1 {
+		return "", fmt.Errorf("response is not JSON: %s", truncateSnippet(s, 180))
+	}
+	depth := 0
+	inString := false
+	escaped := false
+	for i := start; i < len(s); i++ {
+		ch := s[i]
+		if inString {
+			if escaped {
+				escaped = false
+				continue
+			}
+			if ch == '\\' {
+				escaped = true
+				continue
+			}
+			if ch == '"' {
+				inString = false
+			}
+			continue
+		}
+		switch ch {
+		case '"':
+			inString = true
+		case '{':
+			depth++
+		case '}':
+			depth--
+			if depth == 0 {
+				candidate := strings.TrimSpace(s[start : i+1])
+				if json.Valid([]byte(candidate)) {
+					return candidate, nil
+				}
+			}
+		}
+	}
+	return "", fmt.Errorf("could not extract valid JSON: %s", truncateSnippet(s, 180))
+}
+
+func truncateSnippet(s string, max int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if len(s) <= max {
+		return s
+	}
+	return s[:max] + "..."
+}
+
+func (s *Server) runSelfLearningAgent(ctx context.Context, agentID string, run GenerationRun, rating, feedback string, mem AgentMemoryData) (LearnResult, error) {
 	var existingRules []string
 	for _, r := range mem.LearnedRules {
 		existingRules = append(existingRules, "- ["+r.Category+"] "+r.Rule)
 	}
 
 	prompt := fmt.Sprintf(`You are a self-improving AI Voiceover Optimization Agent for Gemini TTS (Khmer + English tech tutorials).
+Do NOT run any shell commands or edit any files. Answer directly from the text below.
 The user just rated a generated voiceover and gave feedback. Analyze what worked or failed and distill concrete, reusable rules so future voiceovers automatically sound better.
 
 Current Voiceover Metadata:
@@ -116,7 +323,7 @@ Current Voiceover Metadata:
 Already Learned Rules (do not duplicate these):
 %s
 
-Return ONLY valid JSON with this exact schema:
+Return ONLY valid JSON (no markdown fences, no commentary) with this exact schema:
 {
   "summary": "1-sentence summary of what the agent learned",
   "newRules": [
@@ -132,18 +339,19 @@ Return ONLY valid JSON with this exact schema:
 Keep newRules to 1-3 crisp, high-signal rules. Leave pronunciationFixes empty [] if none apply.`,
 		run.Voice, run.Speed, rating, feedback, run.Style, strings.Join(existingRules, "\n"))
 
-	raw, err := s.callAgentJSON(ctx, prompt, keys)
+	raw, used, err := s.callLocalAgentJSON(ctx, agentID, prompt)
 	if err != nil {
 		return LearnResult{}, err
 	}
 	var res LearnResult
 	if err := json.Unmarshal([]byte(raw), &res); err != nil {
-		return LearnResult{}, fmt.Errorf("invalid agent JSON: %w", err)
+		return LearnResult{}, fmt.Errorf("invalid agent JSON from %s: %w", used, err)
 	}
+	res.AgentUsed = used
 	return res, nil
 }
 
-func (s *Server) runAutoImproveAgent(ctx context.Context, style, script string, mem AgentMemoryData, keys []string) (ImproveResult, error) {
+func (s *Server) runAutoImproveAgent(ctx context.Context, agentID, style, script string, mem AgentMemoryData) (ImproveResult, error) {
 	var activeRules []string
 	for _, r := range mem.LearnedRules {
 		if r.Enabled {
@@ -158,6 +366,7 @@ func (s *Server) runAutoImproveAgent(ctx context.Context, style, script string, 
 	}
 
 	prompt := fmt.Sprintf(`You are an AI Voiceover Coach Agent for Gemini TTS specializing in natural Cambodian Khmer + English tech scripts.
+Do NOT run any shell commands or read/edit any files. Answer directly from the text below.
 Apply the user's learned rules and pronunciation fixes to polish the Style Prompt and Script BEFORE audio generation.
 Keep the user's exact meaning, humor, and Khmer voice—only improve TTS speakability (remove awkward symbols/timestamps, smooth punctuation for natural pauses, fix hard-to-pronounce tokens, and refine the style prompt).
 
@@ -173,7 +382,7 @@ Current Style Prompt:
 Current Script:
 %q
 
-Return ONLY valid JSON with this exact schema:
+Return ONLY valid JSON (no markdown fences, no commentary) with this exact schema:
 {
   "improvedStyle": "polished style prompt",
   "improvedScript": "polished Khmer/English script ready for Gemini TTS",
@@ -181,13 +390,14 @@ Return ONLY valid JSON with this exact schema:
 }`,
 		strings.Join(activeRules, "\n"), strings.Join(fixes, "\n"), style, script)
 
-	raw, err := s.callAgentJSON(ctx, prompt, keys)
+	raw, used, err := s.callLocalAgentJSON(ctx, agentID, prompt)
 	if err != nil {
 		return ImproveResult{}, err
 	}
 	var res ImproveResult
 	if err := json.Unmarshal([]byte(raw), &res); err != nil {
-		return ImproveResult{}, fmt.Errorf("invalid agent JSON: %w", err)
+		return ImproveResult{}, fmt.Errorf("invalid agent JSON from %s: %w", used, err)
 	}
+	res.AgentUsed = used
 	return res, nil
 }

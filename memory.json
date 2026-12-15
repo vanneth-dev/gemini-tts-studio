@@ -2,6 +2,22 @@
   "autoApply": true,
   "learnedRules": [
     {
+      "id": "2e428d47",
+      "category": "style",
+      "rule": "Use simple, consistent conversational direction rather than multiple shifting theatrical cues (teasing, comedic beats, mock-serious) that make TTS sound erratic.",
+      "enabled": true,
+      "source": "agent",
+      "createdAt": "2026-12-15 20:49"
+    },
+    {
+      "id": "567ac76e",
+      "category": "pacing",
+      "rule": "Avoid stacking fast-paced style cues with speeds above 1.0x; keep delivery steady and unhurried so Khmer phrasing and English tech terms stay crisp.",
+      "enabled": true,
+      "source": "agent",
+      "createdAt": "2026-12-15 20:49"
+    },
+    {
       "id": "seed-1",
       "category": "pronunciation",
       "rule": "Pronounce English Git commands clearly with a brief natural pause before each command.",
@@ -66,6 +82,54 @@
       "enabled": true
     }
   ],
-  "runs": [],
-  "totalLearnedCount": 0
+  "runs": [
+    {
+      "id": "f03eff3e",
+      "baseName": "voiceover_20261215_210201",
+      "voice": "Charon",
+      "model": "gemini-2.5-flash-preview-tts",
+      "speed": 1.05,
+      "style": "Cambodian male, standard Khmer Phnom Penh accent—like a funny, charismatic Phnom Penh older-brother senior developer (\"Bro\") playfully teasing and explaining coding to friends on Facebook Reels and TikTok. Keep the delivery warm, witty, and genuinely conversational with a natural smile in your voice, never robotic, formal, or overly theatrical. Maintain a steady, crisp pace with light comedic timing and a tiny natural beat right before punchlines so the jokes land effortlessly while keeping authentic non-tonal Khmer pronunciation. Keep transitions between Khmer explanations and English tech terms smooth and clear, pausing briefly before English Git commands so every step is easy to follow. Use playful mock-serious emphasis on warnings, and close with a warm, friendly Bro-style invite to Save and Follow.",
+      "script": "ហេឡូ Bro ទាំងអស់គ្នា! អ្នកទើបរៀនកូដថ្មីៗ ឈប់ដាក់ឈ្មោះ Folder ថា Project v1, Project Final, Project Final មែនទែន, ឬ Project ស្បថលែងកែ អីទៀតទៅ! យូរៗទៅ សូម្បីម្ចាស់កូដខ្លួនឯង ក៏អង្គុយយំមុខអេក្រង់ដែរ មិនដឹងមួយណាកូដដើម មួយណាកូដខ្មោច។ ថ្ងៃនេះមករៀន Git និង GitHub មួយភ្លែត ឱ្យចេះធ្វើការជាក្រុម លែងវង្វេងកូដអស់មួយជីវិតហ្មង!\n\nដំបូង កុំច្រឡំថា Git និង GitHub ជាសង្សារនឹងគ្នាណា!\nGit ជាកម្មវិធីលើម៉ាស៊ីនយើង ទុកកត់ថាយើងបានកែកូដស្អីខ្លះ។ ចំណែក GitHub ជា Cloud Server ទុកបោះកូដឡើងលើហ្នឹង។ ទោះច្រឡំដៃកំពប់កាហ្វេទឹកកកលើ Laptop ផ្ទុះឆេះក៏ដោយ កូដយើងនៅរស់លើ Cloud ដែរ ហើយស្រួលធ្វើការជាក្រុមទៀត។\n\nរបៀប Git ដើរ មានតែ ៤ ជំហានទេ៖\nទីមួយ អង្គុយសរសេរកូដទាំងឈឺក្បាល ក្នុង Working Directory។\nទីពីរ ត្រូវចិត្តហើយ វាយ, git add, រើស File ដាក់ចូល Staging Area ដូចរៀបខ្លួនតម្រង់ជួរ ថតរូបជុំគ្រួសារ។\nទីបី វាយ, git commit, ដើម្បី Save ទុកក្នុង Local Repo ដូចចុច Save ហ្គេម មុនចូលវាយ Boss ធំអ៊ីចឹង។\nទីបួន វាយ, git push, បាញ់កូដឡើង GitHub ឬ, git pull, ទាញកូដថ្មីពីគ្នាយើងមកវិញ។\n\nចាប់ផ្តើមដំបូង ដំឡើង Git រួចកំណត់ user name និង user email តាម, git config, កុំឱ្យពេលកូដខូច គេរកមុខជនដៃដល់អត់ឃើញ។ ហើយភ្ជាប់ SSH Key មួយទៀត កុំឱ្យវាសួរ Password រញ៉េរញ៉ៃ ដូចសន្តិសុខយាមទ្វារ។\n\nរាល់ថ្ងៃ យើងប្រើតែ, git clone, ទាញកូដ, git status, ឆែកមើលកូដរញ៉េរញ៉ៃដល់ណាហើយ, git diff, មើលកន្លែងកែ រួច add, commit, push, pull តាមហ្នឹងទៅ។ តែបើឃើញផ្ទាំង Terminal ខ្មៅៗហើយវិលមុខ ទៅដោនឡូត GitHub Desktop មកប្រើទៅ ចុចៗស្រួលដូចកុម្ម៉ង់បាយតាម App អ៊ីចឹង!\n\nឥឡូវចូលច្បាប់ដែក៖ ហាមសរសេរកូដផ្ទាល់លើ main branch ដាច់ខាត! ចង់ធ្វើ Login ថ្មី បំបែក Branch ថ្មីដូចជា feat login ទៅ។ បើផ្ទុះ ក៏ផ្ទុះតែក្នុង Branch យើងដែរ អត់ប៉ះពាល់កូដក្រុមទេ។ ធ្វើហើយ push ឡើងលើ បើក Pull Request ចាំឱ្យសិស្សច្បងក្នុងក្រុមជួយ Code Review រួចគេ Approve និង Merge ចូលគ្នា។ ផ្តាំមួយ! បំបែក Pull Request ឱ្យតូចៗ ហើយកុំដាក់ចំណងជើងត្រឹមពាក្យថា Fix bug ប្រយ័ត្នអ្នក Review មួម៉ៅ ខ្ជិលចុច Approve ឱ្យ!\n\nបើចៃដន្យសរសេរកូដបន្ទាត់តែមួយជាន់គ្នា ចេញ Merge Conflict កុំទាន់ភ័យបិទ Laptop រត់! បើក Editor រើសកូដត្រូវទុក លុបសញ្ញា Conflict ចេញ រួច add និង commit វិញទៅ បាត់ហើយ។\n\nចុះបើកែកូដខុសវិញ? ប្រើ, git restore, លុបចោលលើម៉ាស៊ីន។ ប្រើ, git stash, លាក់កូដទុកសិន ដូចលាក់លុយប្រពន្ធក្រោមពូក។ ឬបើជ្រុល Push ឡើងលើហើយ ប្រើ, git revert, ទាញមកវិញ។ ហាមដាច់ខាត, git push force, លើ Branch រួម បើមិនចង់ត្រូវគ្នាដេញវាយដល់ផ្ទះ!\n\nមួយទៀត កុំភ្លេចដាក់ file env ឬ API Keys ចូលក្នុង file gitignore ផង ប្រយ័ត្នគេលួចយកទៅប្រើ អស់លុយពីកុង។ ហើយកុំ Push node modules ឡើងឱ្យសោះ ប្រយ័ត្នណែន Server គេ រួចបើក Branch Protection លើ main ផង។\n\nសរុបមក រាល់ថ្ងៃធ្វើតាមតែរង្វង់ហ្នឹង៖ Pull, បង្កើត Branch ខ្លីៗ, Commit ឱ្យញឹក, សរសេរ Message ឱ្យមានន័យ, កុំ Push កូដខូច, បើក Pull Request រួច Merge។ បើមើលហើយសើចផង ចេះផង កុំភ្លេច Save ទុកមើល ហើយជួយ Follow ម្នាក់មួយផងណា Bro!",
+      "durationSec": 147.2545,
+      "createdAt": "2026-12-15 21:03"
+    },
+    {
+      "id": "0448fca0",
+      "baseName": "voiceover",
+      "voice": "Charon",
+      "model": "gemini-2.5-flash-preview-tts",
+      "speed": 1.05,
+      "style": "Cambodian male, standard Khmer Phnom Penh accent, warm, confident, clear articulation, moderate speaking pace, natural Khmer-English transitions, brief pauses between items.",
+      "script": "ហេឡូ Bro ទាំងអស់គ្នា! អ្នកទើបរៀនកូដថ្មីៗ ឈប់ដាក់ឈ្មោះ Folder ថា Project v1, Project Final, Project Final មែនទែន, ឬ Project ស្បថលែងកែ អីទៀតទៅ! យូរៗទៅ សូម្បីម្ចាស់កូដខ្លួនឯង ក៏អង្គុយយំមុខអេក្រង់ដែរ មិនដឹងមួយណាកូដដើម មួយណាកូដខ្មោច។ ថ្ងៃនេះមករៀន Git និង GitHub មួយភ្លែត ឱ្យចេះធ្វើការជាក្រុម លែងវង្វេងកូដអស់មួយជីវិតហ្មង!\n\nដំបូង កុំច្រឡំថា Git និង GitHub ជាសង្សារនឹងគ្នាណា!\nGit ជាកម្មវិធីលើម៉ាស៊ីនយើង ទុកកត់ថាយើងបានកែកូដស្អីខ្លះ។ ចំណែក GitHub ជា Cloud Server ទុកបោះកូដឡើងលើហ្នឹង។ ទោះច្រឡំដៃកំពប់កាហ្វេទឹកកកលើ Laptop ផ្ទុះឆេះក៏ដោយ កូដយើងនៅរស់លើ Cloud ដែរ ហើយស្រួលធ្វើការជាក្រុមទៀត។\n\nរបៀប Git ដើរ មានតែ ៤ ជំហានទេ៖\nទីមួយ អង្គុយសរសេរកូដទាំងឈឺក្បាល ក្នុង Working Directory។\nទីពីរ ត្រូវចិត្តហើយ វាយ, git add, រើស File ដាក់ចូល Staging Area ដូចរៀបខ្លួនតម្រង់ជួរ ថតរូបជុំគ្រួសារ។\nទីបី វាយ, git commit, ដើម្បី Save ទុកក្នុង Local Repo ដូចចុច Save ហ្គេម មុនចូលវាយ Boss ធំអ៊ីចឹង។\nទីបួន វាយ, git push, បាញ់កូដឡើង GitHub ឬ, git pull, ទាញកូដថ្មីពីគ្នាយើងមកវិញ។\n\nចាប់ផ្តើមដំបូង ដំឡើង Git រួចកំណត់ user name និង user email តាម, git config, កុំឱ្យពេលកូដខូច គេរកមុខជនដៃដល់អត់ឃើញ។ ហើយភ្ជាប់ SSH Key មួយទៀត កុំឱ្យវាសួរ Password រញ៉េរញ៉ៃ ដូចសន្តិសុខយាមទ្វារ។\n\nរាល់ថ្ងៃ យើងប្រើតែ, git clone, ទាញកូដ, git status, ឆែកមើលកូដរញ៉េរញ៉ៃដល់ណាហើយ, git diff, មើលកន្លែងកែ រួច add, commit, push, pull តាមហ្នឹងទៅ។ តែបើឃើញផ្ទាំង Terminal ខ្មៅៗហើយវិលមុខ ទៅដោនឡូត GitHub Desktop មកប្រើទៅ ចុចៗស្រួលដូចកុម្ម៉ង់បាយតាម App អ៊ីចឹង!\n\nឥឡូវចូលច្បាប់ដែក៖ ហាមសរសេរកូដផ្ទាល់លើ main branch ដាច់ខាត! ចង់ធ្វើ Login ថ្មី បំបែក Branch ថ្មីដូចជា feat login ទៅ។ បើផ្ទុះ ក៏ផ្ទុះតែក្នុង Branch យើងដែរ អត់ប៉ះពាល់កូដក្រុមទេ។ ធ្វើហើយ push ឡើងលើ បើក Pull Request ចាំឱ្យសិស្សច្បងក្នុងក្រុមជួយ Code Review រួចគេ Approve និង Merge ចូលគ្នា។ ផ្តាំមួយ! បំបែក Pull Request ឱ្យតូចៗ ហើយកុំដាក់ចំណងជើងត្រឹមពាក្យថា Fix bug ប្រយ័ត្នអ្នក Review មួម៉ៅ ខ្ជិលចុច Approve ឱ្យ!\n\nបើចៃដន្យសរសេរកូដបន្ទាត់តែមួយជាន់គ្នា ចេញ Merge Conflict កុំទាន់ភ័យបិទ Laptop រត់! បើក Editor រើសកូដត្រូវទុក លុបសញ្ញា Conflict ចេញ រួច add និង commit វិញទៅ បាត់ហើយ។\n\nចុះបើកែកូដខុសវិញ? ប្រើ, git restore, លុបចោលលើម៉ាស៊ីន។ ប្រើ, git stash, លាក់កូដទុកសិន ដូចលាក់លុយប្រពន្ធក្រោមពូក។ ឬបើជ្រុល Push ឡើងលើហើយ ប្រើ, git revert, ទាញមកវិញ។ ហាមដាច់ខាត, git push force, លើ Branch រួម បើមិនចង់ត្រូវគ្នាដេញវាយដល់ផ្ទះ!\n\nមួយទៀត កុំភ្លេចដាក់ file env ឬ API Keys ចូលក្នុង file gitignore ផង ប្រយ័ត្នគេលួចយកទៅប្រើ អស់លុយពីកុង។ ហើយកុំ Push node modules ឡើងឱ្យសោះ ប្រយ័ត្នណែន Server គេ រួចបើក Branch Protection លើ main ផង។\n\nសរុបមក រាល់ថ្ងៃធ្វើតាមតែរង្វង់ហ្នឹង៖ Pull, បង្កើត Branch ខ្លីៗ, Commit ឱ្យញឹក, សរសេរ Message ឱ្យមានន័យ, កុំ Push កូដខូច, បើក Pull Request រួច Merge។ បើមើលហើយសើចផង ចេះផង កុំភ្លេច Save ទុកមើល ហើយជួយ Follow ម្នាក់មួយផងណា Bro!",
+      "durationSec": 140.40566666666666,
+      "createdAt": "2026-12-15 20:50"
+    },
+    {
+      "id": "53f81107",
+      "baseName": "voiceover_20261215_203748",
+      "voice": "Puck",
+      "model": "gemini-2.5-flash-preview-tts",
+      "speed": 1.1,
+      "style": "Speak in a 100% natural, authentic modern Cambodian Khmer voice—like a charismatic, street-smart Phnom Penh senior developer (\"Bro\") explaining coding to friends on Facebook Reels and TikTok. Keep the voice crystal-clear, warm, and super relatable, never robotic or formal. Deliver the opening hook with bright, teasing energy and fast comedic rhythm. Throughout the tutorial, keep a crisp, upbeat medium-fast pace with a natural smile in your voice, playful vocal inflection, and a tiny comedic beat right before punchlines so jokes land cleanly without rushing. Pronounce every English Git command clearly and smoothly with a brief, natural pause right before each command so every step is effortless to follow, add confident mock-serious emphasis on warnings, and close with a warm, friendly Bro-style invite to Save and Follow.",
+      "script": "ហេឡូ Bro ទាំងអស់គ្នា! អ្នកទើបរៀនកូដថ្មីៗ ឈប់ដាក់ឈ្មោះ Folder ថា Project v1, Project Final, Project Final មែនទែន, Project ស្បថលែងកែ អីទៀតទៅ! យូរៗទៅ សូម្បីម្ចាស់កូដខ្លួនឯង ក៏អង្គុយយំមុខអេក្រង់ដែរ មិនដឹងមួយណាកូដដើម មួយណាកូដខ្មោច! ថ្ងៃនេះមករៀន Git និង GitHub មួយភ្លែត ឱ្យចេះធ្វើការជាក្រុម លែងវង្វេងកូដអស់មួយជីវិតហ្មង!\n\nដំបូងកុំច្រឡំថា Git និង GitHub ជាសង្សារនឹងគ្នាណា!\nGit ជាកម្មវិធីលើម៉ាស៊ីនយើង ទុកកត់ថាយើងបានកែកូដស្អីខ្លះ។ ឯ GitHub ជា Cloud Server ទុកបោះកូដឡើងលើហ្នឹង។ ទោះច្រឡំដៃកំពប់កាហ្វេទឹកកកលើ Laptop ផ្ទុះឆេះក៏ដោយ កូដយើងនៅរស់លើ Cloud ដែរ ហើយស្រួលធ្វើការជាក្រុមទៀត។\n\nរបៀប Git ដើរមានតែ ៤ តង់ទេ៖\nទីមួយ អង្គុយសរសេរកូដទាំងឈឺក្បាលក្នុង Working Directory។\nទីពីរ ត្រូវចិត្តហើយ វាយ, git add រើស File ដាក់ចូល Staging Area ដូចរៀបខ្លួនតម្រង់ជួរថតរូបជុំគ្រួសារ។\nទីបី វាយ, git commit ដើម្បី Save ទុកក្នុង Local Repo ដូចចុច Save ហ្គេមមុនចូលវាយ Boss ធំអ៊ីចឹង។\nទីបួន វាយ, git push បាញ់កូដឡើង GitHub ឬ, git pull ទាញកូដថ្មីពីគ្នាយើងមកវិញ។\n\nចាប់ផ្តើមដំបូង ដំឡើង Git រួច Set user name និង user email តាម, git config កុំឱ្យពេលកូដខូច គេរកមុខជនដៃដល់អត់ឃើញ ហើយភ្ជាប់ SSH Key មួយទៀត កុំឱ្យវាសួរ Password រញ៉េរញ៉ៃដូចសន្តិសុខយាមទ្វារ។\n\nរាល់ថ្ងៃប្រើតែ, git clone ទាញកូដ, git status ឆែកមើលកូដរញ៉េរញ៉ៃដល់ណាហើយ, git diff មើលកន្លែងកែ រួច add, commit, push, pull តាមហ្នឹងទៅ។ តែបើឃើញផ្ទាំង Terminal ខ្មៅៗហើយវិលមុខ ទៅដោនឡូត GitHub Desktop មកប្រើទៅ ចុចៗស្រួលដូចកុម្ម៉ង់បាយតាម App អ៊ីចឹង!\n\nឥឡូវចូលច្បាប់ដែក៖ ហាមសរសេរកូដផ្ទាល់លើ main branch ដាច់ខាត! ចង់ធ្វើ Login ថ្មី បំបែក Branch ថ្មីដូចជា feat login ទៅ បើផ្ទុះ ក៏ផ្ទុះតែក្នុង Branch យើងដែរ អត់ប៉ះពាល់កូដក្រុមទេ។ ធ្វើហើយ push ឡើងលើ បើក Pull Request ឬ PR ចាំឱ្យសិស្សច្បងក្នុងក្រុមជួយ Code Review រួចគេ Approve និង Merge ចូលគ្នា។ ផ្តាំមួយ! បំបែក PR ឱ្យតូចៗ ហើយកុំដាក់ចំណងជើងត្រឹមពាក្យថា Fix bug ប្រយ័ត្នអ្នក Review មួម៉ៅ ខ្ជិលចុច Approve ឱ្យ!\n\nបើចៃដន្យសរសេរកូដបន្ទាត់តែមួយជាន់គ្នា ចេញ Merge Conflict កុំទាន់ភ័យបិទ Laptop រត់! បើក Editor រើសកូដត្រូវទុក លុបសញ្ញា Conflict ចេញ រួច add និង commit វិញទៅបាត់ហើយ។\n\nចុះបើកែកូដខុស? ប្រើ, git restore លុបចោលលើម៉ាស៊ីន, ប្រើ, git stash លាក់កូដទុកសិនដូចលាក់លុយប្រពន្ធក្រោមពូក ឬបើជ្រុល Push ឡើងលើហើយ ប្រើ, git revert ទាញមកវិញ។ ហាមដាច់ខាត, git push force លើ Branch រួម បើមិនចង់ត្រូវគ្នាដេញវាយដល់ផ្ទះ!\n\nមួយទៀត កុំភ្លេចដាក់ env ឬ API Keys ចូល gitignore ផង ប្រយ័ត្នគេលួចយកទៅប្រើអស់លុយពីកុង ហើយកុំ Push node modules ឡើងឱ្យសោះ ប្រយ័ត្នណែន Server គេ រួចបើក Branch Protection លើ main ផង។\n\nសរុបមក រាល់ថ្ងៃធ្វើតាមតែរង្វង់ហ្នឹង៖ Pull, បង្កើត Branch ខ្លីៗ, Commit ឱ្យញឹក, សរសេរ Message ឱ្យមានន័យ, កុំ Push កូដខូច, បើក PR រួច Merge។ បើមើលហើយសើចផង ចេះផង កុំភ្លេច Save ទុកមើល ហើយជួយ Follow ម្នាក់មួយផងណា Bro!",
+      "durationSec": 144.96208333333334,
+      "rating": "bad",
+      "learnedNote": "Dial back speed and simplify stacked comedic tone directions so Khmer-English code-switching sounds natural, clear, and unhurried.",
+      "createdAt": "2026-12-15 20:39"
+    },
+    {
+      "id": "8d38f575",
+      "baseName": "voiceover_20261215_192843",
+      "voice": "",
+      "model": "",
+      "speed": 0,
+      "style": "",
+      "script": "",
+      "durationSec": 0,
+      "rating": "bad",
+      "createdAt": "2026-12-15 20:27"
+    }
+  ],
+  "totalLearnedCount": 2
 }

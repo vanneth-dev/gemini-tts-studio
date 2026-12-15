@@ -2,8 +2,8 @@ package main
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
-	"io"
 	"math"
 	"math/rand"
 	"os"
@@ -16,6 +16,67 @@ type SFXEvent struct {
 	Label   string  `json:"label"`
 }
 
+type wavFileData struct {
+	header     []byte
+	pcm        []byte
+	trailer    []byte
+	sampleRate int
+	byteRate   int
+}
+
+// readWAVChunks properly parses RIFF/WAVE chunks (including ffmpeg LIST/INFO metadata chunks)
+// so callers only read/modify actual PCM audio bytes inside the "data" chunk.
+func readWAVChunks(path string) (wavFileData, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return wavFileData{}, err
+	}
+	if len(raw) < 12 || string(raw[0:4]) != "RIFF" || string(raw[8:12]) != "WAVE" {
+		return wavFileData{}, errors.New("not a valid RIFF/WAVE file")
+	}
+
+	var out wavFileData
+	pos := 12
+	for pos+8 <= len(raw) {
+		chunkID := string(raw[pos : pos+4])
+		chunkSize := int(binary.LittleEndian.Uint32(raw[pos+4 : pos+8]))
+		dataStart := pos + 8
+		dataEnd := dataStart + chunkSize
+		if dataEnd > len(raw) {
+			dataEnd = len(raw)
+		}
+
+		switch chunkID {
+		case "fmt ":
+			if dataEnd-dataStart >= 16 {
+				out.sampleRate = int(binary.LittleEndian.Uint32(raw[dataStart+4 : dataStart+8]))
+				out.byteRate = int(binary.LittleEndian.Uint32(raw[dataStart+8 : dataStart+12]))
+			}
+		case "data":
+			out.header = append([]byte(nil), raw[:dataStart]...)
+			out.pcm = append([]byte(nil), raw[dataStart:dataEnd]...)
+			if dataEnd < len(raw) {
+				out.trailer = append([]byte(nil), raw[dataEnd:]...)
+			}
+			if out.sampleRate <= 0 || out.byteRate <= 0 {
+				return wavFileData{}, errors.New("missing or invalid fmt chunk in wav")
+			}
+			return out, nil
+		}
+
+		next := dataStart + chunkSize
+		if chunkSize%2 == 1 {
+			next++ // RIFF chunks are word-aligned
+		}
+		if next <= pos {
+			break
+		}
+		pos = next
+	}
+
+	return wavFileData{}, errors.New("no 'data' chunk found in wav")
+}
+
 // mixAutoSFX reads a 16-bit mono PCM WAV file, places smart cue-matched SFX with a cooldown,
 // and writes the mixed WAV back to wavPath. Returns the list of placed SFX events.
 func mixAutoSFX(wavPath string, cues []SubtitleCue, level string) ([]SFXEvent, error) {
@@ -23,21 +84,12 @@ func mixAutoSFX(wavPath string, cues []SubtitleCue, level string) ([]SFXEvent, e
 		return nil, nil
 	}
 
-	f, err := os.Open(wavPath)
-	if err != nil {
-		return nil, err
+	wav, err := readWAVChunks(wavPath)
+	if err != nil || wav.sampleRate <= 0 || len(wav.pcm) < 2 {
+		return nil, fmt.Errorf("invalid wav for sfx mixing: %w", err)
 	}
-	header := make([]byte, 44)
-	if _, err := io.ReadFull(f, header); err != nil {
-		f.Close()
-		return nil, err
-	}
-	sampleRate := int(binary.LittleEndian.Uint32(header[24:28]))
-	rawPCM, err := io.ReadAll(f)
-	f.Close()
-	if err != nil || sampleRate <= 0 || len(rawPCM) < 2 {
-		return nil, fmt.Errorf("invalid wav for sfx mixing")
-	}
+	sampleRate := wav.sampleRate
+	rawPCM := wav.pcm
 
 	numSamples := len(rawPCM) / 2
 	mix := make([]float64, numSamples)
@@ -45,27 +97,34 @@ func mixAutoSFX(wavPath string, cues []SubtitleCue, level string) ([]SFXEvent, e
 		mix[i] = float64(int16(binary.LittleEndian.Uint16(rawPCM[i*2:i*2+2]))) / 32768.0
 	}
 
-	gain := 0.22 // balanced (~ -13 dB)
+	gain := 0.52 // balanced (~ -6 dB, clearly audible over hot TTS voice)
+	duckDepth := 0.30
 	switch strings.ToLower(strings.TrimSpace(level)) {
 	case "subtle":
-		gain = 0.14
+		gain = 0.32 // ~ -10 dB
+		duckDepth = 0.18
 	case "punchy":
-		gain = 0.32
+		gain = 0.75 // ~ -2.5 dB
+		duckDepth = 0.42
 	}
 
 	events := planSFXEvents(cues)
 	for _, ev := range events {
-		sfx := synthSFX(ev.Type, sampleRate)
+		sfx := normalizePeak(synthSFX(ev.Type, sampleRate))
 		offset := int(ev.TimeSec * float64(sampleRate))
 		if offset < 0 {
 			offset = 0
 		}
+		sfxLen := len(sfx)
 		for i, s := range sfx {
 			idx := offset + i
 			if idx >= numSamples {
 				break
 			}
-			mix[idx] += s * gain
+			// Smooth micro-ducking envelope on voice so SFX cuts through cleanly
+			env := math.Sin(math.Pi * float64(i) / float64(sfxLen))
+			voiceScale := 1.0 - duckDepth*env
+			mix[idx] = mix[idx]*voiceScale + s*gain
 		}
 	}
 
@@ -82,12 +141,15 @@ func mixAutoSFX(wavPath string, cues []SubtitleCue, level string) ([]SFXEvent, e
 		}
 		binary.LittleEndian.PutUint16(outPCM[i*2:i*2+2], uint16(int16(v*32767.0)))
 	}
+	if len(rawPCM)%2 == 1 {
+		outPCM = append(outPCM, rawPCM[len(rawPCM)-1])
+	}
 
 	out, err := os.Create(wavPath)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := out.Write(header); err != nil {
+	if _, err := out.Write(wav.header); err != nil {
 		out.Close()
 		return nil, err
 	}
@@ -95,13 +157,36 @@ func mixAutoSFX(wavPath string, cues []SubtitleCue, level string) ([]SFXEvent, e
 		out.Close()
 		return nil, err
 	}
+	if len(wav.trailer) > 0 {
+		if _, err := out.Write(wav.trailer); err != nil {
+			out.Close()
+			return nil, err
+		}
+	}
 	return events, out.Close()
+}
+
+func normalizePeak(buf []float64) []float64 {
+	peak := 0.0
+	for _, v := range buf {
+		if a := math.Abs(v); a > peak {
+			peak = a
+		}
+	}
+	if peak < 1e-6 {
+		return buf
+	}
+	inv := 1.0 / peak
+	for i := range buf {
+		buf[i] *= inv
+	}
+	return buf
 }
 
 func planSFXEvents(cues []SubtitleCue) []SFXEvent {
 	var events []SFXEvent
 	lastTime := -10.0
-	const minCooldown = 4.2 // seconds between SFX so it stays clean & non-spammy
+	const minCooldown = 2.2 // seconds between SFX so rapid tutorial cues still trigger cleanly
 
 	for i, c := range cues {
 		lower := strings.ToLower(c.Text)
@@ -116,25 +201,25 @@ func planSFXEvents(cues []SubtitleCue) []SFXEvent {
 		case i == 0:
 			sfxType = "pop"
 			label = "Hook Pop"
-		case i == len(cues)-1 || containsAny(lower, "follow", "save ទុក"):
+		case i == len(cues)-1 || containsAny(lower, "follow", "save ទុក", "subscribe", "share"):
 			sfxType = "sparkle"
 			label = "Outro Chime"
-		case containsAny(lower, "ហាម", "ដាច់ខាត", "push force", "push --force", "conflict"):
+		case containsAny(lower, "ហាម", "ដាច់ខាត", "ប្រយ័ត្ន", "push force", "push --force", "conflict", "warning", "error", "ខូច", "រលាយ"):
 			sfxType = "boom"
 			label = "Warning Boom"
-		case containsAny(lower, "លាក់លុយ", "ដេញវាយ", "កំពប់", "ផ្ទុះ", "កូដខ្មោច", "សង្សារ"):
+		case containsAny(lower, "លាក់លុយ", "ដេញវាយ", "កំពប់", "ផ្ទុះ", "កូដខ្មោច", "សង្សារ", "អង្គុយយំ", "វិលមុខ", "សន្តិសុខ", "ហាហា", "ស្បថ"):
 			sfxType = "boing"
 			label = "Comedy Pop"
-		case containsAny(lower, "boss", "save ហ្គេម", "approve", "merge"):
+		case containsAny(lower, "boss", "save ហ្គេម", "ហ្គេម", "approve", "merge", "ជោគជ័យ", "រួចរាល់", "ងាយៗ"):
 			sfxType = "coin"
 			label = "Game Coin"
-		case containsAny(lower, "git add", "git commit", "git push", "git pull", "git clone", "git status", "git diff", "git restore", "git stash", "git revert"):
+		case containsAny(lower, "git ", "npm ", "docker", "ssh", "terminal", "command", "clone", "commit", "push", "pull", "status", "diff", "rebase", "stash", "config"):
 			sfxType = "click"
 			label = "Command Click"
-		case containsAny(lower, "ទីមួយ", "ទីពីរ", "ទីបី", "ទីបួន", "១.", "២.", "៣.", "៤."):
+		case containsAny(lower, "ទីមួយ", "ទីពីរ", "ទីបី", "ទីបួន", "ទីប្រាំ", "ដំបូង", "១.", "២.", "៣.", "៤.", "step "):
 			sfxType = "pop"
 			label = "Step Pop"
-		case c.StartSec-lastTime >= 16.0:
+		case c.StartSec-lastTime >= 10.0:
 			sfxType = "whoosh"
 			label = "Transition Whoosh"
 		}

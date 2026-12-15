@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/binary"
 	"fmt"
-	"io"
 	"math"
 	"os"
 	"strings"
@@ -238,26 +237,12 @@ func splitBySpace(text string, maxRunes int) []string {
 
 // detectSpeechBounds scans 16-bit mono PCM WAV to find first and last non-silent frame.
 func detectSpeechBounds(wavPath string) (startSec, endSec, totalSec float64) {
-	f, err := os.Open(wavPath)
-	if err != nil {
+	wav, err := readWAVChunks(wavPath)
+	if err != nil || wav.sampleRate <= 0 || len(wav.pcm) < 2 {
 		return 0, 0, 0
 	}
-	defer f.Close()
-
-	header := make([]byte, 44)
-	if _, err := io.ReadFull(f, header); err != nil {
-		return 0, 0, 0
-	}
-	sampleRate := int(binary.LittleEndian.Uint32(header[24:28]))
-	byteRate := int(binary.LittleEndian.Uint32(header[28:32]))
-	if sampleRate <= 0 || byteRate <= 0 {
-		return 0, 0, 0
-	}
-
-	data, err := io.ReadAll(f)
-	if err != nil || len(data) < 2 {
-		return 0, 0, 0
-	}
+	sampleRate := wav.sampleRate
+	data := wav.pcm
 	totalSamples := len(data) / 2
 	totalSec = float64(totalSamples) / float64(sampleRate)
 

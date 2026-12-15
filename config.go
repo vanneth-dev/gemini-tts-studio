@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -10,15 +11,23 @@ import (
 
 // AppConfig centralizes all endpoints, models, voices, presets, and runtime settings.
 type AppConfig struct {
-	Port          string
-	OutputDir     string
-	MemoryPath    string
-	GeminiBaseURL string
-	APIKeys       []string
-	AgentModels   []string
-	Models        []OptionItem
-	Voices        []OptionItem
-	StylePresets  []StylePreset
+	Port              string
+	OutputDir         string
+	MemoryPath        string
+	GeminiBaseURL     string
+	APIKeys           []string
+	LocalAgents       []LocalAgent
+	DefaultLocalAgent string
+	Models            []OptionItem
+	Voices            []OptionItem
+	StylePresets      []StylePreset
+}
+
+type LocalAgent struct {
+	ID          string `json:"id"`
+	Label       string `json:"label"`
+	Path        string `json:"path"`
+	Description string `json:"description,omitempty"`
 }
 
 type OptionItem struct {
@@ -55,28 +64,45 @@ func loadConfig() AppConfig {
 		memPath = "memory.json"
 	}
 
+	localAgents := detectLocalAgents()
+	defaultAgent := strings.TrimSpace(os.Getenv("TTS_LOCAL_AGENT"))
+	if defaultAgent == "" && len(localAgents) > 0 {
+		defaultAgent = localAgents[0].ID
+	}
+
 	return AppConfig{
-		Port:          port,
-		OutputDir:     outDir,
-		MemoryPath:    memPath,
-		GeminiBaseURL: "https://generativelanguage.googleapis.com/v1beta/models",
-		APIKeys:       keys,
-		AgentModels:   []string{"gemini-2.5-flash", "gemini-2.5-flash-lite"},
+		Port:              port,
+		OutputDir:         outDir,
+		MemoryPath:        memPath,
+		GeminiBaseURL:     "https://generativelanguage.googleapis.com/v1beta/models",
+		APIKeys:           keys,
+		LocalAgents:       localAgents,
+		DefaultLocalAgent: defaultAgent,
 		Models: []OptionItem{
 			{ID: "gemini-2.5-flash-preview-tts", Label: "Gemini 2.5 Flash TTS", Description: "Fast, free-tier friendly"},
 			{ID: "gemini-2.5-pro-preview-tts", Label: "Gemini 2.5 Pro TTS", Description: "Highest quality (paid tier)"},
 		},
 		Voices: []OptionItem{
+			{ID: "Charon", Label: "Charon", Description: "Deep, warm male (best for Khmer)"},
+			{ID: "Orus", Label: "Orus", Description: "Firm, confident male"},
 			{ID: "Puck", Label: "Puck", Description: "Upbeat, lively male"},
 			{ID: "Kore", Label: "Kore", Description: "Clear, bright female"},
 			{ID: "Fenrir", Label: "Fenrir", Description: "Excitable, energetic male"},
-			{ID: "Charon", Label: "Charon", Description: "Deep, informative male"},
 			{ID: "Aoede", Label: "Aoede", Description: "Breezy, friendly female"},
 			{ID: "Zephyr", Label: "Zephyr", Description: "Crisp, clear female"},
-			{ID: "Orus", Label: "Orus", Description: "Firm, confident male"},
 			{ID: "Leda", Label: "Leda", Description: "Youthful, warm female"},
 		},
 		StylePresets: []StylePreset{
+			{
+				ID:     "khmer-phnom-penh-charon-funny",
+				Name:   "Khmer Phnom Penh Funny Bro (Charon — Default)",
+				Prompt: "Cambodian male, standard Khmer Phnom Penh accent—like a funny, charismatic Phnom Penh older-brother senior developer (\"Bro\") playfully teasing and explaining coding to friends on Facebook Reels and TikTok. Keep the delivery warm, witty, and genuinely conversational with a natural smile in your voice, never robotic, formal, or overly theatrical. Maintain a steady, crisp pace with light comedic timing and a tiny natural beat right before punchlines so the jokes land effortlessly while keeping authentic non-tonal Khmer pronunciation. Keep transitions between Khmer explanations and English tech terms smooth and clear, pausing briefly before English Git commands so every step is easy to follow. Use playful mock-serious emphasis on warnings, and close with a warm, friendly Bro-style invite to Save and Follow.",
+			},
+			{
+				ID:     "khmer-phnom-penh-charon",
+				Name:   "Khmer Phnom Penh Male (Charon — Clear & Natural)",
+				Prompt: "Cambodian male, standard Khmer Phnom Penh accent, warm, confident, clear articulation, moderate speaking pace, natural Khmer-English transitions, brief pauses between items.",
+			},
 			{
 				ID:     "khmer-dev-bro-reels",
 				Name:   "Khmer Dev Bro (Punchy Reels + Funny)",
@@ -173,4 +199,51 @@ func loadDotEnv(path string) {
 			_ = os.Setenv(k, v)
 		}
 	}
+}
+
+func detectLocalAgents() []LocalAgent {
+	candidates := []struct {
+		id          string
+		bin         string
+		label       string
+		description string
+	}{
+		{"agy", "agy", "Antigravity CLI (agy)", "Local Antigravity agent"},
+		{"codex", "codex", "Codex CLI (codex)", "Local OpenAI Codex agent"},
+		{"claude", "claude", "Claude Code (claude)", "Local Claude Code agent"},
+		{"gemini", "gemini", "Gemini CLI (gemini)", "Local Gemini CLI agent"},
+		{"ollama", "ollama", "Ollama (local LLM)", "Local Ollama model"},
+	}
+
+	var found []LocalAgent
+	for _, c := range candidates {
+		if binPath := findLocalBinary(c.bin); binPath != "" {
+			found = append(found, LocalAgent{
+				ID:          c.id,
+				Label:       c.label,
+				Path:        binPath,
+				Description: c.description,
+			})
+		}
+	}
+	return found
+}
+
+func findLocalBinary(name string) string {
+	if p, err := exec.LookPath(name); err == nil {
+		return p
+	}
+	home, _ := os.UserHomeDir()
+	extraDirs := []string{
+		filepath.Join(home, ".local", "bin"),
+		"/opt/homebrew/bin",
+		"/usr/local/bin",
+	}
+	for _, dir := range extraDirs {
+		p := filepath.Join(dir, name)
+		if info, err := os.Stat(p); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
+			return p
+		}
+	}
+	return ""
 }
