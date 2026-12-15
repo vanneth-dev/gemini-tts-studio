@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as temp:
     sp.run(['go','run',str(mix),str(frames)],check=True)
     target = output/'reel.mp4'
     filters = ('[1:a]loudnorm=I=-16:TP=-2:LRA=9,aresample=48000,apad=whole_len='
-               + str(frames*1600) + '[v];[2:a]volume=0.33[s];[v][s]amix=inputs=2:normalize=0,'
+               + str(frames*1600) + '[v];[2:a]volume=0.55[s];[v][s]amix=inputs=2:normalize=0,'
                'alimiter=limit=0.9:level=false:latency=true[a]')
     with sp.Popen([exe,str(frames)],stdout=sp.PIPE) as proc:
         sp.run(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgba','-s','1080x1920',
