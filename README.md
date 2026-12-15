@@ -56,33 +56,26 @@ TTS_LOCAL_AGENT=agy                       # optional: agy | codex | claude | gem
 
 ---
 
-## Agent Skills (1-Prompt Video & Voiceover Automation)
+## Agent Skill (All-in-One 1-Prompt Video & Voiceover Studio)
 
-This repo bundles two Agent Skills in `skills/` for Antigravity, Claude Code, and Codex:
-- **`khmer-reel-video-studio`**: 1-prompt full pipeline (Topic -> TTS-clean Khmer/English script -> Gemini TTS Studio `Charon` dry voiceover -> custom Remotion motion video + synced CC + frame-locked SFX).
-- **`auto-voiceover-motion-video`**: Turn any `voiceover.mp3` + optional `captions.srt` into a 100% custom-animated Remotion `.mp4` with frame-locked SFX and synced subtitles.
+This repo bundles one unified Agent Skill in `skills/khmer-reel-video-studio/` for Antigravity, Claude Code, and Codex:
+- **`khmer-reel-video-studio`** (All-in-One): Works from **either** a Topic/Script (Research -> Khmer Comedy Script -> Approval -> 100% Native Khmer Voiceover -> Full Video) **or** an existing `voiceover.mp3` + `captions.srt`, outputting a clean `output/` folder (`.mp4`, `thumbnail.png`, `captions.srt`, and Khmer multi-platform `post.txt`).
 
 ### 1. Easy 1-Command Install
 
-Install both skills globally on any Mac/Linux machine:
+Install globally on any Mac/Linux machine:
 ```bash
 npx skills add vanneth-dev/gemini-tts-studio -g
 ```
 
-Or install a single skill:
-```bash
-npx skills add vanneth-dev/gemini-tts-studio --skill khmer-reel-video-studio -g
-npx skills add vanneth-dev/gemini-tts-studio --skill auto-voiceover-motion-video -g
-```
-
-### 2. How to Use Them (1-Line Prompts)
+### 2. How to Use It (1-Line Prompts)
 
 - **1-Prompt Full Video (Topic -> Script -> Voiceover -> Video + SFX):**
-  > *"Make a full Khmer tech Reel video about Docker basics (80s)"*
+  > *"Make a full Khmer tech Reel video about Docker basics (60s)"*
 - **Already have `voiceover.mp3` + `captions.srt` in a folder:**
-  > *"Make a 9:16 Reel video from this voiceover (80s)"*
-- **No files attached yet:**
-  > *"Make a video from voiceover"* *(the skill will automatically ask you for topic, format, length, and voiceover)*
+  > *"Make a 9:16 Reel video from this voiceover (60s)"*
+- **No files or topic yet:**
+  > *"Make a full Khmer video"* *(the skill will ask in Khmer, recommend 4–5 viral topics + duration options, and offer Web Search / NotebookLM research)*
 
 ---
 
