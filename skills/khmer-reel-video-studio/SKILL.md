@@ -24,7 +24,8 @@ Scan the current workspace and attachments first:
 - **Optional references:** `*.srt`, `*.vtt`, `*.txt` (exact spoken text reference only; **NEVER** reuse estimated or pre-speedup timestamps blindly), `*.pdf` / `*.pptx` (**content reference only**—never convert slides to PNGs or embed static screenshots).
 
 ### Pre-Flight Clarification in Khmer (MANDATORY When Unclear or Missing)
-If the user's prompt is short, cut off, or missing details (unless they explicitly say *"auto / ធ្វើតែម្ដង / skip questions"*), **STOP and reply in natural, friendly Khmer** (never default to English):
+If the user's prompt is short, cut off, or missing details (unless they explicitly say *"auto / ធ្វើតែម្ដង / skip questions"*), **STOP and ask in natural, friendly Khmer** (never default to English):
+- **Interactive Option Picker by Default:** If your agent harness supports an interactive multiple-choice question tool (e.g., `ask_question` / option picker UI), **ALWAYS present these choices as clickable multiple-choice options by default** (with the best choice first prefixed by `(Recommended)`) so the user can tap/click instead of typing! Fall back to numbered Khmer text choices (`1`, `2`, `3`...) only when no interactive question tool exists.
 1. **ប្រភេទខ្លឹមសារ (Category — យកតាម Profile អ្នកប្រើជា Default ហើយអាចប្តូរបាន):**
    - Automatically infer the user's **default category** from what you already know about them (their workspace, profile/preferences, or past videos — e.g., **Tech / Coding / AI** for a developer) and mark it `(Default — តាម Profile របស់អ្នក)`.
    - Offer quick category choices: `1. Tech / Coding / AI`, `2. Business / Money / Productivity`, `3. Education / Life Tips / Self-Growth`, `4. Tech & World News / Storytelling`, `5. ប្រធានបទផ្សេង (Custom)`.
