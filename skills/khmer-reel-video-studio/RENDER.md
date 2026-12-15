@@ -13,7 +13,7 @@ Listen to the recording. Write assets/cues in UTF-8, one phrase per line. Use se
 2.5|REQUEST~Browser~Server|តើអ្នកណាផ្ញើសំណើទៅ Server?
 ```
 
-Copy scripts/scene.m to the new project. Replace its sample card loop with the recommended animation. Keep the caption drawing, frame loop, thumbnail and stdout stream. Variables t and p are elapsed seconds and time within this cue. For custom sounds adapt scripts/mixer/mix.go in a project copy. The generic mixer adds a short tone on title changes.
+Copy scripts/scene.m to the new project. Replace its sample card loop with the recommended animation. Keep the caption drawing, frame loop, thumbnail and stdout stream. Variables t and p are elapsed seconds and time within this cue. `scripts/mixer/mix.go` automatically synthesizes full, clearly audible, peak-normalized Sound Effects (Hook Pop, Scene Transition Whoosh, Command Click, Warning Boom, Comedy Boing, and Outro Sparkle Chime) synced to `assets/cues` and mixed at `volume=0.55` under `-16 LUFS` voiceover; adapt a project copy of `mix.go` if you want extra custom SFX cues.
 
 ```sh
 SKILL="$HOME/Development/gemini-tts-studio/skills/khmer-reel-video-studio"
