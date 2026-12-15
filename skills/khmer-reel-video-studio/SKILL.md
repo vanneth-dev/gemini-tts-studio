@@ -110,7 +110,8 @@ Use the open-source **Gemini TTS Studio** web app in this repository (or any TTS
 - **Optional:** `Charon` (Gemini TTS) if preferred in the user's running local Web UI.
 - **Comedy Style Prompt:**
   > `Cambodian male, authentic modern Khmer Phnom Penh accent—like a hilarious, charismatic Phnom Penh older-brother senior developer ("Bro") roasting and joking with junior devs on Facebook Reels and TikTok. Deliver with bright, lively comedic energy, a cheeky playful smile in your voice, expressive teasing reactions on funny lines, and a crisp tiny beat right before punchlines so every joke lands hard and feels genuinely fun—never dull, flat, or news-anchor boring! Keep every simple Khmer and English word crystal-clear and easy to listen to with authentic non-tonal Cambodian Khmer pronunciation (never Thai), add playful mock-serious drama on warnings, and close with an energetic, friendly Bro invite to Save and Follow.`
-- Stage the audio into `public/audio/voiceover.mp3` and captions into `assets/captions.srt`.
+- **Apply Past Voice Learnings First:** Before generating, apply any saved pronunciation fixes, pacing tweaks, and style rules from `./.video-template/voice_learnings.json` (and Gemini TTS Studio's `memory.json` auto-apply) so every day's voiceover builds on all past improvements.
+- Stage the audio into `assets/audio/voiceover.mp3` and captions into `assets/subtitles/captions.srt`.
 - **3rd-Party TTS Fallback:** If local TTS fails or is offline, immediately print the clean `assets/script.txt` + style prompt in Khmer so the user can generate `.mp3`/`.wav` on Google AI Studio, ElevenLabs, Edge TTS/Clipchamp, or CapCut, drop it in, and continue straight to Step 3.
 
 ---
@@ -183,4 +184,8 @@ Use the open-source **Gemini TTS Studio** web app in this repository (or any TTS
    - **TikTok** (short punchy Khmer hook + trending hashtags)
    - **YouTube Shorts / YouTube** (SEO title, description, chapter timestamps, tags)
    - **Pinned First Comment (Comment សម្រាប់ Pin)** in Khmer
-4. **Optional Workspace Learning (With User Confirmation):** Ask in Khmer if the user wants to save `lastUsedVisualKit` and any feedback into `./.remotion-template/learnings.json`, and write only after explicit confirmation.
+4. **Day-by-Day Voice & Video Self-Learning (With User Confirmation):**
+   - Ask the user in Khmer: *"សំឡេង និងវីដេអូថ្ងៃនេះយ៉ាងម៉េចដែរ? មានពាក្យណាអានឆ្គង ល្បឿនលឿន/យឺតពេក ឬស្ទីលរូបភាព/SFX ណាចង់កែសម្រាប់ថ្ងៃក្រោយទេ?"*
+   - Only after explicit user confirmation, save:
+     - **Voice improvements** (pronunciation fixes, pause rules, comedy timing, preferred voice/speed) -> `./.video-template/voice_learnings.json` (and/or Gemini TTS Studio's **Rate & Teach Agent**) so the voice gets cleaner, funnier, and more natural day by day.
+     - **Video preferences** (`lastUsedVisualKit`, caption size, SFX level, pacing) -> `./.video-template/learnings.json`.
