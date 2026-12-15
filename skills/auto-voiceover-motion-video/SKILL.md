@@ -39,7 +39,9 @@ If **no voiceover audio file is attached/found**, OR if the user's prompt is sho
    - **ឯកសារសំឡេង (Voiceover):** មាន file `.mp3`/`.wav` ស្រាប់ទេ? ឬចង់ឱ្យខ្ញុំជួយ Research + សរសេរ Script + Generate សំឡេងថ្មីឱ្យ?
    - **ប្រធានបទ / ប្រភព:** រើសប្រធានបទណាមួយ ឬភ្ជាប់ `.srt` / `.txt` / `.pdf` / `.pptx` / NotebookLM notes?
    - **ទំហំ & រយៈពេល:** 9:16 បញ្ឈរ (Reels/TikTok) ឬ 16:9 ផ្តេក (YouTube)? រក្សាល្បឿនដើម (`1.0x` ងាយស្តាប់) ឬបង្កើនតិចៗ (`<= 1.20x`)?
-   - **ស្ទីលរូបភាព & SFX:** យក Dark Tech + SFX ពេញលេញ (Default) ឬចង់កែពណ៌ Theme / ឈ្មោះ File `.mp4`?
+   - **ផ្ទៃខាងក្រោយ (BG) & Theme (សួរមុនជានិច្ច):** ចង់យក **ដូចវីដេអូចាស់** (Brand Consistency) ឬ **ប្តូរ BG/ពណ៌ថ្មី** (Dark Tech, Cyber Neon, Clean Light, Charcoal Gold, Animated Gradient) កុំឱ្យសាំភ្នែក?
+   - **ស្ទីលរូបភាព & Video Slices:** រើសមួយណា? (1) **Pure Motion Graphics** (SVG/Code/UI), (2) **AI Explainer Images + Animation** (`image-generator` បង្កើតរូបពន្យល់ + Zoom/Callout), ឬ (3) **Hybrid + Video Slices** (លាយ Motion + រូប AI + ឈុត Video/Screen-Recording)?
+   - **ឈ្មោះ File ចេញ:** ចង់ដាក់ឈ្មោះ `.mp4` ថាអ្វី?
 
 If the user asks to research via **Web Search** (`search_web`) or **NotebookLM**, gather the accurate facts first, then **summarize the clean, confirmed plan back in Khmer** so both sides are 100% aligned before starting Step 1.
 
@@ -94,6 +96,11 @@ For each scene, pick the best native Remotion motion-graphics metaphor — **ZER
 - **2.5-Second Pattern Interrupt Rule:** Never leave the canvas visually static for more than `2.5s` (`150 frames`). Every 2–3 seconds, fire a micro-change: subtle punch-in zoom (`scale 1.00 -> 1.08`), new code/badge spring, glowing focus highlight, SVG path draw, or scene transition.
 - **CRITICAL Remotion Rule:** **NEVER use CSS `@keyframes` or `transition:`** (they desync or freeze in headless Chromium frame-by-frame rendering). Drive 100% of motion with `useCurrentFrame()`, `spring()`, `interpolate()`, and `@remotion/transitions` (`slide`, `fade`, `wipe`).
 - **Performance Rule:** Avoid heavy `backdrop-filter: blur()` and animated multi-layer `box-shadow` loops (they slow Chromium renders 5x–10x). Use crisp semi-transparent glass cards (`rgba(15, 23, 42, 0.88)` + `1px solid rgba(56, 189, 248, 0.28)`) and memoize static SVG geometry with `useMemo()`.
+- **Visual Mode & Fresh Backgrounds (Never Force Identical Clones Unless Requested):**
+  - Keep the fast template architecture, `timings.json`, and SFX pipeline, **but swap the visual skin/BG per user choice**:
+    - **Backgrounds:** Dark Tech Grid (`#0F172A` + cyan), Cyber Neon (`#0B061A` + magenta/cyan), Clean Studio Light (`#F8FAFC` + indigo/emerald), Charcoal Amber (`#111318` + gold/green), or subtle animated mesh/video background.
+    - **Explainer Images (`image-generator`):** When the user chooses **AI Explainer Images** or **Hybrid**, generate cohesive custom explainer illustrations into `public/images/` (matching the chosen palette & aspect ratio), then animate them in Remotion with smooth `interpolate()` Ken Burns zoom/pan, glowing callout pins, and spring captions — **never** drop flat static images.
+    - **Video Slices / B-Roll:** When the user supplies screen recordings or B-roll clips (or asks for **Video Slices**), mount them via `@remotion/media` `<Video>` inside rounded device/browser frames with animated highlights and cursor overlays.
 - **Scene Metaphors:**
   - **Hook / Problem:** Shaking warning cards or messy icons popping in on cue, then shattering/wiping into a glowing hero title/logo.
   - **Comparison ("vs", "before/after"):** Split-screen with animated divider, left cross-outs, right clean timeline/cards.

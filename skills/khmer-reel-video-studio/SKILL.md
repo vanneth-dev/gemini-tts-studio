@@ -26,8 +26,15 @@ If anything is unclear or unspecified (unless the user explicitly says *"auto / 
 3. **សួរសំណួរខ្លីៗជាភាសាខ្មែរ (សួរតែចំណុចដែលមិនទាន់ច្បាស់):**
    - **ប្រធានបទ / ប្រភព:** រើសប្រធានបទណាមួយ? ចង់ឱ្យខ្ញុំជួយ **Research តាម Web Search** ឬប្រើ **NotebookLM / PDF / Script ស្រាប់**?
    - **ទំហំ & រយៈពេលវីដេអូ:** 9:16 បញ្ឈរសម្រាប់ Reels/TikTok (`60s`–`90s`) ឬ 16:9 ផ្តេកសម្រាប់ YouTube?
-   - **ភាសា & សំឡេងនិយាយ:** ខ្មែរលាយអង់គ្លេសបែបបងប្រុសកំប្លែង សំឡេងស្អាតងាយស្តាប់ (`Charon` — Default), ខ្មែរ Mentor, ឬ អង់គ្លេស?
-   - **រូបភាព & ឈ្មោះ File:** Dark Tech (Default) ឬពណ៌ផ្សេង? ចង់ដាក់ឈ្មោះ File/Folder ថាអ្វី?
+   - **ភាសា & សំឡេងនិយាយ:** ខ្មែរសុទ្ធ 100% ងាយស្តាប់ (`Piseth` / `Sreymom` — Default), ឬ `Charon` (Gemini)?
+   - **ផ្ទៃខាងក្រោយ (BG) & ពណ៌ Theme (សួរមុនជានិច្ច ដើម្បីកុំឱ្យសាំដូចវីដេអូចាស់ ឬរក្សា Brand ដូចដើម):**
+     1. យក **ដូចវីដេអូចាស់** (រក្សា Brand Channel ដដែល)
+     2. ប្តូរ **BG / Theme ថ្មី** (ឧ. Dark Tech Navy, Cyber Purple-Neon, Clean Studio Light, Charcoal-Amber, ឬ Animated Gradient/Mesh BG)
+   - **ស្ទីលរូបភាពពន្យល់ (Visual & Media Style):**
+     1. **Pure Motion Graphics** (SVG Diagram + Animated Terminal + UI Cards — លឿន ស្អាតសម្រាប់កូដ)
+     2. **AI Explainer Images + Motion** (បង្កើតរូបភាពពន្យល់ស្អាតៗតាម Scene ដោយ `image-generator` + ដាក់ Zoom/Pan & Animated Labels)
+     3. **Hybrid / Video Slices** (លាយ Motion Graphics + AI Explainer Images + ឈុត Video/Screen-Recording បើមាន)
+   - **ទីតាំងរក្សាទុក & ឈ្មោះ File:** ចង់ដាក់ឈ្មោះ File/Folder ថាអ្វី?
 
 If the user chooses **Web Search** or **NotebookLM**, run the research first (`search_web` or read their NotebookLM notes/sources/PDF), distill the key accurate facts + viral hook, and **summarize the clean 100% confirmed plan back in Khmer** before starting Step 1.
 
