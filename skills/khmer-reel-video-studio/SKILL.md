@@ -140,9 +140,9 @@ Use the open-source **Gemini TTS Studio** web app in this repository (or any TTS
    - Last caption ends within `0.5s` of the actual end of speech (proving captions did NOT finish early or run faster than audio!)
    - Every `sfxEvent.sec` is derived directly from its matching `scene.startSec` or `cue.sec` (so SFX lands on the exact millisecond of the visual & spoken word).
 
-4. **Reuse Existing SFX, Fonts & Helpers First (Skip Regenerating — Save Time!):**
-   - Before synthesizing SFX, downloading fonts (`Noto Sans Khmer`, `JetBrains Mono`), or scaffolding Go helpers (`cmd/align.go`, `cmd/sfx.go`, `cmd/verify.go`), **FIRST check** `./.video-template/` or any previous video folder in the current workspace.
-   - **If matching `sfx/*.wav`, `fonts/*.ttf`, or Go helper files already exist -> COPY them directly** instead of regenerating or re-downloading! Only synthesize/generate what is missing (or new topic-specific visuals).
+4. **Reuse Existing SFX, Fonts & Core Source Code First (Copy, Don't Rewrite — Save Time!):**
+   - Before synthesizing SFX, downloading fonts (`Noto Sans Khmer`, `JetBrains Mono`), or writing core Go source code (`go.mod`, `cmd/align.go`, `cmd/sfx.go`, `cmd/verify.go`, shared FFmpeg/subtitle engine code), **FIRST check** `./.video-template/` or any previous video folder in the current workspace.
+   - **If matching `sfx/*.wav`, `fonts/*.ttf`, or core Go source files already exist -> COPY them directly** instead of rewriting or regenerating! Only write/generate what is new for this topic (new `timings.json`, new `hook_cover.png`/scene art, and the chosen Visual Kit's fresh layout/header/CC styling).
    - If no SFX exist yet, synthesize 6 peak-normalized (`0.90` / `-1 dBFS`, `48kHz`) WAVs in pure Go (`cmd/sfx.go`, stdlib `math` + `encoding/binary`): `whoosh.wav` (`0.38`), `pop.wav` (`0.40`), `keyclick.wav` (`0.35`), `packet.wav` (`0.38`), `error.wav` (`0.50`), `success.wav` (`0.45`).
    - Mix SFX on exact integer frames/timestamps with **3-frame micro-fades** (zero clicks/pops), `0.33s` cooldown, subtle `0.80` voice ducking on heavy hits, and optional `-24 dB` (`volume={0.07}`–`0.10`) ducked BGM bed.
 
