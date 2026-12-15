@@ -33,16 +33,25 @@ If the user chooses **Web Search** or **NotebookLM**, run the research first (`s
 
 ---
 
-## Step 1: Write a TTS-Ready Script
+## Step 1: Write TTS-Ready Script + Scene Plan — & Get User Approval (MANDATORY)
 
-If the user gave only a **topic** (not a finished script), write a crisp, punchy script tailored for `Charon` (Gemini TTS):
+If the user gave only a **topic** (not a finished script), write a crisp, punchy script tailored for clean human-like speech (`Charon` / any TTS):
 - **Structure:** Strong 3-second hook -> clear numbered/visual sections -> practical example/warning -> warm `Save & Follow` outro.
 - **Crystal-Clear Human-Talk Script Rules (Easy to Listen):**
   - Write **short, simple spoken-Khmer sentences** the way real Phnom Penh people actually talk to a friend—avoid stiff bookish phrasing or long run-on sentences that make AI rush and slur words.
   - Break every thought into breathable 6–12 word phrases with clear `។` and `,` pauses so the voice sounds calm, clear, and effortless to understand.
   - Strip awkward TTS tokens: `_` -> space, `/` -> space, `--force` -> `force`, `->` -> `, `, `.env` -> `file env`, `.gitignore` -> `file gitignore`, `node_modules` -> `node modules`, `&` -> `និង`.
   - Place a brief comma before English CLI commands (e.g., `វាយ, git add,`) so transitions stay clean and unhurried.
-- Save the final script to `script.txt` in the project folder.
+- Save the draft script to `script.txt` in the project folder.
+
+### Review & Approval Gate (STOP Before Generating Voiceover or Video!)
+**ALWAYS show the user the full draft in Khmer before calling TTS or rendering Remotion** (unless the user explicitly said *"auto / ធ្វើតែម្ដង / skip review"*):
+1. **Full Script (`script.txt`)** — ready to read and edit.
+2. **Scene-by-Scene Visual Plan** (e.g., Scene 1 Hook -> Scene 2 ... -> Outro) + planned SFX moments.
+3. **Settings Summary** (Format 9:16/16:9, Target Duration, Voice `Charon`, Output Folder).
+4. Ask in Khmer: *"សូមពិនិត្យ Script និងផែនការឈុតខាងលើសិន! បើចង់កែពាក្យណា ឬបន្ថែមអ្វីប្រាប់ខ្ញុំមក។ បើ OK ហើយ វាយ **OK** ដើម្បីឱ្យខ្ញុំចាប់ផ្តើម Generate សំឡេង និងវីដេអូ!"*
+
+Apply any edits the user requests and re-confirm until they approve!
 
 ---
 
@@ -74,6 +83,13 @@ Use the local **Gemini TTS Studio** (`/Users/vannethtak/Development/gemini-tts-s
    - Copy `<outputDir>/<mp3File>` -> `./voiceover.mp3`
    - Copy `<outputDir>/<srtFile>` -> `./captions.srt`
    - Verify `voiceover.mp3` is non-empty and readable via `ffprobe`.
+
+4. **Fallback If Gemini TTS Fails / Cannot Run (429 Quota, API Key Error, or Server Down):**
+   - **Do NOT crash or give up.** Immediately tell the user in Khmer what failed (e.g., Gemini API 429 quota / server not running), and hand over a **ready-to-use 3rd-party TTS kit**:
+     - Print the **exact clean `script.txt`** in a copyable code block (and copy to clipboard with `pbcopy` on macOS if available).
+     - Print the **Style Prompt** so they can paste it into **Google AI Studio**, **ElevenLabs**, **Microsoft Edge TTS / Clipchamp (`km-KH-PisethNeural`)**, **CapCut**, or any other TTS tool.
+     - Tell the user in Khmer: *"ពេល Generate សំឡេងរួច សូមដាក់ file `.mp3`/`.wav` ចូល Folder នេះ (ឬភ្ជាប់មកទីនេះ) រួចប្រាប់ខ្ញុំថា **រួចហើយ** ខ្ញុំនឹងបន្តធ្វើ Video Animation + Sync CC + SFX ឱ្យភ្លាម!"*
+   - Pause until the user provides the `.mp3`/`.wav` file, then continue directly to **Step 3**.
 
 *(If the user only asked for a voiceover and NOT a video, stop here and report the generated folder path `<outputDir>` with its `.mp3`, `.wav`, `.srt`, and `.vtt` files!)*
 
