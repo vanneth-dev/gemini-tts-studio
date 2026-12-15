@@ -15,9 +15,9 @@ Drop `voiceover.mp3` (clean/dry, **without** baked-in SFX) + optional `captions.
 - *"Build motion graphics video from `voiceover.mp3` and `captions.srt`"*
 
 If the user doesn't specify options, apply these **smart defaults**:
-- **Format:** `1080x1920` (9:16 Reels/TikTok/Shorts), `60fps`, H.264 `yuv420p`, AAC `48kHz`/`192kbps`
+- **Format:** `1080x1920` (9:16 Reels/TikTok/Shorts), **`30fps` Fast Mode** *(2x faster render; Reels/TikTok re-encode to 30fps anyway — switch to `60fps` only if user requests)*, H.264 `yuv420p`, AAC `48kHz`/`192kbps`
 - **Speed:** Keep original speed unless user asks for a target duration (e.g. `60s`, `80s`, `fast reel`)
-- **Theme:** Dark tech (`#0F172A` navy + dot grid, cyan `#38BDF8`, emerald `#10B981`, amber `#F59E0B`, coral `#EF4444`, glassmorphic cards)
+- **Visual Kit:** Auto-rotate across **5 Distinct Visual Kits** (never duplicate the previous video's look unless user asks to keep brand style)
 - **Output:** `<voiceover_basename>_motion.mp4` (or user-requested filename)
 
 ---
@@ -75,7 +75,7 @@ Maintain a persistent reusable Remotion base at **`~/.remotion-video-template/`*
      - Compute `speed = clamp(trimmed_duration / target_duration, 1.05, 1.20)` using pitch-preserving `atempo` — **never** push past `1.20x` where simple Khmer/English words become rushed or hard to listen to.
 3. Normalize loudness cleanly to **`-14 LUFS`** (`loudnorm=I=-14:TP=-1.5:LRA=11`) at `48kHz` stereo `192kbps` (no harsh compression or artifacts).
 4. Measure exact final duration (`exactDurationSec`) with `ffprobe` and set:
-   `totalFrames = Math.ceil(exactDurationSec * 60) + 24` (`0.4s` clean outro tail).
+   `fps = 30` *(default Fast Mode, or `60` if requested)* and `totalFrames = Math.ceil(exactDurationSec * fps) + Math.round(0.4 * fps)` (`0.4s` clean outro tail).
 
 ### Step 2: Listen to Voiceover + CC & Build `src/timings.json` (Single Source of Truth)
 Voiceover, video animations, CC subtitles, and SFX MUST all align to the **real spoken audio** through **`src/timings.json`** so nothing ever drifts:
@@ -101,11 +101,16 @@ For each scene, pick the best native Remotion motion-graphics metaphor — **ZER
 - **2.5-Second Pattern Interrupt Rule:** Never leave the canvas visually static for more than `2.5s` (`150 frames`). Every 2–3 seconds, fire a micro-change: subtle punch-in zoom (`scale 1.00 -> 1.08`), new code/badge spring, glowing focus highlight, SVG path draw, or scene transition.
 - **CRITICAL Remotion Rule:** **NEVER use CSS `@keyframes` or `transition:`** (they desync or freeze in headless Chromium frame-by-frame rendering). Drive 100% of motion with `useCurrentFrame()`, `spring()`, `interpolate()`, and `@remotion/transitions` (`slide`, `fade`, `wipe`).
 - **Performance Rule:** Avoid heavy `backdrop-filter: blur()` and animated multi-layer `box-shadow` loops (they slow Chromium renders 5x–10x). Use crisp semi-transparent glass cards (`rgba(15, 23, 42, 0.88)` + `1px solid rgba(56, 189, 248, 0.28)`) and memoize static SVG geometry with `useMemo()`.
-- **Visual Mode & Fresh Backgrounds (Never Force Identical Clones Unless Requested):**
-  - Keep the fast template architecture, `timings.json`, and SFX pipeline, **but swap the visual skin/BG per user choice**:
-    - **Backgrounds:** Dark Tech Grid (`#0F172A` + cyan), Cyber Neon (`#0B061A` + magenta/cyan), Clean Studio Light (`#F8FAFC` + indigo/emerald), Charcoal Amber (`#111318` + gold/green), or subtle animated mesh/video background.
-    - **Explainer Images (`image-generator`):** When the user chooses **AI Explainer Images** or **Hybrid**, generate cohesive custom explainer illustrations into `public/images/` (matching the chosen palette & aspect ratio), then animate them in Remotion with smooth `interpolate()` Ken Burns zoom/pan, glowing callout pins, and spring captions — **never** drop flat static images.
-    - **Video Slices / B-Roll:** When the user supplies screen recordings or B-roll clips (or asks for **Video Slices**), mount them via `@remotion/media` `<Video>` inside rounded device/browser frames with animated highlights and cursor overlays.
+- **Visual Mode & 5 Distinct Auto-Rotating Visual Kits (Zero Boring Clones!):**
+  - Keep the fast template architecture, `timings.json`, and SFX pipeline, **but read `lastUsedVisualKit` from `~/.remotion-video-template/learnings.json` and NEVER repeat the same Visual Kit twice in a row** unless the user explicitly asks to keep the same brand style.
+  - Choose (or auto-rotate) from **5 Distinct Visual Kits**:
+    1. **Tech Terminal Dark** — Deep Navy (`#0F172A`), Cyan/Emerald accents, live typing terminal & glowing SVG diagrams.
+    2. **Apple Clean Bento (Light Mode)** — Crisp warm off-white (`#F8FAFC`), bold ink Khmer typography, clean floating Bento cards & subtle indigo/emerald highlights.
+    3. **Cyber Neon Story** — Deep Violet/Black (`#0B061A`), Magenta/Electric Yellow accents, kinetic comic/glitch punch-ins.
+    4. **AI Illustrated Documentary** — Custom `image-generator` illustrations per scene (`public/images/`), smooth `interpolate()` Ken Burns zoom/pan, glowing callout pins & minimal cinematic captions.
+    5. **Editorial Whiteboard / Sketch** — Warm cream/charcoal (`#FAF7F2` / `#18181B`), hand-drawn animated SVG arrows, highlighter sweeps & bold editorial cards.
+  - **Video Slices / B-Roll:** When the user supplies screen recordings or B-roll clips (or asks for **Video Slices**), mount them via `@remotion/media` `<Video>` inside rounded device/browser frames with animated highlights and cursor overlays.
+  - Save the chosen kit to `lastUsedVisualKit` in `~/.remotion-video-template/learnings.json` after rendering.
 - **Scene Metaphors:**
   - **Hook / Problem:** Shaking warning cards or messy icons popping in on cue, then shattering/wiping into a glowing hero title/logo.
   - **Comparison ("vs", "before/after"):** Split-screen with animated divider, left cross-outs, right clean timeline/cards.
@@ -149,9 +154,9 @@ If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`) usin
 2. **Visual, CC & Font Audit:** Render 3 preview stills (`npx remotion still`) at exact spoken cue frames (Scene 1, mid-video cue, late-video cue) and inspect them to confirm:
    - The on-screen animation **and** CC subtitle match the exact words spoken at that timestamp.
    - Clean font shaping (no tofu/broken Khmer glyphs), no text overflow, and Reels safe-zone compliance.
-3. **Final Render, Mobile Faststart & Audio-Video Alignment Check:**
-   - Render with `npx remotion render --concurrency=4 --pixel-format=yuv420p` (use `--log=verbose` if any frames render slowly).
-   - Run a fast lossless remux (`ffmpeg -y -i raw.mp4 -c copy -movflags +faststart final.mp4`) so Facebook Reels, TikTok, Instagram, and Telegram start mobile playback **instantly** without buffering.
+3. **Final Render (3x Faster), Mobile Faststart & Audio-Video Alignment Check:**
+   - Render with `npx remotion render --concurrency=6 --pixel-format=yuv420p` at `30fps` default (or `60fps` if requested; use `--log=verbose` if any frames render slowly).
+   - Run a fast remux (`ffmpeg -y -i raw.mp4 -c copy -movflags +faststart final.mp4` — or Apple Silicon `-c:v h264_videotoolbox -b:v 8M` if re-encoding) so Facebook Reels, TikTok, Instagram, and Telegram start mobile playback **instantly** without buffering.
    - Verify with `ffprobe`:
    - `ffprobe` confirms expected resolution (`1080x1920` or `1920x1080`), `60fps`, H.264 + AAC `48kHz`, and video duration matches `voiceover_processed.mp3` (within `0.5s` outro tail).
    - Re-check sampled timestamps in the final `.mp4` (spoken audio vs rendered frame CC + visual); if any sync drift `> 0.25s` is found, fix `src/timings.json` and re-render before finishing.

@@ -315,8 +315,8 @@ func buildFullVideoPrompt(req VideoGenRequest, projectDir string, hasVoiceover b
 	if strings.TrimSpace(req.Script) != "" {
 		b.WriteString("Script is saved in script.txt — use it directly (clean TTS hygiene).\n")
 	}
-	b.WriteString(fmt.Sprintf("Video Format: %s | Target Length: %s | Visual Style: %s | Background Theme: %s\n", format, dur, style, theme))
-	b.WriteString("Requirements: Reuse ~/.remotion-video-template/ if present (or create & save it after rendering), Frame-0 high-CTR Hook cover photo + thumbnail.png, Whisper/audio-aligned src/timings.json, Khmer-safe phrase CC highlighting, peak-normalized frame-locked SFX, movflags +faststart, and Khmer multi-platform post.txt.\n")
+	b.WriteString(fmt.Sprintf("Video Format: %s @ 30fps (Fast Reels Mode, --concurrency=6) | Target Length: %s | Visual Style: %s | Visual Kit: %s\n", format, dur, style, theme))
+	b.WriteString("Requirements: Reuse ~/.remotion-video-template/ if present (or create & save it after rendering), auto-rotate Visual Kit if set to Auto-Rotate (never duplicate lastUsedVisualKit in learnings.json), Frame-0 high-CTR Hook cover photo + thumbnail.png, Whisper/audio-aligned src/timings.json, Khmer-safe phrase CC highlighting, peak-normalized frame-locked SFX, movflags +faststart, and Khmer multi-platform post.txt.\n")
 	return b.String()
 }
 
