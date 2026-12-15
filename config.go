@@ -81,8 +81,13 @@ func loadConfig() AppConfig {
 		},
 		StylePresets: []StylePreset{
 			{
+				ID:     "khmer-viral-creator",
+				Name:   "Khmer Viral Tech Creator (Clear + Funny)",
+				Prompt: "Speak in a crystal-clear, warm, and authentic Cambodian Khmer voice—like a charismatic older-brother senior developer who makes coding easy and fun to watch on Facebook Reels and TikTok. Open with a punchy, high-energy hook that immediately grabs attention. Keep pronunciation super crisp and clean throughout, with an upbeat, steady medium-fast pace and a natural smile in your voice. Add light, playful comedic delivery and a brief half-second beat right before punchlines so the jokes land cleanly without rushing. Pronounce English Git and tech commands clearly and smoothly with tiny pauses before key steps so viewers follow effortlessly from start to finish, and end with a warm, friendly invitation to Save and Follow.",
+			},
+			{
 				ID:     "khmer-funny-bro",
-				Name:   "Khmer Funny Senior Dev (Reels)",
+				Name:   "Khmer Funny Senior Dev (Extra Playful)",
 				Prompt: "Speak in a 100% natural, authentic Cambodian Khmer accent—like a hilarious, friendly senior developer or older brother teasing junior devs while teaching. Use lively, expressive conversational Khmer intonation with natural comedic pauses right before punchlines, playful exaggeration on the funny parts, and clear, smooth pronunciation of English tech terms so it sounds like a real Cambodian tech creator on Facebook Reels.",
 			},
 			{
