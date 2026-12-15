@@ -78,8 +78,13 @@ func loadConfig() AppConfig {
 		},
 		StylePresets: []StylePreset{
 			{
+				ID:     "khmer-dev-bro-reels",
+				Name:   "Khmer Dev Bro (Punchy Reels + Funny)",
+				Prompt: "Speak in a 100% natural, authentic modern Cambodian Khmer voice—like a charismatic, street-smart Phnom Penh senior developer (\"Bro\") explaining coding to friends on Facebook Reels and TikTok. Keep the voice crystal-clear, warm, and super relatable, never robotic or formal. Deliver the opening hook with bright, teasing energy and fast comedic rhythm. Throughout the tutorial, keep a crisp, upbeat medium-fast pace with a natural smile in your voice, playful vocal inflection, and a tiny comedic beat right before punchlines so jokes land cleanly without rushing. Pronounce English Git commands cleanly and smoothly with a brief micro-pause before each command so every step is effortless to follow, add confident mock-serious emphasis on warnings, and close with a warm, friendly Bro-style invite to Save and Follow.",
+			},
+			{
 				ID:     "khmer-viral-creator",
-				Name:   "Khmer Viral Tech Creator (Clear + Funny)",
+				Name:   "Khmer Viral Tech Creator (Clear + Balanced)",
 				Prompt: "Speak in a crystal-clear, warm, and authentic Cambodian Khmer voice—like a charismatic older-brother senior developer who makes coding easy and fun to watch on Facebook Reels and TikTok. Open with a punchy, high-energy hook that immediately grabs attention. Keep pronunciation super crisp and clean throughout, with an upbeat, steady medium-fast pace and a natural smile in your voice. Add light, playful comedic delivery and a brief half-second beat right before punchlines so the jokes land cleanly without rushing. Pronounce English Git and tech commands clearly and smoothly with tiny pauses before key steps so viewers follow effortlessly from start to finish, and end with a warm, friendly invitation to Save and Follow.",
 			},
 			{
