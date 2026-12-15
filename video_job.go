@@ -139,25 +139,32 @@ func (s *Server) startVideoJob(req VideoGenRequest) (*VideoJob, error) {
 		return nil, fmt.Errorf("failed to create project folder: %w", err)
 	}
 
-	// Stage existing voiceover.mp3 + captions.srt if selected
+	// Stage existing voiceover.mp3 + captions.srt cleanly into public/audio/ & assets/
+	audioDir := filepath.Join(projectDir, "public", "audio")
+	assetsDir := filepath.Join(projectDir, "assets")
+	outputDir := filepath.Join(projectDir, "output")
+	_ = os.MkdirAll(audioDir, 0o755)
+	_ = os.MkdirAll(assetsDir, 0o755)
+	_ = os.MkdirAll(outputDir, 0o755)
+
 	hasVoiceover := false
 	if base := sanitizeBaseName(req.SourceBaseName); base != "" {
 		mp3Src := filepath.Join(s.cfg.OutputDir, base, base+".mp3")
 		if _, err := os.Stat(mp3Src); err != nil {
 			mp3Src = filepath.Join(s.cfg.OutputDir, base+".mp3")
 		}
-		if copyFileSimple(mp3Src, filepath.Join(projectDir, "voiceover.mp3")) == nil {
+		if copyFileSimple(mp3Src, filepath.Join(audioDir, "voiceover.mp3")) == nil {
 			hasVoiceover = true
 		}
 		srtSrc := filepath.Join(s.cfg.OutputDir, base, base+".srt")
 		if _, err := os.Stat(srtSrc); err != nil {
 			srtSrc = filepath.Join(s.cfg.OutputDir, base+".srt")
 		}
-		_ = copyFileSimple(srtSrc, filepath.Join(projectDir, "captions.srt"))
+		_ = copyFileSimple(srtSrc, filepath.Join(assetsDir, "captions.srt"))
 	}
 
 	if strings.TrimSpace(req.Script) != "" {
-		_ = os.WriteFile(filepath.Join(projectDir, "script.txt"), []byte(strings.TrimSpace(req.Script)+"\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(assetsDir, "script.txt"), []byte(strings.TrimSpace(req.Script)+"\n"), 0o644)
 	}
 
 	prompt := buildFullVideoPrompt(req, projectDir, hasVoiceover)
@@ -244,17 +251,22 @@ func (s *Server) runVideoJobProcess(ctx context.Context, job *VideoJob, agent Lo
 		return
 	}
 
-	// Find generated .mp4 in projectDir
+	// Find generated .mp4 in output/ first, then projectDir root
 	mp4File := ""
-	if entries, rErr := os.ReadDir(projectDir); rErr == nil {
-		var newestMod int64
-		for _, e := range entries {
-			if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".mp4") {
-				if info, iErr := e.Info(); iErr == nil && info.ModTime().Unix() >= newestMod {
-					newestMod = info.ModTime().Unix()
-					mp4File = filepath.Join(projectDir, e.Name())
+	var newestMod int64
+	for _, scanDir := range []string{filepath.Join(projectDir, "output"), projectDir} {
+		if entries, rErr := os.ReadDir(scanDir); rErr == nil {
+			for _, e := range entries {
+				if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".mp4") {
+					if info, iErr := e.Info(); iErr == nil && info.ModTime().Unix() >= newestMod {
+						newestMod = info.ModTime().Unix()
+						mp4File = filepath.Join(scanDir, e.Name())
+					}
 				}
 			}
+		}
+		if mp4File != "" {
+			break
 		}
 	}
 	s.finishVideoJob(job.ID, "done", mp4File, "")
@@ -304,7 +316,7 @@ func buildFullVideoPrompt(req VideoGenRequest, projectDir string, hasVoiceover b
 	b.WriteString("AUTO MODE (skip pre-flight questions and script approval, execute end-to-end now).\n")
 	if hasVoiceover {
 		b.WriteString("Use the auto-voiceover-motion-video skill in this project directory (" + projectDir + ").\n")
-		b.WriteString("voiceover.mp3 (and captions.srt if present) are ALREADY staged in this folder.\n")
+		b.WriteString("public/audio/voiceover.mp3 (and assets/captions.srt if present) are ALREADY staged cleanly.\n")
 	} else {
 		b.WriteString("Use the khmer-reel-video-studio skill in this project directory (" + projectDir + ").\n")
 		b.WriteString(fmt.Sprintf("Generate a clean dry voiceover via http://127.0.0.1:8787/api/generate using model=%q, voice=%q, enableSfx=false.\n", model, voice))
@@ -313,10 +325,10 @@ func buildFullVideoPrompt(req VideoGenRequest, projectDir string, hasVoiceover b
 		b.WriteString("Topic: " + t + "\n")
 	}
 	if strings.TrimSpace(req.Script) != "" {
-		b.WriteString("Script is saved in script.txt — use it directly (clean TTS hygiene).\n")
+		b.WriteString("Script is saved in assets/script.txt — use it directly (clean TTS hygiene).\n")
 	}
 	b.WriteString(fmt.Sprintf("Video Format: %s @ 30fps (Fast Reels Mode, --concurrency=6) | Target Length: %s | Visual Style: %s | Visual Kit: %s\n", format, dur, style, theme))
-	b.WriteString("Requirements: Reuse ~/.remotion-video-template/ if present (or create & save it after rendering), auto-rotate Visual Kit if set to Auto-Rotate (never duplicate lastUsedVisualKit in learnings.json), Frame-0 high-CTR Hook cover photo + thumbnail.png, Whisper/audio-aligned src/timings.json, Khmer-safe phrase CC highlighting, peak-normalized frame-locked SFX, movflags +faststart, and Khmer multi-platform post.txt.\n")
+	b.WriteString("Keep folder structure spotless: final deliverables ONLY inside output/ (.mp4, thumbnail.png, captions.srt, post.txt), source code in src/ (components/ + scenes/), static media in public/, Go helpers in scripts/, delete temp previews after verifying.\n")
 	return b.String()
 }
 

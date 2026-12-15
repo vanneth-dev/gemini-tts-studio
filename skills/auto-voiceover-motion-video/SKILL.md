@@ -49,7 +49,36 @@ If the user asks to research via **Web Search** (`search_web`) or **NotebookLM**
 
 ---
 
-## 2. Reusable Workspace Template & Self-Learning Memory (Faster Every Video!)
+## 2. Clean Project & Output Folder Structure (NEVER Messy!)
+
+Always organize every generated video project into clean, predictable folders so **final deliverables stay strictly inside `output/`** and source code stays neatly under `src/` (never dump loose `.mp4`, `.png`, `.mp3`, or temp files into the project root):
+
+```text
+<project_folder>/
+├── output/                    # ONLY final ready-to-post deliverables
+│   ├── <name>.mp4
+│   ├── thumbnail.png
+│   ├── captions.srt
+│   └── post.txt
+├── public/                    # Remotion static media assets
+│   ├── audio/                 # voiceover_processed.mp3 (+ optional bgm.mp3)
+│   ├── images/                # hook_cover.png + AI explainer images
+│   ├── sfx/                   # peak-normalized WAVs (whoosh, pop, click...)
+│   └── fonts/                 # NotoSansKhmer + JetBrainsMono
+├── src/                       # Clean Remotion TypeScript source
+│   ├── Root.tsx
+│   ├── Video.tsx
+│   ├── timings.json           # Single Source of Truth (scenes, cues, captions, sfx)
+│   ├── components/            # SafeLayout, CaptionPill, SpringCard, SfxTrack...
+│   └── scenes/                # One clean file per scene (Scene01Hook.tsx...)
+├── scripts/                   # Go helpers (align_audio.go, gen_sfx.go)
+├── .remotion-template/        # Reusable workspace template + learnings.json
+└── package.json
+```
+
+*(Delete temporary preview stills or raw un-remuxed `.mp4` intermediates after verification so the folder stays spotless.)*
+
+### Reusable Workspace Template & Self-Learning Memory (Faster Every Video!)
 
 Maintain a reusable Remotion base inside the workspace (**`./.remotion-template/`** or an explicit template folder chosen by the user — never write outside the workspace without user approval) so Video #2, #3, #4... build **3x–5x faster** and automatically improve in quality:
 
@@ -66,7 +95,7 @@ Maintain a reusable Remotion base inside the workspace (**`./.remotion-template/
 
 ## 3. Step-by-Step Pipeline
 
-### Step 1: Audio Processing -> `public/voiceover_processed.mp3` (Keep Voice Clean & Human!)
+### Step 1: Audio Processing -> `public/audio/voiceover_processed.mp3` (Keep Voice Clean & Human!)
 1. Measure original duration with `ffprobe`.
 2. **Preserve Natural, Easy-to-Listen Human Speech:**
    - Default: **keep original speed (`1.0x`)** so every simple word stays crystal-clear and comfortable to listen to.
@@ -159,9 +188,10 @@ If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`, 16-b
    - Run a fast remux (`ffmpeg -y -i raw.mp4 -c copy -movflags +faststart final.mp4`) so Facebook Reels, TikTok, Instagram, and Telegram start mobile playback **instantly** without buffering.
    - Verify with `ffprobe` that resolution (`1080x1920` or `1920x1080`), target FPS (`30fps` default or `60fps`), H.264 `yuv420p` + AAC `48kHz`, and video duration match `voiceover_processed.mp3` (within `0.5s` outro tail).
    - Re-check sampled timestamps in the final `.mp4` (spoken audio vs rendered frame CC + visual); if any sync drift `> 0.25s` is found, fix `src/timings.json` and re-render before finishing.
-   - **Auto-Export Cover Thumbnail & Complete Khmer Social Publishing Pack (`post.txt` + Chat Output):**
-     - Render `thumbnail.png` from the cleanest Hook hero frame (`npx remotion still`).
-     - Write `post.txt` **AND print it directly in the final reply in natural Khmer** so the user can copy-paste straight onto every platform:
+   - **Auto-Export Cover Thumbnail & Complete Khmer Social Publishing Pack (`output/post.txt` + Chat Output):**
+     - Render `output/thumbnail.png` from the cleanest Hook hero frame (`npx remotion still`).
+     - Copy final synced captions to `output/captions.srt` and render final video to `output/<name>.mp4`.
+     - Write `output/post.txt` **AND print it directly in the final reply in natural Khmer** so the user can copy-paste straight onto every platform:
        - **ចំណងជើង Hook (3 options):** 3 catchy Khmer hook titles (for video title & thumbnail overlay).
        - **Facebook Reels / Page Caption:** Punchy Khmer hook + short bullet takeaways + CTA (`Save ទុក / Follow / Comment`) + Khmer & English hashtags.
        - **TikTok Caption:** Short 1–2 line viral Khmer hook + trending hashtags.

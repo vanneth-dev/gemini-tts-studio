@@ -89,9 +89,9 @@ Generate the voiceover using the user's local **Gemini TTS Studio** (or any TTS 
        > `Cambodian male, authentic modern Khmer Phnom Penh accent—like a hilarious, charismatic Phnom Penh older-brother senior developer ("Bro") roasting and joking with junior devs on Facebook Reels and TikTok. Deliver with bright, lively comedic energy, a cheeky playful smile in your voice, expressive teasing reactions on funny lines, and a crisp tiny beat right before punchlines so every joke lands hard and feels genuinely fun—never dull, flat, or news-anchor boring! Keep every simple Khmer and English word crystal-clear and easy to listen to with authentic non-tonal Cambodian Khmer pronunciation (never Thai), add playful mock-serious drama on warnings, and close with an energetic, friendly Bro invite to Save and Follow.`
      - `text`: the TTS-ready script from Step 1.
 
-2. **Stage audio & captions into the video project folder:**
+2. **Stage audio & captions into the clean video project folder:**
    - Gemini TTS Studio saves each generation into its own folder (`<outputDir>/<baseName>.{mp3,wav,srt,vtt}`).
-   - Copy the generated `.mp3` -> `./voiceover.mp3` and `.srt` -> `./captions.srt` inside the current workspace folder.
+   - Place inputs cleanly under `public/audio/voiceover.mp3`, `assets/captions.srt`, and `assets/script.txt` (keep the project root spotless; all final deliverables go into `output/`).
    - Verify `voiceover.mp3` is non-empty and readable via `ffprobe`.
 
 3. **Fallback If Local TTS Fails or Is Offline:**
@@ -121,18 +121,18 @@ Follow the companion **`auto-voiceover-motion-video`** skill workflow using the 
 
 1. Verify `src/timings.json` has zero scene gaps/overlaps and `lastScene.endFrame === totalFrames`.
 2. Render 3 preview stills (`npx remotion still`) at early, mid, and late cue frames and verify the on-screen animation + Khmer CC match what is spoken at that exact timestamp.
-3. Render final `<topic_slug>_video.mp4` (`npx remotion render --concurrency=6 --pixel-format=yuv420p` + `ffmpeg -c copy -movflags +faststart`), verify with `ffprobe` (resolution, `30fps` default or requested `60fps`, H.264 `yuv420p` + AAC `48kHz`, audio/video duration match), and re-check sampled timestamps against audio if any drift `> 0.25s` is detected.
-4. **Auto-Export Thumbnail & Complete Khmer Social Publishing Pack (`post.txt` + Chat Output):**
-   - Render `thumbnail.png` from the Hook hero frame (`npx remotion still`).
-   - Save `post.txt` **AND print it directly in the final reply in natural Khmer** ready to copy-paste for all platforms:
+3. Render final `output/<topic_slug>.mp4` (`npx remotion render --concurrency=6 --pixel-format=yuv420p` + `ffmpeg -c copy -movflags +faststart`), remove any temporary raw/preview files, verify with `ffprobe` (resolution, `30fps` default or requested `60fps`, H.264 `yuv420p` + AAC `48kHz`, audio/video duration match), and re-check sampled timestamps against audio if any drift `> 0.25s` is detected.
+4. **Auto-Export Thumbnail & Complete Khmer Social Publishing Pack (`output/post.txt` + Chat Output):**
+   - Render `output/thumbnail.png` from the Hook hero frame (`npx remotion still`), and copy synced subtitles to `output/captions.srt`.
+   - Save `output/post.txt` **AND print it directly in the final reply in natural Khmer** ready to copy-paste for all platforms:
      - **ចំណងជើង Hook (3 options)** — for video title & cover thumbnail
      - **Facebook Reels / Page** — catchy Khmer hook + bullet summary + `Save / Follow / Comment` CTA + hashtags
      - **TikTok** — short punchy Khmer caption + high-reach hashtags
      - **YouTube Shorts / YouTube** — SEO title, description, chapter timestamps, and tags
      - **Pinned First Comment (Comment សម្រាប់ Pin)** — Khmer engagement question for the comment section
-5. Report all final deliverables:
-   - Final video: `<topic_slug>_video.mp4` (duration, resolution, size)
-   - Cover thumbnail: `thumbnail.png`
-   - Ready-to-post Khmer social pack: `post.txt` (also shown in chat)
-   - Voiceover: `voiceover.mp3` & Synced CC: `captions.srt`
+5. Report all final deliverables inside **`output/`**:
+   - Final video: `output/<topic_slug>.mp4` (duration, resolution, size)
+   - Cover thumbnail: `output/thumbnail.png`
+   - Ready-to-post Khmer social pack: `output/post.txt` (also shown in chat)
+   - Synced CC: `output/captions.srt`
 6. **Self-Learning Upgrade:** Ask the user in Khmer for quick feedback on the video/voiceover/SFX, save learned preferences into the workspace template's `learnings.json`, and update reusable components so every next video is faster and higher quality automatically.
