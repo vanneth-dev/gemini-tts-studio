@@ -87,7 +87,7 @@ Voiceover, video animations, CC subtitles, and SFX MUST all align to the **real 
    - Match each CC phrase (from `captions.srt` / `.vtt` / `.txt` for exact Khmer/English spelling) to the real Whisper word timestamps + speech-pause boundaries — **never** rely on unverified character-count estimates or pre-speedup `.srt` timestamps.
    - Verify anchor alignment (Hook, 25%, 50%, 75%, Outro) so every CC line appears on the exact beat the narrator starts speaking it (`drift <= 0.15s`).
 3. Export `src/timings.json` with:
-   - `fps`: `60`, `durationSec`, `totalFrames`
+   - `fps`: `30` *(or `60` if requested)*, `durationSec`, `totalFrames`
    - `scenes[]`: contiguous scenes (`scene[0].startFrame = 0`, `lastScene.endFrame = totalFrames`, zero gaps/overlaps), each with `id`, `title`, `startSec`, `endSec`, `startFrame`, `endFrame`, and `cues[]` (`{ key, frame, text }` marking the exact spoken frame of key terms/commands/punchlines).
    - `captions[]`: short 2–6 word phrases `{ startFrame, endFrame, text }` locked to the **exact spoken voiceover timestamps** (using `.srt`/`.txt` spelling so Khmer/English words are 100% accurate).
    - `sfxEvents[]`: `{ frame, type, volume }` **auto-derived directly from `scenes` + `cues`** so every visual transition, pop-in, terminal click, and warning slam shares the **exact same frame** as its SFX and spoken word.
@@ -98,7 +98,7 @@ For each scene, pick the best native Remotion motion-graphics metaphor — **ZER
   - Craft a **studio-grade, scroll-stopping Hook Cover visual** (`public/images/hook_cover.png` via `image-generator` with cinematic rim lighting, glowing depth/bokeh, clean uncluttered focal subject, and vibrant contrast — or a polished hero visual in Pure Motion) and display it **fully visible on Frame `0`** — **never** start on a blank screen, dark fade-in, or half-animated frame.
   - Pair it with a **bold 3–6 word Khmer curiosity headline** (crisp shadow/stroke for instant mobile readability) + an eye-catching accent pill (e.g., `"90% ធ្វើខុស!"`, `"កុំរំលង!"`, `"ដឹងមុនចំណេញ!"`) inside the Reels safe zone so viewers immediately want to stop and watch.
   - Export Frame `0` (or the sharpest Hook frame) as `thumbnail.png` so the video's first frame and cover thumbnail match 100% on Facebook Reels, TikTok, and YouTube Shorts.
-- **2.5-Second Pattern Interrupt Rule:** Never leave the canvas visually static for more than `2.5s` (`150 frames`). Every 2–3 seconds, fire a micro-change: subtle punch-in zoom (`scale 1.00 -> 1.08`), new code/badge spring, glowing focus highlight, SVG path draw, or scene transition.
+- **2.5-Second Pattern Interrupt Rule:** Never leave the canvas visually static for more than `2.5s` (`Math.round(2.5 * fps)` frames). Every 2–3 seconds, fire a micro-change: subtle punch-in zoom (`scale 1.00 -> 1.08`), new code/badge spring, glowing focus highlight, SVG path draw, or scene transition.
 - **CRITICAL Remotion Rule:** **NEVER use CSS `@keyframes` or `transition:`** (they desync or freeze in headless Chromium frame-by-frame rendering). Drive 100% of motion with `useCurrentFrame()`, `spring()`, `interpolate()`, and `@remotion/transitions` (`slide`, `fade`, `wipe`).
 - **Performance Rule:** Avoid heavy `backdrop-filter: blur()` and animated multi-layer `box-shadow` loops (they slow Chromium renders 5x–10x). Use crisp semi-transparent glass cards (`rgba(15, 23, 42, 0.88)` + `1px solid rgba(56, 189, 248, 0.28)`) and memoize static SVG geometry with `useMemo()`.
 - **Visual Mode & 5 Distinct Auto-Rotating Visual Kits (Zero Boring Clones!):**
@@ -133,7 +133,7 @@ If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`) usin
 **Mixing & Sync Rules:**
 - Mount every SFX via Remotion `<Audio>` inside `<Sequence from={ev.frame}>` driven by `timings.json.sfxEvents` (always on exact integer frames).
 - **Zero Clicks/Pops:** Apply a tiny **3-frame `interpolate()` micro-fade** at the start and end of audio clips/BGM to eliminate waveform click/pop artifacts at sequence boundaries.
-- Enforce a minimum **20-frame (`0.33s`) cooldown** between consecutive SFX (except rapid typing clicks) to prevent muddiness.
+- Enforce a minimum **`0.33s` (`Math.round(0.33 * fps)` frames) cooldown** between consecutive SFX (except rapid typing clicks) to prevent muddiness.
 - Keep `voiceover_processed.mp3` at `volume={1.0}` with subtle `0.80` micro-ducking on heavy `error.wav` / `success.wav` hits.
 - **Optional Background Music (BGM) Bed:** If `bgm.mp3`/`bgm.wav` is provided (or the user asks for subtle BGM), layer it underneath at **`volume={0.07}`–`0.10` (`~ -24 dB`)** with smooth 1s fade-in/fade-out and gentle ducking under speech so narration always stays crystal-clear.
 
@@ -157,8 +157,7 @@ If no `sfx/` folder is provided, synthesize clean procedural WAVs (`48kHz`) usin
 3. **Final Render (3x Faster), Mobile Faststart & Audio-Video Alignment Check:**
    - Render with `npx remotion render --concurrency=6 --pixel-format=yuv420p` at `30fps` default (or `60fps` if requested; use `--log=verbose` if any frames render slowly).
    - Run a fast remux (`ffmpeg -y -i raw.mp4 -c copy -movflags +faststart final.mp4` — or Apple Silicon `-c:v h264_videotoolbox -b:v 8M` if re-encoding) so Facebook Reels, TikTok, Instagram, and Telegram start mobile playback **instantly** without buffering.
-   - Verify with `ffprobe`:
-   - `ffprobe` confirms expected resolution (`1080x1920` or `1920x1080`), `60fps`, H.264 + AAC `48kHz`, and video duration matches `voiceover_processed.mp3` (within `0.5s` outro tail).
+   - Verify with `ffprobe` that resolution (`1080x1920` or `1920x1080`), target FPS (`30fps` default or `60fps`), H.264 `yuv420p` + AAC `48kHz`, and video duration match `voiceover_processed.mp3` (within `0.5s` outro tail).
    - Re-check sampled timestamps in the final `.mp4` (spoken audio vs rendered frame CC + visual); if any sync drift `> 0.25s` is found, fix `src/timings.json` and re-render before finishing.
    - **Auto-Export Cover Thumbnail & Complete Khmer Social Publishing Pack (`post.txt` + Chat Output):**
      - Render `thumbnail.png` from the cleanest Hook hero frame (`npx remotion still`).
