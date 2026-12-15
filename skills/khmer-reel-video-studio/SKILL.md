@@ -30,8 +30,17 @@ If the user's prompt is short, cut off, or missing details (unless they explicit
    - Automatically infer the user's **default category** from what you already know about them (their workspace, profile/preferences, or past videos — e.g., **Tech / Coding / AI** for a developer) and mark it `(Default — តាម Profile របស់អ្នក)`.
    - Offer quick category choices: `1. Tech / Coding / AI`, `2. Business / Money / Productivity`, `3. Education / Life Tips / Self-Growth`, `4. Tech & World News / Storytelling`, `5. ប្រធានបទផ្សេង (Custom)`.
 2. **បើមិនទាន់មានប្រធានបទ (Recommend Topics តាម Category):** ផ្តល់ជូន **ប្រធានបទ ៤–៥ ជម្រើស** ដែលងាយ Viral ស្របតាម Category នោះ ឱ្យអ្នកប្រើរើសលេខ (`1`, `2`, `3`...)។
-3. **ជួយស្រាវជ្រាវ (Web Search ឬ NotebookLM):** សួរថាចង់ឱ្យជួយ Research ព័ត៌មានថ្មីៗតាម **Web Search** ឬប្រើប្រភពពី **NotebookLM / PDF / PPTX / Link** មុនសរសេរ Script ទេ?
-4. **សួរតែចំណុចដែលមិនទាន់ច្បាស់ជាភាសាខ្មែរ:**
+3. **របៀបពន្យល់ (Explanation Style / Depth — Option Picker):** ពេលបានប្រធានបទហើយ សួររបៀបពន្យល់ដែលអ្នកប្រើចង់បាន៖
+   - `ពីចំណុចសូន្យរហូតដល់ប្រើបាន (Zero to Practical — Recommended)` *(ងាយយល់ សម្រាប់អ្នកចាប់ផ្តើម)*
+   - `កំហុសដែល 90% តែងធ្វើ & Pro Tips (Viral Hook)`
+   - `ប្រៀបធៀប A vs B (Comparison)`
+   - `ពន្យល់ជ្រៅលម្អិត (Deep Dive / How It Works)`
+4. **មានឯកសារ ឬប្រភពយោងទេ? (Reference File / Attachment / Source Link — Option Picker):**
+   - `គ្មានទេ — ឱ្យ AI ជួយ Research តាម Web Search (Recommended)`
+   - `មានឯកសារ / Attachment (PDF, PPTX, TXT, SRT)`
+   - `មាន Link / YouTube / NotebookLM Notes`
+   - `គ្មានទេ — សរសេរផ្ទាល់ដោយមិនបាច់ Research`
+5. **សួរតែចំណុចដែលមិនទាន់ច្បាស់ជាភាសាខ្មែរ:**
    - **ទំហំ & រយៈពេលវីដេអូ:** `9:16` បញ្ឈរ (Reels/TikTok/Shorts) ឬ `16:9` ផ្តេក (YouTube)?
      1. **`45s – 60s` (Recommended — ខ្លី លឿន ងាយ Viral)**
      2. **`75s – 90s` (Balanced — បង្រៀន Tech/Coding ច្បាស់ល្អ)**
