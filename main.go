@@ -145,6 +145,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/config", srv.handleConfig)
+	mux.HandleFunc("GET /api/skill", srv.handleGetSkill)
 	mux.HandleFunc("GET /api/files", srv.handleListFiles)
 	mux.HandleFunc("POST /api/generate", srv.handleGenerate)
 	mux.HandleFunc("GET /api/audio/{filename}", srv.handleServeAudio)
@@ -169,6 +170,18 @@ func main() {
 	if err := http.ListenAndServe(addr, mux); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
+}
+
+func (s *Server) handleGetSkill(w http.ResponseWriter, r *http.Request) {
+	skillPath := filepath.Join("skills", "khmer-reel-video-studio", "SKILL.md")
+	data, err := os.ReadFile(skillPath)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "Skill file not found: "+err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
 }
 
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {

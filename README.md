@@ -63,12 +63,29 @@ This repo bundles one unified Agent Skill in `skills/khmer-reel-video-studio/` f
 
 Start with `$khmer-reel-video-studio` alone for guided Khmer recommendations. Use the [renderer guide](skills/khmer-reel-video-studio/RENDER.md) to reproduce the Database Index reel. Charon is the default for new jobs. The Studio video button runs in automatic mode using the selected settings.
 
-### 1. Easy 1-Command Install
+### 1. Easy 1-Command Install or Copy
 
-Install globally on any Mac/Linux machine:
-```bash
-npx skills add vanneth-dev/gemini-tts-studio -g
-```
+- **Install globally (via `npx`):**
+  ```bash
+  npx skills add vanneth-dev/gemini-tts-studio -g
+  ```
+- **Copy or symlink locally to all installed agents** (`~/.agents`, `~/.gemini`, `~/.claude`, `~/.codex`):
+  ```bash
+  ./install-skill.sh          # copy skill folder to all detected agents
+  ./install-skill.sh --link   # symlink (auto-updates on git pull)
+  ```
+- **1-Command Copy `SKILL.md` to Clipboard** (for **ChatGPT**, **Claude.ai**, **Gemini Web**):
+  ```bash
+  ./install-skill.sh --clip
+  ```
+  Or without cloning the repo:
+  ```bash
+  # macOS
+  curl -fsSL https://raw.githubusercontent.com/vanneth-dev/gemini-tts-studio/main/skills/khmer-reel-video-studio/SKILL.md | pbcopy
+  # Linux (xclip)
+  curl -fsSL https://raw.githubusercontent.com/vanneth-dev/gemini-tts-studio/main/skills/khmer-reel-video-studio/SKILL.md | xclip -selection clipboard
+  ```
+- **In the Web UI:** Click the **Copy Skill** button in the **1-Click Full Video** header to copy `SKILL.md` in one click.
 
 ### 2. How to Use It (1-Line Prompts)
 

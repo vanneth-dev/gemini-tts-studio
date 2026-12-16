@@ -39,6 +39,7 @@
   const downloadSrtLink = document.getElementById("download-srt-link");
   const downloadVttLink = document.getElementById("download-vtt-link");
   const copySrtBtn = document.getElementById("copy-srt-btn");
+  const copySkillBtn = document.getElementById("copy-skill-btn");
   const ccLiveBox = document.getElementById("cc-live-box");
   const ccLiveText = document.getElementById("cc-live-text");
   const ccDetails = document.getElementById("cc-details");
@@ -211,6 +212,24 @@
       setStatus("Could not copy SRT to clipboard.", "error");
     }
   });
+
+  if (copySkillBtn) {
+    copySkillBtn.addEventListener("click", async () => {
+      try {
+        const res = await fetch(`/api/skill?t=${Date.now()}`);
+        if (!res.ok) throw new Error("not found");
+        const text = await res.text();
+        await navigator.clipboard.writeText(text);
+        const old = copySkillBtn.textContent;
+        copySkillBtn.textContent = "Skill Copied!";
+        setTimeout(() => {
+          copySkillBtn.textContent = old;
+        }, 1600);
+      } catch {
+        setStatus("Could not copy SKILL.md to clipboard.", "error");
+      }
+    });
+  }
 
   function selectAudio(group, autoplay = false) {
     activeBaseName = group.baseName;
