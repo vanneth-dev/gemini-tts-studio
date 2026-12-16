@@ -1,5 +1,5 @@
 {
-  "autoApply": false,
+  "autoApply": true,
   "learnedRules": [
     {
       "id": "2e428d47",
@@ -24,14 +24,6 @@
       "enabled": true,
       "source": "seed",
       "createdAt": "2026-12-15 19:43"
-    },
-    {
-      "id": "khmer-slang-1",
-      "category": "style",
-      "rule": "Write in natural Phnom Penh spoken Khmer (ភាសានិយាយ / គ្រាមភាសាខ្មែរ), never stiff formal ភាសាសរសេរ: swap ដូច្នេះ->អ៊ីចឹង, ប៉ុន្តែ->តែ, មិនមាន->អត់មាន, យ៉ាងម៉េច->ម៉េច; use kinship terms (បង, បងៗ, គ្នាយើង, Bro) and drop redundant pronouns; sprinkle authentic Phnom Penh discourse markers & phrases (ហ្មង, តើ, ហ្នឹង, ក៏...ដែរ, អេ៎, ណា, មែនអត់, ស្រួលដូចបកចេក, លឿនហោះហ្មង, រលូនហ្មង, យល់ភ្លែត, ចប់ហ្មង, ឈឺក្បាលវិលមុខ) naturally (1-2 per 2-3 sentences); and spell out tricky decimals/numbers in Khmer words (e.g. 0.1->សូន្យចុចមួយ, 100x->មួយរយដង) with clean clause-boundary spacing so TTS sounds 100% native Cambodian.",
-      "enabled": true,
-      "source": "seed",
-      "createdAt": "2026-12-16 13:50"
     }
   ],
   "pronunciationFixes": [
