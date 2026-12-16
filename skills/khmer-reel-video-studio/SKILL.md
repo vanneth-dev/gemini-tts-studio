@@ -19,7 +19,7 @@ Start when the user says only `$khmer-reel-video-studio` or names this skill. Do
 
 1. On a bare invocation, ask **បងចង់ធ្វើអ្វីថ្ងៃនេះ?** Offer (Recommended) Reel ថ្មី ៤៥–៦០ វិនាទី, សំឡេងខ្មែរតែប៉ុណ្ណោះ, or វីដេអូពីសំឡេងដែលមានស្រាប់. If a topic, recording or script already establishes intent, skip this step. Only use attached, explicitly named or current-project inputs as production media — never silently pull media from past jobs, samples, SFX or reference assets (read-only scanning of past video titles/folders is ONLY for duplicate-topic checking in Step 2).
 2. If the topic is missing, **FIRST run a Duplicate-Topic Check across ALL existing videos before recommending anything:**
-   - Scan read-only for already-made videos and scripts in: (a) the current workspace and sibling project folders (`*/output/*.mp4`, `*/post.txt`, `*/assets/script.txt`), (b) configured output folders (`$TTS_VIDEO_DIR` / `~/TeleDrive/RemotionVideos`, `~/TeleDrive/*` reel folders, and `$TTS_OUTPUT_DIR` / `~/TeleDrive/GeminiTTS`), and (c) `memory.json` / `./.video-template/learnings.json` if present.
+   - Scan read-only for already-made videos and scripts in: (a) `reels/*`, `reel/*`, the current workspace, and sibling project folders (`*/output/*.mp4`, `*/post.txt`, `*/assets/script.txt`), (b) configured output folders (`$TTS_VIDEO_DIR` / `~/TeleDrive/RemotionVideos`, `~/TeleDrive/*` reel folders, and `$TTS_OUTPUT_DIR` / `~/TeleDrive/GeminiTTS`), and (c) `memory.json` / `./.video-template/learnings.json` if present.
    - Collect all covered topics from folder names, `.mp4` filenames, `post.txt` hooks, and script openings — exclude **both exact duplicates AND overlapping/near-duplicate angles** (e.g., if a Database Index reel already exists, do not suggest Database Index or "Why SQL is slow without indexes" again).
    - Then ask **បងចង់ធ្វើវីដេអូអំពីអ្វី?** with one short note in Khmer confirming the check (e.g., *«បានពិនិត្យវីដេអូចាស់រួចរាល់ ដើម្បីកុំឱ្យជាន់ប្រធានបទ»*) and recommend **five 100% fresh, non-duplicate specific hooks** in Khmer suited to the user, with one beginner-friendly coding example first. Allow another category, e.g. business, productivity, learning or news. Never silently pick a topic in guided mode.
    - **If the user manually requests a topic that already exists:** warn them in Khmer with the existing video's folder/filename and offer to either (1) make a fresh **Part 2 / deeper angle** or (2) pick a **new non-duplicate topic**.
@@ -46,10 +46,10 @@ Adapt the subject and duration. Put the chuckle in the voice direction only. Kee
 
 ## Clean Folder & Output Structure (NEVER Messy!)
 
-Keep every project spotless—**final deliverables go strictly inside `output/`**, source code inside `src/`, and media inside `public/`/`assets/`:
+Keep every project spotless—**create every Reel video project inside `reels/<topic-slug>/` (or `reel/<topic-slug>/`)**, put **final deliverables strictly inside `output/`**, source code inside `cmd/` (or `src/`), and media inside `assets/` (or `public/`):
 
 ```text
-<project_folder>/
+reels/<topic-slug>/            # (or reel/<topic-slug>/) — always group Reel projects here!
 ├── output/                    # ONLY final ready-to-post deliverables
 │   ├── <name>.mp4
 │   ├── thumbnail.png

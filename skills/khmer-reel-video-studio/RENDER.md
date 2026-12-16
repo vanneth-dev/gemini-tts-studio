@@ -4,7 +4,7 @@ Invoke `$khmer-reel-video-studio` for the guided conversation. The agent perform
 
 ## New vertical video on macOS
 
-Requires Python 3, Go, FFmpeg with libx264, ffprobe, Apple clang and Cocoa. Work in a fresh project folder. Set SKILL to the installed directory. Keep source recordings separate. Place the chosen WAV at assets/audio/voice.wav.
+Requires Python 3, Go, FFmpeg with libx264, ffprobe, Apple clang and Cocoa. Work in a fresh Reel project folder under `reels/<slug>/` (or `reel/<slug>/`). Set SKILL to the installed directory. Keep source recordings separate. Place the chosen WAV at assets/audio/voice.wav.
 
 Listen to the recording. Write assets/cues in UTF-8, one phrase per line. Use seconds, a scene title with up to four short items separated by ~, then one or two Khmer caption lines separated by |. Start at zero. Times increase and each cue ends at the next start. Example only:
 
@@ -30,8 +30,8 @@ Start in an empty folder with SKILL set as above. Supply the 47.59-second second
 
 ```sh
 mkdir -p assets/audio
-cp "$HOME/TeleDrive/database-index-reel/assets/audio/voice.wav" assets/audio/voice.wav
-cp "$SKILL/references/database-index/assets/cues" assets/cues
+cp "$HOME/TeleDrive/*/assets/audio/voice.wav" assets/audio/voice.wav
+cp "$SKILL/references/*/assets/cues" assets/cues
 python3 "$SKILL/scripts/render.py" --reference
 ```
 
