@@ -8,6 +8,7 @@ import tempfile
 parser = argparse.ArgumentParser()
 parser.add_argument('--reference', action='store_true', help='Replay the original 47.59 s Database Index example')
 parser.add_argument('--scene', type=Path, help='Custom Cocoa animation source')
+parser.add_argument('--bgm', type=Path, help='Optional background music (.mp3/.wav) mixed at low ducked level')
 args = parser.parse_args()
 here = Path(__file__).resolve().parent
 audio = Path('assets/audio/voice.wav')
@@ -44,13 +45,32 @@ with tempfile.TemporaryDirectory() as temp:
     sp.run(['clang','-O2','-fobjc-arc','-framework','Cocoa',str(scene),'-o',exe],check=True)
     sp.run(['go','run',str(mix),str(frames)],check=True)
     target = output/'reel.mp4'
-    filters = ('[1:a]loudnorm=I=-16:TP=-2:LRA=9,aresample=48000,apad=whole_len='
-               + str(frames*1600) + '[v];[2:a]volume=0.55[s];[v][s]amix=inputs=2:normalize=0,'
-               'alimiter=limit=0.9:level=false:latency=true[a]')
+    bgm = args.bgm
+    if bgm is None:
+        for cand in (Path('assets/audio/bgm.mp3'), Path('assets/audio/bgm.wav')):
+            if cand.exists():
+                bgm = cand
+                break
+    total_sec = frames / 30.0
+    fade_out_start = max(0.0, total_sec - 1.2)
+    ff_inputs = ['-f','rawvideo','-pix_fmt','rgba','-s','1080x1920',
+                 '-r','30','-i','-','-i',str(audio),'-f','s16le','-ar','48000','-ac','1',
+                 '-i','assets/audio/sfx.pcm']
+    if bgm is not None and bgm.exists():
+        ff_inputs += ['-stream_loop','-1','-i',str(bgm)]
+        filters = (
+            '[1:a]loudnorm=I=-16:TP=-2:LRA=9,aresample=48000,apad=whole_len=' + str(frames*1600) + '[v];'
+            '[2:a]volume=0.55[s];'
+            f'[3:a]aresample=48000,atrim=0:{total_sec:.3f},afade=t=in:st=0:d=1.0,afade=t=out:st={fade_out_start:.3f}:d=1.2,volume=0.09[b];'
+            '[v][s][b]amix=inputs=3:normalize=0,alimiter=limit=0.9:level=false:latency=true[a]'
+        )
+    else:
+        filters = ('[1:a]loudnorm=I=-16:TP=-2:LRA=9,aresample=48000,apad=whole_len='
+                   + str(frames*1600) + '[v];[2:a]volume=0.55[s];[v][s]amix=inputs=2:normalize=0,'
+                   'alimiter=limit=0.9:level=false:latency=true[a]')
     with sp.Popen([exe,str(frames)],stdout=sp.PIPE) as proc:
-        sp.run(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgba','-s','1080x1920',
-                '-r','30','-i','-','-i',str(audio),'-f','s16le','-ar','48000','-ac','1',
-                '-i','assets/audio/sfx.pcm','-filter_complex',filters,'-map','0:v','-map','[a]',
+        sp.run(['ffmpeg','-v','error','-y'] + ff_inputs + [
+                '-filter_complex',filters,'-map','0:v','-map','[a]',
                 '-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p',
                 '-c:a','aac','-b:a','160k','-movflags','+faststart',str(target)],
                stdin=proc.stdout,check=True)
