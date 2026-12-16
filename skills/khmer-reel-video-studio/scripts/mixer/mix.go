@@ -141,6 +141,100 @@ func synthChime() []float64 {
 	return normalize(buf)
 }
 
+func synthCoin() []float64 {
+	n := int(0.32 * sr)
+	buf := make([]float64, n)
+	split := int(0.085 * sr)
+	phase := 0.0
+	for i := 0; i < n; i++ {
+		freq := 987.77 // B5
+		if i >= split {
+			freq = 1318.51 // E6
+		}
+		phase += 2 * math.Pi * freq / sr
+		t := float64(i) / float64(n)
+		env := math.Exp(-t * 4.6)
+		if i < sr/200 {
+			env *= float64(i) / float64(sr/200)
+		}
+		buf[i] = (math.Sin(phase)*0.8 + math.Sin(phase*2)*0.2) * env
+	}
+	return normalize(buf)
+}
+
+func synthRiser() []float64 {
+	n := int(0.45 * sr)
+	buf := make([]float64, n)
+	phase := 0.0
+	for i := 0; i < n; i++ {
+		t := float64(i) / float64(n)
+		freq := 220.0 + 780.0*t*t
+		phase += 2 * math.Pi * freq / sr
+		env := math.Sin(math.Pi*math.Min(1.0, t*1.1)) * (0.3 + 0.7*t)
+		buf[i] = (math.Sin(phase)*0.75 + math.Sin(phase*2)*0.25) * env
+	}
+	return normalize(buf)
+}
+
+func synthDing() []float64 {
+	n := int(0.35 * sr)
+	buf := make([]float64, n)
+	for i := 0; i < n; i++ {
+		t := float64(i) / sr
+		env := math.Exp(-t * 8.5)
+		if i < sr/300 {
+			env *= float64(i) / float64(sr/300)
+		}
+		buf[i] = (math.Sin(2*math.Pi*1318.5*t)*0.7 + math.Sin(2*math.Pi*2637.0*t)*0.3) * env
+	}
+	return normalize(buf)
+}
+
+func synthGlitch() []float64 {
+	n := int(0.16 * sr)
+	buf := make([]float64, n)
+	rng := rand.New(rand.NewSource(99))
+	for i := 0; i < n; i++ {
+		gate := 1.0
+		if (i/900)%2 == 1 {
+			gate = 0.15
+		}
+		t := float64(i) / float64(n)
+		sq := 1.0
+		if math.Sin(2*math.Pi*420.0*float64(i)/sr) < 0 {
+			sq = -1.0
+		}
+		buf[i] = (sq*0.5 + (rng.Float64()*2-1)*0.5) * gate * (1.0 - t*0.6)
+	}
+	return normalize(buf)
+}
+
+func synthThud() []float64 {
+	n := int(0.18 * sr)
+	buf := make([]float64, n)
+	phase := 0.0
+	for i := 0; i < n; i++ {
+		t := float64(i) / float64(n)
+		freq := 55.0 + 130.0*math.Exp(-t*12.0)
+		phase += 2 * math.Pi * freq / sr
+		env := math.Exp(-t * 9.0)
+		buf[i] = math.Tanh(math.Sin(phase)*1.8) * env
+	}
+	return normalize(buf)
+}
+
+func synthCamera() []float64 {
+	n := int(0.09 * sr)
+	buf := make([]float64, n)
+	rng := rand.New(rand.NewSource(123))
+	for i := 0; i < n; i++ {
+		t := float64(i) / float64(n)
+		burst := math.Exp(-t*18.0) + 0.7*math.Exp(-math.Abs(t-0.45)*35.0)
+		buf[i] = ((rng.Float64()*2-1)*0.7 + math.Sin(2*math.Pi*2400*float64(i)/sr)*0.3) * burst
+	}
+	return normalize(buf)
+}
+
 func addSFX(mix []float64, offset int, sfx []float64, gain float64) {
 	if offset < 0 {
 		offset = 0
@@ -165,12 +259,20 @@ func main() {
 	previous := ""
 	lastSFXMs := -10000
 
-	pop := synthPop()
-	whoosh := synthWhoosh()
-	click := synthClick()
-	boom := synthBoom()
-	boing := synthBoing()
-	chime := synthChime()
+	sfxBank := map[string][]float64{
+		"pop":    synthPop(),
+		"whoosh": synthWhoosh(),
+		"click":  synthClick(),
+		"boom":   synthBoom(),
+		"boing":  synthBoing(),
+		"chime":  synthChime(),
+		"coin":   synthCoin(),
+		"riser":  synthRiser(),
+		"ding":   synthDing(),
+		"glitch": synthGlitch(),
+		"thud":   synthThud(),
+		"camera": synthCamera(),
+	}
 
 	ms := func(i int) int {
 		if i == len(rows) {
@@ -196,22 +298,34 @@ func main() {
 
 		switch {
 		case i == 0:
-			addSFX(mix, offset, pop, 0.85)
+			addSFX(mix, offset, sfxBank["pop"], 0.85)
 			lastSFXMs = start
 		case i == len(rows)-1 || hasAny(lower, "follow", "save ទុក", "subscribe"):
-			addSFX(mix, offset, chime, 0.80)
+			addSFX(mix, offset, sfxBank["chime"], 0.82)
 			lastSFXMs = start
-		case start-lastSFXMs >= 1600 && hasAny(lower, "ហាម", "ដាច់ខាត", "ប្រយ័ត្ន", "error", "warning", "conflict", "force", "ខូច", "យឺត", "គាំង"):
-			addSFX(mix, offset, boom, 0.85)
+		case start-lastSFXMs >= 1500 && hasAny(lower, "?", "គិតថា", "មួយណា", "ឆ្ងល់"):
+			addSFX(mix, offset, sfxBank["riser"], 0.72)
 			lastSFXMs = start
-		case start-lastSFXMs >= 1600 && hasAny(lower, "អាប់សង់", "ហាហា", "ផ្ទុះ", "យំ", "សង្សារ", "កាហ្វេ", "លាក់លុយ", "ដេញវាយ"):
-			addSFX(mix, offset, boing, 0.78)
+		case start-lastSFXMs >= 1500 && hasAny(lower, "ចម្លើយ", "ត្រូវហើយ", "100x", "លឿនជាង", "ms", "ជោគជ័យ"):
+			addSFX(mix, offset, sfxBank["coin"], 0.78)
+			lastSFXMs = start
+		case start-lastSFXMs >= 1500 && hasAny(lower, "bug", "crash", "hack", "លួច", "បែក"):
+			addSFX(mix, offset, sfxBank["glitch"], 0.72)
+			lastSFXMs = start
+		case start-lastSFXMs >= 1500 && hasAny(lower, "ហាម", "ដាច់ខាត", "ប្រយ័ត្ន", "error", "warning", "conflict", "force", "ខូច", "យឺត", "គាំង"):
+			addSFX(mix, offset, sfxBank["boom"], 0.85)
+			lastSFXMs = start
+		case start-lastSFXMs >= 1500 && hasAny(lower, "អាប់សង់", "ហាហា", "ផ្ទុះ", "យំ", "សង្សារ", "កាហ្វេ", "លាក់លុយ", "ដេញវាយ"):
+			addSFX(mix, offset, sfxBank["boing"], 0.78)
 			lastSFXMs = start
 		case start-lastSFXMs >= 1400 && hasAny(lower, "git ", "select ", "create ", "index", "http", "api", "jwt", "ssh", "docker", "sql"):
-			addSFX(mix, offset, click, 0.75)
+			addSFX(mix, offset, sfxBank["click"], 0.75)
+			lastSFXMs = start
+		case start-lastSFXMs >= 1400 && hasAny(lower, "ទីមួយ", "ទីពីរ", "ទីបី", "ទីបួន", "១.", "២.", "៣."):
+			addSFX(mix, offset, sfxBank["ding"], 0.74)
 			lastSFXMs = start
 		case title != previous && start-lastSFXMs >= 1200:
-			addSFX(mix, offset, whoosh, 0.72)
+			addSFX(mix, offset, sfxBank["whoosh"], 0.72)
 			lastSFXMs = start
 		}
 		previous = title

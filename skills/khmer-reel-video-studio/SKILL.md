@@ -113,7 +113,9 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
 4. **Reuse Existing SFX, Fonts & Core Source Code First (Copy, Don't Rewrite — Save Time!):**
    - Before synthesizing SFX, downloading fonts (`Noto Sans Khmer`, `JetBrains Mono`), or writing core Go source code (`go.mod`, `cmd/align.go`, `cmd/sfx.go`, `cmd/verify.go`, shared FFmpeg/subtitle engine code), **FIRST check** `./.video-template/` or any previous video folder in the current workspace.
    - **If matching `sfx/*.wav`, `fonts/*.ttf`, or core Go source files already exist -> COPY them directly** instead of rewriting or regenerating! Only write/generate what is new for this topic (new `timings.json`, new `hook_cover.png`/scene art, and the chosen Visual Kit's fresh layout/header/CC styling).
-   - If no SFX exist yet, synthesize 6 peak-normalized (`0.90` / `-1 dBFS`, `48kHz`) WAVs in pure Go (`cmd/sfx.go`, stdlib `math` + `encoding/binary`): `whoosh.wav` (`0.38`), `pop.wav` (`0.40`), `keyclick.wav` (`0.35`), `packet.wav` (`0.38`), `error.wav` (`0.50`), `success.wav` (`0.45`).
+   - **Rich 12-SFX Studio Palette (Pure Go `scripts/mixer/mix.go` — < 50ms, peak-normalized `0.90` / `-1 dBFS`, `48kHz`):**
+     - `pop` (hook/card reveal), `whoosh` (scene whip-pan), `click` (terminal/UI click), `boom` (warning/danger), `boing` (comedy punchline), `chime` (outro/success), `coin` (speed win/100x/level-up), `riser` (quiz/countdown suspense), `ding` (step/answer reveal), `glitch` (bug/crash/hack), `thud` (stamp slam `❌`/`✅`), `camera` (highlight flash snap).
+     - Offer SFX intensity options when customizing: `Creator Reels Punchy (Recommended)`, `Clean Minimal`, `Comedy Arcade`, or `No SFX`.
    - Mix SFX on exact integer frames/timestamps with **3-frame micro-fades** (zero clicks/pops), `0.33s` cooldown, subtle `0.80` voice ducking on heavy hits, and optional `-24 dB` (`volume={0.07}`–`0.10`) ducked BGM bed.
 
 ---
