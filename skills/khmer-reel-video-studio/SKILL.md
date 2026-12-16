@@ -161,9 +161,20 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
 | **4. AI Illustrated Documentary** | **Full-bleed 100% custom AI art** (`image-generator`) | Minimalist floating chapter tag + top dark vignette | Cinema bottom gradient scrim + clean white/amber subtitle | Slow cinematic Ken Burns pan/zoom + glowing callout pins |
 | **5. Editorial Whiteboard Sketch** | Warm Cream Paper `#FAF7F2` + subtle paper grain | Notebook top rule + hand-drawn marker underline | Yellow/cyan highlighter sweep behind dark charcoal ink | SVG `stroke-dashoffset` pen-drawing animations + paper wipe |
 
-- **Diagram-First Visual Clarity + High-Engagement Interactive Motion (Default Style):**
-  - Every explainer scene centers around a **simple, living animated diagram** (max 3–4 clean nodes, glowing directional arrows, moving data packets, live speed-race bars like `1200ms` slow red vs `2ms` instant green, live ticking counters, animated cursor clicks, and bold short labels — never static cards or walls of text!).
-  - **Expressive Visual Reactions:** Sync tactile micro-effects to the narration—subtle 3-frame screen shake on Warning Booms, bold animated stamp slams (`❌` / `✅` / `⚡ 100x!`), and playful bounce pops on punchlines.
+- **Pro Motion-Graphics Visual Arsenal (After Effects / Fireship / Vox Quality — NEVER Static Text Slides!):**
+  - Match every 3–5s beat to the clearest **living visual explainer** so viewers grasp complex ideas in 1 second:
+    - **Animated Flow & Architecture Diagrams:** Max 3–4 clean nodes connected by glowing curved arrows with **moving data packets** (`User → API → Cache → DB`) and active-node pulse glows.
+    - **Animated Charts & Graphs:**
+      - *Speed / Comparison Bar Race:* e.g. `1,200ms` slow red bar crawling vs `2ms` instant green bar snapping + `600× Faster!` stamp pop.
+      - *Animated Line / Area Graph:* Smooth left-to-right curve draw (`stroke-dashoffset`) with glowing milestone pins.
+      - *Radial / Donut Gauge:* Smooth animated arc fill for percentages (`95% Cache Hit`, `80% Less RAM`).
+      - *Before vs. After Split Wipe:* Animated divider slider contrasting messy/slow vs clean/fast.
+    - **Living UI & Code Mockups:** Syntax-highlighted terminal with live typing cursor, green `+` / red `-` code diff spotlight, or mini browser/app UI with an animated cursor click + ripple.
+  - **Pro Editor Animation Polish:**
+    - *Spring & Cubic-Bezier Easing:* Use subtle overshoot (`0.94 → 1.03 → 1.0`) — never flat linear movement.
+    - *Staggered Choreography:* Reveal elements 80–120ms apart (card → icon → label → arrow → moving packet).
+    - *Camera Focus, Depth & Tactile Reactions:* Subtle zoom-in (`1.0 → 1.08`) onto the active chart/node, soft radial spotlight glow behind focus, 3-frame micro-shake on Warning Booms, bold stamp slams (`❌` / `✅` / `⚡ 100x!`), and 6–10 frame whip-pan / zoom-through transitions synced directly to `whoosh` SFX.
+  - **Fast Reusable Component Kit (`.video-template/`):** Reuse pre-built animated primitives (`FlowDiagram`, `BarRace`, `LineGraph`, `DonutGauge`, `SplitCompare`, `KaraokeCC`) + hardware GPU encoding (`h264_videotoolbox` / `h264_nvenc`) + `--draft` (`540×960 @ 15fps`) quick-preview mode so every Reel builds **3–5× faster** with consistent pro quality.
   - **Interactive Viewer Retention Hooks:** Include at least **1 quick interactive viewer moment** (e.g., a 2-second visual comparison/quiz `"គិតថាមួយណាលឿនជាង? A ឬ B?"` with an animated reveal bar) and close with a **pulsing interactive `Save • Comment • Follow` badge** so viewers stay to the end and engage!
 - **For Remotion only:** NEVER use CSS `@keyframes` or `transition:`. Drive 100% of motion with `useCurrentFrame()`, `spring()`, `interpolate()`, and `@remotion/transitions`. Avoid heavy `backdrop-filter: blur()`.
 - **Dedicated High-CTR Cover Thumbnail (`output/thumbnail.png` — NEVER a lazy Frame-0 video screenshot!):**

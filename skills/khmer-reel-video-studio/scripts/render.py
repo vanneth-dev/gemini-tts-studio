@@ -1,26 +1,80 @@
 """Run in a new project with assets/audio/voice.wav and assets/cues. macOS."""
 import argparse
+import json
 import math
 from pathlib import Path
+import re
+import shutil
 import subprocess as sp
+import sys
 import tempfile
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--reference', action='store_true', help='Replay the original 47.59 s Database Index example')
 parser.add_argument('--scene', type=Path, help='Custom Cocoa animation source')
-parser.add_argument('--bgm', type=Path, help='Optional background music (.mp3/.wav) mixed at low ducked level')
+parser.add_argument('--bgm', type=Path, help='Optional background music (.mp3/.wav) mixed with sidechain voice ducking')
+parser.add_argument('--draft', action='store_true', help='Fast 540x960 @ 15fps preview render to output/draft.mp4')
 args = parser.parse_args()
+
 here = Path(__file__).resolve().parent
 audio = Path('assets/audio/voice.wav')
 output = Path('output')
 output.mkdir(exist_ok=True)
+
+
 def duration(path):
-    return float(sp.check_output(['ffprobe','-v','error','-show_entries','format=duration',
-                                  '-of','csv=p=0',str(path)]))
+    return float(sp.check_output([
+        'ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+        '-of', 'csv=p=0', str(path)
+    ]))
+
+
+def measure_loudnorm(path):
+    """Run pass-1 loudnorm analysis for smooth, pump-free two-pass loudness leveling."""
+    try:
+        res = sp.run([
+            'ffmpeg', '-hide_banner', '-i', str(path),
+            '-af', 'loudnorm=I=-16:TP=-2:LRA=9:print_format=json',
+            '-f', 'null', '-'
+        ], capture_output=True, text=True, check=True)
+        m = re.search(r'\{[^{}]*"input_i"[^{}]*\}', res.stderr, re.S)
+        if not m:
+            return None
+        data = json.loads(m.group(0))
+        return (
+            f"loudnorm=I=-16:TP=-2:LRA=9:linear=true:"
+            f"measured_I={data['input_i']}:measured_LRA={data['input_lra']}:"
+            f"measured_TP={data['input_tp']}:measured_thresh={data['input_thresh']}:"
+            f"offset={data['target_offset']}"
+        )
+    except Exception:
+        return None
+
+
+def pick_video_encoder(draft: bool):
+    """Auto-select fastest hardware GPU encoder (VideoToolbox / NVENC) with clean libx264 fallback."""
+    if draft:
+        return ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '26', '-pix_fmt', 'yuv420p']
+    try:
+        encs = sp.check_output(['ffmpeg', '-hide_banner', '-encoders'], text=True, stderr=sp.DEVNULL)
+    except Exception:
+        encs = ''
+    if sys.platform == 'darwin' and 'h264_videotoolbox' in encs:
+        return ['-c:v', 'h264_videotoolbox', '-b:v', '8M', '-pix_fmt', 'yuv420p']
+    if 'h264_nvenc' in encs and shutil.which('nvidia-smi'):
+        try:
+            if sp.run(['nvidia-smi'], stdout=sp.DEVNULL, stderr=sp.DEVNULL).returncode == 0:
+                return ['-c:v', 'h264_nvenc', '-preset', 'p4', '-cq', '18', '-pix_fmt', 'yuv420p']
+        except Exception:
+            pass
+    return ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-pix_fmt', 'yuv420p']
+
+
 seconds = duration(audio)
 frames = math.ceil(seconds * 30) + 12
 if args.reference and abs(seconds - 47.59) > .01:
     parser.error('Reference requires the original second take. Align new audio separately.')
+
 rows = Path('assets/cues').read_text().splitlines()
 last = -1
 for i, row in enumerate(rows):
@@ -33,49 +87,69 @@ for i, row in enumerate(rows):
     last = start
 if not rows:
     parser.error('Empty cue list')
+
 if args.reference:
-    ref = here.parent/'references/database-index'
-    if rows != (ref/'assets/cues').read_text().splitlines():
+    ref = here.parent / 'references/database-index'
+    if rows != (ref / 'assets/cues').read_text().splitlines():
         parser.error('Use the original cues for reference mode')
-    scene, mix = ref/'frame.m', ref/'cmd/mix.go'
+    scene, mix = ref / 'frame.m', ref / 'cmd/mix.go'
 else:
-    scene, mix = args.scene or here/'scene.m', here/'mixer/mix.go'
+    scene, mix = args.scene or here / 'scene.m', here / 'mixer/mix.go'
+
 with tempfile.TemporaryDirectory() as temp:
-    exe = str(Path(temp)/'frames')
-    sp.run(['clang','-O2','-fobjc-arc','-framework','Cocoa',str(scene),'-o',exe],check=True)
-    sp.run(['go','run',str(mix),str(frames)],check=True)
-    target = output/'reel.mp4'
+    exe = str(Path(temp) / 'frames')
+    sp.run(['clang', '-O2', '-fobjc-arc', '-framework', 'Cocoa', str(scene), '-o', exe], check=True)
+    sp.run(['go', 'run', str(mix), str(frames)], check=True)
+
+    target = output / ('draft.mp4' if args.draft else 'reel.mp4')
     bgm = args.bgm
     if bgm is None:
         for cand in (Path('assets/audio/bgm.mp3'), Path('assets/audio/bgm.wav')):
             if cand.exists():
                 bgm = cand
                 break
+
     total_sec = frames / 30.0
     fade_out_start = max(0.0, total_sec - 1.2)
-    ff_inputs = ['-f','rawvideo','-pix_fmt','rgba','-s','1080x1920',
-                 '-r','30','-i','-','-i',str(audio),'-f','s16le','-ar','48000','-ac','1',
-                 '-i','assets/audio/sfx.pcm']
+    loudnorm_filter = measure_loudnorm(audio)
+    voice_chain = (loudnorm_filter + ',' if loudnorm_filter else '') + f'aresample=48000,apad=whole_len={frames * 1600}'
+
+    ff_inputs = [
+        '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', '1080x1920',
+        '-r', '30', '-i', '-', '-i', str(audio), '-f', 's16le', '-ar', '48000', '-ac', '1',
+        '-i', 'assets/audio/sfx.pcm'
+    ]
     if bgm is not None and bgm.exists():
-        ff_inputs += ['-stream_loop','-1','-i',str(bgm)]
+        ff_inputs += ['-stream_loop', '-1', '-i', str(bgm)]
         filters = (
-            '[1:a]loudnorm=I=-16:TP=-2:LRA=9,aresample=48000,apad=whole_len=' + str(frames*1600) + '[v];'
+            f'[1:a]{voice_chain},asplit=2[v][vsc];'
             '[2:a]volume=0.55[s];'
-            f'[3:a]aresample=48000,atrim=0:{total_sec:.3f},afade=t=in:st=0:d=1.0,afade=t=out:st={fade_out_start:.3f}:d=1.2,volume=0.09[b];'
+            f'[3:a]aresample=48000,atrim=0:{total_sec:.3f},afade=t=in:st=0:d=1.0,afade=t=out:st={fade_out_start:.3f}:d=1.2,volume=0.14[braw];'
+            '[braw][vsc]sidechaincompress=threshold=0.03:ratio=5:attack=25:release=250:makeup=1[b];'
             '[v][s][b]amix=inputs=3:normalize=0,alimiter=limit=0.9:level=false:latency=true[a]'
         )
     else:
-        filters = ('[1:a]loudnorm=I=-16:TP=-2:LRA=9,aresample=48000,apad=whole_len='
-                   + str(frames*1600) + '[v];[2:a]volume=0.55[s];[v][s]amix=inputs=2:normalize=0,'
-                   'alimiter=limit=0.9:level=false:latency=true[a]')
-    with sp.Popen([exe,str(frames)],stdout=sp.PIPE) as proc:
-        sp.run(['ffmpeg','-v','error','-y'] + ff_inputs + [
-                '-filter_complex',filters,'-map','0:v','-map','[a]',
-                '-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p',
-                '-c:a','aac','-b:a','160k','-movflags','+faststart',str(target)],
-               stdin=proc.stdout,check=True)
+        filters = (
+            f'[1:a]{voice_chain}[v];'
+            '[2:a]volume=0.55[s];'
+            '[v][s]amix=inputs=2:normalize=0,alimiter=limit=0.9:level=false:latency=true[a]'
+        )
+
+    vf_args = ['-vf', 'scale=540:960,fps=15'] if args.draft else []
+    venc_args = pick_video_encoder(args.draft)
+
+    with sp.Popen([exe, str(frames)], stdout=sp.PIPE) as proc:
+        sp.run(
+            ['ffmpeg', '-v', 'error', '-y'] + ff_inputs +
+            ['-filter_complex', filters, '-map', '0:v', '-map', '[a]'] +
+            vf_args + venc_args +
+            ['-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', str(target)],
+            stdin=proc.stdout, check=True
+        )
         if proc.wait():
             raise RuntimeError('Frame renderer failed')
-    if abs(duration(target)-frames/30) > .05:
+
+    tolerance = 0.12 if args.draft else 0.05
+    if abs(duration(target) - total_sec) > tolerance:
         raise RuntimeError('Duration mismatch')
-    print(target, frames, 'frames')
+    print(target, frames, 'frames', '(draft)' if args.draft else f"({venc_args[1]})")
