@@ -1,3 +1,6 @@
 .env
 gemini-tts-studio
 *.log
+
+__pycache__/
+*.pyc
