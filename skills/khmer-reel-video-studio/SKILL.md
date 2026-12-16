@@ -7,6 +7,14 @@ description: Guide a Khmer Reel from a bare skill invocation, topic, script or v
 
 Start when the user says only `$khmer-reel-video-studio` or names this skill. Do not ask them to write a detailed prompt. Speak Khmer throughout the interview. Prefer clickable options with (Recommended) first. Accept numbers and free text. Ask only unanswered questions. Keep a short record of selections in the project.
 
+## Dual-Mode Execution (Local Agentic + Web Chatbot)
+- **Local Agentic Mode** *(Antigravity, Claude Code, Codex, Cursor — has shell & filesystem)*: Run the full automated build through voiceover, Go SFX mixer, FFmpeg/Cocoa/Remotion render, and file export into `output/`.
+- **Web Chatbot Mode** *(ChatGPT Web, Claude.ai, Gemini Web — no local terminal/FFmpeg)*: Run the exact same Khmer interview and script approval, then deliver a **complete copy-paste Production Kit** directly in chat (never fail or stall because local tools are missing):
+  1. **Clean TTS Script** (90–100% native Phnom Penh Khmer + spoken acronyms like `JWT -> J W T`) + **Voice Style Direction** (for Google AI Studio, Gemini TTS Studio, Edge TTS, or ElevenLabs).
+  2. **Timed Scene-by-Scene Diagram Storyboard & `assets/cues` Table** (with exact visual diagrams, 12-SFX cues, and BGM timing — ready for CapCut, Canva, or local `render.py`).
+  3. **High-CTR `thumbnail.png` Cover** (generate directly if the web chat supports image generation, otherwise provide the ready-to-paste image prompt + bold Khmer headline).
+  4. **Complete Khmer Multi-Platform Post Pack** (3 Hook Titles, Facebook Reels, TikTok, YouTube Shorts, Pinned Comment).
+
 ## Guided mode
 
 1. On a bare invocation, ask **បងចង់ធ្វើអ្វីថ្ងៃនេះ?** Offer (Recommended) Reel ថ្មី ៤៥–៦០ វិនាទី, សំឡេងខ្មែរតែប៉ុណ្ណោះ, or វីដេអូពីសំឡេងដែលមានស្រាប់. If a topic, recording or script already establishes intent, skip this step. Only use attached, explicitly named or current-project inputs. Ignore past jobs, samples, SFX and reference assets.
