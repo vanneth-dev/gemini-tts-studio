@@ -97,18 +97,20 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
    - Set **ONE single constant** `FPS = 30` *(or `60` if requested)* in `timings.json` (NEVER hardcode `30` in one file and `60` in another!).
    - Set `totalFrames = Math.ceil(exactAudioSec * FPS) + Math.round(0.4 * FPS)`.
 
-2. **Extract REAL Spoken Timestamps (NEVER Blind Character-Ratio Guessing!):**
-   - **Priority 1 (Real Speech Alignment):** Run **Whisper** (`faster-whisper` / `whisper` / `whisper-cli` with `word_timestamps=True`, `language="km"` when Khmer) on `public/audio/voiceover_processed.mp3`, OR if generated via `edge-tts`, capture exact `SentenceBoundary`/`WordBoundary` timestamps directly from `edge-tts --write-subtitles` before any trim!
-   - **Priority 2 (If Whisper unavailable):** Run compiled Go tool (`scripts/align_audio.go`) using FFmpeg `silencedetect` + real speech-onset/pause segments from `public/audio/voiceover_processed.mp3` and snap every sentence/phrase of `assets/captions.srt` to **real detected speech segments** (NOT naive total-character division!).
-   - **Store ALL timestamps in `src/timings.json` in EXACT SECONDS (`startSec`, `endSec`)** alongside `fps`, `durationSec`, and `totalFrames`. Inside Remotion, ALWAYS compute frame positions dynamically with `const toFrame = (sec: number) => Math.round(sec * timings.fps)` so a 30fps/60fps mismatch is **mathematically impossible**!
+2. **Extract REAL Spoken Word-Level Timestamps (NEVER Blind Character-Ratio Guessing!):**
+   - **Priority 1 (Real Speech Alignment):** Run **Whisper** (`faster-whisper` / `whisper` / `whisper-cli` with `word_timestamps=True`, `language="km"` when Khmer) on `public/audio/voiceover_processed.mp3`, OR if generated via `edge-tts`, capture exact `WordBoundary`/`SentenceBoundary` timestamps directly from `edge-tts --write-subtitles` before any trim!
+   - **Priority 2 (If Whisper unavailable):** Run compiled Go tool (`cmd/align.go` / `scripts/align_audio.go`) using FFmpeg `silencedetect` + RMS speech-energy onset/pause detection from `public/audio/voiceover_processed.mp3`, snap every sentence/phrase of `assets/captions.srt` to **real detected speech segments**, and distribute **per-word timestamps** strictly across active speech frames (skipping pauses & chuckles — NOT naive total-character division!).
+   - **Khmer Cluster-Safe Word Segmentation:** Khmer has no spaces between every word — segment lines into natural Khmer words / short 1–2 word spoken chunks + English tech tokens (using spaces, `\u200B`, or Khmer word boundaries). **NEVER split mid-cluster** (never separate a base consonant from its coeng `្` subscript, vowel, or diacritic).
+   - **Store ALL timestamps in `timings.json` in EXACT SECONDS (`startSec`, `endSec`)** with a **`words: [{ text, startSec, endSec }]` array on every caption cue** alongside `fps`, `durationSec`, and `totalFrames`. Inside Remotion, ALWAYS compute frame positions dynamically with `const toFrame = (sec: number) => Math.round(sec * timings.fps)` so a 30fps/60fps mismatch is **mathematically impossible**!
 
 3. **Hard Sync Assertion Script (MUST PASS Before Rendering!):**
-   Run a verification check (`scripts/verify_sync.go`) and **ABORT if any check fails**:
+   Run a verification check (`cmd/verify.go` / `scripts/verify_sync.go`) and **ABORT if any check fails**:
    - `Math.abs(timings.durationSec - ffprobeSec("public/audio/voiceover_processed.mp3")) < 0.05`
    - `scenes[0].startSec === 0` and `Math.abs(scenes[last].endSec - timings.durationSec) < 0.25`
    - Zero gaps or overlaps between consecutive scenes and captions (`caption[i].endSec <= caption[i+1].startSec + 0.02`)
-   - Last caption ends within `0.5s` of the actual end of speech (proving captions did NOT finish early or run faster than audio!)
-   - Every `sfxEvent.sec` is derived directly from its matching `scene.startSec` or `cue.sec` (so SFX lands on the exact millisecond of the visual & spoken word).
+   - Every caption cue's `words[]` array is non-empty, monotonic (`words[j].endSec <= words[j+1].startSec + 0.01`), and bounded within `[cue.startSec, cue.endSec]`
+   - Last caption and last spoken word end within `0.5s` of the actual end of speech (proving live word-by-word CC did NOT finish early or run faster than audio!)
+   - Every `sfxEvent.sec` is derived directly from its matching `scene.startSec` or `word.startSec` / `cue.sec` (so SFX lands on the exact millisecond of the visual & spoken word).
 
 4. **Reuse Existing SFX, Fonts & Core Source Code First (Copy, Don't Rewrite — Save Time!):**
    - Before synthesizing SFX, downloading fonts (`Noto Sans Khmer`, `JetBrains Mono`), or writing core Go source code (`go.mod`, `cmd/align.go`, `cmd/sfx.go`, `cmd/verify.go`, shared FFmpeg/subtitle engine code), **FIRST check** `./.video-template/` or any previous video folder in the current workspace.
@@ -147,18 +149,27 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
   - Design `output/thumbnail.png` (`1080x1920` for Reels/Shorts or `1280x720` for YouTube) as a **standalone, scroll-stopping poster** that makes viewers immediately want to click and watch—**NEVER** just dump a raw screenshot of Frame `0` of the video!
   - Include: (1) one dramatic, clean focal visual (custom `image-generator` artwork or bold visual contrast like slow red crash vs glowing green rocket), (2) a **giant 2–4 word Khmer power headline** with crisp stroke/shadow readable even as a tiny feed thumbnail, and (3) a punchy curiosity badge (e.g., `"90% ធ្វើខុស!"`, `"100x លឿនជាង!"`, `"កុំរំលង!"`) — zero tiny code lines, zero bottom CC clutter.
 - **2.5s Pattern Interrupt Rule:** Never leave the screen static for `> 2.5s`—trigger a zoom, highlight, reveal, or cut every 2–3s.
-- **Khmer Font Locking & Phrase CC:** Load `Noto Sans Khmer` via `@remotion/google-fonts/NotoSansKhmer` (`subsets: ["khmer", "latin"]`) or local `public/fonts/*.ttf` with `delayRender()`/`continueRender()`. Highlight logical Khmer phrases + English tech keywords (never split Khmer characters mid-cluster) inside the vertical safe zones (Top 14%, Center 62% with right 12% clear, Bottom 24%).
+- **Live Word-by-Word Karaoke CC (Default — Synced Live to Spoken Voiceover):**
+  - **NEVER show a dead static subtitle line for the whole sentence!** Render short 1–2 line phrases (6–10 words max) inside the vertical safe zones (Top 14%, Center 62% with right 12% clear, Bottom 24%) and **highlight each word live on the exact millisecond it is spoken**:
+    - **Active spoken word:** Bright high-contrast kit accent color (e.g., electric yellow `#FACC15` / mint `#50F2B2` / vibrant blue pill) with a crisp pop/emphasis.
+    - **Already-spoken words:** Clean full-contrast white/ink so the line remains effortless to read.
+    - **Upcoming words:** Softly dimmed (`~65–75%` opacity) until spoken, so the viewer's eye locks naturally onto the live voice.
+  - **Engine Implementation (Zero Broken Khmer Shaping!):**
+    - **Go + FFmpeg (`libass` HarfBuzz):** Emit `assets/subtitles/captions.ass` using ASS karaoke tags (`{\k<cs>}` / `{\kf<cs>}` or timed `{\1c...}` per-word spans) on the **intact full Khmer line** with `Noto Sans Khmer` so HarfBuzz shapes every Khmer ligature and coeng cleanly while highlighting word by word.
+    - **macOS Cocoa (`scripts/scene.m`):** Build an `NSMutableAttributedString` for the intact caption line and apply the active-word highlight color/background attribute to the current spoken word range (`t >= word.startSec && t < word.endSec`) — never draw disconnected Khmer word substrings separately.
+    - **Remotion:** Drive per-word active state strictly from `useCurrentFrame() / timings.fps` against `cue.words[]` with `Noto Sans Khmer` (`@remotion/google-fonts/NotoSansKhmer` or local `public/fonts/*.ttf` + `delayRender()`/`continueRender()`).
+  - Highlight logical Khmer words/phrases + English tech keywords cleanly (never split Khmer characters mid-cluster).
 
 ---
 
 ## Step 5: Double-Check Sync Audit, Render & Khmer Post Pack
 
 1. **Double-Check Audio-CC-Visual Alignment BEFORE Full Render:**
-   - Print a table of 5 checkpoints (`0%`, `25%`, `50%`, `75%`, `95%` of `exactAudioSec`) showing: `Timestamp (s)` | `Frame` | `Spoken Audio Words` | `Displayed CC` | `Active Scene` | `SFX`.
-   - Confirm visually that at EVERY checkpoint, `Displayed CC` matches `Spoken Audio Words` (zero ahead/behind drift!).
-   - Render 3 preview stills (`npx remotion still`) at early, mid, and late checkpoints to verify Khmer shaping, distinct Visual Kit styling (NOT a clone of the old video!), and safe zones — then delete temp stills.
+   - Print a table of 5 checkpoints (`0%`, `25%`, `50%`, `75%`, `95%` of `exactAudioSec`) showing: `Timestamp (s)` | `Frame` | `Spoken Audio Word` | `Highlighted Live CC Word` | `Active Scene` | `SFX`.
+   - Confirm visually that at EVERY checkpoint, the **highlighted active CC word** matches the exact `Spoken Audio Word` (zero ahead/behind drift!).
+   - Render 3 preview stills (`npx remotion still` or FFmpeg frame grab) at early, mid, and late checkpoints to verify live word-by-word highlight state, intact Khmer shaping, distinct Visual Kit styling (NOT a clone of the old video!), and safe zones — then delete temp stills.
 2. **Render Clean Deliverable -> `output/<name>.mp4`:**
-   - **For a custom Go project with its own cmd entry point:** Run `go run ./cmd` to generate `assets/subtitles/captions.ass` (styled `Noto Sans Khmer` HarfBuzz captions matching the chosen Visual Kit), mix pure-Go SFX onto `voiceover_processed.mp3`, animate scene visuals (Ken Burns zoom/pan, `xfade` transitions, overlays, Frame-0 Hook Cover), and encode via FFmpeg (`-c:v h264_videotoolbox -b:v 8M` on macOS Apple Silicon or `libx264 -crf 18`, `-pix_fmt yuv420p`, `-c:a aac -b:a 192k`, `-movflags +faststart`).
+   - **For a custom Go project with its own cmd entry point:** Run `go run ./cmd` to generate `assets/subtitles/captions.ass` (styled `Noto Sans Khmer` HarfBuzz **live word-by-word karaoke** captions matching the chosen Visual Kit), mix pure-Go SFX onto `voiceover_processed.mp3`, animate scene visuals (Ken Burns zoom/pan, `xfade` transitions, overlays, Frame-0 Hook Cover), and encode via FFmpeg (`-c:v h264_videotoolbox -b:v 8M` on macOS Apple Silicon or `libx264 -crf 18`, `-pix_fmt yuv420p`, `-c:a aac -b:a 192k`, `-movflags +faststart`).
    - **Optional (If User Requests Remotion):** `npx remotion render --concurrency=6 --pixel-format=yuv420p` + lossless `ffmpeg -y -i raw.mp4 -c copy -movflags +faststart output/<name>.mp4`.
    - Run `ffprobe` on `output/<name>.mp4` to confirm resolution, exact FPS, `yuv420p`, `AAC 48kHz`, and **exact duration match** with `voiceover_processed.mp3`.
 3. **Export Dedicated `output/thumbnail.png`, `output/captions.srt`, and `output/post.txt` (+ Print in Chat in Khmer):**
