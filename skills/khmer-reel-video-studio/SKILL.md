@@ -218,7 +218,13 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
   - Highlight logical Khmer words/phrases + English tech keywords cleanly (never split Khmer characters mid-cluster).
 - **Creator Signature Under Live CC (Optional Public-Safe Branding):**
   - Directly beneath the live word-by-word CC (centered, safely above the Reels/TikTok bottom UI bar — e.g. `y ≈ 1715` on `1080×1920`), support a clean, subtle creator signature in **`@handle · Role`** format (example: `@vannethtak · Full-Stack Developer`) in ~`26–30px` clean sans/mono at subtle contrast (`~60–75%` opacity or muted accent).
-  - **Public-Skill Rule (No Hardcoded Default Name):** Never hardcode a personal name/handle as the default for other users. Resolve it from `CREATOR_TAG` (env var) or `./.video-template/learnings.json` (`creatorTag`), or ask the user once in Guided Mode (**បងចង់ដាក់ Handle ក្រោម CC ទេ? ឧ. `@yourhandle · Full-Stack Developer` ឬ អត់ដាក់**). If empty/skipped, omit the watermark cleanly.
+  - **Public-Skill & Profile-Based Recommendation Rule (No Hardcoded Default Name):** Never hardcode another person's name/handle as the default. When creating a video, check `CREATOR_TAG` (env var) and `./.video-template/learnings.json` (`creatorTag`):
+    - **If NOT set yet:** infer a clean `@handle · Role` suggestion from the user's own profile context (e.g. `git config user.name`, GitHub username, workspace profile/bio, or chat context) and ask in Khmer (**បងចង់ដាក់ Signature / Handle ក្រោម CC ក្នុងវីដេអូនេះទេ?**) with clickable options:
+      1. `(Recommended)` **ដាក់តាមការណែនាំពី Profile (`@<suggested-handle> · <Role>`)**
+      2. **សរសេរផ្ទាល់ខ្លួន (Custom `@handle · Role`)**
+      3. **អត់ដាក់ Signature ទេ (No Signature)**
+      *(Optionally save their chosen signature to `./.video-template/learnings.json` on confirmation so future videos reuse it automatically.)*
+    - **If ALREADY set:** display it in the settings summary and still let the user choose to **keep it, edit it, or skip signature** for this video. If skipped/empty, omit the watermark cleanly.
 
 ---
 
