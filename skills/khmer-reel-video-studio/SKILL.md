@@ -270,12 +270,27 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
     - **macOS Cocoa (`scripts/scene.m`):** Build an `NSMutableAttributedString` for the intact caption line and apply the active-word highlight color/background attribute to the current spoken word range (`t >= word.startSec && t < word.endSec`) — never draw disconnected Khmer word substrings separately.
     - **Remotion:** Drive per-word active state strictly from `useCurrentFrame() / timings.fps` against `cue.words[]` with `Noto Sans Khmer` (`@remotion/google-fonts/NotoSansKhmer` or local `public/fonts/*.ttf` + `delayRender()`/`continueRender()`).
   - Highlight logical Khmer words/phrases + English tech keywords cleanly (never split Khmer characters mid-cluster).
-- **Optional Talking Avatar Presenter (Only When User Adds / Enables an Avatar):**
-  - **Public-Safe Discovery:** Never hardcode a personal avatar in the skill. Use the avatar the user attaches/provides for the project (`assets/images/avatar.*`), or reuse a user-saved local avatar from `AVATAR_IMAGE`, `./.video-template/avatar.*`, or `~/.gemini-tts-studio/avatar.*` only when the user enables it.
-  - **Clean Cutout & PiP Framing:** Remove plain solid backgrounds cleanly (transparent alpha cutout) or frame the avatar inside a crisp circular / rounded-squircle Picture-in-Picture badge with a subtle **voice-reactive glow ring** matching the active Visual Kit accent color.
+- **Optional Talking Avatar Presenter (Only When User Adds / Enables an Avatar — Upload ONLY 1 Image!):**
+  - **Public-Safe Discovery:** Never hardcode a personal avatar in the skill. Use the single avatar image the user attaches/provides (`assets/images/avatar.*`), or reuse a user-saved local avatar from `AVATAR_IMAGE`, `./.video-template/avatar.*`, or `~/.gemini-tts-studio/avatar.*` only when the user enables it.
+  - **One-Image Auto-Generated 6-Frame Talking Pack (Generate Once, Save & Reuse Forever!):**
+    - The user ONLY needs to upload **1 single avatar image**. Check if the matching 6-frame pack already exists in `~/.gemini-tts-studio/avatar-pack/` (or `./.video-template/avatar-pack/`).
+    - **If missing (or when a new avatar image is uploaded):** automatically generate all **6 face-locked sprite frames** from that 1 source image via `image-generator` (strictly keeping the EXACT same head position, framing, hair, lighting, clothing, and pose — changing **ONLY** mouth/eyes so there is zero jitter when switching frames!), remove solid background cleanly to transparent PNG alpha, and save them into `~/.gemini-tts-studio/avatar-pack/` and `assets/images/avatar-pack/` for instant reuse on every future Reel:
+      1. `avatar_closed.png` — mouth closed, relaxed friendly smile (pauses / silence)
+      2. `avatar_open_sm.png` — slightly open mouth (soft syllables / low-mid speech)
+      3. `avatar_open_md.png` — medium open mouth (normal speaking syllables)
+      4. `avatar_open_wide.png` — wide open mouth (stressed / loud syllables)
+      5. `avatar_laugh.png` — amused open-mouth smile/chuckle (comedy jokes & chuckle beats)
+      6. `avatar_blink.png` — eyes naturally closed (brief ~120ms blink every 3–4s)
+  - **Clean Cutout & PiP Framing:** Render the transparent alpha cutout or frame it inside a crisp circular / rounded-squircle Picture-in-Picture badge with a subtle **voice-reactive glow ring** matching the active Visual Kit accent color.
   - **Audio-Synced Talking Animation:**
     - *Tier 1 (External Lip-Sync Clip):* If the user provides a lip-synced video (`assets/images/avatar_talk.mp4` from Hedra, HeyGen, LivePortrait, SadTalker, Kling, etc.), composite it frame-locked to `voiceover_processed.mp3`.
-    - *Tier 2 (Built-in Audio-Reactive Talking Avatar — Zero External Tools):* Drive live talking motion from the real RMS speech envelope of `voiceover_processed.mp3`: rhythmic subtle head-nod/micro-tilt & lively bounce strictly during active speech syllables (calm/still during pauses), natural breathing + blink cadence, pulsing voice-ring/equalizer halo, and optional multi-expression/mouth-talk frames (`avatar_idle.png`, `avatar_talk.png`, `avatar_laugh.png`) generated from the user's avatar via `image-generator` so the avatar visibly talks, smiles on jokes/chuckles, and reacts on Hook/Warning beats.
+    - *Tier 2 (Default Built-in RMS Mouth-Sprite Lip-Sync — Zero External Tools):* Measure normalized per-frame RMS speech amplitude (`0.0–1.0`) from `voiceover_processed.mp3` with 2-frame smoothing/hysteresis (zero flicker!) and switch frames live at 30/60fps:
+      - `rms < 0.08` → `avatar_closed.png` (and briefly swap to `avatar_blink.png` for ~`120ms` / 3–4 frames every `3–4s`)
+      - `0.08 <= rms < 0.25` → `avatar_open_sm.png`
+      - `0.25 <= rms < 0.55` → `avatar_open_md.png`
+      - `rms >= 0.55` → `avatar_open_wide.png`
+      - Comedy punchlines / chuckle cues → `avatar_laugh.png`
+      - Layer subtle speech-synced head-nod/micro-tilt (`1–2°`), gentle breathing, and a pulsing voice-ring halo so the avatar feels alive like a real human presenter.
   - **Smart Zero-Overlap Layout & Thumbnail Option:**
     - *Hook (0–3s) & Outro:* Show the avatar larger (`~300–400px`) as the friendly host introducing the topic and closing CTA.
     - *Explainer / Diagram / Real UI Scenes:* Smoothly dock into a compact **bottom-left or top-left PiP bubble** (`~180–220px`, `>= 60px` margin, safely above live karaoke CC and clear of the right 12% Reels/TikTok icon column) — **NEVER cover cards, text, real UI screenshots, or captions**.
