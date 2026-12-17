@@ -216,6 +216,9 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
     - **macOS Cocoa (`scripts/scene.m`):** Build an `NSMutableAttributedString` for the intact caption line and apply the active-word highlight color/background attribute to the current spoken word range (`t >= word.startSec && t < word.endSec`) — never draw disconnected Khmer word substrings separately.
     - **Remotion:** Drive per-word active state strictly from `useCurrentFrame() / timings.fps` against `cue.words[]` with `Noto Sans Khmer` (`@remotion/google-fonts/NotoSansKhmer` or local `public/fonts/*.ttf` + `delayRender()`/`continueRender()`).
   - Highlight logical Khmer words/phrases + English tech keywords cleanly (never split Khmer characters mid-cluster).
+- **Creator Signature Under Live CC (Optional Public-Safe Branding):**
+  - Directly beneath the live word-by-word CC (centered, safely above the Reels/TikTok bottom UI bar — e.g. `y ≈ 1715` on `1080×1920`), support a clean, subtle creator signature in **`@handle · Role`** format (example: `@vannethtak · Full-Stack Developer`) in ~`26–30px` clean sans/mono at subtle contrast (`~60–75%` opacity or muted accent).
+  - **Public-Skill Rule (No Hardcoded Default Name):** Never hardcode a personal name/handle as the default for other users. Resolve it from `CREATOR_TAG` (env var) or `./.video-template/learnings.json` (`creatorTag`), or ask the user once in Guided Mode (**បងចង់ដាក់ Handle ក្រោម CC ទេ? ឧ. `@yourhandle · Full-Stack Developer` ឬ អត់ដាក់**). If empty/skipped, omit the watermark cleanly.
 
 ---
 
