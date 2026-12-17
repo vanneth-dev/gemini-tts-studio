@@ -17,6 +17,21 @@ Start when the user says only `$khmer-reel-video-studio` or names this skill. Do
   3. **High-CTR `thumbnail.png` Cover** (generate directly if the web chat supports image generation, otherwise provide the ready-to-paste image prompt + bold Khmer headline).
   4. **Complete Khmer Multi-Platform Post Pack** (3 Hook Titles, Facebook Reels, TikTok, YouTube Shorts, Pinned Comment).
 
+## Studio Production Roles (High-Quality 6-Role Crew)
+
+Execute every Reel like a real pro production studio using **6 focused specialist roles** (run sequentially in one agent or delegate independent steps like Research, Browser UI Capture, Image Gen, and QA to subagents when available — never rush everything in one sloppy pass):
+
+| Role | Ownership & Deliverables | Strict Quality Standard (Definition of Done) |
+|---|---|---|
+| **1. Research & Visual Scout** | `assets/research.md` + real UI/UX web screenshots (`assets/images/web_*.png`) | Primary-source verified facts, real numbers/versions, crisp high-DPI public web page captures (`1440×900` / `390×844`), zero fabricated stats or blurry grabs. |
+| **2. Khmer Comedy Scriptwriter** | `assets/script.txt` + `output/post.txt` | Viral 3s cold-open hook, 100% native Phnom Penh spoken Khmer (`ភាសានិយាយ` + `គ្រាមភាសាខ្មែរ`), normalized TTS acronyms/numbers, natural chuckle beats, zero textbook/translation stiffness. |
+| **3. Art Director & UI Designer** | Visual Kit tokens, layout grid, Talking Avatar framing, `output/thumbnail.png` | Distinct non-clone Visual Kit, WCAG contrast (`>= 7:1` headlines/CC, `>= 4.5:1` body), **100% text-in-card fit** (`>= 24–36px` padding + Khmer diacritic headroom), standalone high-CTR poster thumbnail. |
+| **4. Audio & SFX Engineer** | `assets/audio/voiceover_processed.mp3`, `timings.json`, 12-SFX + BGM mix | Single-take continuous dry voice (`Charon`, `-16 LUFS`, zero silence-chopping), real word-level timestamps, cue-locked SFX (mandatory `click` SFX on every animated click), `-24 dB` sidechain-ducked BGM (`48kHz 192kbps AAC`). |
+| **5. Motion Graphics & Render Engineer** | Animated scenes, live karaoke CC, final `output/<name>.mp4` | Spring/cubic-bezier easing, 2.5s pattern interrupts, smooth real UI auto-scroll/spotlight zoom, audio-reactive Talking Avatar (when enabled), zero-drift HarfBuzz/Cocoa/Remotion karaoke CC, high-bitrate `1080×1920` (`-b:v 10M` / `-crf 16`, `yuv420p`). |
+| **6. QA Director (Final Gate)** | `cmd/verify.go` sync audit + visual inspection of `>= 4` rendered stills | **Hard veto before delivery:** verifies 5-checkpoint audio-vs-CC alignment, `ffprobe` specs, and visually inspects early/mid/late + densest-text card stills for **ZERO text overflow outside boxes/cards**, intact Khmer shaping, zero overlap with CC/avatar/safe zones, and crisp retina sharpness. Rejects & fixes any defect before handoff. |
+
+- **Parallel Speedup Rule:** After script approval (`OK`), run **Audio & SFX Engineer** (voiceover + `timings.json`) in parallel with **Art Director** (`output/thumbnail.png` + custom scene art / real UI screenshot prep), then hand off cleanly to **Motion Engineer** -> **QA Director**.
+
 ## Guided mode
 
 1. On a bare invocation, ask **បងចង់ធ្វើអ្វីថ្ងៃនេះ?** Offer (Recommended) Reel ថ្មី ៤៥–៦០ វិនាទី, សំឡេងខ្មែរតែប៉ុណ្ណោះ, or វីដេអូពីសំឡេងដែលមានស្រាប់. If a topic, recording or script already establishes intent, skip this step. Only use attached, explicitly named or current-project inputs as production media — never silently pull media from past jobs, samples, SFX or reference assets (read-only scanning of past video titles/folders is ONLY for duplicate-topic checking in Step 2).
