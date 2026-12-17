@@ -289,15 +289,17 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
     - Before using any uploaded avatar or generated expression frame, check whether its corners already have transparency (alpha channel).
     - **If it has an opaque background (`.jpg` or solid-BG `.png`):** automatically remove the background to a crisp transparent PNG cutout using `swift "$SKILL/scripts/remove_bg.swift" <input> <output.png> --keep-frame` on macOS (built-in Apple Vision `VNGenerateForegroundInstanceMaskRequest` — zero installs, hair-strand-accurate alpha, and `--keep-frame` keeps pixel-identical alignment across all 6 lip-sync frames; on Linux/Windows fall back to `rembg` or edge-feathered background matte). Skip removal if the image is already transparent.
   - **Clean Cutout & PiP Framing:** Render the transparent alpha cutout directly or frame it inside a crisp circular / rounded-squircle Picture-in-Picture badge with a subtle **voice-reactive glow ring** matching the active Visual Kit accent color.
-  - **Audio-Synced Talking Animation:**
-    - _Tier 1 (External Lip-Sync Clip):_ If the user provides a lip-synced video (`assets/images/avatar_talk.mp4` from Hedra, HeyGen, LivePortrait, SadTalker, Kling, etc.), composite it frame-locked to `voiceover_processed.mp3`.
-    - _Tier 2 (Default Built-in RMS Mouth-Sprite Lip-Sync — Zero External Tools):_ Measure normalized per-frame RMS speech amplitude (`0.0–1.0`) from `voiceover_processed.mp3` with 2-frame smoothing/hysteresis (zero flicker!) and switch frames live at 30/60fps:
-      - `rms < 0.08` → `avatar_closed.png` (and briefly swap to `avatar_blink.png` for ~`120ms` / 3–4 frames every `3–4s`)
-      - `0.08 <= rms < 0.25` → `avatar_open_sm.png`
-      - `0.25 <= rms < 0.55` → `avatar_open_md.png`
-      - `rms >= 0.55` → `avatar_open_wide.png`
-      - Comedy punchlines / chuckle cues → `avatar_laugh.png`
-      - Layer subtle speech-synced head-nod/micro-tilt (`1–2°`), gentle breathing, and a pulsing voice-ring halo so the avatar feels alive like a real human presenter.
+  - **Audio-Synced Talking Animation (Ultra-Smooth Human Lip-Sync):**
+    - _Tier 1 (External Neural Lip-Sync Clip — Full 3D Jaw/Lip Realism):_ If the user provides a lip-synced video (`assets/images/avatar_talk.mp4` from Hedra, HeyGen, LivePortrait, MuseTalk, SadTalker, Kling, etc.), composite it frame-locked to `voiceover_processed.mp3`.
+    - _Tier 2 (Default Built-in Ultra-Smooth Human Mouth-Blend Lip-Sync — Zero External Tools):_ NEVER do hard robotic 1-frame snap cuts between mouth sprites! Compute a **continuous speech-vowel openness curve `openness(t) ∈ [0.0, 1.0]`** at 30/60fps and smoothly **alpha-crossfade between adjacent pixel-locked frames** (`--keep-frame`):
+      - **Speech-Vowel Bandpass Filter (`300Hz–3400Hz`):** Measure RMS strictly in the human vowel formant band (ignoring low rumble and harsh `s/t` hiss) so the mouth opens accurately on spoken vowels/syllables.
+      - **Human Asymmetric Attack / Release + Coarticulation:** Fast natural mouth-open attack (`~45–60ms` / 2 frames), gentle soft close release (`~90–130ms` / 3–4 frames), and a short coarticulation hold so the mouth never snaps fully shut for 1 frame mid-word — only closing smoothly on real breath pauses (`> 120ms`).
+      - **Continuous Crossfade Blending (Silky In-Between Frames):**
+        - `0.00 → 0.25`: smooth alpha-blend `avatar_closed.png` ↔ `avatar_open_sm.png`
+        - `0.25 → 0.60`: smooth alpha-blend `avatar_open_sm.png` ↔ `avatar_open_md.png`
+        - `0.60 → 1.00`: smooth alpha-blend `avatar_open_md.png` ↔ `avatar_open_wide.png`
+      - **Natural Blink & Laugh Ease:** Smooth 2-frame eye-blink blend (`open → 50% → avatar_blink.png → 50% → open`, ~`140ms` every `3–4.5s`) and smooth `150ms` crossfade into/out of `avatar_laugh.png` on comedy punchlines/chuckles.
+      - **Micro-Head & Breathing Co-Motion:** Layer subtle speech-synced head-nod/micro-tilt (`1–2°`, `1–2px` chin bounce on stressed vowels), gentle idle breathing, and a pulsing voice-ring halo so the avatar talks smoothly like a real human presenter.
   - **Smart Zero-Overlap Layout & Thumbnail Option:**
     - _Hook (0–3s) & Outro:_ Show the avatar larger (`~300–400px`) as the friendly host introducing the topic and closing CTA.
     - _Explainer / Diagram / Real UI Scenes:_ Smoothly dock into a compact **bottom-left or top-left PiP bubble** (`~180–220px`, `>= 60px` margin, safely above live karaoke CC and clear of the right 12% Reels/TikTok icon column) — **NEVER cover cards, text, real UI screenshots, or captions**.
