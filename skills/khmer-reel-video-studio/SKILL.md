@@ -281,7 +281,10 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
       4. `avatar_open_wide.png` — wide open mouth (stressed / loud syllables)
       5. `avatar_laugh.png` — amused open-mouth smile/chuckle (comedy jokes & chuckle beats)
       6. `avatar_blink.png` — eyes naturally closed (brief ~120ms blink every 3–4s)
-  - **Clean Cutout & PiP Framing:** Render the transparent alpha cutout or frame it inside a crisp circular / rounded-squircle Picture-in-Picture badge with a subtle **voice-reactive glow ring** matching the active Visual Kit accent color.
+  - **Auto-Detect & Auto-Remove Background (MANDATORY If Image Has a Background):**
+    - Before using any uploaded avatar or generated expression frame, check whether its corners already have transparency (alpha channel).
+    - **If it has an opaque background (`.jpg` or solid-BG `.png`):** automatically remove the background to a crisp transparent PNG cutout using `swift "$SKILL/scripts/remove_bg.swift" <input> <output.png> --keep-frame` on macOS (built-in Apple Vision `VNGenerateForegroundInstanceMaskRequest` — zero installs, hair-strand-accurate alpha, and `--keep-frame` keeps pixel-identical alignment across all 6 lip-sync frames; on Linux/Windows fall back to `rembg` or edge-feathered background matte). Skip removal if the image is already transparent.
+  - **Clean Cutout & PiP Framing:** Render the transparent alpha cutout directly or frame it inside a crisp circular / rounded-squircle Picture-in-Picture badge with a subtle **voice-reactive glow ring** matching the active Visual Kit accent color.
   - **Audio-Synced Talking Animation:**
     - *Tier 1 (External Lip-Sync Clip):* If the user provides a lip-synced video (`assets/images/avatar_talk.mp4` from Hedra, HeyGen, LivePortrait, SadTalker, Kling, etc.), composite it frame-locked to `voiceover_processed.mp3`.
     - *Tier 2 (Default Built-in RMS Mouth-Sprite Lip-Sync — Zero External Tools):* Measure normalized per-frame RMS speech amplitude (`0.0–1.0`) from `voiceover_processed.mp3` with 2-frame smoothing/hysteresis (zero flicker!) and switch frames live at 30/60fps:
