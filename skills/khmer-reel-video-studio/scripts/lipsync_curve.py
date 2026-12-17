@@ -25,13 +25,12 @@ from pathlib import Path
 import numpy as np
 
 
-def decode_bandpass_mono(audio_path: str, sr: int = 16000) -> np.ndarray:
-    """Decode audio to 16kHz mono float32 filtered to the human vowel band (300-3400Hz)."""
+def decode_mono_16k(audio_path: str, sr: int = 16000) -> np.ndarray:
+    """Decode audio to full-band 16kHz mono float32 (allows both vowel-band & sibilance analysis)."""
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
         cmd = [
             "ffmpeg", "-y", "-v", "error",
             "-i", audio_path,
-            "-af", "highpass=f=300,lowpass=f=3400",
             "-ac", "1", "-ar", str(sr),
             "-sample_fmt", "s16",
             tmp.name,
@@ -45,7 +44,7 @@ def decode_bandpass_mono(audio_path: str, sr: int = 16000) -> np.ndarray:
 
 def generate_lipsync(audio_path: str, fps: int = 30) -> dict:
     sr = 16000
-    samples = decode_bandpass_mono(audio_path, sr=sr)
+    samples = decode_mono_16k(audio_path, sr=sr)
     duration = len(samples) / sr
     n_frames = max(1, int(math.ceil(duration * fps)))
     hop = sr / fps
@@ -53,8 +52,11 @@ def generate_lipsync(audio_path: str, fps: int = 30) -> dict:
     lead_samples = int(sr * 0.030)  # +30ms human lip anticipation (eliminates lag!)
     hann = np.hanning(win).astype(np.float32)
     freqs = np.fft.rfftfreq(win, d=1.0 / sr)
+    vowel_mask = (freqs >= 300.0) & (freqs <= 3400.0)
+    sib_mask = (freqs >= 3800.0) & (freqs <= 7800.0)
 
     raw_rms = np.zeros(n_frames, dtype=np.float32)
+    raw_sib = np.zeros(n_frames, dtype=np.float32)
     raw_centroid = np.zeros(n_frames, dtype=np.float32)
 
     for i in range(n_frames):
@@ -65,10 +67,13 @@ def generate_lipsync(audio_path: str, fps: int = 30) -> dict:
         if len(chunk) < win:
             chunk = np.pad(chunk, (0, win - len(chunk)))
         windowed = chunk * hann
-        raw_rms[i] = float(np.sqrt(np.mean(windowed * windowed) + 1e-12))
         mag = np.abs(np.fft.rfft(windowed))
-        mag_sum = float(np.sum(mag)) + 1e-9
-        raw_centroid[i] = float(np.sum(freqs * mag) / mag_sum)
+        v_mag = mag[vowel_mask]
+        s_mag = mag[sib_mask]
+        raw_rms[i] = float(np.sqrt(np.mean(v_mag * v_mag) + 1e-12))
+        raw_sib[i] = float(np.sqrt(np.mean(s_mag * s_mag) + 1e-12))
+        v_sum = float(np.sum(v_mag)) + 1e-9
+        raw_centroid[i] = float(np.sum(freqs[vowel_mask] * v_mag) / v_sum)
 
     # Robust normalization (ignore outlier peaks so normal speech uses full mouth range)
     p95 = float(np.percentile(raw_rms, 95)) if n_frames > 0 else 1.0
@@ -108,18 +113,50 @@ def generate_lipsync(audio_path: str, fps: int = 30) -> dict:
         # Clean snap-to-zero on true silence so mouth closes fully during pauses
         smooth_open[i] = 0.0 if (pos < 0.035 and tgt < 0.03) else float(np.clip(pos, 0.0, 1.0))
 
-    # Smooth spectral centroid -> O/U roundness vs E/I wideness
+    # Smooth spectral centroid -> O/U roundness vs E/I wideness + sibilance (S/Z/F/V teeth)
+    sib_p95 = float(np.percentile(raw_sib, 95)) if n_frames > 0 else 1.0
+    sib_norm = np.clip(raw_sib / max(sib_p95, 1e-5), 0.0, 1.0)
     c_smooth = 1100.0
     roundness = np.zeros(n_frames, dtype=np.float32)
     wideness = np.zeros(n_frames, dtype=np.float32)
+    sibilance = np.zeros(n_frames, dtype=np.float32)
     for i in range(n_frames):
-        c_smooth += 0.22 * (float(raw_centroid[i]) - c_smooth)
+        c_smooth += 0.28 * (float(raw_centroid[i]) - c_smooth)
         op = float(smooth_open[i])
-        # Low warm vowels (~450-850Hz) -> round O/U; bright vowels (~1400-2600Hz) -> wide E/I
         r = np.clip((900.0 - c_smooth) / 450.0, 0.0, 1.0) * op
         w = np.clip((c_smooth - 1350.0) / 900.0, 0.0, 1.0) * op
+        # Sibilance peaks when high-freq 3.8-7.8kHz is strong relative to vowel openness
+        s = float(np.clip(sib_norm[i] * (1.0 - 0.5 * op), 0.0, 1.0))
         roundness[i] = float(r)
         wideness[i] = float(w)
+        sibilance[i] = s
+
+    # Map continuous openness (0..1) into 5 ultra-close viseme pairs for seamless blending
+    open_stops = [
+        (0.00, "avatar_closed"),
+        (0.12, "avatar_open_xs"),
+        (0.28, "avatar_open_sm"),
+        (0.52, "avatar_open_md"),
+        (0.76, "avatar_open_lg"),
+        (1.00, "avatar_open_xl"),
+    ]
+
+    def resolve_blend(op: float, r: float, w: float, s: float):
+        if s > 0.55 and op < 0.35:
+            return "avatar_teeth", "avatar_open_xs", round(min(1.0, op * 2.5), 3)
+        for idx in range(len(open_stops) - 1):
+            lo, lo_name = open_stops[idx]
+            hi, hi_name = open_stops[idx + 1]
+            if lo <= op <= hi:
+                t = (op - lo) / max(hi - lo, 1e-5)
+                # Cubic ease-in-out for silky crossfade between neighboring frames
+                t_smooth = t * t * (3.0 - 2.0 * t)
+                if r > 0.45 and op > 0.25:
+                    return lo_name, "avatar_round_o", round(min(1.0, r), 3)
+                if w > 0.45 and op > 0.25:
+                    return lo_name, "avatar_wide_ee", round(min(1.0, w), 3)
+                return lo_name, hi_name, round(t_smooth, 3)
+        return "avatar_open_lg", "avatar_open_xl", 1.0
 
     # Smooth natural eye blinks (~140ms raised-cosine pulse every 3.4-4.3s)
     blink = np.zeros(n_frames, dtype=np.float32)
@@ -144,12 +181,19 @@ def generate_lipsync(audio_path: str, fps: int = 30) -> dict:
         sway_deg = 1.1 * math.sin(2.0 * math.pi * 0.23 * t) + 0.45 * math.sin(2.0 * math.pi * 0.41 * t + 1.2)
         speech_nod_px = op * 2.2 * math.sin(2.0 * math.pi * 2.4 * t)
         breath_px = 1.4 * math.sin(2.0 * math.pi * 0.28 * t)
+        from_sprite, to_sprite, blend_alpha = resolve_blend(
+            op, float(roundness[i]), float(wideness[i]), float(sibilance[i])
+        )
         frames_out.append({
             "frame": i,
             "sec": round(t, 4),
+            "fromSprite": from_sprite,
+            "toSprite": to_sprite,
+            "blendAlpha": blend_alpha,
             "openness": round(op, 4),
             "roundness": round(float(roundness[i]), 4),
             "wideness": round(float(wideness[i]), 4),
+            "sibilance": round(float(sibilance[i]), 4),
             "blink": round(float(blink[i]), 4),
             "jawStretch": round(1.0 + 0.025 * op, 4),
             "headTiltDeg": round(sway_deg + op * 0.6, 3),

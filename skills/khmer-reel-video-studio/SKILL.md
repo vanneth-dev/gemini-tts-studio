@@ -288,17 +288,21 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
   - Highlight logical Khmer words/phrases + English tech keywords cleanly (never split Khmer characters mid-cluster).
 - **Optional Talking Avatar Presenter (Only When User Adds / Enables an Avatar — Upload ONLY 1 Image!):**
   - **Public-Safe Discovery:** Never hardcode a personal avatar in the skill. Use the single avatar image the user attaches/provides (`assets/images/avatar.*`), or reuse a user-saved local avatar from `AVATAR_IMAGE`, `./.video-template/avatar.*`, or `~/.gemini-tts-studio/avatar.*` only when the user enables it.
-  - **One-Image Auto-Generated 8-Viseme Talking Pack (Generate Once, Save & Reuse Forever!):**
+  - **One-Image Auto-Generated 12-Viseme Ultra-Real Talking Pack (Generate Once, Save & Reuse Forever!):**
     - The user ONLY needs to upload **1 single avatar image**. Check if the matching sprite pack already exists in `~/.gemini-tts-studio/avatar-pack/` (or `./.video-template/avatar-pack/`).
-    - **If missing (or when a new avatar image is uploaded):** automatically generate **face-locked transparent PNG frames** from that 1 source image via `image-generator` (strictly keeping the EXACT same head position, framing, hair, lighting, clothing, and pose — changing **ONLY** mouth/eyes so there is zero jitter!), run `remove_bg.swift --keep-frame`, and save them into `~/.gemini-tts-studio/avatar-pack/` and `assets/images/avatar-pack/` for instant reuse on every future Reel:
-      1. `avatar_closed.png` — mouth closed, relaxed friendly smile (pauses / `M/B/P` lips)
-      2. `avatar_open_sm.png` — slightly open mouth (soft syllables)
-      3. `avatar_open_md.png` — medium open mouth (normal `Ah / Eh` syllables)
-      4. `avatar_open_wide.png` — wide open mouth (stressed / loud syllables)
-      5. `avatar_round_o.png` — rounded `O / U` lips (warm low-formant vowels)
-      6. `avatar_wide_ee.png` — wide smile `Ee / Ii` lips (bright high-formant vowels)
-      7. `avatar_laugh.png` — amused open-mouth smile/chuckle (comedy jokes & chuckle beats)
-      8. `avatar_blink.png` — eyes naturally closed (smooth ~140ms blink every 3.3–4.4s)
+    - **If missing (or when a new avatar image is uploaded):** automatically generate **12 tightly-spaced, face-locked transparent PNG frames** from that 1 source image via `image-generator` (strictly keeping the EXACT same head position, framing, hair, lighting, clothing, and pose — changing **ONLY** mouth/eyes so neighboring frames differ by just ~15–20% for 100% human-like motion!), run `remove_bg.swift --keep-frame`, and save them into `~/.gemini-tts-studio/avatar-pack/` and `assets/images/avatar-pack/` for instant reuse on every future Reel:
+      1. `avatar_closed.png` — relaxed closed smile (silence / breath pauses)
+      2. `avatar_mbp.png` — lips gently pressed together (`M / B / P` / `ម / ប / ព` bilabials)
+      3. `avatar_fv.png` — upper teeth softly on lower lip (`F / V` / `ហ្វ / វ` fricatives)
+      4. `avatar_teeth.png` — narrow teeth-together slit (`S / Z / T / D / Ch` / `ស / ត / ដ / ច` sibilants)
+      5. `avatar_open_xs.png` — barely parted ~10% open (smooth bridge out of/into closed lips!)
+      6. `avatar_open_sm.png` — softly open ~25% (quiet/fast syllables)
+      7. `avatar_open_md.png` — natural medium ~50% open (`Ah / Eh` normal speech)
+      8. `avatar_open_lg.png` — expressive wide ~75% open (stressed syllables)
+      9. `avatar_open_xl.png` — full enthusiastic ~95% open (peak exclamation / surprise)
+      10. `avatar_round_o.png` — pursed rounded lips (`O / U` / `អូ / អ៊ូ` warm low-formant vowels)
+      11. `avatar_wide_ee.png` — wide bright smile lips (`Ee / Ii` / `អេ / អ៊ី` bright high-formant vowels)
+      12. `avatar_laugh.png` + `avatar_blink.png` — amused chuckle + smooth ~140ms blink every 3.3–4.4s
   - **Auto-Detect & Auto-Remove Background (MANDATORY If Image Has a Background):**
     - Before using any uploaded avatar or generated expression frame, check whether its corners already have transparency (alpha channel).
     - **If it has an opaque background (`.jpg` or solid-BG `.png`):** automatically remove the background to a crisp transparent PNG cutout using `swift "$SKILL/scripts/remove_bg.swift" <input> <output.png> --keep-frame` on macOS (built-in Apple Vision `VNGenerateForegroundInstanceMaskRequest` — zero installs, hair-strand-accurate alpha, and `--keep-frame` keeps pixel-identical alignment across all 6 lip-sync frames; on Linux/Windows fall back to `rembg` or edge-feathered background matte). Skip removal if the image is already transparent.
