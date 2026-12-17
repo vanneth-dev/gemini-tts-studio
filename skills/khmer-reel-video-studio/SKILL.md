@@ -36,7 +36,9 @@ Start when the user says only `$khmer-reel-video-studio` or names this skill. Do
    - **3D Animation (Remotion + Three.js / React Three Fiber or 3D Isometric)** — spatial architecture, cloud/server/hardware 3D models, and high-impact 3D visual storytelling.
    - **Cinematic AI Documentary (Full-Bleed AI Art + Ken Burns)** — narrative stories, business, news, or history explainers.
    - **Hybrid (3D / AI Visuals + 2D Animated Diagrams)** — flagship viral reels combining 3D/AI hooks with crystal-clear 2D diagrams.
-   Present one short set of recommended choices with a reason for the animation kit (plus **Background Music / BGM** option: `គ្មានភ្លេង (No BGM — Default)`, `Lo-Fi Tech Chill`, `Upbeat Reels Beat`, `Playful Comedy`, or `Custom BGM .mp3/.wav`) and offer **យកតាមការណែនាំ**, **កែជម្រើស**, or **បន្ថែមឯកសារយោង**. Defaults are beginner to practical, verified primary sources, vertical 9:16, 1080×1920, 30 fps, Charon first-take delivery. For custom choices offer comparison, common mistakes or deep dive, horizontal 16:9, own sources, alternative voices, BGM music style, image source, animation engine, and all five kits below. Skip visual questions for voice-only.
+   **Also ask Background Music / BGM in Khmer** (**បងចង់ដាក់ភ្លេង Background (BGM) បែបណា?**) — **automatically place `(Recommended)` on the best mood for the topic** with a 1-sentence Khmer reason:
+   - `Lo-Fi Tech Chill` (tutorials, coding & system design) | `Upbeat Reels Tech Beat` (fast tips, speed races & viral hooks) | `Playful Comedy Pluck` (funny dev mistakes & Bro jokes) | `Cyber Synthwave / Future` (AI, hacking & Neon kit) | `Cinematic Documentary` (stories, history & deep dives) | `Corporate Clean / Apple Minimal` (business, SaaS & Bento) | `Suspense / Investigation Pulse` (security warnings & myths) | `Khmer Modern Acoustic / Fusion` (local business & Cambodian culture) | `គ្មានភ្លេង (No BGM — Voice + SFX Only)` | `Custom BGM (.mp3/.wav)`.
+   Present one short set of recommended choices with a reason for the animation kit, engine, images, and BGM, and offer **យកតាមការណែនាំ**, **កែជម្រើស**, or **បន្ថែមឯកសារយោង**. Defaults are beginner to practical, verified primary sources, vertical 9:16, 1080×1920, 30 fps, Charon first-take delivery. For custom choices offer comparison, common mistakes or deep dive, horizontal 16:9, own sources, alternative voices, BGM music style, image source, animation engine, and all five kits below. Skip visual questions for voice-only.
 4. Recommend the kit by what needs to move, **defaulting to clear, beginner-friendly animated diagrams** (clean boxes, glowing directional arrows, moving data packets, Before-vs-After split diagrams, and simple visual metaphors with big labels — never cluttered text walls!) so viewers grasp the concept at a glance. Trace code and data in Terminal, compare products with Bento, draw a process on Whiteboard, use Neon for rapid myths, or Documentary for narrative. Offer an original hybrid when useful. Explain in one Khmer sentence. Do not force the last kit or automatically forbid it. Every video MUST include clearly audible, cue-synced Sound Effects (SFX: Hook Pop, Transition Whoosh, Command Click, Warning Boom, Comedy Boing, Outro Chime) mixed cleanly under the voiceover—never render a silent/dry video without SFX unless the user explicitly asks for no SFX. The Database Index reel sets the quality bar for clarity, comedic pacing, captions and punchy synced SFX.
 5. Verify important facts, draft and ask for script approval once. “យកតាមការណែនាំ” accepts settings. “OK” after the script authorizes production to delivery. Continue without re-asking after receiving a missing file. For an approved recording skip writing and voice synthesis. Explicit auto mode skips the interview and approval. For voice-only return the dry WAV, MP3 and aligned SRT, then stop.
 6. For video, align the final audio, render, inspect and deliver the four outputs. Never publish automatically. If blocked, preserve work and ask for just the missing input.
@@ -157,12 +159,17 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
    - **Rich 12-SFX Studio Palette (Pure Go `scripts/mixer/mix.go` — < 50ms, peak-normalized `0.90` / `-1 dBFS`, `48kHz`):**
      - `pop` (hook/card reveal), `whoosh` (scene whip-pan), `click` (terminal/UI click), `boom` (warning/danger), `boing` (comedy punchline), `chime` (outro/success), `coin` (speed win/100x/level-up), `riser` (quiz/countdown suspense), `ding` (step/answer reveal), `glitch` (bug/crash/hack), `thud` (stamp slam `❌`/`✅`), `camera` (highlight flash snap).
      - Offer SFX intensity options when customizing: `Creator Reels Punchy (Recommended)`, `Clean Minimal`, `Comedy Arcade`, or `No SFX`.
-   - **Background Music (BGM) Options (Ask User: BGM or No BGM):**
-     - `No BGM — Voice + SFX Only (Default)`
-     - `Lo-Fi Tech Chill (-24 dB, smooth fade & voice-safe)`
-     - `Upbeat Reels Tech Beat (-24 dB, smooth fade & voice-safe)`
-     - `Playful Comedy Pluck (-24 dB, smooth fade & voice-safe)`
-     - `Custom BGM` (place at `assets/audio/bgm.mp3` or `assets/audio/bgm.wav` — `scripts/render.py` auto-detects and mixes it cleanly at `volume=0.09` with 1s fade-in/out!).
+   - **Background Music (BGM) Palette — Recommend Best Fit by Content (Sidechain Voice-Ducked, -24 dB Voice-Safe):**
+     - `Lo-Fi Tech Chill` — calm coding tutorials, architecture diagrams, study tips
+     - `Upbeat Reels Tech Beat` — fast tips, 100× speed races, punchy viral hooks
+     - `Playful Comedy Pluck` — funny coding disasters, relatable Bro jokes & memes
+     - `Cyber Synthwave / Future Bass` — AI, cybersecurity, hacking, Neon kit reels
+     - `Cinematic Documentary / Ambient` — tech history, startup stories, serious deep dives
+     - `Corporate Clean / Apple Minimal` — business, productivity, SaaS, Bento comparisons
+     - `Suspense / Investigation Pulse` — security alerts, warnings, myth-busting ("90% ធ្វើខុស!")
+     - `Khmer Modern Acoustic / Traditional Fusion` — Cambodian culture, local business, warm storytelling
+     - `No BGM — Voice + SFX Only` — ultra-clean podcast/voice-only punch
+     - `Custom BGM` (place at `assets/audio/bgm.mp3` or `assets/audio/bgm.wav` — `scripts/render.py` auto-detects and applies FFmpeg `sidechaincompress` ducking with 1s fade-in/out so voice stays 100% clear!).
    - Mix SFX on exact integer frames/timestamps with **3-frame micro-fades** (zero clicks/pops), `0.33s` cooldown, subtle `0.80` voice ducking on heavy hits.
 
 ---
