@@ -276,30 +276,28 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
   - Highlight logical Khmer words/phrases + English tech keywords cleanly (never split Khmer characters mid-cluster).
 - **Optional Talking Avatar Presenter (Only When User Adds / Enables an Avatar — Upload ONLY 1 Image!):**
   - **Public-Safe Discovery:** Never hardcode a personal avatar in the skill. Use the single avatar image the user attaches/provides (`assets/images/avatar.*`), or reuse a user-saved local avatar from `AVATAR_IMAGE`, `./.video-template/avatar.*`, or `~/.gemini-tts-studio/avatar.*` only when the user enables it.
-  - **One-Image Auto-Generated 6-Frame Talking Pack (Generate Once, Save & Reuse Forever!):**
-    - The user ONLY needs to upload **1 single avatar image**. Check if the matching 6-frame pack already exists in `~/.gemini-tts-studio/avatar-pack/` (or `./.video-template/avatar-pack/`).
-    - **If missing (or when a new avatar image is uploaded):** automatically generate all **6 face-locked sprite frames** from that 1 source image via `image-generator` (strictly keeping the EXACT same head position, framing, hair, lighting, clothing, and pose — changing **ONLY** mouth/eyes so there is zero jitter when switching frames!), remove solid background cleanly to transparent PNG alpha, and save them into `~/.gemini-tts-studio/avatar-pack/` and `assets/images/avatar-pack/` for instant reuse on every future Reel:
-      1. `avatar_closed.png` — mouth closed, relaxed friendly smile (pauses / silence)
-      2. `avatar_open_sm.png` — slightly open mouth (soft syllables / low-mid speech)
-      3. `avatar_open_md.png` — medium open mouth (normal speaking syllables)
+  - **One-Image Auto-Generated 8-Viseme Talking Pack (Generate Once, Save & Reuse Forever!):**
+    - The user ONLY needs to upload **1 single avatar image**. Check if the matching sprite pack already exists in `~/.gemini-tts-studio/avatar-pack/` (or `./.video-template/avatar-pack/`).
+    - **If missing (or when a new avatar image is uploaded):** automatically generate **face-locked transparent PNG frames** from that 1 source image via `image-generator` (strictly keeping the EXACT same head position, framing, hair, lighting, clothing, and pose — changing **ONLY** mouth/eyes so there is zero jitter!), run `remove_bg.swift --keep-frame`, and save them into `~/.gemini-tts-studio/avatar-pack/` and `assets/images/avatar-pack/` for instant reuse on every future Reel:
+      1. `avatar_closed.png` — mouth closed, relaxed friendly smile (pauses / `M/B/P` lips)
+      2. `avatar_open_sm.png` — slightly open mouth (soft syllables)
+      3. `avatar_open_md.png` — medium open mouth (normal `Ah / Eh` syllables)
       4. `avatar_open_wide.png` — wide open mouth (stressed / loud syllables)
-      5. `avatar_laugh.png` — amused open-mouth smile/chuckle (comedy jokes & chuckle beats)
-      6. `avatar_blink.png` — eyes naturally closed (brief ~120ms blink every 3–4s)
+      5. `avatar_round_o.png` — rounded `O / U` lips (warm low-formant vowels)
+      6. `avatar_wide_ee.png` — wide smile `Ee / Ii` lips (bright high-formant vowels)
+      7. `avatar_laugh.png` — amused open-mouth smile/chuckle (comedy jokes & chuckle beats)
+      8. `avatar_blink.png` — eyes naturally closed (smooth ~140ms blink every 3.3–4.4s)
   - **Auto-Detect & Auto-Remove Background (MANDATORY If Image Has a Background):**
     - Before using any uploaded avatar or generated expression frame, check whether its corners already have transparency (alpha channel).
     - **If it has an opaque background (`.jpg` or solid-BG `.png`):** automatically remove the background to a crisp transparent PNG cutout using `swift "$SKILL/scripts/remove_bg.swift" <input> <output.png> --keep-frame` on macOS (built-in Apple Vision `VNGenerateForegroundInstanceMaskRequest` — zero installs, hair-strand-accurate alpha, and `--keep-frame` keeps pixel-identical alignment across all 6 lip-sync frames; on Linux/Windows fall back to `rembg` or edge-feathered background matte). Skip removal if the image is already transparent.
   - **Clean Cutout & PiP Framing:** Render the transparent alpha cutout directly or frame it inside a crisp circular / rounded-squircle Picture-in-Picture badge with a subtle **voice-reactive glow ring** matching the active Visual Kit accent color.
   - **Audio-Synced Talking Animation (Ultra-Smooth Human Lip-Sync):**
     - _Tier 1 (External Neural Lip-Sync Clip — Full 3D Jaw/Lip Realism):_ If the user provides a lip-synced video (`assets/images/avatar_talk.mp4` from Hedra, HeyGen, LivePortrait, MuseTalk, SadTalker, Kling, etc.), composite it frame-locked to `voiceover_processed.mp3`.
-    - _Tier 2 (Default Built-in Ultra-Smooth Human Mouth-Blend Lip-Sync — Zero External Tools):_ NEVER do hard robotic 1-frame snap cuts between mouth sprites! Compute a **continuous speech-vowel openness curve `openness(t) ∈ [0.0, 1.0]`** at 30/60fps and smoothly **alpha-crossfade between adjacent pixel-locked frames** (`--keep-frame`):
-      - **Speech-Vowel Bandpass Filter (`300Hz–3400Hz`):** Measure RMS strictly in the human vowel formant band (ignoring low rumble and harsh `s/t` hiss) so the mouth opens accurately on spoken vowels/syllables.
-      - **Human Asymmetric Attack / Release + Coarticulation:** Fast natural mouth-open attack (`~45–60ms` / 2 frames), gentle soft close release (`~90–130ms` / 3–4 frames), and a short coarticulation hold so the mouth never snaps fully shut for 1 frame mid-word — only closing smoothly on real breath pauses (`> 120ms`).
-      - **Continuous Crossfade Blending (Silky In-Between Frames):**
-        - `0.00 → 0.25`: smooth alpha-blend `avatar_closed.png` ↔ `avatar_open_sm.png`
-        - `0.25 → 0.60`: smooth alpha-blend `avatar_open_sm.png` ↔ `avatar_open_md.png`
-        - `0.60 → 1.00`: smooth alpha-blend `avatar_open_md.png` ↔ `avatar_open_wide.png`
-      - **Natural Blink & Laugh Ease:** Smooth 2-frame eye-blink blend (`open → 50% → avatar_blink.png → 50% → open`, ~`140ms` every `3–4.5s`) and smooth `150ms` crossfade into/out of `avatar_laugh.png` on comedy punchlines/chuckles.
-      - **Micro-Head & Breathing Co-Motion:** Layer subtle speech-synced head-nod/micro-tilt (`1–2°`, `1–2px` chin bounce on stressed vowels), gentle idle breathing, and a pulsing voice-ring halo so the avatar talks smoothly like a real human presenter.
+    - _Tier 2 (Default Built-in Cinema-Smooth Spring-Physics Lip-Sync — Zero External Tools):_ NEVER do hard robotic 1-frame snap cuts between mouth sprites! Run `python3 "$SKILL/scripts/lipsync_curve.py" assets/audio/voiceover_processed.mp3 assets/audio/lipsync.json --fps <FPS>` to compute a **C² continuous critically-damped 2nd-order spring curve** (`openness`, `roundness`, `wideness`, `blink`, `jawStretch`, `headTiltDeg`, `headBobPx`) and render with **feathered mouth-ROI alpha-crossfade**:
+      - **Speech-Vowel Bandpass (`300Hz–3400Hz`) + Spectral Centroid:** Tracks human vowel energy and blends warm low-formant vowels toward `avatar_round_o.png` (`roundness`) and bright high-formant vowels toward `avatar_wide_ee.png` (`wideness`).
+      - **Human Asymmetric Attack/Release + Coarticulation + 2nd-Order Spring (`stiffness=260`):** Fast natural open (`45ms`), gentle soft close (`115ms`), mid-word coarticulation hold (never snaps shut mid-word), and critically-damped spring physics for physically smooth acceleration with zero flicker.
+      - **Feathered Mouth-Region Crossfade + Subtle Elastic Jaw Stretch (`1.00–1.025×`):** Crossfade ONLY the feathered lower-face/mouth oval over the locked base head (`closed ↔ open_sm ↔ open_md ↔ open_wide` + `round_o`/`wide_ee`) so hair, eyes, and hoodie stay 100% razor-sharp while the lips glide smoothly like a real human.
+      - **Natural Sinusoidal Blink (`140ms`), Laugh Ease (`150ms`) & Organic Head Sway:** Smooth raised-cosine eye blinks every `3.3–4.4s`, smooth `150ms` crossfade into `avatar_laugh.png` on chuckles, gentle multi-sine idle head sway (`±1.1°`), breathing, and speech-accent micro-nods.
   - **Smart Zero-Overlap Layout & Thumbnail Option:**
     - _Hook (0–3s) & Outro:_ Show the avatar larger (`~300–400px`) as the friendly host introducing the topic and closing CTA.
     - _Explainer / Diagram / Real UI Scenes:_ Smoothly dock into a compact **bottom-left or top-left PiP bubble** (`~180–220px`, `>= 60px` margin, safely above live karaoke CC and clear of the right 12% Reels/TikTok icon column) — **NEVER cover cards, text, real UI screenshots, or captions**.
