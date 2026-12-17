@@ -131,6 +131,12 @@ Before drafting the script or designing scenes (unless the user already supplied
      - **What to Capture / Source:** Real landing pages (e.g., Stripe, Linear, Apple, Vercel, Figma), real UI/UX good-vs-bad comparisons, real app dashboards, real docs/GitHub repos, real DevTools/Lighthouse/Network screens, or verified open-license real photos (official press kits, Wikimedia, Unsplash) — always verify each downloaded/captured image is sharp, readable, and matches the scene.
      - **Safe Capture & Attribution:** Capture only public, non-login-gated, non-paywalled pages; never bypass CAPTCHAs, paywalls, or auth walls; crop or blur any personal/sensitive info; display a small clean source URL pill (e.g., `stripe.com`) on screen when showcasing a real website.
      - **Web Chatbot Mode:** Provide the curated list of real reference URLs + exact viewport size (`1440×900` desktop or `390×844` mobile) and which UI section to screenshot for each scene.
+3. **Search & Download 3D Icons, Vector Icons, Brand Logos & Assets FIRST (Don't Waste Time Generating Common Assets!):**
+   - Whenever a scene needs **3D icons, flat/vector icons, tech/brand logos (Docker, React, Postgres, Next.js, Git, AWS, Figma, Stripe, etc.), emojis, or standard UI graphics**, **ALWAYS search the web & download ready-made crisp open-license assets first** instead of wasting time generating them from scratch with `image-generator`:
+     - **Tech & Brand Logos / Vector Icons (Instant SVG/PNG):** Devicon (`cdn.jsdelivr.net/gh/devicons/devicon`), Simple Icons (`cdn.simpleicons.org`), Iconify API (`api.iconify.design/<set>/<name>.svg`), Lucide, Tabler, Heroicons, or Wikimedia Commons.
+     - **3D Icons & 3D Emojis (Transparent High-Res PNG):** Microsoft Fluent 3D Emoji PNGs, 3dicons.co (CC0 3D PNGs), or open-license transparent 3D PNGs found via `search_web` — download into `assets/images/icons/` (and cache reusable tech/3D icons in `./.video-template/icons/` for instant reuse in future Reels).
+     - **Auto Clean Transparent BG:** If a downloaded 3D icon or asset has a solid background instead of transparent alpha, auto-run `swift "$SKILL/scripts/remove_bg.swift" <in> <out.png>` so it blends cleanly onto any Visual Kit.
+     - **When to Use `image-generator`:** Save `image-generator` **strictly for unique custom artwork** that cannot be downloaded (e.g., custom `output/thumbnail.png` hero poster, original narrative scenes, or the user's Talking Avatar expression pack).
 
 ---
 
