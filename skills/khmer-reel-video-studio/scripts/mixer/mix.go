@@ -318,8 +318,8 @@ func main() {
 		case start-lastSFXMs >= 1500 && hasAny(lower, "អាប់សង់", "ហាហា", "ផ្ទុះ", "យំ", "សង្សារ", "កាហ្វេ", "លាក់លុយ", "ដេញវាយ"):
 			addSFX(mix, offset, sfxBank["boing"], 0.78)
 			lastSFXMs = start
-		case start-lastSFXMs >= 1400 && hasAny(lower, "git ", "select ", "create ", "index", "http", "api", "jwt", "ssh", "docker", "sql"):
-			addSFX(mix, offset, sfxBank["click"], 0.75)
+		case start-lastSFXMs >= 1000 && hasAny(lower, "click", "ចុច", "cursor", "button", "tap", "git ", "select ", "create ", "index", "http", "api", "jwt", "ssh", "docker", "sql"):
+			addSFX(mix, offset, sfxBank["click"], 0.78)
 			lastSFXMs = start
 		case start-lastSFXMs >= 1400 && hasAny(lower, "ទីមួយ", "ទីពីរ", "ទីបី", "ទីបួន", "១.", "២.", "៣."):
 			addSFX(mix, offset, sfxBank["ding"], 0.74)
