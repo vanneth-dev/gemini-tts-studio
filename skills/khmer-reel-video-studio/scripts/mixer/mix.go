@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/binary"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"math/rand"
@@ -77,16 +79,39 @@ func synthWhoosh() []float64 {
 	return normalize(buf)
 }
 
+// synthClick synthesizes a realistic, crisp tactile mouse click (sharp press snap + subtle release micro-click).
 func synthClick() []float64 {
-	n := int(0.06 * sr)
+	n := int(0.055 * sr)
 	buf := make([]float64, n)
 	rng := rand.New(rand.NewSource(42))
+	releaseStart := int(0.022 * sr)
+	var lp1, hp1 float64
 	for i := 0; i < n; i++ {
-		t := float64(i) / float64(n)
-		env := math.Exp(-t * 11.0)
-		tone := math.Sin(2*math.Pi*1600.0*float64(i)/sr) * 0.65
-		noise := (rng.Float64()*2 - 1) * 0.35
-		buf[i] = (tone + noise) * env
+		white := rng.Float64()*2 - 1
+		// High-passed crisp switch transient
+		lp1 += 0.25 * (white - lp1)
+		hp1 = white - lp1
+
+		// 1) Primary mouse-down press transient (0..18ms)
+		tPress := float64(i) / sr
+		pressEnv := math.Exp(-tPress * 260.0)
+		if i < 12 {
+			pressEnv *= float64(i) / 12.0
+		}
+		pressBody := math.Sin(2*math.Pi*950.0*tPress)*0.45 + math.Sin(2*math.Pi*2850.0*tPress)*0.35
+		sample := (pressBody + hp1*0.65) * pressEnv
+
+		// 2) Secondary mouse-up release micro-click (starts at 22ms)
+		if i >= releaseStart {
+			tRel := float64(i-releaseStart) / sr
+			relEnv := math.Exp(-tRel*340.0) * 0.55
+			if i-releaseStart < 10 {
+				relEnv *= float64(i-releaseStart) / 10.0
+			}
+			relBody := math.Sin(2*math.Pi*3600.0*tRel)*0.40 + hp1*0.60
+			sample += relBody * relEnv
+		}
+		buf[i] = sample
 	}
 	return normalize(buf)
 }
@@ -248,6 +273,68 @@ func addSFX(mix []float64, offset int, sfx []float64, gain float64) {
 	}
 }
 
+type explicitSFXEvent struct {
+	Sec  float64 `json:"sec"`
+	SFX  string  `json:"sfx"`
+	Gain float64 `json:"gain,omitempty"`
+}
+
+type timingsSFXFile struct {
+	SFXEvents  []explicitSFXEvent `json:"sfxEvents"`
+	Animations []struct {
+		StartSec float64 `json:"startSec"`
+		Action   string  `json:"action"`
+		SFX      string  `json:"sfx"`
+	} `json:"animations"`
+}
+
+func mixExplicitTimingsSFX(mix []float64, sfxBank map[string][]float64) {
+	for _, path := range []string{"timings.json", "assets/sfx_events.json"} {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			check(err)
+		}
+		var tf timingsSFXFile
+		if err := json.Unmarshal(data, &tf); err != nil {
+			continue
+		}
+		for _, ev := range tf.SFXEvents {
+			name := strings.ToLower(strings.TrimSpace(ev.SFX))
+			clip, ok := sfxBank[name]
+			if !ok {
+				continue
+			}
+			gain := ev.Gain
+			if gain <= 0 {
+				if name == "click" {
+					gain = 0.92
+				} else {
+					gain = 0.80
+				}
+			}
+			addSFX(mix, int(math.Round(ev.Sec*sr)), clip, gain)
+		}
+		for _, anim := range tf.Animations {
+			name := strings.ToLower(strings.TrimSpace(anim.SFX))
+			if name == "" && hasAny(strings.ToLower(anim.Action), "click", "tap", "toggle", "press") {
+				name = "click"
+			}
+			clip, ok := sfxBank[name]
+			if !ok {
+				continue
+			}
+			gain := 0.82
+			if name == "click" {
+				gain = 0.92
+			}
+			addSFX(mix, int(math.Round(anim.StartSec*sr)), clip, gain)
+		}
+	}
+}
+
 func main() {
 	frames, err := strconv.Atoi(os.Args[1])
 	check(err)
@@ -318,8 +405,11 @@ func main() {
 		case start-lastSFXMs >= 1500 && hasAny(lower, "អាប់សង់", "ហាហា", "ផ្ទុះ", "យំ", "សង្សារ", "កាហ្វេ", "លាក់លុយ", "ដេញវាយ"):
 			addSFX(mix, offset, sfxBank["boing"], 0.78)
 			lastSFXMs = start
-		case start-lastSFXMs >= 1000 && hasAny(lower, "click", "ចុច", "cursor", "button", "tap", "git ", "select ", "create ", "index", "http", "api", "jwt", "ssh", "docker", "sql"):
-			addSFX(mix, offset, sfxBank["click"], 0.78)
+		case start-lastSFXMs >= 350 && hasAny(lower, "click", "ចុច", "cursor", "button", "tap"):
+			addSFX(mix, offset, sfxBank["click"], 0.90)
+			lastSFXMs = start
+		case start-lastSFXMs >= 1000 && hasAny(lower, "git ", "select ", "create ", "index", "http", "api", "jwt", "ssh", "docker", "sql"):
+			addSFX(mix, offset, sfxBank["click"], 0.82)
 			lastSFXMs = start
 		case start-lastSFXMs >= 1400 && hasAny(lower, "ទីមួយ", "ទីពីរ", "ទីបី", "ទីបួន", "១.", "២.", "៣."):
 			addSFX(mix, offset, sfxBank["ding"], 0.74)
@@ -330,6 +420,9 @@ func main() {
 		}
 		previous = title
 	}
+
+	// Mix exact-millisecond click & animation SFX from timings.json / assets/sfx_events.json (bypasses cooldown!)
+	mixExplicitTimingsSFX(mix, sfxBank)
 
 	a := make([]int16, len(mix))
 	for i, v := range mix {
