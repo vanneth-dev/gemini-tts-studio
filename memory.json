@@ -84,6 +84,39 @@
   ],
   "runs": [
     {
+      "id": "0d971bc1",
+      "baseName": "github_student_pack_short_v3",
+      "voice": "Charon",
+      "model": "gemini-2.5-flash-preview-tts",
+      "speed": 1,
+      "style": "Native Cambodian male, modern Phnom Penh Khmer. Playful older brother explaining IT tips, lively comedic timing, quick clear pace for a 65 second reel. Crisp pronunciation, warm finish.",
+      "script": "អេ៎ បងៗនិស្សិត I T! មានកាតសិស្សក្នុងហោប៉ៅ កុំចំណាយលុយទិញ Tool ថ្លៃៗទៀត!\nដឹងអត់? យើងអាចស្នើ GitHub Student Developer Pack ប្រើ GitHub Pro, Copilot Student, Azure មួយរយដុល្លារ អត់បាច់ដាក់កាតធនាគារ និង Domain dot me ហ្វ្រីមួយឆ្នាំ!\nតែអ្នកខ្លះ Apply ភ្លាម Reject ភ្លែត! មកមើល ៤ ជំហានងាយៗ កុំឱ្យគេទាត់ចោលទៀត!\nទីមួយ ចូល Settings រួច Profile ដាក់ឈ្មោះពិតតាមកាតសិស្ស ហាមទុកឈ្មោះលេងដូច Pro Coder!\nទីពីរ ចូល Emails បន្ថែម ហើយ Verify Email សាលា បើមាន ជួយឱ្យឆាប់ជាប់ខ្លាំង!\nទីបី កន្លែងមនុស្សភ្លេចច្រើនបំផុត៖ ចូល Billing ហើយ Payment information បំពេញឈ្មោះ និងអាសយដ្ឋានពិត តែអត់បាច់ដាក់កាតធនាគារទេ!\nទីបួន ចូល Education benefits ចុច Start an application រើសសាលា ហើយ Upload កាតសិស្សមានថ្ងៃខែបច្ចុប្បន្ន ឬលិខិតបញ្ជាក់មានត្រាសាលា ច្បាស់ល្អ ហាម Edit កាត់ត រួច Submit!\nជាប់ហើយ GitHub Pro និង Copilot បើកអូតូ ឯ Tool ផ្សេងៗចូល Claim លើ education dot github dot com slash pack!\nនិស្សិត I T កុំភ្លេច Save ទុកធ្វើតាម Tag មិត្តភក្តិ ហើយ Follow ម្នាក់មួយផងណា Bro!",
+      "durationSec": 58.650958333333335,
+      "createdAt": "2026-12-18 21:30"
+    },
+    {
+      "id": "7981ef2f",
+      "baseName": "github_student_pack_charon_take2",
+      "voice": "Charon",
+      "model": "gemini-3.8-flash-tts",
+      "speed": 1,
+      "style": "Native Cambodian male, modern Phnom Penh Khmer, hilarious playful older brother explaining IT tips, lively comedic timing, crisp clear speech, quick pace for an 80 second reel, brief pause before punchlines, warm finish. Keep the exact same warm Phnom Penh voice, and add a short, soft, natural amused chuckle right after the joke about sitting and crying in front of the screen, then resume clearly with a smile in your voice. Never laugh over words, never sound forced, and never read stage directions aloud.",
+      "script": "អេ៎ បងៗនិស្សិត I T! ឈប់អង្គុយចំណាយលុយទិញ Tool ថ្លៃៗ ទាំងកាតសិស្សនៅពេញហោប៉ៅទៀតទៅ!\nដឹងអត់? គ្រាន់តែមានកាតសិស្ស ឬ Email សាលា យើងអាចស្នើសុំ GitHub Student Developer Pack ប្រើ Tool លំដាប់ Pro ហ្វ្រីៗ រាប់រយដុល្លារហ្មង!\nបានអីខ្លះ? បាន GitHub Pro, GitHub Copilot Student ជួយសរសេរកូដលឿនដូចរន្ទះ, Azure Credit មួយរយដុល្លារ អត់បាច់ដាក់កាតធនាគារ, Domain dot me ជាមួយ S S L ហ្វ្រីមួយឆ្នាំ, ថែមទាំង Heroku, Notion និង MongoDB ទៀត!\nលក្ខខណ្ឌស្រួលដូចបកចេក៖ អាយុដប់បីឆ្នាំឡើងទៅ មានគណនី GitHub ផ្ទាល់ខ្លួន និងកំពុងរៀនថ្នាក់បរិញ្ញាបត្រ ឬវិទ្យាល័យ។\nតែអ្នកខ្លះចុច Apply ភ្លាម GitHub ទាត់ចោលភ្លែត ឡើងអង្គុយយំមុខអេក្រង់! ឥឡូវមកមើល ៤ ជំហានងាយៗ កុំឱ្យគេទាត់ចោលទៀត!\nជំហានទីមួយ ចូល Settings រួចចុច Profile។ ដាក់ឈ្មោះពិតតាមកាតសិស្ស! កុំទុកឈ្មោះលេងដូច Pro Coder អីឱ្យសោះ ប្រយ័ត្នប្រព័ន្ធស្មានថា Account ក្លែងក្លាយ ទាត់ចោលហ្មង!\nជំហានទីពីរ ចូលម៉ឺនុយ Emails។ បើសាលាមាន Email និស្សិត បន្ថែម ហើយ Verify ឱ្យហើយទៅ ជួយឱ្យឆាប់ជាប់ខ្លាំងណាស់!\nជំហានទីបី កន្លែងមនុស្សច្រើនភ្លេចបំផុត! ចូល Billing and licensing រួចចូល Payment information។ បំពេញឈ្មោះ និងអាសយដ្ឋានពិតឱ្យគ្រប់ តែកុំភ័យ អត់បាច់ដាក់កាតធនាគារទេ!\nជំហានទីបួន ចូល github dot com slash settings slash education slash benefits រួចចុច Start an application។ រើសឈ្មោះសាកលវិទ្យាល័យ ហើយ Upload ឯកសារបញ្ជាក់ការសិក្សា រួចចុច Submit!\nឈប់សិន Bro! គិតថាមូលហេតុអីគេធ្វើឱ្យ Reject ញឹកជាងគេ?\nទីមួយ កាតសិស្សអត់មានថ្ងៃខែឆ្នាំសិក្សាបច្ចុប្បន្ន ត្រូវថែមតារាងម៉ោងរៀន ឬលិខិតបញ្ជាក់មានត្រាសាលា។\nទីពីរ ឈ្មោះលើ Profile ខុសពីឯកសារ។ ទីបី ថតរូបព្រាល ឬយកទៅ Edit កាត់ត។ តែបើ Reject កុំភ័យ កែតាម Email រួច Apply ម្តងទៀតបានតើ!\nពេលជាប់ហើយ GitHub Pro និង Copilot បើកឱ្យអូតូហ្មង ឯ Tool ដៃគូផ្សេងៗ ចូល Claim លើ education dot github dot com slash pack!\nនិស្សិត I T កុំភ្លេច Save ទុកធ្វើតាម Tag មិត្តភក្តិរួមថ្នាក់ ហើយជួយ Follow ម្នាក់មួយផងណា Bro!",
+      "durationSec": 208.47166666666666,
+      "createdAt": "2026-12-18 19:31"
+    },
+    {
+      "id": "80d00fda",
+      "baseName": "github_student_pack_charon_take1",
+      "voice": "Charon",
+      "model": "gemini-3.8-flash-tts",
+      "speed": 1,
+      "style": "Native Cambodian male, modern Phnom Penh Khmer, friendly and playful older brother (Bro) explaining IT student tips to university friends. Steady, unhurried, crisp conversational delivery at natural 1.0x pace for an 80 second vertical reel, with clear pronunciation of English tech terms and brief natural breathing pauses between phrases. Add one short, soft, natural amused chuckle right after the joke about sitting and crying in front of the screen, then resume clearly with a warm smile. Never read stage directions aloud, never rush, warm friendly finish.",
+      "script": "អេ៎ បងៗនិស្សិត I T! ឈប់អង្គុយចំណាយលុយទិញ Tool ថ្លៃៗ ទាំងកាតសិស្សនៅពេញហោប៉ៅទៀតទៅ!\nដឹងអត់? គ្រាន់តែមានកាតសិស្ស ឬ Email សាលា យើងអាចស្នើសុំ GitHub Student Developer Pack ប្រើ Tool លំដាប់ Pro ហ្វ្រីៗ រាប់រយដុល្លារហ្មង!\nបានអីខ្លះ? បាន GitHub Pro, GitHub Copilot Student ជួយសរសេរកូដលឿនដូចរន្ទះ, Azure Credit មួយរយដុល្លារ អត់បាច់ដាក់កាតធនាគារ, Domain dot me ជាមួយ S S L ហ្វ្រីមួយឆ្នាំ, ថែមទាំង Heroku, Notion និង MongoDB ទៀត!\nលក្ខខណ្ឌស្រួលដូចបកចេក៖ អាយុដប់បីឆ្នាំឡើងទៅ មានគណនី GitHub ផ្ទាល់ខ្លួន និងកំពុងរៀនថ្នាក់បរិញ្ញាបត្រ ឬវិទ្យាល័យ។\nតែអ្នកខ្លះចុច Apply ភ្លាម GitHub ទាត់ចោលភ្លែត ឡើងអង្គុយយំមុខអេក្រង់! ឥឡូវមកមើល ៤ ជំហានងាយៗ កុំឱ្យគេទាត់ចោលទៀត!\nជំហានទីមួយ ចូល Settings រួចចុច Profile។ ដាក់ឈ្មោះពិតតាមកាតសិស្ស! កុំទុកឈ្មោះលេងដូច Pro Coder អីឱ្យសោះ ប្រយ័ត្នប្រព័ន្ធស្មានថា Account ក្លែងក្លាយ ទាត់ចោលហ្មង!\nជំហានទីពីរ ចូលម៉ឺនុយ Emails។ បើសាលាមាន Email និស្សិត បន្ថែម ហើយ Verify ឱ្យហើយទៅ ជួយឱ្យឆាប់ជាប់ខ្លាំងណាស់!\nជំហានទីបី កន្លែងមនុស្សច្រើនភ្លេចបំផុត! ចូល Billing and licensing រួចចូល Payment information។ បំពេញឈ្មោះ និងអាសយដ្ឋានពិតឱ្យគ្រប់ តែកុំភ័យ អត់បាច់ដាក់កាតធនាគារទេ!\nជំហានទីបួន ចូល github dot com slash settings slash education slash benefits រួចចុច Start an application។ រើសឈ្មោះសាកលវិទ្យាល័យ ហើយ Upload ឯកសារបញ្ជាក់ការសិក្សា រួចចុច Submit!\nឈប់សិន Bro! គិតថាមូលហេតុអីគេធ្វើឱ្យ Reject ញឹកជាងគេ?\nទីមួយ កាតសិស្សអត់មានថ្ងៃខែឆ្នាំសិក្សាបច្ចុប្បន្ន ត្រូវថែមតារាងម៉ោងរៀន ឬលិខិតបញ្ជាក់មានត្រាសាលា។\nទីពីរ ឈ្មោះលើ Profile ខុសពីឯកសារ។ ទីបី ថតរូបព្រាល ឬយកទៅ Edit កាត់ត។ តែបើ Reject កុំភ័យ កែតាម Email រួច Apply ម្តងទៀតបានតើ!\nពេលជាប់ហើយ GitHub Pro និង Copilot បើកឱ្យអូតូហ្មង ឯ Tool ដៃគូផ្សេងៗ ចូល Claim លើ education dot github dot com slash pack!\nនិស្សិត I T កុំភ្លេច Save ទុកធ្វើតាម Tag មិត្តភក្តិរួមថ្នាក់ ហើយជួយ Follow ម្នាក់មួយផងណា Bro!",
+      "durationSec": 225.22166666666666,
+      "createdAt": "2026-12-18 19:29"
+    },
+    {
       "id": "ebe4f500",
       "baseName": "js_precision_charon_1216",
       "voice": "Charon",

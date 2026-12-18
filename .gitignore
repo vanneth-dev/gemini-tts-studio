@@ -4,3 +4,5 @@ gemini-tts-studio
 
 __pycache__/
 *.pyc
+
+.video-template
