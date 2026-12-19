@@ -1,0 +1,109 @@
+import SceneKit
+
+func softPaint(_ rgb: Int, gloss: CGFloat = 0.025) -> SCNMaterial {
+    let m = SCNMaterial()
+    m.diffuse.contents = NSColor(srgbRed: CGFloat(rgb>>16)/255, green: CGFloat(rgb>>8 & 255)/255,
+                                 blue: CGFloat(rgb & 255)/255, alpha: 1)
+    m.lightingModel = .blinn
+    m.specular.contents = NSColor(white: gloss, alpha: 1)
+    m.shininess = 0.42
+    m.isDoubleSided = true
+    return m
+}
+
+// Attach at eye level. All facial landmarks share the skin surface.
+func cartoonLead(_ head: SCNNode, skin: SCNMaterial) -> [SCNNode] {
+    typealias P = SCNVector3
+    let hair = softPaint(0x261d27, gloss:0.095)
+    let lock = softPaint(0x352632, gloss:0.09)
+    let dark = softPaint(0x201521), brown = softPaint(0x673822, gloss:0.12)
+    let white = softPaint(0xfff4e5), glint = softPaint(0xffffff)
+    glint.lightingModel = .constant
+    @discardableResult
+    func ell(_ parent:SCNNode,_ at:P,_ size:P,_ mat:SCNMaterial,_ tilt:Double=0) -> SCNNode {
+        let sphere=SCNSphere(radius:1)
+        sphere.segmentCount=48
+        sphere.materials=[mat]
+        let n=SCNNode(geometry:sphere)
+        n.scale=size
+        n.position=at
+        n.eulerAngles.z=tilt
+        parent.addChildNode(n)
+        return n
+    }
+    func sq(_ x:Double)->Double { x*x }
+    func width(_ y:Double)->Double {
+        0.143 * (1+0.13*tanh(12*(y+0.076))) * sqrt(max(0,1-sq((y-0.012)/0.183)))
+    }
+    func depth(_ x:Double,_ y:Double,_ front:Double)->Double {
+        let cheeks = 0.015*exp(-sq((abs(x)-0.078)/0.043)-sq((y+0.047)/0.035))
+        let lids = 0.010*exp(-sq((abs(x)-0.061)/0.039)-sq((y-0.002)/0.028))
+        let nose = 0.030*exp(-sq(x/0.021)-sq((y+0.045)/0.019)) + 0.013*exp(-sq(x/0.014)-sq((y+0.022)/0.046))
+        let lips = 0.010*exp(-sq(x/0.054)-sq((y+0.092)/0.035))
+        let jaw = 0.041*max(0,-y/0.171)
+        return jaw + 0.145*front*sqrt(max(0,1-sq((y-0.012)/0.183))) + max(0,front)*(cheeks-lids+nose+lips)
+    }
+    func surface(_ x:Double,_ y:Double)->Double {
+        depth(x,y,sqrt(max(0,1-sq(x/width(y)))))
+    }
+    // Derive smooth normals from the sculpt, including the cheeks and nose.
+    func point(_ a:Double,_ b:Double)->SIMD3<Double> {
+        let y=0.012+0.183*sin(b), x=width(y)*sin(a)
+        return SIMD3(x,y,depth(x,y,cos(a)))
+    }
+    var points=[P](), normals=[P](), indices=[Int32]()
+    for j in 0...112 {
+        for i in 0..<160 {
+            let a=Double(i)*Double.pi/80, b=(Double(j)/112-0.5)*3.141
+            let p=point(a,b)
+            let da=point(a+0.0001,b)-point(a-0.0001,b)
+            let db=point(a,b+0.0001)-point(a,b-0.0001)
+            let n=simd_normalize(simd_cross(da,db))
+            points.append(P(p.x,p.y,p.z))
+            normals.append(P(n.x,n.y,n.z))
+            if j<112 {
+                let k=Int32(j*160+i), l=Int32(j*160+(i+1)%160)
+                indices += [k,l,k+160,l,l+160,k+160]
+            }
+        }
+    }
+    let face=SCNGeometry(sources:[SCNGeometrySource(vertices:points),SCNGeometrySource(normals:normals)],
+                         elements:[SCNGeometryElement(indices:indices,primitiveType:.triangles)])
+    face.materials=[skin]
+    head.addChildNode(SCNNode(geometry:face))
+    ell(head,P(0,0.072,-0.046),P(0.173,0.156,0.154),hair)
+    ell(head,P(-0.033,0.154,0.061),P(0.154,0.076,0.107),hair,0.29)
+    ell(head,P(-0.049,0.146,0.094),P(0.12,0.05,0.076),lock,0.39)
+    ell(head,P(0.096,0.13,0.051),P(0.069,0.091,0.083),hair,0.53)
+    ell(head,P(0.046,0.208,0.038),P(0.071,0.025,0.055),hair,0.4)
+    let ear=softPaint(0xc36b4c), lip=softPaint(0x843c34)
+    var eyes=[SCNNode]()
+    for s in [-1.0,1.0] {
+        ell(head,P(s*0.148,-0.033,0),P(0.03,0.044,0.024),skin,-s*0.29)
+        ell(head,P(s*0.157,-0.032,0.019),P(0.014,0.027,0.006),ear,-s*0.22)
+        ell(head,P(s*0.144,0.059,0.032),P(0.023,0.082,0.057),hair,-s*0.03)
+        let eye=SCNNode()
+        head.addChildNode(eye)
+        eyes.append(eye)
+        eye.position=P(s*0.059,-0.004,0.126)
+        eye.eulerAngles=P(0,s*0.37,s*0.05)
+        ell(eye,P(0,0.003,0),P(0.039,0.028,0.014),dark)
+        ell(eye,P(),P(0.039,0.029,0.017),white)
+        let iris=ell(eye,P(-s*0.004,0.0035,0.013),P(0.021,0.022,0.008),dark)
+        iris.name="iris"
+        ell(iris,P(0,-0.08,0.52),P(0.91,0.88,0.63),brown)
+        ell(iris,P(0,0.055,0.92),P(0.67,0.72,0.44),dark)
+        ell(iris,P(-0.31,0.38,1.33),P(0.205,0.176,0.16),glint)
+        ell(iris,P(0.37,-0.34,1.29),P(0.087,0.076,0.12),glint)
+        let brow=ell(head,P(s*0.062,0.046,surface(0.062,0.046)+0.002),P(0.039,0.0085,0.008),hair,-s*0.08)
+        brow.eulerAngles.y=s*0.40
+        ell(head,P(s*0.010,-0.054,surface(0.01,-0.054)),P(0.004,0.0017,0.0018),ear,0.2*s)
+    }
+    let smile=SCNNode()
+    head.addChildNode(smile)
+    for i in -25...25 {
+        let a=Double(i)/25, x=0.047*a, y = -0.093+0.015*a*a
+        ell(smile,P(x,y,surface(x,y)),P(0.0025,0.0026-0.001*a*a,0.0021),lip)
+    }
+    return eyes
+}
