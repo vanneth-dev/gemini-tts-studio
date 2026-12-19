@@ -67,7 +67,7 @@ Review the final MP4 at normal speed and step across every cut. Check focus, ana
 
 ## Cinematic 3D story
 
-Default to original soft 3D cartoon characters. Match the requested age and setting. For a young adult, sculpt cheeks, eye sockets, nose and jaw on a continuous surface. Use expressive eyes and soft directional light. Keep the young male lead’s natural shoulder width. Raise the shoulder joints for a nearly level shoulder line with a gentle slope from the neck and let the upper arms hang close to the torso. Move shoulder pivots and sleeves together, with room for the arms to swing. Preserve head, neck, hand and waist size. Check the silhouette at full length, then judge the face and hands from the actual shot cameras, including a three-quarter pose and the widest arm swing. Move the camera back and narrow its field of view if a hand dominates the frame. See [Blender Studio’s model sheet guidance](https://studio.blender.org/blog/automatic-model-sheets/). Leave personal avatars out unless explicitly requested. Use robots only on request. Match the cover to the cast.
+Default to a fully cartoon scene. Build the lead with [Chibi.swift](Chibi.swift), including the oversized head, expressive eyes, compact hoodie, rounded hands and chunky sneakers. Use the cartoon rig’s own stride and bounce. Keep realistic human bodies, motion scans, personal portraits and photographic backdrops out of this style. Use location photos as references for original scenery. Check the silhouette at full length, then judge the face and hands from the actual shot cameras, including a three-quarter pose and the widest arm swing. Move the camera back and narrow its field of view if a hand dominates the frame. See [Blender Studio’s model sheet guidance](https://studio.blender.org/blog/automatic-model-sheets/). Leave personal avatars out unless explicitly requested. Use robots only on request. Match the cover to the cast.
 
 When the creator explicitly requests photorealistic people, research a licensed, fully clothed rigged model with coherent skin, hair, hands, clothing and motion. Check the license, textures, joint weights and walking cycle before rendering. For example, [Grab3D’s CC0 walking man](https://grab3d.com/models/characters/man-in-t-shirt/) uses Draco compression. Check the closest pose for near-plane clipping and verify motion across cuts. Identify photographic backdrops separately from modeled environments.
 
@@ -83,14 +83,14 @@ For an original animated short, create a project-specific scene using the [First
 4. Set `shot.file` to the same scene for each cut and `shot.camera` to the chosen camera name. Each camera sees the world at the current absolute video frame. A cut does not restart character motion. Match `assets/cues` starts and omit diagram cards. For natural cinematic sound use `--no-sfx` and stage the score separately from the locked voice.
 5. Review the frame on both sides of each cut, then play the full sequence with sound. Check continuity of action, light, screen direction, gaze and shadows. Confirm the ending reads without relying on the captions.
 
-**First Light example**. For the default solo cartoon lead, run the following in a fresh project. The [cartoon character source](CartoonLead.swift) also works with a walking rig. Attach the face to the head joint and use `softPaint` on the body and hands. Keep the same joint transform through camera cuts.
+**First Light example**. For the default solo cartoon lead, run this in a fresh project. For frame-by-frame rendering call `pose(t)` with absolute scene time. The example bakes those poses into SceneKit.
 
 ```sh
 mkdir -p assets
-cat "$SKILL/references/CartoonLead.swift" "$SKILL/references/first-light.swift" | swift -D CARTOON - --solo
+cat "$SKILL/references/CartoonLead.swift" "$SKILL/references/Chibi.swift" "$SKILL/references/first-light.swift" | swift -D CARTOON -D CHIBI - --solo
 ```
 
-For anime on request, substitute `AnimeLead.swift` and `-D ANIME`. For the alternate two-person cartoon example use `swift "$SKILL/references/first-light.swift"`. Check the jaw, collar, wrists and fingertips together at each camera cut. The script creates the world only. Use these `scenes` for a six-second test with narration “Alone” at 0.5 s, “A spark” at 2 s and “Together” at 4 s. Supply the actual voice track and reviewed word times as in [RENDER.md](../RENDER.md).
+For a taller cartoon on request omit `-D CHIBI`. For anime use `AnimeLead.swift` and `-D ANIME` instead of both cartoon sources and flags. For the alternate two-person cartoon example use `swift "$SKILL/references/first-light.swift"`. Check the jaw, collar, wrists and fingertips together at each camera cut. The script creates the world only. Use these `scenes` for a six-second test with narration “Alone” at 0.5 s, “A spark” at 2 s and “Together” at 4 s. Supply the actual voice track and reviewed word times as in [RENDER.md](../RENDER.md).
 
 ```json
 [

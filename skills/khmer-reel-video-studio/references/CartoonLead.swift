@@ -46,10 +46,11 @@ func cartoonLead(_ head: SCNNode, skin: SCNMaterial) -> [SCNNode] {
     func surface(_ x:Double,_ y:Double)->Double {
         depth(x,y,sqrt(max(0,1-sq(x/width(y)))))
     }
+    func jawHeight(_ y:Double)->Double { y + 0.20 * min(0, y + 0.055) }
     // Derive smooth normals from the sculpt, including the cheeks and nose.
     func point(_ a:Double,_ b:Double)->SIMD3<Double> {
         let y=0.012+0.183*sin(b), x=width(y)*sin(a)
-        return SIMD3(x,y,depth(x,y,cos(a)))
+        return SIMD3(x,jawHeight(y),depth(x,y,cos(a)))
     }
     var points=[P](), normals=[P](), indices=[Int32]()
     for j in 0...112 {
@@ -71,17 +72,16 @@ func cartoonLead(_ head: SCNNode, skin: SCNMaterial) -> [SCNNode] {
                          elements:[SCNGeometryElement(indices:indices,primitiveType:.triangles)])
     face.materials=[skin]
     head.addChildNode(SCNNode(geometry:face))
-    ell(head,P(0,0.072,-0.046),P(0.173,0.156,0.154),hair)
-    ell(head,P(-0.033,0.154,0.061),P(0.154,0.076,0.107),hair,0.29)
-    ell(head,P(-0.049,0.146,0.094),P(0.12,0.05,0.076),lock,0.39)
-    ell(head,P(0.096,0.13,0.051),P(0.069,0.091,0.083),hair,0.53)
-    ell(head,P(0.046,0.208,0.038),P(0.071,0.025,0.055),hair,0.4)
+    ell(head,P(0,0.068,-0.037),P(0.166,0.143,0.15),hair)
+    ell(head,P(-0.021,0.153,0.047),P(0.137,0.059,0.102),hair,0.16)
+    ell(head,P(-0.038,0.149,0.081),P(0.111,0.042,0.065),lock,0.23)
+    ell(head,P(0.094,0.124,0.042),P(0.059,0.078,0.079),hair,0.49)
     let ear=softPaint(0xc36b4c), lip=softPaint(0x843c34)
     var eyes=[SCNNode]()
     for s in [-1.0,1.0] {
         ell(head,P(s*0.148,-0.033,0),P(0.03,0.044,0.024),skin,-s*0.29)
         ell(head,P(s*0.157,-0.032,0.019),P(0.014,0.027,0.006),ear,-s*0.22)
-        ell(head,P(s*0.144,0.059,0.032),P(0.023,0.082,0.057),hair,-s*0.03)
+        ell(head,P(s*0.144,0.069,0.024),P(0.016,0.063,0.052),hair,-s*0.03)
         let eye=SCNNode()
         head.addChildNode(eye)
         eyes.append(eye)
@@ -103,7 +103,22 @@ func cartoonLead(_ head: SCNNode, skin: SCNMaterial) -> [SCNNode] {
     head.addChildNode(smile)
     for i in -25...25 {
         let a=Double(i)/25, x=0.047*a, y = -0.093+0.015*a*a
-        ell(smile,P(x,y,surface(x,y)),P(0.0025,0.0026-0.001*a*a,0.0021),lip)
+        ell(smile,P(x,jawHeight(y),surface(x,y)),P(0.0025,0.0026-0.001*a*a,0.0021),lip)
     }
     return eyes
+}
+
+// Apply after building the scene, leaving unlit highlights and effects intact.
+func cartoonShade(_ material: SCNMaterial) {
+    guard material.lightingModel != .constant else { return }
+    material.lightingModel = .constant
+    material.shaderModifiers = [.fragment: """
+    #pragma body
+    float3 n = normalize(_surface.normal);
+    float d = dot(n, normalize(float3(-0.48,0.64,0.61)));
+    float3 shadow = float3(0.68,0.49,0.62);
+    float3 tone = mix(shadow,float3(1.0),smoothstep(0.03,0.09,d));
+    tone += 0.09*smoothstep(0.78,0.84,d);
+    _output.color.rgb *= tone*mix(0.35,1.0,smoothstep(0.09,0.19,abs(n.z)));
+    """]
 }

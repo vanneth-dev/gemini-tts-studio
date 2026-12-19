@@ -218,8 +218,8 @@ func solo() {
     let face = SCNNode()
     head.addChildNode(face)
     #if CARTOON
-    face.scale = V(0.82,0.82,0.82)
-    face.position = V(0,0.088,0.025)
+    face.scale = V(0.73,0.76,0.76)
+    face.position = V(0,0.087,0.031)
     _ = cartoonLead(face,skin:softPaint(skin))
     #elseif ANIME
     face.scale = V(0.82,0.82,0.82)
@@ -315,7 +315,30 @@ func human(_ x: Double, _ shirt: Int, _ skin: Int) -> SCNNode {
 let single = CommandLine.arguments.dropFirst().elementsEqual(["--solo"])
 precondition(single || CommandLine.arguments.count == 1, "Expected no arguments or --solo")
 if single {
+    #if CHIBI
+    let lead = Chibi()
+    root.addChildNode(lead.root)
+    let joints = [lead.root,lead.torso,lead.head]+lead.arms+lead.legs+lead.shoes
+    var tracks = Array(repeating: [NSValue](), count: joints.count)
+    for f in 0...180 {
+        let t = Double(f)/30
+        lead.pose(t)
+        lead.root.position = V(-0.24,0,-1.7+0.73024*t)
+        lead.head.eulerAngles.y = 0.15*sin(t*1.4)
+        for (i,joint) in joints.enumerated() { tracks[i].append(NSValue(scnMatrix4:joint.transform)) }
+    }
+    for (i,joint) in joints.enumerated() {
+        let walk = CAKeyframeAnimation(keyPath:"transform")
+        walk.values = tracks[i]
+        walk.duration = 6
+        walk.usesSceneTimeBase = true
+        walk.isRemovedOnCompletion = false
+        walk.fillMode = .both
+        joint.addAnimation(walk, forKey:"walk")
+    }
+    #else
     solo()
+    #endif
 } else {
     let hero = human(-0.83,0xffad36,0xd78656)
     travel(hero, [0,1], [V(-0.83,0,0),V(-0.83,0,0)])
@@ -334,12 +357,20 @@ for i in 0..<9 {
     motion(mote, [0,0.38,0.5,0.67,0.83,1], [V(),V(),drift,V(),drift,V()])
 }
 if single {
+    #if CHIBI
+    motion(spark,[0,0.33,0.55,0.75,1],[V(3,2,-1.3),V(0.42,0.75,0.15),V(0.38,1,1.1),V(0.35,1.5,2),V(0.45,1.9,3.1)])
+    for (name,x,d) in [("wide",-0.24,4.5),("spark",0.12,3.7),("pair",-0.65,4.8)] {
+        let start=V(x,1.3,d-1.7)
+        camera(name,start,V(x,1.3,d-1.7+0.73024*6),V(-0.18,0.63,-1.7),40)
+    }
+    #else
     motion(spark,[0,0.31,0.42,0.56,0.69,0.84,1],
            [V(3,3,1),V(1.6,2,1),V(0.26,1.37,0.49),V(0.24,1.52,0.48),
             V(0.25,1.39,0.48),V(0.25,1.75,0.49),V(0.37,2.16,0.42)])
     camera("wide",V(-0.28,1.55,4.5),V(-0.12,1.55,3.3),V(-0.18,0.87,0),48)
     camera("spark",V(0.66,1.58,2.95),V(0.45,1.58,2.58),V(0,1.41,0.15),44)
     camera("pair",V(0.28,1.4,2.8),V(0,1.4,4.7),V(0,0.95,0),46)
+    #endif
 } else {
     motion(spark, [0,0.3,0.4,0.55,0.66,0.8,1],
            [V(-5,3,1),V(-2,2,1),V(0.06,1.13,0.85),V(0.18,1.6,0.81),V(0,1.18,0.8),V(0,1.65,0.68),V(0,2.3,0.5)])
@@ -347,6 +378,11 @@ if single {
     camera("spark", V(0.45,1.24,4.3), V(0.45,1.24,3.25), V(-0.55,0.94,0), 50)
     camera("pair", V(0,1.45,4.4), V(0,1.45,7.1), V(0,1.53,0), 56)
 }
+#if CARTOON
+root.enumerateChildNodes { node, _ in
+    node.geometry?.materials.forEach(cartoonShade)
+}
+#endif
 let url = URL(fileURLWithPath: "assets/first-light.scn")
 precondition(!FileManager.default.fileExists(atPath: url.path))
 precondition(world.write(to: url, options: nil, delegate: nil, progressHandler: nil))
