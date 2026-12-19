@@ -71,7 +71,18 @@ def pick_video_encoder(draft: bool):
 
 
 seconds = duration(audio)
-frames = math.ceil(seconds * 30) + 12
+timeline = None
+if not args.reference and (Path("timings.json").exists() or not args.draft):
+    timeline = json.loads(Path("timings.json").read_text(encoding="utf-8"))
+    if timeline["fps"] != 30:
+        parser.error("The bundled Cocoa renderer requires 30 fps")
+    frames = timeline["totalFrames"]
+    verify = [sys.executable, str(here / "verify_sync.py"), "--audio", str(audio),
+              "--timings", "timings.json"]
+    srt = output / ("draft.srt" if args.draft else "captions.srt")
+    sp.run(verify + ["--write-srt", str(srt)], check=True)
+else:
+    frames = math.ceil(seconds * 30) + (12 if args.reference else 0)
 if args.reference and abs(seconds - 47.59) > .01:
     parser.error('Reference requires the original second take. Align new audio separately.')
 
@@ -88,6 +99,9 @@ for i, row in enumerate(rows):
 if not rows:
     parser.error('Empty cue list')
 
+if timeline and [float(row.split("|")[0]) for row in rows] != [s["startSec"] for s in timeline["scenes"]]:
+    parser.error("assets/cues must match every scene start in timings.json")
+
 if args.reference:
     ref = here.parent / 'references/database-index'
     if rows != (ref / 'assets/cues').read_text().splitlines():
@@ -99,7 +113,7 @@ else:
 with tempfile.TemporaryDirectory() as temp:
     exe = str(Path(temp) / 'frames')
     sp.run(['clang', '-O2', '-fobjc-arc', '-framework', 'Cocoa', str(scene), '-o', exe], check=True)
-    sp.run(['go', 'run', str(mix), str(frames)], check=True)
+    sp.run(['go', 'run', str(mix), str(frames)] + (["--timed"] if timeline else []), check=True)
 
     target = output / ('draft.mp4' if args.draft else 'reel.mp4')
     bgm = args.bgm
@@ -138,7 +152,7 @@ with tempfile.TemporaryDirectory() as temp:
     vf_args = ['-vf', 'scale=540:960,fps=15'] if args.draft else []
     venc_args = pick_video_encoder(args.draft)
 
-    with sp.Popen([exe, str(frames)], stdout=sp.PIPE) as proc:
+    with sp.Popen([exe, str(frames)] + (["timings.json"] if timeline else []), stdout=sp.PIPE) as proc:
         sp.run(
             ['ffmpeg', '-v', 'error', '-y'] + ff_inputs +
             ['-filter_complex', filters, '-map', '0:v', '-map', '[a]'] +
@@ -152,4 +166,6 @@ with tempfile.TemporaryDirectory() as temp:
     tolerance = 0.12 if args.draft else 0.05
     if abs(duration(target) - total_sec) > tolerance:
         raise RuntimeError('Duration mismatch')
+    if timeline and not args.draft:
+        sp.run(verify + ["--srt", str(srt), "--video", str(target)], check=True)
     print(target, frames, 'frames', '(draft)' if args.draft else f"({venc_args[1]})")

@@ -11,8 +11,39 @@ NSFont *font=[s rangeOfCharacterFromSet:[NSCharacterSet characterSetWithRange:NS
 if(!font)font=[NSFont systemFontOfSize:size];
 NSDictionary *d=@{NSFontAttributeName:font,NSForegroundColorAttributeName:c(col)};
 NSSize z=[s sizeWithAttributes:d];if(z.width>max&&size>20){txt(s,x,y,size*.96,col,max);return;}[s drawAtPoint:NSMakePoint(x-z.width/2,1920-y-z.height/2) withAttributes:d];}
+void liveCaption(NSDictionary *cue, double t) {
+    NSString *text = cue[@"text"];
+    NSRange active = NSMakeRange(0, 0);
+    NSUInteger pos = 0;
+    for (NSDictionary *word in cue[@"words"]) {
+        if (t < [word[@"startSec"] doubleValue]) break;
+        NSRange range = [text rangeOfString:word[@"text"] options:NSLiteralSearch
+                                      range:NSMakeRange(pos, text.length - pos)];
+        if (range.location == NSNotFound) abort();
+        if (t < [word[@"endSec"] doubleValue]) { active = range; break; }
+        pos = NSMaxRange(range);
+    }
+    for (int size = 61; size >= 20; size--) {
+        NSFont *font = [NSFont fontWithName:@"KantumruyPro-Bold" size:size] ?: [NSFont systemFontOfSize:size];
+        NSMutableAttributedString *line = [[NSMutableAttributedString alloc] initWithString:text
+            attributes:@{NSFontAttributeName:font, NSForegroundColorAttributeName:c(W)}];
+        if (active.length) [line addAttribute:NSForegroundColorAttributeName value:c(G) range:active];
+        if (line.size.width > 913) continue;
+        [line drawAtPoint:NSMakePoint(540-line.size.width/2, 390-line.size.height/2)];
+        return;
+    }
+    fprintf(stderr, "Split oversized caption at %.3f seconds\n", t);
+    exit(1);
+}
 void line(double x,double y,double u,double v,int col){[c(col)setStroke];[NSBezierPath setDefaultLineWidth:7];[NSBezierPath strokeLineFromPoint:NSMakePoint(x,1920-y) toPoint:NSMakePoint(u,1920-v)];}
 int main(int argc,char**argv){int frames=atoi(argv[1]);@autoreleasepool{
+NSArray *captions = nil;
+NSUInteger ci = 0;
+if (argc > 2) {
+    NSData *data = [NSData dataWithContentsOfFile:[NSString stringWithUTF8String:argv[2]]];
+    captions = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil][@"captions"];
+    if (!captions.count) return 1;
+}
 NSArray*rows=[[NSString stringWithContentsOfFile:@"assets/cues" encoding:4 error:nil] componentsSeparatedByString:@"\n"];
 NSBitmapImageRep *im=[[NSBitmapImageRep alloc]initWithBitmapDataPlanes:NULL pixelsWide:1080 pixelsHigh:1920 bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:4320 bitsPerPixel:32];
 [NSGraphicsContext setCurrentContext:[NSGraphicsContext graphicsContextWithBitmapImageRep:im]];
@@ -34,7 +65,10 @@ for(int i=1;i<parts.count;i++){
  txt(parts[i],540,y+80,63,i==1?G:W,795);
 }
 box(88,1430,904,4,2,0x273955);
-for(int i=2;i<q.count;i++)txt(q[i],540,1530+(i-2)*94+12*exp(-10*p),61,i==2?W:G,913);
+if (captions) {
+    while (ci < captions.count && t >= [captions[ci][@"endSec"] doubleValue]) ci++;
+    if (ci < captions.count && t >= [captions[ci][@"startSec"] doubleValue]) liveCaption(captions[ci], t);
+} else for(int i=2;i<q.count;i++)txt(q[i],540,1530+(i-2)*94+12*exp(-10*p),61,i==2?W:G,913);
 const char *tag=getenv("CREATOR_TAG");if(tag&&tag[0])txt([NSString stringWithUTF8String:tag],540,1715,28,B,860);
 if(!f)[[im representationUsingType:NSBitmapImageFileTypePNG properties:@{}]writeToFile:@"output/thumbnail.png" atomically:YES];
 fwrite(im.bitmapData,1,4320*1920,stdout);

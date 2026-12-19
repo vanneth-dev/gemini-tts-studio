@@ -4,7 +4,18 @@ Invoke `$khmer-reel-video-studio` for the guided conversation. The agent perform
 
 ## New vertical video on macOS
 
-Requires Python 3, Go, FFmpeg with libx264, ffprobe, Apple clang and Cocoa. Work in a fresh Reel project folder under `reels/<slug>/` (or `reel/<slug>/`). Set SKILL to the installed directory. Keep source recordings separate. Place the chosen WAV at assets/audio/voice.wav.
+Requires Python 3 with NumPy, Go, FFmpeg with libx264, ffprobe, Apple clang and Cocoa. Work in a fresh Reel project folder under `reels/<slug>/` (or `reel/<slug>/`). Set SKILL to the installed directory. Keep source recordings separate. Place the chosen WAV at assets/audio/voice.wav.
+
+For final renders, save `timings.json` beside `assets/`. Use the locked WAV and reviewed word boundaries (see SKILL.md). Example for exactly one second at the bundled renderer’s 30 fps:
+
+```json
+{"fps":30,"durationSec":1,"totalFrames":30,
+ "scenes":[{"startSec":0,"endSec":1}],
+ "captions":[{"text":"Hello world","startSec":0.1,"endSec":0.9,
+ "words":[{"text":"Hello","startSec":0.1,"endSec":0.4},{"text":"world","startSec":0.6,"endSec":0.9}]}]}
+```
+
+Match every scene start in assets/cues to scenes[]. The timed renderer uses captions[] for the SRT and live text, including neutral gaps. Keep each cue to one short line. The older cue text fields remain for sound selection and untimed drafts. Refresh custom scenes from the current template so they draw live captions. Only the reference replay and a draft can run without timings.json.
 
 Listen to the recording. Write assets/cues in UTF-8, one phrase per line. Use seconds, a scene title with up to four short items separated by ~, then one or two Khmer caption lines separated by |. Start at zero. Times increase and each cue ends at the next start. Example only:
 

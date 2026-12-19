@@ -432,7 +432,9 @@ func main() {
 		a[i] = int16(v * 28000)
 	}
 
-	check(os.WriteFile("output/captions.srt", []byte(out.String()), 0644))
+	if len(os.Args) < 3 || os.Args[2] != "--timed" {
+		check(os.WriteFile("output/captions.srt", []byte(out.String()), 0644))
+	}
 	f, err := os.Create("assets/audio/sfx.pcm")
 	check(err)
 	check(binary.Write(f, binary.LittleEndian, a))

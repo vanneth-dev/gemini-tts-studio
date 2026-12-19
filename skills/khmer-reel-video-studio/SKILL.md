@@ -210,36 +210,32 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
    - **Default (NEVER chop voice!):** Keep `1.0x` continuous natural audio and **do NOT run `silenceremove`** (chopping mid-sentence pauses causes harsh intermittent breaks that sound like spliced voices).
    - Only if the user explicitly asks to speed up: apply gentle pitch-preserving `atempo` (`1.05x–1.18x` max) **without** aggressive silence slicing.
    - Use smooth loudness leveling (two-pass `loudnorm` or gentle `alimiter` — avoid single-pass dynamic pumping) at `48kHz` stereo `192kbps`.
-   - Measure **`exactAudioSec`** with `ffprobe` on the final voiceover.
+   - Measure `durationSec` from decoded final narration (sample count at 16 kHz divided by 16000, as in `verify_sync.py`). For bundled Cocoa use the final `assets/audio/voice.wav` throughout.
    - Set **ONE single constant** `FPS = 30` _(or `60` if requested)_ in `timings.json` (NEVER hardcode `30` in one file and `60` in another!).
-   - Set `totalFrames = Math.ceil(exactAudioSec * FPS) + Math.round(0.4 * FPS)`.
+   - Set `totalFrames = Math.ceil(durationSec * FPS)`.
 
 2. **Extract REAL Spoken Word-Level Timestamps (NEVER Blind Character-Ratio Guessing!):**
-   - **Priority 1 (Real Speech Alignment):** Run **Whisper** (`faster-whisper` / `whisper` / `whisper-cli` with `word_timestamps=True`, `language="km"` when Khmer) on `public/audio/voiceover_processed.mp3`, OR if generated via `edge-tts`, capture exact `WordBoundary`/`SentenceBoundary` timestamps directly from `edge-tts --write-subtitles` before any trim!
-   - **Priority 2 (If Whisper unavailable):** Run compiled Go tool (`cmd/align.go` / `scripts/align_audio.go`) using FFmpeg `silencedetect` + RMS speech-energy onset/pause detection from `public/audio/voiceover_processed.mp3`, snap every sentence/phrase of `assets/captions.srt` to **real detected speech segments**, and distribute **per-word timestamps** strictly across active speech frames (skipping pauses & chuckles — NOT naive total-character division!).
+   - **Priority 1 (Real Speech Alignment):** Run **Whisper** (`faster-whisper` / `whisper` / `whisper-cli` with `word_timestamps=True`, `language="km"` when Khmer) on the locked narration, OR if generated via `edge-tts`, capture exact `WordBoundary`/`SentenceBoundary` timestamps directly from `edge-tts --write-subtitles` before any trim!
+   - Without word timestamps, mark boundaries by listening to the locked track. Energy and sentence boundaries alone cannot identify spoken words. Review every word against the approved transcript, including repeated words. Keep estimates marked draft until reviewed.
    - **Khmer Cluster-Safe Word Segmentation:** Khmer has no spaces between every word — segment lines into natural Khmer words / short 1–2 word spoken chunks + English tech tokens (using spaces, `\u200B`, or Khmer word boundaries). **NEVER split mid-cluster** (never separate a base consonant from its coeng `្` subscript, vowel, or diacritic).
-   - **Store ALL timestamps in `timings.json` in EXACT SECONDS (`startSec`, `endSec`)** with a **`words: [{ text, startSec, endSec }]` array on every caption cue** AND an **`animations: [{ id, triggerWord, startSec, endSec, action, target, sfx }]` timeline** bound directly to the exact spoken `word.startSec` / `cue.endSec` alongside `fps`, `durationSec`, and `totalFrames`. Inside Remotion/Cocoa/Go, ALWAYS compute frame positions dynamically with `toFrame(sec) = Math.round(sec * timings.fps)` so a 30fps/60fps mismatch or voice-to-animation drift is **mathematically impossible**!
+   - **Store ALL timestamps in `timings.json` in EXACT SECONDS (`startSec`, `endSec`)** with a **`words: [{ text, startSec, endSec }]` array on every caption cue** AND an **`animations: [{ id, triggerWord, startSec, endSec, action, target, sfx }]` timeline** bound directly to the exact spoken `word.startSec` / `cue.endSec` alongside `fps`, `durationSec`, and `totalFrames`. Use absolute frame times for all layers. The first visible frame is `ceil(startSec * fps)` and the exclusive end is `ceil(endSec * fps)`.
 
 3. **Hard 100% VoiceOver ↔ Video ↔ CC ↔ Live Active CC Alignment Law & Gate (MUST PASS Before Rendering & After Rendering!):**
    - **Single Locked Audio Source Rule (ZERO Post-Alignment Drift!):** ALWAYS finalize `assets/audio/voiceover_processed.mp3` FIRST, then extract word-level timestamps from **that exact file**, and **NEVER** trim leading silence, change `atempo`, or re-encode/shift timing after `timings.json` is built (any tail padding MUST be appended strictly at the end, never the start).
    - **Exact Active-Word Timing (No Cumulative Rounding Drift):**
-     - Distribute live active `words[]` strictly across **real detected speech segments** (never stretch a word across a silent pause inside a cue).
-     - For ASS karaoke (`libass`), compute each word's centisecond duration from cumulative rounded boundaries (`cs_i = round(word.endSec * 100) - round(word.startSec * 100)`) so rounding errors NEVER accumulate across a sentence.
+     - Match cue text to its ordered words. Start and end the cue with its first and last words. Clear the highlight during pauses. Split long pauses into separate cues.
+     - For ASS, generate explicit active and neutral intervals from absolute boundaries, including pauses. Check the rendered transitions at the target FPS.
      - For Cocoa / Remotion, drive active word highlighting directly from exact seconds `t = frame / timings.fps` against `word.startSec <= t < word.endSec` (single shared `timings.fps` constant across video, lip-sync, SFX, and CC).
    - **Mandatory Automated Gate (`scripts/verify_sync.py`) — Run TWICE (Pre-Render & Post-Render) and ABORT if ANY check fails:**
      ```bash
      # 1) Pre-render check (VoiceOver <-> timings.json <-> CC <-> Live Active CC waveform check)
-     python3 "$SKILL/scripts/verify_sync.py" --audio assets/audio/voiceover_processed.mp3 --timings timings.json --srt assets/subtitles/captions.srt
+     python3 "$SKILL/scripts/verify_sync.py" --audio assets/audio/voiceover_processed.mp3 --timings timings.json --write-srt assets/subtitles/captions.srt
+     # Copy the validated SRT to output/captions.srt and render before this step.
      # 2) Post-render check (+ Final MP4 video/audio stream duration & 0.00s A/V start_time offset check)
-     python3 "$SKILL/scripts/verify_sync.py" --audio assets/audio/voiceover_processed.mp3 --timings timings.json --video output/<name>.mp4 --srt output/captions.srt
+     python3 "$SKILL/scripts/verify_sync.py" --audio assets/audio/voiceover_processed.mp3 --timings timings.json --video output/reel.mp4 --srt output/captions.srt
      ```
-     Enforces:
-     - `abs(timings.durationSec - ffprobe(audio)) <= 0.03s`
-     - Final MP4 video stream, audio stream, and container durations match `timings.totalFrames / timings.fps` within `±0.05s` AND `abs(video_start_time - audio_start_time) <= 0.02s`
-     - `scenes[0].startSec == 0`, zero scene/caption gaps or overlaps (`<= 0.02s`), and `scenes[-1].endSec` matches audio duration
-     - Every caption cue has non-empty monotonic `words[]` tightly bounded to `[cue.startSec, cue.endSec]` (`<= 0.03s`)
-     - **Real Audio Waveform Speech-Energy Check:** First CC starts within `±0.20s` of real first speech onset, last CC ends within `±0.35s` of real speech end, and `>= 88%` of live active words land on real voiced speech energy (proving Live Active CC is 100% locked to the spoken voice, never early or late!)
-     - Every `sfxEvent.sec` and `animation.startSec` / `animation.endSec` is derived directly from its bound `scene.startSec` or `word.startSec` / `cue.endSec` (`±0.05s`).
+     The bundled renderer runs both checks automatically. The verifier checks scene coverage, every word against speech energy, SRT text and millisecond boundaries, frame count, FPS, stream timing and mixed voice correlation. Fix failures at the source and regenerate all dependent outputs.
+     - Before delivery, listen through the final MP4 against the transcript. Check each scene trigger, caption, active word, pause and SFX on the rendered timeline. Inspect the frame before and at each highlight change. Energy cannot identify words or verify burned-in pixels. Report unreviewed sync as unverified. Never promise 100% from automated checks alone.
 
 4. **Reuse Existing SFX, Fonts & Core Source Code First (Copy, Don't Rewrite — Save Time!):**
    - Before synthesizing SFX, downloading fonts (`Noto Sans Khmer`, `JetBrains Mono`), or writing core Go source code (`go.mod`, `cmd/align.go`, `cmd/sfx.go`, `cmd/verify.go`, shared FFmpeg/subtitle engine code), **FIRST check** `./.video-template/` or any previous video folder in the current workspace.
