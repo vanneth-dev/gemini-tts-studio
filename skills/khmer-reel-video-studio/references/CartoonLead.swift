@@ -122,3 +122,70 @@ func cartoonShade(_ material: SCNMaterial) {
     _output.color.rgb *= tone*mix(0.35,1.0,smoothstep(0.09,0.19,abs(n.z)));
     """]
 }
+
+// Lively gesture & facial expression helper for any CartoonLead rig:
+// styles: "idle", "wave", "point", "explain", "shrug", "shock", "think", "cheer".
+func cartoonGesture(torso: SCNNode?, head: SCNNode, eyes: [SCNNode], arms: [SCNNode] = [], style: String, t: Double, weight: Double = 1.0) {
+    typealias P = SCNVector3
+    let w = max(0.0, min(1.0, weight))
+    let breath = sin(t * 2.4), bob = sin(t * 5.2)
+    let blinkCycle = t.truncatingRemainder(dividingBy: 3.3)
+    let blink: Double = (blinkCycle > 3.12 && blinkCycle < 3.26) ? 0.14 : 1.0
+    torso?.eulerAngles.z = 0.025 * sin(t * 1.6) * w
+    head.eulerAngles = P(0.03 * breath * w, 0.05 * sin(t * 1.3) * w, 0.04 * sin(t * 1.9) * w)
+    for e in eyes { e.scale = P(1, blink, 1) }
+    if arms.count >= 2 {
+        arms[0].eulerAngles = P(-0.18 + 0.06 * breath, 0, -0.28)
+        arms[1].eulerAngles = P(-0.18 - 0.06 * breath, 0, 0.28)
+    }
+    switch style {
+    case "wave":
+        torso?.eulerAngles.z = -0.06 * w
+        head.eulerAngles = P(-0.04 * w, 0.12 * w, 0.10 * w)
+        if arms.count >= 2 { arms[1].eulerAngles = P(-2.50 * w, 0, (0.45 + 0.36 * sin(t * 10.5)) * w) }
+    case "point":
+        torso?.eulerAngles.y = -0.20 * w
+        head.eulerAngles = P(-0.03 * w, 0.18 * w, 0.04 * w)
+        if arms.count >= 2 {
+            arms[1].eulerAngles = P((-1.42 + 0.08 * bob) * w, -0.24 * w, 0.14 * w)
+            arms[0].eulerAngles = P(-0.35 * w, 0, -0.30 * w)
+        }
+    case "explain":
+        let alt = sin(t * 6.4)
+        head.eulerAngles = P(0.08 * sin(t * 3.2) * w, 0.14 * sin(t * 1.8) * w, 0.08 * alt * w)
+        if arms.count >= 2 {
+            arms[0].eulerAngles = P((-0.95 + 0.30 * alt) * w, 0.18 * w, (-0.40 - 0.16 * alt) * w)
+            arms[1].eulerAngles = P((-0.95 - 0.30 * alt) * w, -0.18 * w, (0.40 - 0.16 * alt) * w)
+        }
+    case "shrug":
+        head.eulerAngles = P(0.05 * w, 0.18 * sin(t * 2.6) * w, 0.15 * w)
+        if arms.count >= 2 {
+            arms[0].eulerAngles = P(-0.85 * w, 0, -0.92 * w)
+            arms[1].eulerAngles = P(-0.85 * w, 0, 0.92 * w)
+        }
+    case "shock":
+        torso?.eulerAngles.x = -0.12 * w
+        head.eulerAngles = P(-0.16 * w, 0, 0.04 * sin(t * 22.0) * w)
+        if arms.count >= 2 {
+            arms[0].eulerAngles = P(-2.30 * w, 0, -0.55 * w)
+            arms[1].eulerAngles = P(-2.30 * w, 0, 0.55 * w)
+        }
+        for e in eyes { e.scale = P(1.16, 1.24, 1) }
+    case "think":
+        head.eulerAngles = P(0.10 * w, -0.10 * w, -0.14 * w)
+        if arms.count >= 2 {
+            arms[1].eulerAngles = P(-1.82 * w, 0.42 * w, -0.10 * w)
+            arms[0].eulerAngles = P(-0.55 * w, 0, -0.25 * w)
+        }
+    case "cheer":
+        let hop = abs(sin(t * 7.5))
+        head.eulerAngles = P(-0.08 * hop * w, 0, 0.06 * sin(t * 7.5) * w)
+        if arms.count >= 2 {
+            arms[0].eulerAngles = P((-2.40 - 0.25 * hop) * w, 0, -0.45 * w)
+            arms[1].eulerAngles = P((-2.40 - 0.25 * hop) * w, 0, 0.45 * w)
+        }
+        for e in eyes { e.scale = P(1.05, 0.72, 1) }
+    default:
+        break
+    }
+}
