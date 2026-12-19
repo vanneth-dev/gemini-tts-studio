@@ -80,9 +80,29 @@ Vertical 9:16, <4|6|8> seconds, silent <chosen style: stylized 3D Chibi cartoon 
 [Subject Bible]: <exact character/product description, wardrobe, proportions>.
 [World & Lighting]: <exact location, props, key/rim lighting direction, color palette, subject framed in upper 62%>.
 [Camera]: <shot type, lens feel, continuous camera motion>.
-[Action Continuity]: Start from <opening pose matching previous shot>. <Main physical action and visual beat>. End on <clear ending pose ready for next cut>.
+[Gesture & Body Language]: <1-2 clear expressive gestures synced to the spoken beat—e.g. open-palm "wait", pointing at monitor, two-hand shrug, hands-up shock recoil, lean-in tip, or thumbs-up—moving cleanly at chest/shoulder height inside upper 62%>.
+[Action Continuity]: Start from <opening pose & hand position matching previous shot>. <Main physical action and visual beat>. End on <clear ending pose & hand position ready for next cut>.
 No dialogue, no lip movement, no music, no sound effects, no on-screen text, no captions, no watermark.
 ```
+
+## 5B. Expressive 3D Character Gestures & Body Language
+
+Give 3D characters lively, natural "older brother" body language in every shot instead of stiff static poses. Pair each spoken Khmer beat with **1–2 clear, readable gestures** and keep all hand motion inside the **upper 62% frame** so gestures never collide with the bottom caption card.
+
+| Spoken Beat / Mood | Gesture & Posture | Veo 3.1 Gesture Phrase (Copy-Ready) |
+| ------------------ | ----------------- | ----------------------------------- |
+| **Hook / Stop & Listen** (`ឈប់សិន Bro!`) | Open palm forward + slight lean toward camera | `raises one open hand forward in a friendly "wait a second" gesture while leaning slightly toward the camera with raised eyebrows` |
+| **Explaining / Listing** (`ទី១... ទី២...`) | Finger count / rhythmic open-hand beat | `gestures naturally with both rounded hands, counting a point on fingers with relaxed arm swings` |
+| **Pointing to Evidence** (`មើលនេះសិន!`) | Index point toward monitor or 3D prop | `turns torso slightly and points clearly with the right hand toward the glowing monitor, eyes glancing from the screen back to camera` |
+| **Shock / Bug Disaster** (`ផ្ទុះលើ Server!`) | Hands-up recoil or dramatic facepalm | `recoils backward in the chair with both hands flying up beside the head, eyes wide in comic shock` |
+| **Confusion / Weighing Options** (`អត់ដឹងមួយណា`) | Two-hand shrug + left-right head turn | `lifts both shoulders in an exaggerated shrug with palms up, glancing left then right between the floating options` |
+| **Secret Tip / Lean-In** (`តែចាំច្បាប់ដែកមួយ!`) | Forward lean + temple tap or index finger point | `leans forward conspiratorially over the desk and taps one finger near the temple with a confident smirk` |
+| **Payoff / Success** (`រលូនហ្មង!`) | Crisp thumbs-up, fist pump, or relaxed nod | `gives a crisp thumbs-up and a relaxed satisfied nod while leaning back in the chair` |
+
+**Clean-Hand & Continuity Rules for Veo 3.1:**
+- **Max 1–2 Gestures per 4–6s Shot:** Avoid packing rapid multi-gesture sequences into one short clip so hands, fingers, and silhouettes stay crisp and natural.
+- **Carry Hand Position Across Cuts:** End Shot `N` on a clear resting or peak hand pose (e.g., *right hand pointing at monitor*) and open Shot `N+1` from that exact hand pose.
+- **Silent Acting Only:** Express emotion through hands, shoulders, posture shifts, head tilts, and eye blinks—never mouth/lip movement (`no lip movement`).
 
 ### Example 2-Shot Continuity Chain (Chibi 3D)
 
