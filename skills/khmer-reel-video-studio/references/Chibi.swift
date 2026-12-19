@@ -98,4 +98,61 @@ final class Chibi {
             arms[i].eulerAngles=P(reach*3.65-0.11,0,s*(0.35+0.055*wave))
         }
     }
+
+    // Lively gesture layer for standing/seated acting: "idle", "wave", "point", "explain", "shrug", "shock", "think", "cheer".
+    func gesture(_ style:String,_ t:Double,_ weight:Double=1.0) {
+        let w=max(0.0,min(1.0,weight))
+        let breath=sin(t*2.4), bob=sin(t*5.2)
+        let blinkCycle=t.truncatingRemainder(dividingBy:3.4)
+        let blink:Double = (blinkCycle>3.18 && blinkCycle<3.32) ? 0.14 : 1.0
+        torso.position=P(0,0.61+0.014*breath,0)
+        torso.eulerAngles=P(0,0,0.025*sin(t*1.6)*w)
+        head.eulerAngles=P(0.03*breath*w,0.05*sin(t*1.3)*w,0.04*sin(t*1.9)*w)
+        arms[0].eulerAngles=P(-0.18+0.06*breath,0,-0.30)
+        arms[1].eulerAngles=P(-0.18-0.06*breath,0,0.30)
+        for e in eyes { e.scale=P(1,blink,1) }
+        switch style {
+        case "wave":
+            torso.eulerAngles.z = -0.06*w
+            head.eulerAngles=P(-0.04*w,0.12*w,0.10*w)
+            arms[1].eulerAngles=P(-2.55*w,0,(0.45+0.38*sin(t*10.5))*w)
+        case "point":
+            torso.eulerAngles=P(0.05*w,-0.22*w,0)
+            head.eulerAngles=P(-0.03*w,0.18*w,0.04*w)
+            arms[1].eulerAngles=P((-1.42+0.08*bob)*w,-0.25*w,0.15*w)
+            arms[0].eulerAngles=P(-0.35*w,0,-0.32*w)
+        case "explain":
+            let alt=sin(t*6.4)
+            torso.position.y=0.61+0.022*abs(alt)*w
+            head.eulerAngles=P(0.08*sin(t*3.2)*w,0.14*sin(t*1.8)*w,0.08*alt*w)
+            arms[0].eulerAngles=P((-0.95+0.32*alt)*w,0.20*w,(-0.42-0.18*alt)*w)
+            arms[1].eulerAngles=P((-0.95-0.32*alt)*w,-0.20*w,(0.42-0.18*alt)*w)
+        case "shrug":
+            torso.position.y=0.61+0.035*w
+            head.eulerAngles=P(0.05*w,0.18*sin(t*2.6)*w,0.16*w)
+            arms[0].eulerAngles=P(-0.85*w,0,-0.95*w)
+            arms[1].eulerAngles=P(-0.85*w,0,0.95*w)
+        case "shock":
+            torso.position=P(0,0.635*w+0.61*(1-w),-0.08*w)
+            torso.eulerAngles.x = -0.14*w
+            head.eulerAngles=P(-0.18*w,0,0.04*sin(t*22.0)*w)
+            arms[0].eulerAngles=P(-2.35*w,0,-0.58*w)
+            arms[1].eulerAngles=P(-2.35*w,0,0.58*w)
+            for e in eyes { e.scale=P(1.16,1.22,1) }
+        case "think":
+            torso.eulerAngles=P(0.07*w,0.08*w,0.04*w)
+            head.eulerAngles=P(0.10*w,-0.10*w,-0.14*w)
+            arms[1].eulerAngles=P(-1.85*w,0.45*w,-0.12*w)
+            arms[0].eulerAngles=P(-0.55*w,0,-0.25*w)
+        case "cheer":
+            let hop=abs(sin(t*7.5))
+            torso.position.y=0.61+0.055*hop*w
+            head.eulerAngles=P(-0.08*hop*w,0,0.06*sin(t*7.5)*w)
+            arms[0].eulerAngles=P((-2.45-0.25*hop)*w,0,-0.45*w)
+            arms[1].eulerAngles=P((-2.45-0.25*hop)*w,0,0.45*w)
+            for e in eyes { e.scale=P(1.05,0.72,1) }
+        default:
+            break
+        }
+    }
 }

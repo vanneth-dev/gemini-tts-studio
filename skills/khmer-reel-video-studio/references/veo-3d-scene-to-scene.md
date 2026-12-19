@@ -1,6 +1,6 @@
 # Veo 3.1 AI Video Scene-to-Scene Workflow (All Video Styles)
 
-Use this unified workflow whenever generating **any AI-driven video** (`1080x1920`, `30 fps`, or `16:9` when requested) with **Veo 3.1** (default AI video model), **Gemini TTS** (`Charon`), and **FFmpeg or Remotion** assembly. It brings the continuous multi-camera story pacing of `merge-conflict-3d` to **all AI video formats**—Chibi 3D stories, cinematic documentaries, short films, 3D product commercials, and hybrid AI + 2D tech reels—so every cut feels like one cohesive film rather than disconnected clips.
+Use this unified workflow whenever generating **any AI-driven video** (`1080x1920`, `30 fps`, or `16:9` when requested) with **Veo 3.1** (default AI video model), **Gemini TTS** (`Charon`), and **FFmpeg or Remotion** assembly. It brings continuous multi-camera story pacing and smooth scene-to-scene transitions to **all AI video formats**—Chibi 3D stories, cinematic documentaries, short films, 3D product commercials, and hybrid AI + 2D tech reels—so every cut feels like one cohesive film rather than disconnected clips.
 
 ## 1. Smart Routing: When to Use AI Video vs. Hybrid vs. Pure 2D
 
@@ -18,7 +18,7 @@ Choose the best visual engine for the topic instead of forcing one mode on every
 
 Never generate AI video clips before locking the voiceover.
 
-1. Generate one continuous dry Khmer voiceover with Gemini TTS (`gemini-3.8-flash-tts`, voice `Charon`, speed `1.0`) and stage it at `assets/audio/voice.wav`.
+1. Generate one continuous dry voiceover in the project's target language with Gemini TTS (`gemini-3.8-flash-tts`, default voice `Charon`, speed `1.0`) or stage the user's supplied recording at `assets/audio/voice.wav`.
 2. Extract and review word-level timestamps into `timings.json` (`fps: 30`, `durationSec`, `totalFrames`, `captions[]`, `scenes[]`).
 3. Partition the story into **continuous scene beats** (`4s`, `6s`, or `8s` each to match Veo 3.1 supported clip lengths). Split any beat longer than `8s` at a natural action cut so every generated shot covers its exact spoken window without looping or freeze-framing.
 
@@ -27,11 +27,11 @@ Never generate AI video clips before locking the voiceover.
 Write a compact **Continuity Bible** once per project and repeat it verbatim at the top of every Veo 3.1 prompt so the subject, wardrobe, lighting, lens, and color palette never drift between scenes.
 
 1. **Chibi 3D Story (Default for 3D):**
-   - *Lead:* Stylized 3D cartoon Chibi developer with oversized head, big expressive eyes, short dark hair, bright orange hoodie, navy pants, and chunky red sneakers; bouncy expressive cartoon motion.
-   - *Secondary (Optional):* Taller 3D cartoon Chibi senior developer in silver-navy hoodie with over-ear orange-accent headphones.
-   - *World & Light:* Dusk Phnom Penh dev office, warm sunset light from left window, cool cyan rim light from right, walnut desk, mechanical keyboard, angled ultrawide monitor, coffee mug, background server rack.
+   - *Lead:* Stylized 3D cartoon Chibi character with oversized head, big expressive eyes, short dark hair, bright orange hoodie, navy pants, and chunky red sneakers; bouncy expressive cartoon motion.
+   - *Secondary (Optional):* Taller 3D cartoon Chibi supporting character with distinct wardrobe/accessories to contrast with the lead.
+   - *World & Light:* Match the story's setting (e.g., stylized modern office at dusk with warm key light from the left window and cool cyan rim light from the right, or a topic-matched environment) and lock the exact props and light direction across all shots.
 2. **Cinematic Live-Action / Short Film:**
-   - *Subject:* Lock exact age, hair, outfit, and key prop (e.g., young Cambodian developer in olive overshirt at a cafe desk with silver laptop).
+   - *Subject:* Lock exact age, hair, outfit, and key prop matching the story.
    - *Look & Light:* 35mm cinematic lens, shallow depth of field, motivated soft daylight from camera left, consistent warm-teal grade, natural human posture without lip-syncing to off-screen narration.
 3. **3D Product / Tech Commercial:**
    - *Subject:* Exact product silhouette, finish, and accent colors on a clean studio cyclorama or dark matte slate pedestal.
@@ -41,11 +41,11 @@ Write a compact **Continuity Bible** once per project and repeat it verbatim at 
 5. **Stylized Anime / Editorial 3D-2D Illustration:**
    - *Look:* Locked cel-shading weight, outline thickness, and 3-color palette script carried identically across every shot.
 
-**Portrait 9:16 Safe Framing (All Styles):** Compose the main subject and focal action inside the **upper 62% of the frame** so the lower third stays clean for live Khmer karaoke captions and the `@vannethtak · Full-Stack Developer` signature.
+**Portrait 9:16 Safe Framing (All Styles):** Compose the main subject and focal action inside the **upper 62% of the frame** so the lower third stays clean for live word-by-word captions and any optional confirmed creator signature.
 
 ## 4. Seven-Beat Scene-to-Scene Camera Arc
 
-Model full-story videos on this 7-beat narrative and camera progression (adapted from `merge-conflict-3d`, applicable to any style above):
+Model full-story videos on this 7-beat narrative and camera progression (applicable to any style above):
 
 | Beat | Shot Role | Camera Movement | Purpose & Transition Handoff |
 | ---- | --------- | --------------- | ---------------------------- |
@@ -87,21 +87,23 @@ No dialogue, no lip movement, no music, no sound effects, no on-screen text, no 
 
 ## 5B. Expressive 3D Character Gestures & Body Language
 
-Give 3D characters lively, natural "older brother" body language in every shot instead of stiff static poses. Pair each spoken Khmer beat with **1–2 clear, readable gestures** and keep all hand motion inside the **upper 62% frame** so gestures never collide with the bottom caption card.
+Give 3D characters lively, natural body language in every shot instead of stiff static poses. Pair each spoken narrative beat with **1–2 clear, readable gestures** and keep all hand motion inside the **upper 62% frame** so gestures never collide with the bottom caption card.
 
 | Spoken Beat / Mood | Gesture & Posture | Veo 3.1 Gesture Phrase (Copy-Ready) |
 | ------------------ | ----------------- | ----------------------------------- |
-| **Hook / Stop & Listen** (`ឈប់សិន Bro!`) | Open palm forward + slight lean toward camera | `raises one open hand forward in a friendly "wait a second" gesture while leaning slightly toward the camera with raised eyebrows` |
-| **Explaining / Listing** (`ទី១... ទី២...`) | Finger count / rhythmic open-hand beat | `gestures naturally with both rounded hands, counting a point on fingers with relaxed arm swings` |
-| **Pointing to Evidence** (`មើលនេះសិន!`) | Index point toward monitor or 3D prop | `turns torso slightly and points clearly with the right hand toward the glowing monitor, eyes glancing from the screen back to camera` |
-| **Shock / Bug Disaster** (`ផ្ទុះលើ Server!`) | Hands-up recoil or dramatic facepalm | `recoils backward in the chair with both hands flying up beside the head, eyes wide in comic shock` |
-| **Confusion / Weighing Options** (`អត់ដឹងមួយណា`) | Two-hand shrug + left-right head turn | `lifts both shoulders in an exaggerated shrug with palms up, glancing left then right between the floating options` |
-| **Secret Tip / Lean-In** (`តែចាំច្បាប់ដែកមួយ!`) | Forward lean + temple tap or index finger point | `leans forward conspiratorially over the desk and taps one finger near the temple with a confident smirk` |
-| **Payoff / Success** (`រលូនហ្មង!`) | Crisp thumbs-up, fist pump, or relaxed nod | `gives a crisp thumbs-up and a relaxed satisfied nod while leaning back in the chair` |
+| **Hook / Stop & Listen** | Open palm forward + slight lean toward camera | `raises one open hand forward in a friendly "wait a second" gesture while leaning slightly toward the camera with raised eyebrows` |
+| **Explaining / Listing** | Finger count / rhythmic open-hand beat | `gestures naturally with both rounded hands, counting a point on fingers with relaxed arm swings` |
+| **Pointing to Evidence** | Index point toward monitor or 3D prop | `turns torso slightly and points clearly with the right hand toward the glowing prop or screen, eyes glancing from the prop back to camera` |
+| **Shock / Problem Hit** | Hands-up recoil or dramatic facepalm | `recoils backward with both hands flying up beside the head, eyes wide in comic shock` |
+| **Confusion / Weighing Options** | Two-hand shrug + left-right head turn | `lifts both shoulders in an exaggerated shrug with palms up, glancing left then right between the floating options` |
+| **Key Tip / Lean-In** | Forward lean + temple tap or index finger point | `leans forward conspiratorially and taps one finger near the temple with a confident smirk` |
+| **Payoff / Success** | Crisp thumbs-up, fist pump, or relaxed nod | `gives a crisp thumbs-up and a relaxed satisfied nod while leaning back` |
 
-**Clean-Hand & Continuity Rules for Veo 3.1:**
-- **Max 1–2 Gestures per 4–6s Shot:** Avoid packing rapid multi-gesture sequences into one short clip so hands, fingers, and silhouettes stay crisp and natural.
-- **Carry Hand Position Across Cuts:** End Shot `N` on a clear resting or peak hand pose (e.g., *right hand pointing at monitor*) and open Shot `N+1` from that exact hand pose.
+**Lively Acting & Clean-Hand Rules for Veo 3.1:**
+- **Never Static / Always Alive:** Every shot must include subtle living micro-motion—gentle shoulder/breathing bounce, natural eye blinks, slight head tilts or nods, and torso weight shifts—so characters feel expressive and human rather than frozen.
+- **Anticipation & Settle:** Lead into big reactions (lean slightly before pointing, pause half a beat before a shock recoil) and let hands settle naturally at the end of the shot.
+- **Max 1–2 Clear Gestures per 4–6s Shot:** Avoid cramming rapid multi-gesture sequences into one short clip so hands, fingers, and silhouettes stay crisp and natural.
+- **Carry Hand Position Across Cuts:** End Shot `N` on a clear resting or peak hand pose (e.g., *right hand pointing at prop*) and open Shot `N+1` from that exact hand pose.
 - **Silent Acting Only:** Express emotion through hands, shoulders, posture shifts, head tilts, and eye blinks—never mouth/lip movement (`no lip movement`).
 
 ### Example 2-Shot Continuity Chain (Chibi 3D)
@@ -150,9 +152,9 @@ done
                       [v0][v1]xfade=transition=smoothleft:duration=0.25:offset=6.00,format=yuv420p[vout]" \
      -map "[vout]" -r 30 -c:v libx264 -crf 18 assets/shots/stitched_silent.mp4
    ```
-   Feed `assets/shots/stitched_silent.mp4` into the bundled compositor or Remotion to burn live Khmer karaoke captions, `@vannethtak` signature, SFX, and voice-ducked BGM once.
+   Feed `assets/shots/stitched_silent.mp4` into the bundled compositor or Remotion to burn live word-by-word captions, optional confirmed creator signature, SFX, and voice-ducked BGM once.
 3. **Path 3 — Remotion (`<TransitionSeries>` + `<OffthreadVideo muted>`):**
-   Stage silent clips in `public/shots/`, sequence them (and any 2D diagram/UI scenes in Hybrid mode) with `<TransitionSeries>` (`slide`, `wipe`, or `fade` over `6-9` frames at `30 fps`, compensating clip durations so cuts hit exact `Math.ceil(startSec * 30)` frames), and layer live word-by-word Khmer karaoke captions (`Noto Sans Khmer` / `KhmerMN-Bold`, multi-line wrap inside dark rounded glass card) plus `@vannethtak · Full-Stack Developer` above the bottom safe zone.
+   Stage silent clips in `public/shots/`, sequence them (and any 2D diagram/UI scenes in Hybrid mode) with `<TransitionSeries>` (`slide`, `wipe`, or `fade` over `6-9` frames at `30 fps`, compensating clip durations so cuts hit exact `Math.ceil(startSec * 30)` frames), and layer live word-by-word captions (matching the project's script font, multi-line wrap inside a dark rounded glass card) plus any optional confirmed creator signature above the bottom safe zone.
 
 ## 7. Mandatory Sync and Visual QA
 
