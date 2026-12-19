@@ -24,6 +24,30 @@
       "enabled": true,
       "source": "seed",
       "createdAt": "2026-12-15 19:43"
+    },
+    {
+      "id": "human-khmer-1",
+      "category": "style",
+      "rule": "Direct close-mic conversational Phnom Penh speech (like talking to a friend across a coffee table) instead of broadcast announcer or presenter energy, with relaxed natural breathing and subtle micro-pauses.",
+      "enabled": true,
+      "source": "agent",
+      "createdAt": "2026-12-19 17:40"
+    },
+    {
+      "id": "human-khmer-2",
+      "category": "pacing",
+      "rule": "Use natural human rhythm variation: lighter and slightly quicker on casual Khmer setup phrases, leaning in slightly slower with warm emphasis on key takeaways and punchlines.",
+      "enabled": true,
+      "source": "agent",
+      "createdAt": "2026-12-19 17:40"
+    },
+    {
+      "id": "human-khmer-3",
+      "category": "pronunciation",
+      "rule": "Blend English tech terms seamlessly inside the same warm Cambodian male voice and chest resonance (no abrupt switch to an American announcer voice), and let Khmer final particles (ហ្មង, តើ, ណា, ហ្នឹង, មែនអត់) flow naturally without stiff syllable-by-syllable over-enunciation.",
+      "enabled": true,
+      "source": "agent",
+      "createdAt": "2026-12-19 17:40"
     }
   ],
   "pronunciationFixes": [
