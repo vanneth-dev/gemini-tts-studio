@@ -38,10 +38,15 @@ void liveCaption(NSDictionary *cue, double t) {
 void line(double x,double y,double u,double v,int col){[c(col)setStroke];[NSBezierPath setDefaultLineWidth:7];[NSBezierPath strokeLineFromPoint:NSMakePoint(x,1920-y) toPoint:NSMakePoint(u,1920-v)];}
 int main(int argc,char**argv){int frames=atoi(argv[1]);@autoreleasepool{
 NSArray *captions = nil;
+NSMutableDictionary *animations = [NSMutableDictionary dictionary];
 NSUInteger ci = 0;
 if (argc > 2) {
     NSData *data = [NSData dataWithContentsOfFile:[NSString stringWithUTF8String:argv[2]]];
-    captions = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil][@"captions"];
+    NSDictionary *timeline = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    captions = timeline[@"captions"];
+    for (NSDictionary *event in timeline[@"animations"]) {
+        if (event[@"target"]) animations[event[@"target"]] = event;
+    }
     if (!captions.count) return 1;
 }
 NSArray*rows=[[NSString stringWithContentsOfFile:@"assets/cues" encoding:4 error:nil] componentsSeparatedByString:@"\n"];
@@ -57,9 +62,19 @@ txt(@"KHMER   /   REEL",685,171,33,B,620);
 box(80,225,920,5,2,D);box(80,225,920.*f/frames,5,2,G);
 NSArray *parts=[q[1] componentsSeparatedByString:@"~"];
 txt(parts[0],540,385,82,W,900);
-double reveal=1-exp(-5*p);
 for(int i=1;i<parts.count;i++){
- double y=575+210*(i-1)+55*exp(-6*p);
+ NSDictionary *event = animations[[NSString stringWithFormat:@"scene:%d/card:%d", k+1, i]];
+ if (captions && !event) {
+     fprintf(stderr, "Missing trigger for scene:%d/card:%d in timings.json\n", k+1, i);
+     return 1;
+ }
+ double elapsed = p;
+ if (event) {
+     elapsed = t - [event[@"startSec"] doubleValue];
+     if (elapsed < 0 || t >= [event[@"endSec"] doubleValue]) continue;
+ }
+ double reveal=1-exp(-5*elapsed);
+ double y=575+210*(i-1)+55*exp(-6*elapsed);
  double width=880*(.92+.08*reveal);
  box(540-width/2,y,width,160,28,i==1?0x114940:D);
  txt(parts[i],540,y+80,63,i==1?G:W,795);

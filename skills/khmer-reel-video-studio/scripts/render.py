@@ -105,6 +105,20 @@ if not rows:
 if timeline and [float(row.split("|")[0]) for row in rows] != [s["startSec"] for s in timeline["scenes"]]:
     parser.error("assets/cues must match every scene start in timings.json")
 
+if timeline and args.scene is None:
+    cards = {f"scene:{i}/card:{j}": scene
+             for i, (row, scene) in enumerate(zip(rows, timeline["scenes"]), 1)
+             for j in range(1, len(row.split("|")[1].split("~")))}
+    for event in timeline.get("animations", []):
+        target = event.get("target")
+        scene = cards.pop(target, None)
+        if not scene:
+            parser.error(f"Unknown or duplicate card target {target}. Use --scene for custom animations.")
+        if not scene["startSec"] <= event["startSec"] < event["endSec"] <= scene["endSec"]:
+            parser.error(f"Animation {target} falls outside its scene")
+    if cards:
+        parser.error(f"Missing spoken triggers for {', '.join(cards)}. See RENDER.md.")
+
 if args.reference:
     ref = here.parent / 'references/database-index'
     if rows != (ref / 'assets/cues').read_text().splitlines():

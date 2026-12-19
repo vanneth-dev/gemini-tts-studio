@@ -83,6 +83,30 @@ def subtitle_blocks(captions):
         yield f"{i}\n{stamp(cue['startSec'])} --> {stamp(cue['endSec'])}\n{cue['text']}"
 
 
+def check_mixed_voice(samples, mixed, words, fps, errors):
+    if len(mixed) < len(samples):
+        errors.append("Final audio ends before the narration")
+        return
+    for word in words:
+        begin, end = (round(word[key] * 16000) for key in ("startSec", "endSec"))
+        for start in range(begin, end, 16000):
+            stop = min(start + 16000, end)
+            # Include a short final fragment in a full window of the same word.
+            start = max(begin, stop - 16000)
+            voice = samples[start:stop]
+            track = mixed[start:stop]
+            size = 1 << (2 * len(voice) - 1).bit_length()
+            corr = np.fft.irfft(np.fft.rfft(track, size) * np.fft.rfft(voice, size).conj())
+            peak = int(np.argmax(corr))
+            lag = peak if peak < size // 2 else peak - size
+            scale = np.linalg.norm(voice) * np.linalg.norm(track)
+            label = f"Mixed voice at {start/16000:.3f}s ({word['text']})"
+            if not scale or corr[peak] < 0.15 * scale:
+                errors.append(f"{label} missing or masked")
+            elif abs(lag) * fps > 16000:
+                errors.append(f"{label} shifted by {lag / 16:+.1f} ms")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Check VoiceOver / Video / CC / Live Active CC time alignment.")
     ap.add_argument("--audio", required=True, help="Final voiceover audio file")
@@ -139,7 +163,7 @@ def main() -> int:
             )
 
         covered = np.zeros(len(rms), dtype=bool)
-        total_words = 0
+        spoken = {}
         for ci, cue in enumerate(captions):
             cs = float(cue["startSec"])
             ce = float(cue["endSec"])
@@ -170,9 +194,12 @@ def main() -> int:
                     errors.append(f"{label} overlaps, exceeds cue or occupies no frame")
                     continue
                 previous = we
-                total_words += 1
+                spoken[ws] = word
                 covered[int(ws * 50):math.ceil(we * 50)] = True
                 chunk = samples[round(ws * 16000):round(we * 16000)]
+                if not len(chunk):
+                    errors.append(f"{label} contains no audio samples")
+                    continue
                 power = np.add.reduceat(chunk ** 2, np.arange(0, len(chunk), 320))
                 voiced = np.flatnonzero(power > 320 * thresh ** 2)
                 if (not len(voiced) or voiced[0] > 2 or len(power)-1-voiced[-1] > 2
@@ -182,6 +209,13 @@ def main() -> int:
         missed = (rms > thresh) & ~covered
         if len(missed) >= 5 and np.any(np.convolve(missed, np.ones(5), "valid") == 5):
             errors.append("At least 100 ms of audible narration has no active word")
+
+        for index, event in enumerate(timings.get("animations", [])):
+            start, end = event["startSec"], event["endSec"]
+            if start not in spoken or spoken[start]["text"] != event.get("triggerWord"):
+                errors.append(f"Animation {index} at {start}s must start on its exact triggerWord")
+            if not 0 <= start < end <= t_dur or math.ceil(start * fps) >= math.ceil(end * fps):
+                errors.append(f"Animation {index} has invalid frame range [{start}, {end}]")
 
     # 4. Final Video <-> VoiceOver <-> timings.json
     if args.video:
@@ -193,19 +227,8 @@ def main() -> int:
         else:
             # Compare actual audio, since a delayed mix can have perfect stream timestamps.
             mixed = decode_mono_16k(args.video)
-            for start in range(0, len(samples), 16000):
-                voice = samples[start:start + 16000]
-                track = mixed[start:start + len(voice)]
-                if len(track) != len(voice):
-                    errors.append("Final audio ends before the narration")
-                    break
-                if len(voice) < 320 or np.max(np.abs(voice)) < 0.01:
-                    continue
-                correlation = np.fft.irfft(np.fft.rfft(track, 32768) * np.fft.rfft(voice, 32768).conj())
-                peak = int(np.argmax(correlation))
-                lag = min(peak, len(correlation) - peak)
-                if lag * fps > 16000 or correlation[peak] < 0.15 * np.linalg.norm(voice) * np.linalg.norm(track):
-                    errors.append(f"Cannot match mixed voice within one frame at {start/16000:.1f}s")
+            if not errors:
+                check_mixed_voice(samples, mixed, spoken.values(), fps, errors)
             v_dur = float(v_streams[0].get("duration") or vinfo["format"]["duration"])
             a_dur = float(a_streams[0].get("duration") or vinfo["format"]["duration"])
             v_start = float(v_streams[0].get("start_time") or 0.0)
@@ -237,7 +260,7 @@ def main() -> int:
     if args.write_srt:
         Path(args.write_srt).write_text("\n\n".join(subtitle_blocks(captions)) + "\n", encoding="utf-8")
     print(
-        f"Timing checks passed: words={total_words} | audio={audio_dur:.3f}s | scenes={len(scenes)} | cues={len(captions)}"
+        f"Timing checks passed: words={len(spoken)} | animations={len(timings.get('animations', []))} | audio={audio_dur:.3f}s | scenes={len(scenes)} | cues={len(captions)}"
         + (f" | video={args.video}" if args.video else "")
     )
     return 0

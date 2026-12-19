@@ -11,9 +11,14 @@ For final renders, save `timings.json` beside `assets/`. Use the locked WAV and 
 ```json
 {"fps":30,"durationSec":1,"totalFrames":30,
  "scenes":[{"startSec":0,"endSec":1}],
+ "animations":[
+   {"target":"scene:1/card:1","triggerWord":"Hello","startSec":0.1,"endSec":0.4},
+   {"target":"scene:1/card:2","triggerWord":"world","startSec":0.6,"endSec":0.9}],
  "captions":[{"text":"Hello world","startSec":0.1,"endSec":0.9,
  "words":[{"text":"Hello","startSec":0.1,"endSec":0.4},{"text":"world","startSec":0.6,"endSec":0.9}]}]}
 ```
+
+For this example use `0|Greeting~Hello~World|Hello world` in `assets/cues`. The bundled renderer numbers scenes and cards from 1. The title appears at the scene start. Give each item after a tilde one animation with the exact spoken token and its start time. Each card is visible from its start up to, but excluding, its end. To hold the card after the highlight, extend only the animation end, at most to the scene end. A title-only scene needs no card events. When migrating an earlier card layout add these events before final rendering. Custom scenes must implement their own targets and honor the same word timing.
 
 Match every scene start in assets/cues to scenes[]. The timed renderer uses captions[] for the SRT and live text, including neutral gaps. Keep each cue to one short line. The older cue text fields remain for sound selection and untimed drafts. Refresh custom scenes from the current template so they draw live captions. Only the reference replay and a draft can run without timings.json.
 

@@ -15,7 +15,7 @@ class SyncTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "assets/audio").mkdir(parents=True)
-            (root / "assets/cues").write_text("0|One|one\n0.5|Two|two\n")
+            (root / "assets/cues").write_text("0|One~First|one\n0.5|Two~Second|two\n")
             output = root / "output"
             output.mkdir()
             cover = output / "thumbnail.png"
@@ -40,6 +40,8 @@ class SyncTest(unittest.TestCase):
                      dict(text="two", startSec=0.6, endSec=0.9)]
             timeline = dict(fps=30, durationSec=1, totalFrames=30,
                             scenes=[dict(startSec=0, endSec=0.5), dict(startSec=0.5, endSec=1)],
+                            animations=[dict(triggerWord=w["text"], startSec=w["startSec"], endSec=w["endSec"],
+                                             target=f"scene:{i}/card:1") for i, w in enumerate(words, 1)],
                             captions=[dict(text="one two", startSec=0.1, endSec=0.9, words=words)])
             path = root / "timings.json"
             path.write_text(json.dumps(timeline))
@@ -55,9 +57,35 @@ class SyncTest(unittest.TestCase):
             self.assertEqual(np.flatnonzero(active[:, 0]).tolist(), list(range(3, 12)))
             self.assertEqual(np.flatnonzero(active[:, 1]).tolist(), list(range(18, 27)))
 
+            cards = subprocess.check_output(["ffmpeg", "-v", "error", "-i", "output/reel.mp4",
+                                             "-vf", "crop=100:40:220:660", "-pix_fmt", "rgb24",
+                                             "-f", "rawvideo", "-"], cwd=root)
+            visible = np.frombuffer(cards, np.uint8).reshape(30, 40, 100, 3)[..., 1].mean(axis=(1, 2)) > 45
+            np.testing.assert_array_equal(visible, active.any(axis=1))
+
+            verify = [sys.executable, scripts / "verify_sync.py", "--audio", audio,
+                      "--timings", path, "--srt", captions]
+            subprocess.run(["ffmpeg", "-v", "error", "-i", "output/reel.mp4", "-c:v", "copy",
+                            "-af", "volume=0:enable='gte(t,0.5)'", "muted.mp4"], cwd=root, check=True)
+            result = subprocess.run(verify + ["--video", "muted.mp4"], cwd=root, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("(two) missing or masked", result.stderr)
+
+            event = timeline["animations"][1]
+            event["startSec"] = 0.55
+            path.write_text(json.dumps(timeline))
+            result = subprocess.run(verify, cwd=root, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("triggerWord", result.stderr)
+            event["startSec"] = 0.6
+            path.write_text(json.dumps(timeline))
+
             captions.write_text("approved captions")
             previous = captions.read_bytes()
-            failed = subprocess.run(render + ["--scene", "missing.m"], cwd=root, capture_output=True)
+            timeline["animations"].pop()
+            path.write_text(json.dumps(timeline))
+            failed = subprocess.run(render + ["--scene", scripts / "scene.m"], cwd=root, capture_output=True)
+            self.assertIn(b"Missing trigger for scene:2/card:1", failed.stderr)
             self.assertNotEqual(failed.returncode, 0)
             self.assertEqual(captions.read_bytes(), previous)
 
