@@ -1,6 +1,6 @@
 ---
 name: khmer-reel-video-studio
-description: Create, edit, or check Khmer reels, 3D videos, cinematic 3D stories and animated movies, camera-shot tutorials, YouTuber presenter shorts, voiceovers, live captions and longer videos from a topic, script, recording or existing project. Use for Khmer Reel Video Studio, Gemini TTS Studio video jobs, timing repairs, local renders and copy-ready production kits.
+description: Create, edit, or check Khmer reels, 3D videos, Veo 3.1 clips, Blender camera moves, cinematic 3D stories and animated movies, camera-shot tutorials, YouTuber presenter shorts, voiceovers, live captions and longer videos from a topic, script, recording or existing project. Use for Khmer Reel Video Studio, Gemini TTS Studio video jobs, timing repairs, local renders and copy-ready production kits.
 ---
 
 # Khmer Reel Video Studio
@@ -8,6 +8,12 @@ description: Create, edit, or check Khmer reels, 3D videos, cinematic 3D stories
 ## Choose the workflow first
 
 **Default for new 3D videos.** Treat “generate a 3D video” and “បង្កើតវីដេអូ 3D” as requests for the cinematic 3D story workflow. In both guided and auto mode, use the approved [Chibi lead](references/Chibi.swift) with the orange hoodie, big expressive eyes, red sneakers and bouncy walk. Keep the entire setting in matching cartoon style. Skip the character style and personal avatar questions. Honor explicit style, cast or subject requests, including product-only shots. Preserve approved designs on revisions.
+
+Before generation, tell the user which model you recommend for their requested shot, narration, or other task and give one concrete reason. Respect explicit model choices. Say “Using [model]” only when that model is selected and accessible. If access is missing, describe it as a recommendation and identify the available fallback. For a Blender workflow, name Blender as the renderer.
+
+**Choose the 3D renderer by host in guided and auto mode.** Honor explicit engine choices and approved footage first. For new 3D shots in **Gemini or Antigravity**, use **Veo 3.1** through an available authorized integration. In **Claude Code**, prefer **3D-Agent with Blender** for exact camera moves and developer stories. Keep the same Chibi design across engines. Follow [3D renderer selection and handoff](references/camera-production.md) (section `#3d-renderer-selection-and-handoff`) before other visual recommendations. A standalone chat without file access should supply shot prompts and request the generated clips if it cannot generate them.
+
+For each new shot, lock Gemini TTS or the supplied voice first, then use the aligned scene duration. Request silent 9:16 video without dialogue, music, effects or text. Strip any returned audio with FFmpeg (`-map 0:v:0 -c:v copy -an`). Feed the silent shots to the existing Remotion composition or the bundled Go/FFmpeg pipeline at 1080×1920, 30 fps. Add the locked voice, captions and selected effects once. If the requested engine is inaccessible, explain the missing capability and keep the shot plan. Never assume a host includes Veo, silently switch providers, or spend unapproved credits.
 
 For Studio jobs set `STUDIO` to the supplied studio root or the ancestor containing `go.mod` and `skills/khmer-reel-video-studio/`. For standalone work use the designated workspace. Resolve shared files from there even when rendering inside a reel. Keep shared learning notes in `$STUDIO/.video-template/` and use the studio app for `memory.json`. Never copy personal files into installed skills.
 
@@ -44,7 +50,7 @@ Explicit AUTO MODE skips questions and script approval. Honor supplied settings 
    - **Remotion 2D Pro Motion Graphics (React / SVG / Charts / UI)** — rich After Effects-style spring choreography, animated graphs, bar races, and interactive UI mockups.
    - **ថតបែបកាមេរ៉ា**. Offer **ភាពយន្តខ្លី** (short film), **វីដេអូបង្រៀន** (tutorial), **និយាយមុខកាមេរ៉ា** (YouTuber) or **បង្ហាញផលិតផល 3D** (3D product). Use actual moving footage or real 3D geometry. Keep approved presenter sound and preserve lip timing. If no footage exists, use an authorized video generator for original shots or deliver a camera-ready shot list and specify the missing assets. Label synthetic footage clearly.
    - **រឿងខ្លីបែបភាពយន្ត 3D**. Use the default Chibi lead and matching cartoon scenery for the story, action and resolution. Use a personal avatar only on explicit request. Infer genre and tone from the topic. In guided mode include the character design, location, story beats and ending in the existing approval step.
-   - **3D Animation (Remotion + Three.js / React Three Fiber or 3D Isometric)** — spatial architecture, cloud/server/hardware 3D models, and high-impact 3D visual storytelling.
+   - **3D Animation (Veo 3.1 or Blender by host, Remotion for composition)** — spatial architecture, cloud/server/hardware 3D models, and high-impact 3D visual storytelling.
    - **Cinematic AI Documentary (Full-Bleed AI Art + Ken Burns)** — narrative stories, business, news, or history explainers.
    - **Hybrid (3D / AI Visuals + 2D Animated Diagrams)** — flagship viral reels combining 3D/AI hooks with crystal-clear 2D diagrams.
    - **invideo Live Timeline Editor (`invideo` MCP / CLI)** — full multitrack timeline editing (J-cuts/L-cuts, keyframes, color grading, audio ducking, live clip edits the user can inspect and tweak directly).

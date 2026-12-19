@@ -65,10 +65,12 @@ Each PC keeps its own settings and files. The shared `.video-template/` folder h
 
 ## Agent Skill (All-in-One 1-Prompt Video & Voiceover Studio)
 
-This repo bundles one unified Agent Skill in `skills/khmer-reel-video-studio/` for Antigravity, Claude Code, and Codex:
+This repo bundles one unified Agent Skill in `skills/khmer-reel-video-studio/` for Gemini CLI, Antigravity, Claude Code, and Codex:
 - **`khmer-reel-video-studio`** (All-in-One): Works from **either** a Topic/Script (Research -> Khmer Comedy Script -> Approval -> 100% Native Khmer Voiceover -> Full Video) **or** an existing `voiceover.mp3` + `captions.srt`, outputting a clean `output/` folder (`.mp4`, `thumbnail.png`, `captions.srt`, and Khmer multi-platform `post.txt`).
 
 Start with `$khmer-reel-video-studio` alone for guided Khmer recommendations. Use the [renderer guide](skills/khmer-reel-video-studio/RENDER.md) to reproduce the Database Index reel. Charon is the default for new jobs. The Studio video button runs in automatic mode using the selected settings.
+
+For new 3D shots the skill prefers Veo 3.1 in Gemini and Antigravity, and Claude Code with 3D-Agent and Blender for precise camera moves and developer stories. These integrations require separate access. [See the renderer workflow](skills/khmer-reel-video-studio/references/camera-production.md#3d-renderer-selection-and-handoff) for silent vertical clips, Remotion and the Go/FFmpeg voice and caption pipeline.
 
 ### 1. Easy 1-Command Install or Copy
 

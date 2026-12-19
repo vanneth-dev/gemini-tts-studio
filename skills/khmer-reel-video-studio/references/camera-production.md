@@ -9,9 +9,31 @@ Use this path when the viewer should feel present at a shoot. Match the requeste
 - **YouTuber** — Start with a direct address at eye level. Use a natural medium close-up, window light or a large soft key, subtle fill, clear eyes and background separation. Keep room tone and the original synchronized voice. Cut away to a relevant demonstration, then return to the same take at its current time. Avoid replacing visible speech with unrelated narration.
 - **3D product** — Use a textured, correctly proportioned model. Open on a recognizable silhouette, move around it to show depth and ease toward the feature being explained. Use a physically staged environment and baked animation for interactions. For complex action or real people, supply a finished moving shot from a suitable renderer, camera or authorized video generator.
 
+## 3D renderer selection and handoff
+
+Apply this to new 3D shots only. Use the active host, not the voice model, to select a renderer. An explicit user choice takes precedence. Keep approved takes and the same character, palette, props and screen direction across cuts.
+
+- **Gemini, Gemini CLI and Antigravity** — Select Veo 3.1 for 3D scenes, including developer stories. Check the host's actual video tools and model selector. Use a connected Veo 3.1 action or an authorized [Google Cloud Veo 3.1](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/veo/3-1-generate) integration (`veo-3.1-generate-001`). The [Gemini API preview models were retired](https://aistudio.google.com/docs/video). Do not use a Studio TTS key as proof of video access. If only manual generation is available, give the user one English prompt per shot and exact destination filenames. Resume with the downloaded clips.
+- **Claude Code** — For precision moves and 3D developer stories, check the [3D-Agent MCP connection](https://3d-agent.com/docs/external-agents) and open Blender project. Work on a project-local copy. Give the agent the shot list, world scale, named cameras, focal lengths, start and end transforms, look targets, interpolation, character action and exact frame ranges. Set 1080×1920 at 30 fps. For a timeline starting at Blender frame 1, render frames `1 + ceil(startSec * 30)` through `ceil(endSec * 30)` inclusive. Save the editable scene and render silent shots. Inspect first, middle and last frames against the requested camera path.
+- **Other hosts** — Use the bundled SceneKit workflow below when supported. If a preferred renderer is unavailable, preserve the plan and offer SceneKit as a local alternative. Never claim an exact camera path from a generative clip.
+
+**Veo shot recipe.** Lock the narration and measure each aligned shot before generation. Request one 9:16 MP4, preferably 1080p, using the shortest supported 4, 6 or 8 second duration that covers the shot. Use 8 seconds for supported reference-image generation. Split longer scenes at action beats and keep continuity across pieces. Disable audio when supported. Check authorization for credits and any uploaded reference. Poll the same job until complete or failed, then download it under `assets/raw/`. Check the actual duration, framing and character consistency before accepting a take.
+
+> Vertical 9:16, four seconds, silent 3D cartoon. Original chibi developer with big expressive eyes, short dark hair, orange hoodie, navy pants and chunky red sneakers in a colorful cartoon office. Start with both hands on the keyboard. Slowly dolly toward the monitor as two red code branches collide. End on a surprised blink. No lip movement, dialogue, soundtrack, effects, lettering or captions.
+
+**Silent handoff.** Keep the original file. For example, from the reel directory with an approved first take, run
+
+```sh
+mkdir -p assets/shots
+ffmpeg -nostdin -v error -n -i assets/raw/01.mp4 -map 0:v:0 -c:v copy -an assets/shots/01.mp4
+ffprobe -v error -show_entries stream=codec_type,width,height,avg_frame_rate,duration -of json assets/shots/01.mp4
+```
+
+Verify a single video stream and no audio. Preserve 24 fps source timing. Convert once on the 30 fps composition clock without changing playback speed. For the bundled compositor, set each `timings.json` scene's `shot` to `{"file":"assets/shots/01.mp4","inSec":0,"fit":"cover"}`, adjusting filename and trim per shot. Use the matching cues and render steps below. For an existing Remotion project, stage clips in its public media directory, mute each video and use absolute cue frames for sequencing. If routing Remotion through the bundled mixer, render a silent visual pass without captions and use that pass as the shot source with `inSec` equal to each scene start. Add voice, captions, music and SFX only in the final pass. Run both sync checks.
+
 ## Obtain the footage
 
-Use selected local media first. For a new synthetic shot, check the available video tools and authorization before spending credits or sending source media. If available, use a text-to-video or multi-shot tool such as Runway for original footage. Use a talking-video tool with the approved voice track for visible speech. Confirm its actual inputs and download the rendered video into `assets/` before editing. Do not invent a successful generation.
+Use selected local media first. For a new synthetic shot, check the available video tools and authorization before spending credits or sending source media. For 3D use the host selection above. For other shots use an authorized generator that fits the request. Use a talking-video tool with the approved voice track for visible speech. Confirm its actual inputs and download the rendered video into `assets/` before editing. Do not invent a successful generation.
 
 Write one prompt per shot using the subject, setting, action, camera height, lens feel, movement, light, opening pose, ending pose and duration. Carry continuity details forward. Request clean frames without captions or watermarks baked into the action. Example for a tutorial:
 
