@@ -32,7 +32,12 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: "Inter", "Noto Sans Khmer", system-ui, -apple-system, sans-serif;
+  font-family:
+    "Inter",
+    "Noto Sans Khmer",
+    system-ui,
+    -apple-system,
+    sans-serif;
   font-size: 15px;
   line-height: 1.55;
 }
@@ -280,7 +285,9 @@ input:user-invalid {
   justify-content: center;
   gap: 0.45rem;
   text-decoration: none;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 
 .btn-sm {
@@ -689,7 +696,8 @@ dialog::backdrop {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace, "Noto Sans Khmer";
+  font-family:
+    ui-monospace, SFMono-Regular, Menlo, monospace, "Noto Sans Khmer";
   font-size: 0.76rem;
   line-height: 1.5;
   white-space: pre-wrap;

@@ -27,10 +27,26 @@ Use the [standard timing format](../RENDER.md) and replace the relevant entries 
 
 ```json
 [
-  {"startSec":0,"endSec":2,"shot":{"file":"assets/host.mov","fit":"cover"}},
-  {"startSec":2,"endSec":5,"shot":{"file":"assets/detail.usdz","camera":"orbit"}},
-  {"startSec":5,"endSec":8,"shot":{"file":"assets/tutorial.mp4","inSec":1.5,"fit":"contain"}},
-  {"startSec":8,"endSec":10,"shot":{"file":"assets/host.mov","inSec":8}}
+  {
+    "startSec": 0,
+    "endSec": 2,
+    "shot": { "file": "assets/host.mov", "fit": "cover" }
+  },
+  {
+    "startSec": 2,
+    "endSec": 5,
+    "shot": { "file": "assets/detail.usdz", "camera": "orbit" }
+  },
+  {
+    "startSec": 5,
+    "endSec": 8,
+    "shot": { "file": "assets/tutorial.mp4", "inSec": 1.5, "fit": "contain" }
+  },
+  {
+    "startSec": 8,
+    "endSec": 10,
+    "shot": { "file": "assets/host.mov", "inSec": 8 }
+  }
 ]
 ```
 
@@ -63,8 +79,20 @@ For an original animated short, create a project-specific scene using the [First
 
 ```json
 [
-  {"startSec":0,"endSec":2,"shot":{"file":"assets/first-light.scn","camera":"wide"}},
-  {"startSec":2,"endSec":3.4,"shot":{"file":"assets/first-light.scn","camera":"spark"}},
-  {"startSec":3.4,"endSec":6,"shot":{"file":"assets/first-light.scn","camera":"pair"}}
+  {
+    "startSec": 0,
+    "endSec": 2,
+    "shot": { "file": "assets/first-light.scn", "camera": "wide" }
+  },
+  {
+    "startSec": 2,
+    "endSec": 3.4,
+    "shot": { "file": "assets/first-light.scn", "camera": "spark" }
+  },
+  {
+    "startSec": 3.4,
+    "endSec": 6,
+    "shot": { "file": "assets/first-light.scn", "camera": "pair" }
+  }
 ]
 ```

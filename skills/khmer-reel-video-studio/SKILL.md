@@ -11,15 +11,15 @@ For Studio jobs set `STUDIO` to the supplied studio root or the ancestor contain
 
 Use Khmer for the interview. Read the request, current project and supplied media before asking questions. Keep the selected settings in the project. Use “Khmer Reel” and the topic for a new project title when supported.
 
-| Starting point | Next action | Finish |
-| --- | --- | --- |
-| Existing project or correction | Inspect the affected files. Keep approved takes, visual choices and unrelated edits. Skip the new-project interview. | Regenerate changed outputs and check dependencies below. |
-| Cinematic 3D story | Follow [story production](references/camera-production.md#cinematic-3d-story). Develop an original character goal, obstacle and visual payoff. Stage the action in one animated 3D world with named cameras. | Render an establishing shot, action or reaction close-up and resolution on a continuous story clock. |
-| Camera-style video | Choose a short film, hands-on tutorial, direct-to-camera presenter or 3D product shot. Follow [camera production](references/camera-production.md) before making the shot list. | Cut real or generated clips and 3D shots against one narration. Keep the two listening passes. |
-| Approved recording | Preserve the original. Check the audio stream, duration and transcript. Studio jobs may stage `public/audio/voiceover.mp3` and `assets/captions.srt`. Skip writing and TTS. | Align against the final audio and continue at Step 3. |
-| Voice only | Collect only script, voice and delivery choices. Approve new writing once, then follow Step 2. | Deliver dry WAV, MP3 and aligned SRT. Skip visuals, music, SFX and posts. |
-| Topic or script | Use guided mode for unanswered choices. Keep supplied wording unless edits are requested. | Follow Steps 0–5. |
-| No local renderer or explicitly requested kit | Provide copy-ready voice direction, spoken script, storyboard, cue table, music and effects plan, cover prompt and Khmer post pack for the requested scope. | Label estimated times provisional. Never claim files were rendered or checked. |
+| Starting point                                | Next action                                                                                                                                                                                                                    | Finish                                                                                               |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Existing project or correction                | Inspect the affected files. Keep approved takes, visual choices and unrelated edits. Skip the new-project interview.                                                                                                           | Regenerate changed outputs and check dependencies below.                                             |
+| Cinematic 3D story                            | Follow the “Cinematic 3D story” section of [camera production](references/camera-production.md). Develop an original character goal, obstacle and visual payoff. Stage the action in one animated 3D world with named cameras. | Render an establishing shot, action or reaction close-up and resolution on a continuous story clock. |
+| Camera-style video                            | Choose a short film, hands-on tutorial, direct-to-camera presenter or 3D product shot. Follow [camera production](references/camera-production.md) before making the shot list.                                                | Cut real or generated clips and 3D shots against one narration. Keep the two listening passes.       |
+| Approved recording                            | Preserve the original. Check the audio stream, duration and transcript. Studio jobs may stage `public/audio/voiceover.mp3` and `assets/captions.srt`. Skip writing and TTS.                                                    | Align against the final audio and continue at Step 3.                                                |
+| Voice only                                    | Collect only script, voice and delivery choices. Approve new writing once, then follow Step 2.                                                                                                                                 | Deliver dry WAV, MP3 and aligned SRT. Skip visuals, music, SFX and posts.                            |
+| Topic or script                               | Use guided mode for unanswered choices. Keep supplied wording unless edits are requested.                                                                                                                                      | Follow Steps 0–5.                                                                                    |
+| No local renderer or explicitly requested kit | Provide copy-ready voice direction, spoken script, storyboard, cue table, music and effects plan, cover prompt and Khmer post pack for the requested scope.                                                                    | Label estimated times provisional. Never claim files were rendered or checked.                       |
 
 Explicit AUTO MODE skips questions and script approval. Honor supplied settings first, then confirmed project preferences, then defaults. Use only available tools and authorized services. Never publish automatically.
 
@@ -62,6 +62,7 @@ First Database Index take, Google AI Studio, Gemini 3.8 Flash TTS, single speake
 > Real native Cambodian male in his late 20s speaking modern everyday Phnom Penh Khmer directly into a close podcast mic, like a warm, witty older brother chatting with a friend across a coffee table—never like a TV newsreader, radio announcer, or AI narrator. Non-tonal authentic Phnom Penh cadence with relaxed natural breathing, subtle micro-pauses between thoughts, natural speed shifts (lighter and quicker on casual setup phrases, leaning in slightly slower on key takeaways), and smooth same-voice transitions into English tech terms without breaking accent or chest resonance. Keep a genuine friendly smile in the voice and crisp, effortless pronunciation. After the funniest line, give one short, soft, natural chuckle (សើចតិចៗ) in the same voice, then resume clearly. Skip the chuckle for serious material or when there is no joke. Never laugh over words, never over-act, and never read stage directions aloud.
 
 **Ultra-Human Khmer Voice Training Rules (Beyond Generic TTS):**
+
 - **Close-Mic Coffee-Table Energy (Kill the "AI Announcer"):** Direct intimate, close-mic conversational delivery—never theatrical radio/TV announcer projection or stacked conflicting emotion cues (which cause erratic TTS pitch jumps).
 - **Natural Micro-Dynamics & Breathing:** Let the speaker breathe softly between clauses, move lightly/quicker through casual setup phrases (`និយាយទៅ`, `អ៊ីចឹងណា`, `ដឹងអត់`), and lean in slightly slower on the key insight or punchline.
 - **Same-Voice Khmer–English Code-Switching:** Keep English tech words (`Docker`, `Git`, `A P I`, `Server`) inside the **exact same warm Cambodian chest resonance**—never abruptly switch into a separate American announcer voice.
@@ -221,7 +222,6 @@ For local video work, read [visual production](references/visual-production.md) 
 ## Step 5. Render, check and deliver
 
 1. Render a candidate with the selected engine. Run both timing checks from Step 3 and the [audio and safe-zone checklist](references/audio-and-qa-checklist.md). Record each scene, time range, spoken trigger, highlighted word, animation, effect and result in the project QA notes. Report unresolved issues clearly. Mark anything not inspected as unverified.
-
    - **Visual Inspection of EVERY Scene (`1..N`) + `output/thumbnail.png` + Mid-Animation Frames:** Render and visually inspect (`read_file`) preview stills for **every single scene's peak/densest frame**, **standalone `output/thumbnail.png`**, and **mid-transition / mid-animation frames** (e.g., mid-UI-scroll, mid-chart-reveal, mid-lip-sync) to verify:
      - (a) **100% text-in-card fit** (ZERO text spilling outside any box/card/pill/frame) & intact Khmer subscripts/vowels,
      - (b) **Crisp high-res sharpness & contrast** (zero blurry assets, zero banding, zero white cutout halo on avatar/3D icons),
@@ -229,6 +229,7 @@ For local video work, read [visual production](references/visual-production.md) 
      - (d) **Smooth, natural content-adaptive animation & transitions** (video opens cleanly on Scene 1 with zero thumbnail flash, zero awkward overlap with headers, avatar PiP, live CC, signature, or Reels/TikTok safe zones),
      - (e) **Distinct Visual Kit styling** (NOT a clone of the previous video!).
    - Correct any failure and recheck the affected output. Preserve approved files until replacements pass. Remove only temporary previews created for this job.
+
 2. Verify the encoded dimensions, FPS, pixel format, audio stream and duration with ffprobe. Compare the complete exported video against the reviewed narration. Check the actual output files before reporting success.
 
 3. **Export Dedicated `output/thumbnail.png`, `output/captions.srt`, and `output/post.txt` (+ Print in Chat in Khmer):**

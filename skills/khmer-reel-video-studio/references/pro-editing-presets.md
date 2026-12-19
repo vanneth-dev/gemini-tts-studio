@@ -5,7 +5,8 @@ Pick the preset that best matches the user's format and audience, then adapt its
 ---
 
 ## 1. Retention Short-Form (Reels / TikTok / Shorts)
-*Reference feel: high-retention creator edits (e.g., Alex Hormozi, Devin Jatho, viral explainers).*
+
+_Reference feel: high-retention creator edits (e.g., Alex Hormozi, Devin Jatho, viral explainers)._
 
 - **Aspect Ratio:** `9:16` (`1080x1920`), `30fps` or `60fps`.
 - **Hook (0:00–0:03):** Start mid-energy with a visual hook + bold 2–4 word headline in the upper-middle safe zone + subtle hit/riser SFX.
@@ -16,7 +17,8 @@ Pick the preset that best matches the user's format and audience, then adapt its
 ---
 
 ## 2. Clean Tech / Educational (YouTube & LinkedIn)
-*Reference feel: Ali Abdaal, MKBHD, clean SaaS explainers.*
+
+_Reference feel: Ali Abdaal, MKBHD, clean SaaS explainers._
 
 - **Aspect Ratio:** `16:9` (`1920x1080` or `3840x2160`) or `9:16` for vertical clips.
 - **Hook (0:00–0:08):** State the payoff clearly while showing the finished result or a clean visual preview.
@@ -27,7 +29,8 @@ Pick the preset that best matches the user's format and audience, then adapt its
 ---
 
 ## 3. Cinematic / Documentary / Story
-*Reference feel: Iman Gadzhi, Nathaniel Drew, short documentary.*
+
+_Reference feel: Iman Gadzhi, Nathaniel Drew, short documentary._
 
 - **Aspect Ratio:** `16:9` (or `2.39:1` letterbox if requested) / `9:16` for cinematic reels.
 - **Hook (0:00–0:05):** Atmospheric visual + intriguing voiceover line (J-cut over an establishing or detail shot).
@@ -38,7 +41,8 @@ Pick the preset that best matches the user's format and audience, then adapt its
 ---
 
 ## 4. High-Converting Product / Promo Ad
-*Reference feel: Apple-style clean product spots or performance UGC ads.*
+
+_Reference feel: Apple-style clean product spots or performance UGC ads._
 
 - **Structure:** **Hook (0–3s)** → **Problem / Desire (3–8s)** → **Product Proof / Demo (8–20s)** → **Social Proof / Benefit (20–25s)** → **Clear CTA (last 3–5s)**.
 - **Visual Rule:** Show the product or UI **within the first 2 seconds**. Every benefit spoken must be visually demonstrated on screen at the same moment.
@@ -48,9 +52,10 @@ Pick the preset that best matches the user's format and audience, then adapt its
 ---
 
 ## 5. Bilingual / Khmer + English Style
-*For Cambodian / bilingual tech, business, or creator videos.*
 
-- **Font Discipline:** Always use a clean, legible Khmer-compatible font (e.g., *Noto Sans Khmer*, *Kantumruy Pro*, *Suwannaphum*)—never fall back to broken glyphs or cramped serif fonts.
-- **Line Wrapping:** Keep Khmer captions short (1–2 lines max) with generous line-height (`1.35–1.5`) so subscript consonants (*ជើង*) and vowel marks (*ស្រៈ*) never clip or collide vertically.
+_For Cambodian / bilingual tech, business, or creator videos._
+
+- **Font Discipline:** Always use a clean, legible Khmer-compatible font (e.g., _Noto Sans Khmer_, _Kantumruy Pro_, _Suwannaphum_)—never fall back to broken glyphs or cramped serif fonts.
+- **Line Wrapping:** Keep Khmer captions short (1–2 lines max) with generous line-height (`1.35–1.5`) so subscript consonants (_ជើង_) and vowel marks (_ស្រៈ_) never clip or collide vertically.
 - **Bilingual Balance:** If showing Khmer + English together, make the primary spoken language larger/bold and the secondary language smaller (`75–80%` size) with slightly lower opacity or distinct color so the eye isn't overwhelmed.
 - **Pacing:** Give Khmer viewers slightly more reading time per caption card (`+10–15%` vs rapid English-only captions) when showing technical terms.

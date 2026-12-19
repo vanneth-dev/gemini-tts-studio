@@ -4,20 +4,44 @@ Invoke `$khmer-reel-video-studio` for the guided conversation. The agent perform
 
 ## New vertical video on macOS
 
-For [cinematic 3D stories](references/camera-production.md#cinematic-3d-story), movie, tutorial, presenter or 3D shots see [camera production](references/camera-production.md). Use the bundled renderer without `--scene` when any scene has a `shot`. The custom scene instructions below apply to diagram-only projects.
+For cinematic 3D stories, movies, tutorials, presenter videos and 3D shots, see [camera production](references/camera-production.md). Use the bundled renderer without `--scene` when any scene has a `shot`. The custom scene instructions below apply to diagram-only projects.
 
 Requires Python 3 with NumPy, Go, FFmpeg with libx264, ffprobe, Apple clang and Cocoa. Work in a fresh Reel project folder under `reels/<slug>/` (or `reel/<slug>/`). Set STUDIO to the studio project root and SKILL to its skill directory. Keep source recordings separate. Place the chosen WAV at assets/audio/voice.wav.
 
 For final renders, save `timings.json` beside `assets/`. Use the locked WAV and reviewed word boundaries (see SKILL.md). Example for exactly one second at the bundled renderer’s 30 fps:
 
 ```json
-{"fps":30,"durationSec":1,"totalFrames":30,
- "scenes":[{"startSec":0,"endSec":1}],
- "animations":[
-   {"target":"scene:1/card:1","triggerWord":"Hello","startSec":0.1,"endSec":0.4},
-   {"target":"scene:1/card:2","triggerWord":"world","startSec":0.6,"endSec":0.9}],
- "captions":[{"text":"Hello world","startSec":0.1,"endSec":0.9,
- "words":[{"text":"Hello","startSec":0.1,"endSec":0.4},{"text":"world","startSec":0.6,"endSec":0.9}]}]}
+{
+  "fps": 30,
+  "durationSec": 1,
+  "totalFrames": 30,
+  "scenes": [{ "startSec": 0, "endSec": 1 }],
+  "animations": [
+    {
+      "target": "scene:1/card:1",
+      "triggerWord": "Hello",
+      "startSec": 0.1,
+      "endSec": 0.4
+    },
+    {
+      "target": "scene:1/card:2",
+      "triggerWord": "world",
+      "startSec": 0.6,
+      "endSec": 0.9
+    }
+  ],
+  "captions": [
+    {
+      "text": "Hello world",
+      "startSec": 0.1,
+      "endSec": 0.9,
+      "words": [
+        { "text": "Hello", "startSec": 0.1, "endSec": 0.4 },
+        { "text": "world", "startSec": 0.6, "endSec": 0.9 }
+      ]
+    }
+  ]
+}
 ```
 
 For this example use `0|Greeting~Hello~World|Hello world` in `assets/cues`. The bundled renderer numbers scenes and cards from 1. The title appears at the scene start. Give each item after a tilde one animation with the exact spoken token and its start time. Each card is visible from its start up to, but excluding, its end. To hold the card after the highlight, extend only the animation end, at most to the scene end. A title-only scene needs no card events. When migrating an earlier card layout add these events before final rendering. Custom scenes must implement their own targets and honor the same word timing.

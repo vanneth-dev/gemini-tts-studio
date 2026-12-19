@@ -91,7 +91,12 @@
   if (!("closedBy" in HTMLDialogElement.prototype)) {
     const isOutside = (e, dialog) => {
       const r = dialog.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      return (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      );
     };
     let pressedOutside = false;
     deleteDialog.addEventListener("pointerdown", (e) => {
@@ -128,9 +133,10 @@
   function updateScriptStats() {
     const len = scriptTextarea.value.trim().length;
     const estSec = Math.round(len / 14);
-    scriptStats.textContent = len > 0
-      ? `${len.toLocaleString()} chars · ~${formatDuration(estSec)}`
-      : "0 chars";
+    scriptStats.textContent =
+      len > 0
+        ? `${len.toLocaleString()} chars · ~${formatDuration(estSec)}`
+        : "0 chars";
   }
 
   function setRatingUI(rating) {
@@ -147,7 +153,12 @@
     const toSec = (ts) => {
       const m = ts.trim().match(/(\d+):(\d+):(\d+)[,.](\d+)/);
       if (!m) return 0;
-      return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4]) / 1000;
+      return (
+        Number(m[1]) * 3600 +
+        Number(m[2]) * 60 +
+        Number(m[3]) +
+        Number(m[4]) / 1000
+      );
     };
     for (const block of blocks) {
       const lines = block.split("\n");
@@ -173,13 +184,16 @@
       return;
     }
     try {
-      const res = await fetch(`/api/audio/${encodeURIComponent(srtFile)}?t=${Date.now()}`);
+      const res = await fetch(
+        `/api/audio/${encodeURIComponent(srtFile)}?t=${Date.now()}`,
+      );
       if (!res.ok) throw new Error("not found");
       const text = await res.text();
       activeSrtRaw = text;
       activeCues = parseSRT(text);
       ccRawText.textContent = text;
-      ccLiveText.textContent = activeCues[0]?.text || "Play audio to preview synced subtitles...";
+      ccLiveText.textContent =
+        activeCues[0]?.text || "Play audio to preview synced subtitles...";
       ccLiveBox.hidden = false;
       ccDetails.hidden = false;
       copySrtBtn.hidden = false;
@@ -241,7 +255,8 @@
 
     audioPlayer.src = `/api/audio/${encodeURIComponent(playable)}?t=${Date.now()}`;
     playerTitle.textContent = group.baseName;
-    playerMeta.textContent = group.durationSec > 0 ? formatDuration(group.durationSec) : "Ready";
+    playerMeta.textContent =
+      group.durationSec > 0 ? formatDuration(group.durationSec) : "Ready";
 
     playerLinks.hidden = false;
     feedbackForm.hidden = false;
@@ -299,7 +314,8 @@
     if (rules.length === 0) {
       const p = document.createElement("p");
       p.className = "empty-state";
-      p.textContent = "No learned rules yet. Rate a voiceover or add a rule above.";
+      p.textContent =
+        "No learned rules yet. Rate a voiceover or add a rule above.";
       ruleListEl.appendChild(p);
       return;
     }
@@ -341,9 +357,12 @@
       del.textContent = "x";
       del.title = "Remove rule";
       del.addEventListener("click", async () => {
-        const res = await fetch(`/api/memory/rules/${encodeURIComponent(rule.id)}`, {
-          method: "DELETE",
-        });
+        const res = await fetch(
+          `/api/memory/rules/${encodeURIComponent(rule.id)}`,
+          {
+            method: "DELETE",
+          },
+        );
         if (res.ok) {
           const data = await res.json();
           renderMemory(data.memory);
@@ -362,7 +381,8 @@
     if (files.length === 0) {
       const p = document.createElement("p");
       p.className = "empty-state";
-      p.textContent = "No voiceovers found yet. Generate your first one on the left.";
+      p.textContent =
+        "No voiceovers found yet. Generate your first one on the left.";
       fileListEl.appendChild(p);
       return;
     }
@@ -380,7 +400,8 @@
       nameEl.textContent = item.baseName;
 
       const metaParts = [];
-      if (item.durationSec > 0) metaParts.push(formatDuration(item.durationSec));
+      if (item.durationSec > 0)
+        metaParts.push(formatDuration(item.durationSec));
       if (item.mp3Size) metaParts.push(`MP3 ${formatBytes(item.mp3Size)}`);
       if (item.wavSize) metaParts.push(`WAV ${formatBytes(item.wavSize)}`);
       if (item.modTime) metaParts.push(item.modTime);
@@ -462,7 +483,9 @@
     for (const v of data.voices || []) {
       const opt = document.createElement("option");
       opt.value = v.id;
-      opt.textContent = v.description ? `${v.label} — ${v.description}` : v.label;
+      opt.textContent = v.description
+        ? `${v.label} — ${v.description}`
+        : v.label;
       voiceSelect.appendChild(opt);
     }
 
@@ -470,7 +493,9 @@
     for (const m of data.models || []) {
       const opt = document.createElement("option");
       opt.value = m.id;
-      opt.textContent = m.description ? `${m.label} (${m.description})` : m.label;
+      opt.textContent = m.description
+        ? `${m.label} (${m.description})`
+        : m.label;
       modelSelect.appendChild(opt);
     }
 
@@ -496,9 +521,15 @@
         localAgentSelect.appendChild(opt);
       }
       const savedAgent = localStorage.getItem("tts_local_agent");
-      if (savedAgent && (savedAgent === "auto" || localAgents.some((a) => a.id === savedAgent))) {
+      if (
+        savedAgent &&
+        (savedAgent === "auto" || localAgents.some((a) => a.id === savedAgent))
+      ) {
         localAgentSelect.value = savedAgent;
-      } else if (data.defaultLocalAgent && localAgents.some((a) => a.id === data.defaultLocalAgent)) {
+      } else if (
+        data.defaultLocalAgent &&
+        localAgents.some((a) => a.id === data.defaultLocalAgent)
+      ) {
         localAgentSelect.value = data.defaultLocalAgent;
       } else {
         localAgentSelect.value = "auto";
@@ -513,7 +544,11 @@
     if (data.preferredVoice) {
       voiceSelect.value = data.preferredVoice;
     }
-    if (data.preferredSpeed && data.preferredSpeed >= 0.8 && data.preferredSpeed <= 1.35) {
+    if (
+      data.preferredSpeed &&
+      data.preferredSpeed >= 0.8 &&
+      data.preferredSpeed <= 1.35
+    ) {
       speedInput.value = Number(data.preferredSpeed).toFixed(2);
       speedValue.textContent = `${Number(data.preferredSpeed).toFixed(2)}x`;
     }
@@ -542,9 +577,15 @@
   });
 
   modelSelect.addEventListener("change", () => {
-    if (modelSelect.value === "edge-neural-khmer" && !voiceSelect.value.startsWith("km-KH-")) {
+    if (
+      modelSelect.value === "edge-neural-khmer" &&
+      !voiceSelect.value.startsWith("km-KH-")
+    ) {
       voiceSelect.value = "km-KH-PisethNeural";
-    } else if (modelSelect.value !== "edge-neural-khmer" && voiceSelect.value.startsWith("km-KH-")) {
+    } else if (
+      modelSelect.value !== "edge-neural-khmer" &&
+      voiceSelect.value.startsWith("km-KH-")
+    ) {
       voiceSelect.value = "Charon";
     }
   });
@@ -579,7 +620,7 @@
       autoApplyToggle.checked
         ? "Auto-apply enabled: learned rules will automatically guide every generation."
         : "Auto-apply paused: generating with raw style prompt & script only.",
-      "info"
+      "info",
     );
   });
 
@@ -617,7 +658,8 @@
   feedbackForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!activeBaseName) return;
-    const rating = selectedRating || (feedbackNoteInput.value.trim() ? "bad" : "good");
+    const rating =
+      selectedRating || (feedbackNoteInput.value.trim() ? "bad" : "good");
     setRatingUI(rating);
 
     feedbackSubmitBtn.disabled = true;
@@ -643,7 +685,11 @@
       if (data.improvedStyle) {
         styleTextarea.value = data.improvedStyle;
       }
-      if (data.suggestedSpeed && data.suggestedSpeed >= 0.8 && data.suggestedSpeed <= 1.35) {
+      if (
+        data.suggestedSpeed &&
+        data.suggestedSpeed >= 0.8 &&
+        data.suggestedSpeed <= 1.35
+      ) {
         speedInput.value = Number(data.suggestedSpeed).toFixed(2);
         speedValue.textContent = `${Number(data.suggestedSpeed).toFixed(2)}x`;
       }
@@ -682,7 +728,8 @@
     const text = scriptTextarea.value.trim();
     if (!text) {
       scriptTextarea.setAttribute("aria-invalid", "true");
-      scriptError.textContent = "Paste a script first so the AI agent can improve it.";
+      scriptError.textContent =
+        "Paste a script first so the AI agent can improve it.";
       scriptTextarea.focus();
       return;
     }
@@ -691,7 +738,10 @@
     improveBtn.disabled = true;
     improveSpinner.hidden = false;
     improveBtnLabel.textContent = "Improving...";
-    setStatus(`Local AI Agent (${selectedAgent}) is polishing your style prompt and script...`, "info");
+    setStatus(
+      `Local AI Agent (${selectedAgent}) is polishing your style prompt and script...`,
+      "info",
+    );
 
     try {
       const res = await fetch("/api/improve", {
@@ -713,7 +763,12 @@
       }
       const notes = (data.changesSummary || []).join(" · ");
       const via = data.agentUsed ? ` via ${data.agentUsed}` : "";
-      setStatus(notes ? `AI Improved${via}: ${notes}` : `Script and style prompt improved${via}.`, "success");
+      setStatus(
+        notes
+          ? `AI Improved${via}: ${notes}`
+          : `Script and style prompt improved${via}.`,
+        "success",
+      );
     } catch (err) {
       setStatus(err.message, "error");
     } finally {
@@ -733,7 +788,9 @@
     const target = pendingDeleteBase;
     pendingDeleteBase = "";
     try {
-      const res = await fetch(`/api/files/${encodeURIComponent(target)}`, { method: "DELETE" });
+      const res = await fetch(`/api/files/${encodeURIComponent(target)}`, {
+        method: "DELETE",
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Delete failed");
       if (activeBaseName === target) {
@@ -757,7 +814,8 @@
     const text = scriptTextarea.value.trim();
     if (!text) {
       scriptTextarea.setAttribute("aria-invalid", "true");
-      scriptError.textContent = "Please paste or type a script before generating.";
+      scriptError.textContent =
+        "Please paste or type a script before generating.";
       scriptTextarea.focus();
       return;
     }
@@ -770,7 +828,10 @@
 
     timerHandle = setInterval(() => {
       const sec = Math.floor((Date.now() - startTime) / 1000);
-      setStatus(`Generating voiceover with ${voiceSelect.value}... (${sec}s elapsed)`, "info");
+      setStatus(
+        `Generating voiceover with ${voiceSelect.value}... (${sec}s elapsed)`,
+        "info",
+      );
     }, 1000);
 
     try {
@@ -798,11 +859,14 @@
 
       const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
       const memNote = data.appliedMemory ? " · learned rules applied" : "";
-      const ccNote = data.srtFile ? ` · ${data.cueCount} CC cues (.srt/.vtt)` : "";
-      const sfxNote = data.sfxCount > 0 ? ` · ${data.sfxCount} auto SFX mixed` : "";
+      const ccNote = data.srtFile
+        ? ` · ${data.cueCount} CC cues (.srt/.vtt)`
+        : "";
+      const sfxNote =
+        data.sfxCount > 0 ? ` · ${data.sfxCount} auto SFX mixed` : "";
       setStatus(
         `Saved ${data.mp3File}, ${data.wavFile} (${formatDuration(data.durationSec)}) in ${elapsed}s${sfxNote}${ccNote}${memNote}.`,
-        "success"
+        "success",
       );
 
       const files = await loadFiles(false);
@@ -842,7 +906,9 @@
   function setVideoBusy(busy) {
     genVideoBtn.disabled = busy;
     genVideoSpinner.hidden = !busy;
-    genVideoBtnLabel.textContent = busy ? "Building Video..." : "Gen Full Video (Local AI Agent)";
+    genVideoBtnLabel.textContent = busy
+      ? "Building Video..."
+      : "Gen Full Video (Local AI Agent)";
     cancelVideoBtn.hidden = !busy;
   }
 
@@ -869,7 +935,10 @@
         stopVideoPolling();
         setVideoBusy(false);
         videoJobMeta.textContent = `${job.status.toUpperCase()} via [${job.agent}]: ${job.error || "Stopped"}`;
-        setStatus(`Video generation ${job.status}: ${job.error || "Stopped"}`, "error");
+        setStatus(
+          `Video generation ${job.status}: ${job.error || "Stopped"}`,
+          "error",
+        );
       }
     } catch {
       // keep polling on transient network blip
@@ -881,7 +950,10 @@
     const script = scriptTextarea.value.trim();
     const sourceBaseName = videoUseSelectedToggle.checked ? activeBaseName : "";
     if (!topic && !script && !sourceBaseName) {
-      setStatus("Enter a Video Topic, paste a Script, or select an existing Voiceover first.", "error");
+      setStatus(
+        "Enter a Video Topic, paste a Script, or select an existing Voiceover first.",
+        "error",
+      );
       videoTopicInput.focus();
       return;
     }
@@ -912,12 +984,16 @@
         }),
       });
       const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || "Failed to start video job");
+      if (!res.ok || !data.ok)
+        throw new Error(data.error || "Failed to start video job");
 
       activeVideoJobId = data.job.id;
       videoJobMeta.textContent = `Running via [${data.job.agent}] · Folder: ${data.job.projectDir}`;
       videoJobLog.textContent = data.job.log || "";
-      setStatus(`Local AI agent [${data.job.agent}] is building your full video in ${data.job.projectDir}...`, "info");
+      setStatus(
+        `Local AI agent [${data.job.agent}] is building your full video in ${data.job.projectDir}...`,
+        "info",
+      );
 
       videoPollTimer = setInterval(() => pollVideoJob(activeVideoJobId), 2000);
     } catch (err) {
@@ -929,7 +1005,10 @@
 
   cancelVideoBtn.addEventListener("click", async () => {
     if (!activeVideoJobId) return;
-    await fetch(`/api/video/jobs/${encodeURIComponent(activeVideoJobId)}/cancel`, { method: "POST" });
+    await fetch(
+      `/api/video/jobs/${encodeURIComponent(activeVideoJobId)}/cancel`,
+      { method: "POST" },
+    );
     stopVideoPolling();
     setVideoBusy(false);
     videoJobMeta.textContent = "Canceled by user.";

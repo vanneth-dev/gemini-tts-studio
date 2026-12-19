@@ -1,291 +1,511 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Gemini TTS Studio</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+Khmer:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css">
-</head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">TTS</span>
-        <div>
-          <h1 class="brand-title">Gemini TTS Studio</h1>
-          <p class="brand-sub" id="output-dir-label">Output: loading...</p>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gemini TTS Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+Khmer:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">TTS</span>
+          <div>
+            <h1 class="brand-title">Gemini TTS Studio</h1>
+            <p class="brand-sub" id="output-dir-label">Output: loading...</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <span class="meta-badge" id="memory-badge">Agent Rules: 0</span>
+          <span class="meta-badge" id="key-status-badge">Keys: --</span>
+          <button type="button" class="btn btn-subtle" id="refresh-files-btn">
+            Refresh Files
+          </button>
         </div>
       </div>
-      <div class="topbar-meta">
-        <span class="meta-badge" id="memory-badge">Agent Rules: 0</span>
-        <span class="meta-badge" id="key-status-badge">Keys: --</span>
-        <button type="button" class="btn btn-subtle" id="refresh-files-btn">Refresh Files</button>
-      </div>
-    </div>
-  </header>
+    </header>
 
-  <main class="layout">
-    <section class="panel" aria-labelledby="generator-heading">
-      <div class="panel-header">
-        <h2 id="generator-heading">Generate Voiceover</h2>
-        <div class="header-controls">
-          <label class="toggle-inline" for="auto-apply-toggle">
-            <input type="checkbox" id="auto-apply-toggle" checked>
-            <span>Auto-apply learned rules</span>
-          </label>
-          <button type="button" class="btn btn-subtle btn-sm" id="clean-script-btn" title="Remove [0:00] timestamps and -> arrows">Clean Timestamps</button>
-        </div>
-      </div>
-
-      <form id="tts-form" action="/api/generate" method="POST" novalidate>
-        <div class="form-row two-col">
-          <div class="field">
-            <label for="filename">Output filename</label>
-            <input type="text" id="filename" name="filename" placeholder="e.g. git_tutorial_v4 (auto if blank)" autocomplete="off" spellcheck="false" enterkeyhint="next">
-          </div>
-          <div class="field">
-            <label for="preset">Style preset</label>
-            <select id="preset" name="preset"></select>
-          </div>
-        </div>
-
-        <div class="form-row three-col">
-          <div class="field">
-            <label for="voice">Voice</label>
-            <select id="voice" name="voice"></select>
-          </div>
-          <div class="field">
-            <label for="model">Model</label>
-            <select id="model" name="model"></select>
-          </div>
-          <div class="field">
-            <label for="speed">Speed: <strong id="speed-value">1.00x</strong></label>
-            <input type="range" id="speed" name="speed" min="0.80" max="1.35" step="0.05" value="1.00">
-          </div>
-        </div>
-
-        <div class="form-row three-col">
-          <div class="field">
-            <label class="toggle-inline" for="enable-sfx-toggle">
-              <input type="checkbox" id="enable-sfx-toggle" name="enableSfx">
-              <span>Auto Sound Effects (SFX)</span>
+    <main class="layout">
+      <section class="panel" aria-labelledby="generator-heading">
+        <div class="panel-header">
+          <h2 id="generator-heading">Generate Voiceover</h2>
+          <div class="header-controls">
+            <label class="toggle-inline" for="auto-apply-toggle">
+              <input type="checkbox" id="auto-apply-toggle" checked />
+              <span>Auto-apply learned rules</span>
             </label>
-          </div>
-          <div class="field">
-            <label for="sfx-level">SFX Volume Mix</label>
-            <select id="sfx-level" name="sfxLevel">
-              <option value="subtle">Subtle (-10 dB)</option>
-              <option value="balanced" selected>Balanced (-6 dB)</option>
-              <option value="punchy">Punchy (-2.5 dB)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="local-agent">Local AI Agent (Improve / Learn)</label>
-            <select id="local-agent" name="agent">
-              <option value="auto">Loading local agents...</option>
-            </select>
+            <button
+              type="button"
+              class="btn btn-subtle btn-sm"
+              id="clean-script-btn"
+              title="Remove [0:00] timestamps and -> arrows"
+            >
+              Clean Timestamps
+            </button>
           </div>
         </div>
 
-        <div class="field">
-          <label for="style">Voice style instructions</label>
-          <textarea id="style" name="style" rows="3" placeholder="Describe accent, energy, pacing, and pauses..."></textarea>
-        </div>
-
-        <div class="field">
-          <div class="label-row">
-            <label for="script-text">Script text <span aria-hidden="true">*</span></label>
-            <span class="hint" id="script-stats">0 chars</span>
-          </div>
-          <textarea id="script-text" name="text" rows="10" required placeholder="Paste your Khmer or English voiceover script here..." aria-describedby="script-error"></textarea>
-          <span class="error-text" id="script-error" aria-live="polite"></span>
-        </div>
-
-        <details class="advanced-box">
-          <summary>Optional: API Key Override</summary>
-          <div class="field compact">
-            <label for="api-key">Custom Gemini API key (leave blank to use .env keys)</label>
-            <div class="key-input-row">
-              <input type="password" id="api-key" name="apiKey" autocomplete="off" spellcheck="false" placeholder="AIza... or AQ...">
-              <button type="button" class="btn btn-subtle btn-sm" id="toggle-key-btn" aria-pressed="false">Show</button>
+        <form id="tts-form" action="/api/generate" method="POST" novalidate>
+          <div class="form-row two-col">
+            <div class="field">
+              <label for="filename">Output filename</label>
+              <input
+                type="text"
+                id="filename"
+                name="filename"
+                placeholder="e.g. git_tutorial_v4 (auto if blank)"
+                autocomplete="off"
+                spellcheck="false"
+                enterkeyhint="next"
+              />
+            </div>
+            <div class="field">
+              <label for="preset">Style preset</label>
+              <select id="preset" name="preset"></select>
             </div>
           </div>
-        </details>
 
-        <div class="form-actions">
-          <button type="submit" class="btn btn-primary" id="generate-btn">
-            <span class="spinner" id="generate-spinner" hidden aria-hidden="true"></span>
-            <span id="generate-btn-label">Generate Voiceover</span>
-          </button>
-          <button type="button" class="btn btn-subtle" id="improve-btn">
-            <span class="spinner spinner-dark" id="improve-spinner" hidden aria-hidden="true"></span>
-            <span id="improve-btn-label">AI Improve Script</span>
-          </button>
-          <button type="button" class="btn btn-subtle" id="clear-btn">Clear Script</button>
-        </div>
-
-        <div class="status-bar" id="status-bar" role="status" aria-live="polite" hidden></div>
-      </form>
-
-      <div class="video-gen-box">
-        <div class="video-gen-header">
-          <div>
-            <h3>1-Click Full Video (Local AI Agent)</h3>
-            <p class="hint">Runs your local AI agent (agy / codex / claude) to build full Remotion .mp4 + Hook Cover + Khmer CC + SFX + post.txt</p>
+          <div class="form-row three-col">
+            <div class="field">
+              <label for="voice">Voice</label>
+              <select id="voice" name="voice"></select>
+            </div>
+            <div class="field">
+              <label for="model">Model</label>
+              <select id="model" name="model"></select>
+            </div>
+            <div class="field">
+              <label for="speed"
+                >Speed: <strong id="speed-value">1.00x</strong></label
+              >
+              <input
+                type="range"
+                id="speed"
+                name="speed"
+                min="0.80"
+                max="1.35"
+                step="0.05"
+                value="1.00"
+              />
+            </div>
           </div>
-          <button type="button" id="copy-skill-btn" class="btn btn-subtle btn-sm" title="Copy khmer-reel-video-studio SKILL.md for ChatGPT, Claude.ai, Gemini Web, or local agents">Copy Skill</button>
-        </div>
 
-        <div class="form-row two-col">
+          <div class="form-row three-col">
+            <div class="field">
+              <label class="toggle-inline" for="enable-sfx-toggle">
+                <input
+                  type="checkbox"
+                  id="enable-sfx-toggle"
+                  name="enableSfx"
+                />
+                <span>Auto Sound Effects (SFX)</span>
+              </label>
+            </div>
+            <div class="field">
+              <label for="sfx-level">SFX Volume Mix</label>
+              <select id="sfx-level" name="sfxLevel">
+                <option value="subtle">Subtle (-10 dB)</option>
+                <option value="balanced" selected>Balanced (-6 dB)</option>
+                <option value="punchy">Punchy (-2.5 dB)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="local-agent">Local AI Agent (Improve / Learn)</label>
+              <select id="local-agent" name="agent">
+                <option value="auto">Loading local agents...</option>
+              </select>
+            </div>
+          </div>
+
           <div class="field">
-            <label for="video-topic">Video Topic (optional if using Script or Selected Voiceover)</label>
-            <input type="text" id="video-topic" placeholder="e.g. Docker for Beginners in Khmer, Git & GitHub...">
+            <label for="style">Voice style instructions</label>
+            <textarea
+              id="style"
+              name="style"
+              rows="3"
+              placeholder="Describe accent, energy, pacing, and pauses..."
+            ></textarea>
           </div>
+
           <div class="field">
-            <label for="video-duration">Target Duration</label>
-            <select id="video-duration">
-              <option value="45-60s" selected>45–60s (Recommended — Viral Reels)</option>
-              <option value="75-90s">75–90s (Balanced Tech Tutorial)</option>
-              <option value="2-3min">2–3 min (Deep Dive YouTube)</option>
-              <option value="original">Original Voiceover Speed (1.0x)</option>
-            </select>
+            <div class="label-row">
+              <label for="script-text"
+                >Script text <span aria-hidden="true">*</span></label
+              >
+              <span class="hint" id="script-stats">0 chars</span>
+            </div>
+            <textarea
+              id="script-text"
+              name="text"
+              rows="10"
+              required
+              placeholder="Paste your Khmer or English voiceover script here..."
+              aria-describedby="script-error"
+            ></textarea>
+            <span
+              class="error-text"
+              id="script-error"
+              aria-live="polite"
+            ></span>
           </div>
-        </div>
 
-        <div class="form-row three-col">
-          <div class="field">
-            <label for="video-format">Format</label>
-            <select id="video-format">
-              <option value="9:16" selected>9:16 Vertical (Reels / TikTok)</option>
-              <option value="16:9">16:9 Landscape (YouTube)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="video-style">Visual Style</label>
-            <select id="video-style">
-              <option value="AI recommendation" selected>AI recommendation by topic</option>
-              <option value="Pure Motion Graphics">Pure Motion Graphics (SVG/Code)</option>
-              <option value="AI Explainer Images + Motion">AI Explainer Images + Motion</option>
-              <option value="Hybrid + Video Slices">Hybrid + Video Slices</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="video-theme">Visual Kit (Auto-Variety)</label>
-            <select id="video-theme">
-              <option value="AI recommendation" selected>AI recommendation by topic</option>
-              <option value="Auto-Rotate (Fresh Kit — Never Repeat Last Video)">Auto-Rotate (Fresh Look Every Video)</option>
-              <option value="Tech Terminal Dark">1. Tech Terminal Dark (Navy + Cyan)</option>
-              <option value="Apple Clean Bento Light">2. Apple Clean Bento (Light Mode)</option>
-              <option value="Cyber Neon Story">3. Cyber Neon Story (Violet + Magenta)</option>
-              <option value="AI Illustrated Documentary">4. AI Illustrated Documentary (Ken Burns)</option>
-              <option value="Editorial Whiteboard Sketch">5. Editorial Whiteboard / Sketch</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="video-gen-actions">
-          <label class="toggle-inline" for="video-use-selected">
-            <input type="checkbox" id="video-use-selected" checked>
-            <span>Use selected voiceover (<span id="video-selected-label">none</span>)</span>
-          </label>
-          <div class="video-btn-group">
-            <button type="button" class="btn btn-primary" id="gen-video-btn">
-              <span class="spinner" id="gen-video-spinner" hidden aria-hidden="true"></span>
-              <span id="gen-video-btn-label">Gen Full Video (Local AI Agent)</span>
-            </button>
-            <button type="button" class="btn btn-danger-outline" id="cancel-video-btn" hidden>Cancel</button>
-          </div>
-        </div>
-
-        <div class="video-job-status" id="video-job-status" hidden>
-          <div class="video-job-meta" id="video-job-meta"></div>
-          <pre class="video-job-log" id="video-job-log"></pre>
-        </div>
-      </div>
-    </section>
-
-    <aside class="sidebar">
-      <section class="panel" aria-labelledby="player-heading">
-        <div class="panel-header">
-          <h2 id="player-heading">Now Playing</h2>
-          <span class="hint" id="player-meta">Select or generate audio</span>
-        </div>
-        <div class="player-box">
-          <p class="player-title" id="player-title">No file selected</p>
-          <audio id="audio-player" controls preload="metadata"></audio>
-          <div class="cc-live-box" id="cc-live-box" hidden>
-            <span class="cc-badge">CC</span>
-            <p class="cc-live-text" id="cc-live-text">Play audio to preview synced subtitles...</p>
-          </div>
-          <div class="player-links" id="player-links" hidden>
-            <a id="download-mp3-link" class="btn btn-subtle btn-sm" href="#">Download MP3</a>
-            <a id="download-wav-link" class="btn btn-subtle btn-sm" href="#">Download WAV</a>
-            <a id="download-srt-link" class="btn btn-subtle btn-sm" href="#" hidden>Download SRT</a>
-            <a id="download-vtt-link" class="btn btn-subtle btn-sm" href="#" hidden>Download VTT</a>
-            <button type="button" id="copy-srt-btn" class="btn btn-subtle btn-sm" hidden>Copy CC</button>
-          </div>
-          <details class="cc-details" id="cc-details" hidden>
-            <summary>View Full SRT Subtitle Text</summary>
-            <pre class="cc-raw-text" id="cc-raw-text"></pre>
-          </details>
-
-          <form id="feedback-form" class="feedback-box" hidden>
-            <div class="feedback-header">
-              <span class="feedback-label">Rate &amp; Teach Agent</span>
-              <div class="rating-group">
-                <button type="button" class="btn btn-subtle btn-sm" id="rate-good-btn" aria-pressed="false">Good</button>
-                <button type="button" class="btn btn-subtle btn-sm" id="rate-bad-btn" aria-pressed="false">Needs Fix</button>
+          <details class="advanced-box">
+            <summary>Optional: API Key Override</summary>
+            <div class="field compact">
+              <label for="api-key"
+                >Custom Gemini API key (leave blank to use .env keys)</label
+              >
+              <div class="key-input-row">
+                <input
+                  type="password"
+                  id="api-key"
+                  name="apiKey"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="AIza... or AQ..."
+                />
+                <button
+                  type="button"
+                  class="btn btn-subtle btn-sm"
+                  id="toggle-key-btn"
+                  aria-pressed="false"
+                >
+                  Show
+                </button>
               </div>
             </div>
-            <label for="feedback-note" class="visually-hidden">What should the agent improve?</label>
-            <div class="feedback-input-row">
-              <input type="text" id="feedback-note" name="feedback" placeholder="e.g. slower on English Git commands, more pause on jokes">
-              <button type="submit" class="btn btn-primary btn-sm" id="feedback-submit-btn">Learn</button>
-            </div>
-            <p class="feedback-result" id="feedback-result" aria-live="polite" hidden></p>
-          </form>
-        </div>
-      </section>
+          </details>
 
-      <section class="panel" aria-labelledby="memory-heading">
-        <div class="panel-header">
-          <h2 id="memory-heading">Agent Memory (Self-Learning)</h2>
-          <span class="hint" id="memory-count">0 rules</span>
-        </div>
-        <form id="add-rule-form" class="add-rule-row">
-          <label for="new-rule-input" class="visually-hidden">Add a manual rule</label>
-          <input type="text" id="new-rule-input" placeholder="Teach a rule manually (e.g. pause 0.5s before commands)">
-          <button type="submit" class="btn btn-subtle btn-sm">Add</button>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="generate-btn">
+              <span
+                class="spinner"
+                id="generate-spinner"
+                hidden
+                aria-hidden="true"
+              ></span>
+              <span id="generate-btn-label">Generate Voiceover</span>
+            </button>
+            <button type="button" class="btn btn-subtle" id="improve-btn">
+              <span
+                class="spinner spinner-dark"
+                id="improve-spinner"
+                hidden
+                aria-hidden="true"
+              ></span>
+              <span id="improve-btn-label">AI Improve Script</span>
+            </button>
+            <button type="button" class="btn btn-subtle" id="clear-btn">
+              Clear Script
+            </button>
+          </div>
+
+          <div
+            class="status-bar"
+            id="status-bar"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></div>
         </form>
-        <div class="rule-list" id="rule-list">
-          <p class="empty-state">Loading learned rules...</p>
+
+        <div class="video-gen-box">
+          <div class="video-gen-header">
+            <div>
+              <h3>1-Click Full Video (Local AI Agent)</h3>
+              <p class="hint">
+                Runs your local AI agent (agy / codex / claude) to build full
+                Remotion .mp4 + Hook Cover + Khmer CC + SFX + post.txt
+              </p>
+            </div>
+            <button
+              type="button"
+              id="copy-skill-btn"
+              class="btn btn-subtle btn-sm"
+              title="Copy khmer-reel-video-studio SKILL.md for ChatGPT, Claude.ai, Gemini Web, or local agents"
+            >
+              Copy Skill
+            </button>
+          </div>
+
+          <div class="form-row two-col">
+            <div class="field">
+              <label for="video-topic"
+                >Video Topic (optional if using Script or Selected
+                Voiceover)</label
+              >
+              <input
+                type="text"
+                id="video-topic"
+                placeholder="e.g. Docker for Beginners in Khmer, Git & GitHub..."
+              />
+            </div>
+            <div class="field">
+              <label for="video-duration">Target Duration</label>
+              <select id="video-duration">
+                <option value="45-60s" selected>
+                  45–60s (Recommended — Viral Reels)
+                </option>
+                <option value="75-90s">75–90s (Balanced Tech Tutorial)</option>
+                <option value="2-3min">2–3 min (Deep Dive YouTube)</option>
+                <option value="original">
+                  Original Voiceover Speed (1.0x)
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row three-col">
+            <div class="field">
+              <label for="video-format">Format</label>
+              <select id="video-format">
+                <option value="9:16" selected>
+                  9:16 Vertical (Reels / TikTok)
+                </option>
+                <option value="16:9">16:9 Landscape (YouTube)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="video-style">Visual Style</label>
+              <select id="video-style">
+                <option value="AI recommendation" selected>
+                  AI recommendation by topic
+                </option>
+                <option value="Pure Motion Graphics">
+                  Pure Motion Graphics (SVG/Code)
+                </option>
+                <option value="AI Explainer Images + Motion">
+                  AI Explainer Images + Motion
+                </option>
+                <option value="Hybrid + Video Slices">
+                  Hybrid + Video Slices
+                </option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="video-theme">Visual Kit (Auto-Variety)</label>
+              <select id="video-theme">
+                <option value="AI recommendation" selected>
+                  AI recommendation by topic
+                </option>
+                <option
+                  value="Auto-Rotate (Fresh Kit — Never Repeat Last Video)"
+                >
+                  Auto-Rotate (Fresh Look Every Video)
+                </option>
+                <option value="Tech Terminal Dark">
+                  1. Tech Terminal Dark (Navy + Cyan)
+                </option>
+                <option value="Apple Clean Bento Light">
+                  2. Apple Clean Bento (Light Mode)
+                </option>
+                <option value="Cyber Neon Story">
+                  3. Cyber Neon Story (Violet + Magenta)
+                </option>
+                <option value="AI Illustrated Documentary">
+                  4. AI Illustrated Documentary (Ken Burns)
+                </option>
+                <option value="Editorial Whiteboard Sketch">
+                  5. Editorial Whiteboard / Sketch
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <div class="video-gen-actions">
+            <label class="toggle-inline" for="video-use-selected">
+              <input type="checkbox" id="video-use-selected" checked />
+              <span
+                >Use selected voiceover (<span id="video-selected-label"
+                  >none</span
+                >)</span
+              >
+            </label>
+            <div class="video-btn-group">
+              <button type="button" class="btn btn-primary" id="gen-video-btn">
+                <span
+                  class="spinner"
+                  id="gen-video-spinner"
+                  hidden
+                  aria-hidden="true"
+                ></span>
+                <span id="gen-video-btn-label"
+                  >Gen Full Video (Local AI Agent)</span
+                >
+              </button>
+              <button
+                type="button"
+                class="btn btn-danger-outline"
+                id="cancel-video-btn"
+                hidden
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+
+          <div class="video-job-status" id="video-job-status" hidden>
+            <div class="video-job-meta" id="video-job-meta"></div>
+            <pre class="video-job-log" id="video-job-log"></pre>
+          </div>
         </div>
       </section>
 
-      <section class="panel" aria-labelledby="library-heading">
-        <div class="panel-header">
-          <h2 id="library-heading">Saved Voiceovers</h2>
-          <span class="hint" id="library-count">0 files</span>
-        </div>
-        <div class="file-list" id="file-list">
-          <p class="empty-state">Loading saved files...</p>
-        </div>
-      </section>
-    </aside>
-  </main>
+      <aside class="sidebar">
+        <section class="panel" aria-labelledby="player-heading">
+          <div class="panel-header">
+            <h2 id="player-heading">Now Playing</h2>
+            <span class="hint" id="player-meta">Select or generate audio</span>
+          </div>
+          <div class="player-box">
+            <p class="player-title" id="player-title">No file selected</p>
+            <audio id="audio-player" controls preload="metadata"></audio>
+            <div class="cc-live-box" id="cc-live-box" hidden>
+              <span class="cc-badge">CC</span>
+              <p class="cc-live-text" id="cc-live-text">
+                Play audio to preview synced subtitles...
+              </p>
+            </div>
+            <div class="player-links" id="player-links" hidden>
+              <a id="download-mp3-link" class="btn btn-subtle btn-sm" href="#"
+                >Download MP3</a
+              >
+              <a id="download-wav-link" class="btn btn-subtle btn-sm" href="#"
+                >Download WAV</a
+              >
+              <a
+                id="download-srt-link"
+                class="btn btn-subtle btn-sm"
+                href="#"
+                hidden
+                >Download SRT</a
+              >
+              <a
+                id="download-vtt-link"
+                class="btn btn-subtle btn-sm"
+                href="#"
+                hidden
+                >Download VTT</a
+              >
+              <button
+                type="button"
+                id="copy-srt-btn"
+                class="btn btn-subtle btn-sm"
+                hidden
+              >
+                Copy CC
+              </button>
+            </div>
+            <details class="cc-details" id="cc-details" hidden>
+              <summary>View Full SRT Subtitle Text</summary>
+              <pre class="cc-raw-text" id="cc-raw-text"></pre>
+            </details>
 
-  <dialog id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title">
-    <h1 id="delete-dialog-title" class="dialog-title">Delete voiceover?</h1>
-    <p class="dialog-body" id="delete-dialog-body">This will permanently remove the MP3 and WAV files from disk.</p>
-    <form method="dialog" class="dialog-actions">
-      <button value="cancel" class="btn btn-subtle" autofocus>Cancel</button>
-      <button value="delete" class="btn btn-danger">Delete</button>
-    </form>
-  </dialog>
+            <form id="feedback-form" class="feedback-box" hidden>
+              <div class="feedback-header">
+                <span class="feedback-label">Rate &amp; Teach Agent</span>
+                <div class="rating-group">
+                  <button
+                    type="button"
+                    class="btn btn-subtle btn-sm"
+                    id="rate-good-btn"
+                    aria-pressed="false"
+                  >
+                    Good
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-subtle btn-sm"
+                    id="rate-bad-btn"
+                    aria-pressed="false"
+                  >
+                    Needs Fix
+                  </button>
+                </div>
+              </div>
+              <label for="feedback-note" class="visually-hidden"
+                >What should the agent improve?</label
+              >
+              <div class="feedback-input-row">
+                <input
+                  type="text"
+                  id="feedback-note"
+                  name="feedback"
+                  placeholder="e.g. slower on English Git commands, more pause on jokes"
+                />
+                <button
+                  type="submit"
+                  class="btn btn-primary btn-sm"
+                  id="feedback-submit-btn"
+                >
+                  Learn
+                </button>
+              </div>
+              <p
+                class="feedback-result"
+                id="feedback-result"
+                aria-live="polite"
+                hidden
+              ></p>
+            </form>
+          </div>
+        </section>
 
-  <script src="/app.js" defer></script>
-</body>
+        <section class="panel" aria-labelledby="memory-heading">
+          <div class="panel-header">
+            <h2 id="memory-heading">Agent Memory (Self-Learning)</h2>
+            <span class="hint" id="memory-count">0 rules</span>
+          </div>
+          <form id="add-rule-form" class="add-rule-row">
+            <label for="new-rule-input" class="visually-hidden"
+              >Add a manual rule</label
+            >
+            <input
+              type="text"
+              id="new-rule-input"
+              placeholder="Teach a rule manually (e.g. pause 0.5s before commands)"
+            />
+            <button type="submit" class="btn btn-subtle btn-sm">Add</button>
+          </form>
+          <div class="rule-list" id="rule-list">
+            <p class="empty-state">Loading learned rules...</p>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="library-heading">
+          <div class="panel-header">
+            <h2 id="library-heading">Saved Voiceovers</h2>
+            <span class="hint" id="library-count">0 files</span>
+          </div>
+          <div class="file-list" id="file-list">
+            <p class="empty-state">Loading saved files...</p>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <dialog
+      id="delete-dialog"
+      closedby="any"
+      aria-labelledby="delete-dialog-title"
+    >
+      <h1 id="delete-dialog-title" class="dialog-title">Delete voiceover?</h1>
+      <p class="dialog-body" id="delete-dialog-body">
+        This will permanently remove the MP3 and WAV files from disk.
+      </p>
+      <form method="dialog" class="dialog-actions">
+        <button value="cancel" class="btn btn-subtle" autofocus>Cancel</button>
+        <button value="delete" class="btn btn-danger">Delete</button>
+      </form>
+    </dialog>
+
+    <script src="/app.js" defer></script>
+  </body>
 </html>
