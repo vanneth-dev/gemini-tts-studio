@@ -3,18 +3,17 @@
 Generate a simple, natural, real-human per-frame lip-sync curve (JSON) from a
 voiceover audio file (WAV/MP3).
 
-Designed for 100% natural human conversational pacing (3-4 Hz syllable cadence,
-no cartoon wide-open mouths, no rapid puppet flapping, no mode-switch flicker):
-  - 3 subtle human mouth stops only:
-      0.00 -> avatar_closed     (relaxed closed smile on pauses >= 140ms)
-      0.45 -> avatar_talk_soft  (subtle ~15-20% parted lips; ~70% of speech)
-      1.00 -> avatar_talk_mid   (natural ~35% conversational vowel; never gaping)
+Designed for 100% natural, simple human open-and-closed mouth talking (3-4 Hz syllable cadence,
+NO wide/large open mouth, no rapid puppet flapping, no mode-switch flicker):
+  - Simple 2-state human mouth only (closed <-> simple soft open):
+      0.00 -> avatar_closed     (relaxed closed smile on pauses / closed syllables)
+      1.00 -> avatar_talk_soft  (simple, subtle ~15-20% parted lips; NEVER wide/large open)
   - 60ms syllable-scale speech-band (300Hz-3400Hz) RMS + +20ms natural lip lead
-  - Co-articulation floor (0.16) during connected speech so lips glide smoothly
-    between syllables and close cleanly only on real pauses (>= 140ms)
-  - Soft tanh peak compression so loud words never slam the mouth wide open
-  - Zero-phase Gaussian smooth (40ms sigma) + calm asymmetric envelope (55ms open,
-    90ms close) + critically-damped jaw spring (max 3.6/s open, 2.8/s close)
+  - Gentle co-articulation floor (0.10) during connected speech so lips smoothly open
+    and close on syllables and rest cleanly closed on pauses (>= 120ms)
+  - Soft tanh peak compression so loud words stay calm and subtle
+  - Zero-phase Gaussian smooth (35ms sigma) + calm asymmetric envelope (50ms open,
+    80ms close) + critically-damped jaw spring (max 3.6/s open, 2.8/s close)
   - Natural 140ms raised-cosine eye blinks every 3.5-4.5s + subtle head breathing
     (NO rubbery vertical jawStretch warping -> jawStretch is fixed at 1.0)
 
@@ -64,12 +63,12 @@ def gaussian_smooth_zero_phase(arr: np.ndarray, sigma_frames: float) -> np.ndarr
 
 def compute_speech_activity(norm_energy: np.ndarray, fps: int) -> np.ndarray:
     """
-    Detect continuous speech phrases vs genuine pauses (>= 140ms silence).
-    Brief inter-syllable dips (< 140ms) stay connected so lips never chatter shut.
+    Detect continuous speech phrases vs genuine pauses (>= 120ms silence).
+    Brief inter-syllable dips (< 120ms) stay connected so lips never chatter shut.
     """
     n = len(norm_energy)
     speaking = norm_energy > 0.08
-    min_pause_frames = max(2, int(round(0.14 * fps)))
+    min_pause_frames = max(2, int(round(0.12 * fps)))
     i = 0
     while i < n:
         if not speaking[i]:
@@ -85,17 +84,12 @@ def compute_speech_activity(norm_energy: np.ndarray, fps: int) -> np.ndarray:
 
 
 def resolve_blend(op: float):
-    """Map continuous openness (0..1) smoothly across 3 natural human mouth stops."""
+    """Map continuous openness (0..1) smoothly between simple closed and subtle soft open ONLY."""
     if op <= 0.01:
         return "avatar_closed", "avatar_closed", 0.0
-    mid_stop = 0.45
-    if op <= mid_stop:
-        t = op / mid_stop
-        t_smooth = t * t * (3.0 - 2.0 * t)
-        return "avatar_closed", "avatar_talk_soft", round(t_smooth, 3)
-    t = min(1.0, (op - mid_stop) / (1.0 - mid_stop))
+    t = min(1.0, op)
     t_smooth = t * t * (3.0 - 2.0 * t)
-    return "avatar_talk_soft", "avatar_talk_mid", round(t_smooth, 3)
+    return "avatar_closed", "avatar_talk_soft", round(t_smooth, 3)
 
 
 def generate_lipsync(audio_path: str, fps: int = 30) -> dict:
@@ -130,21 +124,20 @@ def generate_lipsync(audio_path: str, fps: int = 30) -> dict:
     norm = np.clip((raw_rms - noise_floor) / denom, 0.0, 1.2)
 
     speech_activity = compute_speech_activity(norm, fps)
-    # Soft compression: normal speech lives gently around 0.28-0.65 (talk_soft),
-    # only strong emphasized syllables glide toward 0.80-0.95 (talk_mid).
+    # Soft compression: smooth simple open-and-closed motion between avatar_closed and avatar_talk_soft
     compressed = np.tanh(norm * 1.15) * 0.92
-    coarticulated = np.maximum(compressed * speech_activity, 0.16 * speech_activity)
+    coarticulated = np.maximum(compressed * speech_activity, 0.10 * speech_activity)
 
-    # Zero-phase Gaussian low-pass (40ms sigma) removes >6Hz rapid flapping with zero lag
+    # Zero-phase Gaussian low-pass (35ms sigma) removes >6Hz rapid flapping with zero lag
     target_open = np.clip(
-        gaussian_smooth_zero_phase(coarticulated, sigma_frames=0.040 * fps),
+        gaussian_smooth_zero_phase(coarticulated, sigma_frames=0.035 * fps),
         0.0,
         1.0,
     )
 
-    # Calm human jaw envelope: 55ms opening attack, 90ms closing release
-    attack_alpha = 1.0 - math.exp(-dt / 0.055)
-    release_alpha = 1.0 - math.exp(-dt / 0.090)
+    # Calm human jaw envelope: 50ms opening attack, 80ms closing release
+    attack_alpha = 1.0 - math.exp(-dt / 0.050)
+    release_alpha = 1.0 - math.exp(-dt / 0.080)
     env = np.zeros(n_frames, dtype=np.float32)
     cur = 0.0
     for i in range(n_frames):
