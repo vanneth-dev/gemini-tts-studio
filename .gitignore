@@ -1,8 +1,20 @@
 .env
+.env.*
+!.env.example
 gemini-tts-studio
 *.log
 
 __pycache__/
 *.pyc
 
-.video-template
+# Personal studio data and generated projects
+.video-template/
+/memory.json
+/memory.json.tmp
+/audio/
+/reels/*
+!/reels/go.mod
+/reel/
+/output/
+/.vscode/
+.DS_Store

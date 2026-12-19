@@ -11,6 +11,7 @@ import (
 
 // AppConfig centralizes all endpoints, models, voices, presets, and runtime settings.
 type AppConfig struct {
+	StudioRoot        string
 	Port              string
 	OutputDir         string
 	VideoOutputDir    string
@@ -51,24 +52,16 @@ func loadConfig() AppConfig {
 		port = "8787"
 	}
 
-	outDir := resolveOutputDir(os.Getenv("TTS_OUTPUT_DIR"))
-	videoDir := strings.TrimSpace(os.Getenv("TTS_VIDEO_DIR"))
-	if videoDir == "" {
-		videoDir = filepath.Join(filepath.Dir(outDir), "RemotionVideos")
-	} else {
-		videoDir = resolveOutputDir(videoDir)
-	}
+	root := studioPath(".", os.Getenv("TTS_STUDIO_ROOT"), ".")
+	outDir := studioPath(root, os.Getenv("TTS_OUTPUT_DIR"), "audio")
+	videoDir := studioPath(root, os.Getenv("TTS_VIDEO_DIR"), "reels")
+	memPath := studioPath(root, os.Getenv("TTS_MEMORY_PATH"), "memory.json")
 
 	var keys []string
 	for _, envName := range []string{"GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"} {
 		if k := strings.TrimSpace(os.Getenv(envName)); k != "" {
 			keys = append(keys, k)
 		}
-	}
-
-	memPath := strings.TrimSpace(os.Getenv("TTS_MEMORY_PATH"))
-	if memPath == "" {
-		memPath = "memory.json"
 	}
 
 	localAgents := detectLocalAgents()
@@ -78,6 +71,7 @@ func loadConfig() AppConfig {
 	}
 
 	return AppConfig{
+		StudioRoot:        root,
 		Port:              port,
 		OutputDir:         outDir,
 		VideoOutputDir:    videoDir,
@@ -162,11 +156,11 @@ func loadConfig() AppConfig {
 	}
 }
 
-func resolveOutputDir(raw string) string {
+func studioPath(root, raw, fallback string) string {
 	home, _ := os.UserHomeDir()
 	outDir := strings.TrimSpace(raw)
 	if outDir == "" {
-		return filepath.Join(home, "TeleDrive")
+		outDir = fallback
 	}
 
 	// Expand ~/... for both macOS (/Users/...) and Linux (/home/...)
@@ -193,6 +187,12 @@ func resolveOutputDir(raw string) string {
 		return home
 	}
 
+	if !filepath.IsAbs(outDir) {
+		outDir = filepath.Join(root, outDir)
+	}
+	if absolute, err := filepath.Abs(outDir); err == nil {
+		return absolute
+	}
 	return outDir
 }
 

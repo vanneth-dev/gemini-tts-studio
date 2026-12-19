@@ -1,5 +1,6 @@
 """Run in a new project with assets/audio/voice.wav and assets/cues. macOS."""
 import argparse
+from contextlib import ExitStack
 import json
 import math
 from pathlib import Path
@@ -12,6 +13,7 @@ import tempfile
 parser = argparse.ArgumentParser()
 parser.add_argument('--reference', action='store_true', help='Replay the original 47.59 s Database Index example')
 parser.add_argument('--scene', type=Path, help='Custom Cocoa animation source')
+parser.add_argument('--avatar-pack', type=Path, help='Approved aligned talking-avatar PNG folder')
 parser.add_argument('--no-sfx', action='store_true', help='Mute synthesized effects')
 music = parser.add_mutually_exclusive_group()
 music.add_argument('--no-bgm', action='store_true', help='Ignore background music in assets/audio')
@@ -105,6 +107,13 @@ if not rows:
 if timeline and [float(row.split("|")[0]) for row in rows] != [s["startSec"] for s in timeline["scenes"]]:
     parser.error("assets/cues must match every scene start in timings.json")
 
+has_shots = timeline and any("shot" in scene for scene in timeline["scenes"])
+if has_shots:
+    if args.scene:
+        parser.error("Camera shots use the bundled compositor. Omit --scene.")
+    if any("shot" in scene and "~" in row.split("|")[1] for row, scene in zip(rows, timeline["scenes"])):
+        parser.error("Use a title without cards for camera shots")
+
 if timeline and args.scene is None:
     cards = {f"scene:{i}/card:{j}": scene
              for i, (row, scene) in enumerate(zip(rows, timeline["scenes"]), 1)
@@ -176,18 +185,39 @@ with tempfile.TemporaryDirectory(dir=output) as temp:
             '[v][s]amix=inputs=2:normalize=0,alimiter=limit=0.9:level=false:latency=true[a]'
         )
 
-    vf_args = ['-vf', 'scale=540:960,fps=15'] if args.draft else []
+    video = "0:v"
+    if args.avatar_pack:
+        from avatar import render_avatar
+        presenter = staging / "presenter.mov"
+        render_avatar(args.avatar_pack, audio, presenter)
+        avatar_index = 4 if bgm is not None else 3
+        ff_inputs += ["-i", str(presenter)]
+        filters += (f";[{avatar_index}:v]scale=320:-2[host];"
+                    "[0:v][host]overlay=54:1410-h:eof_action=pass[composite]")
+        video = "[composite]"
+    if args.draft:
+        filters += f";{video if args.avatar_pack else '[0:v]'}scale=540:960,fps=15[preview]"
+        video = "[preview]"
     venc_args = pick_video_encoder(args.draft)
 
-    with sp.Popen([exe, str(frames)] + (["timings.json"] if timeline else []), stdout=sp.PIPE) as proc:
+    with ExitStack() as processes:
+        source = None
+        if has_shots:
+            source = processes.enter_context(sp.Popen(
+                [sys.executable, here / "shots.py", staging / "camera"], stdout=sp.PIPE))
+        proc = processes.enter_context(sp.Popen(
+            [exe, str(frames)] + (["timings.json"] if timeline else []),
+            stdin=source.stdout if source else None, stdout=sp.PIPE))
+        if source:
+            source.stdout.close()
         sp.run(
             ['ffmpeg', '-v', 'error', '-y'] + ff_inputs +
-            ['-filter_complex', filters, '-map', '0:v', '-map', '[a]'] +
-            vf_args + venc_args +
+            ['-filter_complex', filters, '-map', video, '-map', '[a]'] +
+            venc_args +
             ['-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', str(target)],
             stdin=proc.stdout, check=True
         )
-        if proc.wait():
+        if proc.wait() or (source and source.wait()):
             raise RuntimeError('Frame renderer failed')
 
     tolerance = 0.12 if args.draft else 0.05

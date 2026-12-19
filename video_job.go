@@ -169,6 +169,7 @@ func (s *Server) startVideoJob(req VideoGenRequest) (*VideoJob, error) {
 	}
 
 	prompt := buildFullVideoPrompt(req, projectDir, hasVoiceover)
+	prompt += fmt.Sprintf("Studio root: %q. Use skills/khmer-reel-video-studio and .video-template under that root.\n", s.cfg.StudioRoot)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Minute)
 	job := &VideoJob{

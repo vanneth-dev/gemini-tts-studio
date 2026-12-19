@@ -4,7 +4,9 @@ Invoke `$khmer-reel-video-studio` for the guided conversation. The agent perform
 
 ## New vertical video on macOS
 
-Requires Python 3 with NumPy, Go, FFmpeg with libx264, ffprobe, Apple clang and Cocoa. Work in a fresh Reel project folder under `reels/<slug>/` (or `reel/<slug>/`). Set SKILL to the installed directory. Keep source recordings separate. Place the chosen WAV at assets/audio/voice.wav.
+For [cinematic 3D stories](references/camera-production.md#cinematic-3d-story), movie, tutorial, presenter or 3D shots see [camera production](references/camera-production.md). Use the bundled renderer without `--scene` when any scene has a `shot`. The custom scene instructions below apply to diagram-only projects.
+
+Requires Python 3 with NumPy, Go, FFmpeg with libx264, ffprobe, Apple clang and Cocoa. Work in a fresh Reel project folder under `reels/<slug>/` (or `reel/<slug>/`). Set STUDIO to the studio project root and SKILL to its skill directory. Keep source recordings separate. Place the chosen WAV at assets/audio/voice.wav.
 
 For final renders, save `timings.json` beside `assets/`. Use the locked WAV and reviewed word boundaries (see SKILL.md). Example for exactly one second at the bundled renderer’s 30 fps:
 
@@ -32,11 +34,14 @@ Listen to the recording. Write assets/cues in UTF-8, one phrase per line. Use se
 Copy scripts/scene.m to the new project. Replace its sample card loop with the recommended animation. Keep liveCaption, the timing-file argument, frame loop and stdout stream. Generate the cover separately. Variables t and p are elapsed seconds and time within this cue. `scripts/mixer/mix.go` automatically synthesizes full, clearly audible, peak-normalized Sound Effects (Hook Pop, Scene Transition Whoosh, Command Click, Warning Boom, Comedy Boing, and Outro Sparkle Chime) synced to `assets/cues` and mixed at `volume=0.55` under `-16 LUFS` voiceover; adapt a project copy of `mix.go` if you want extra custom SFX cues.
 
 ```sh
-SKILL="$HOME/.codex/skills/khmer-reel-video-studio"  # or the repository skill directory
+STUDIO="$(git rev-parse --show-toplevel)"  # run inside the Studio checkout
+SKILL="$STUDIO/skills/khmer-reel-video-studio"
 cp "$SKILL/scripts/scene.m" scene.m
 # Customize scene.m and prepare assets/cues before rendering
 python3 "$SKILL/scripts/render.py" --scene scene.m
 ```
+
+For an approved talking avatar, add `--avatar-pack "$STUDIO/.video-template/avatar-pack"` or the project pack path. This optional overlay requires Pillow. Keep the lower-left area above captions clear for the 320-pixel presenter. See [avatar poses and checks](references/visual-production.md).
 
 Use `--no-sfx` for no effects and `--no-bgm` to ignore staged music. Use `--draft` to preview `draft.mp4` and `draft.srt`. Only final renders with a reviewed timeline qualify for delivery. Normal renders stage the new video and SRT until validation succeeds and leave the dedicated thumbnail untouched.
 

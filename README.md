@@ -37,10 +37,17 @@ Edit `.env` in the project folder (see `.env.example`):
 ```env
 GEMINI_API_KEY=your_primary_key
 GEMINI_API_KEY_2=your_backup_key          # optional auto-failover on 429/403
-TTS_OUTPUT_DIR=~/TeleDrive/GeminiTTS      # macOS: /Users/<you>/... | Linux: /home/<you>/...
+TTS_STUDIO_ROOT=.
+TTS_OUTPUT_DIR=audio
+TTS_VIDEO_DIR=reels
+TTS_MEMORY_PATH=memory.json
 TTS_PORT=8787
 TTS_LOCAL_AGENT=agy                       # optional: agy | codex | claude | gemini | ollama | auto
 ```
+
+Start Studio from the checkout on each PC. Keep `TTS_STUDIO_ROOT=.` to use that checkout or set the path to another complete checkout. Relative audio, video and memory paths resolve under that root. Absolute paths and `~/` overrides still take precedence, so replace old machine-specific paths with the relative settings above. Restart the app after changing settings.
+
+Each PC keeps its own settings and files. The shared `.video-template/` folder holds `learnings.json`, `voice_learnings.json`, the original avatar images and `avatar-pack/`. Back up these private folders and `memory.json` separately from Git. Keep personal media out of `skills/`, which is shared.
 
 - **Cross-platform output path:** `~/...` resolves to `/Users/<you>/...` on **macOS** and `/home/<you>/...` on **Linux** (and auto-converts `/home/...` <-> `/Users/...` if copied between machines).
 - **Per-generation folders:** Every generation creates its own subfolder:
@@ -69,11 +76,11 @@ Start with `$khmer-reel-video-studio` alone for guided Khmer recommendations. Us
   ```bash
   npx skills add vanneth-dev/gemini-tts-studio -g
   ```
-- **Copy or symlink locally to all installed agents** (`~/.agents`, `~/.gemini`, `~/.claude`, `~/.codex`):
+- **Link each PC’s checkout to its local agents** (`~/.agents`, `~/.gemini`, `~/.claude`, `~/.codex`):
   ```bash
-  ./install-skill.sh          # copy skill folder to all detected agents
-  ./install-skill.sh --link   # symlink (auto-updates on git pull)
+  ./install-skill.sh          # rerun from the new checkout if you move it
   ```
+  The installer links directly to this copy of the source and archives old installations in `.video-template/archive/agents/`. Git syncs committed source only. Transfer private media and learning files separately if you want the same data on another PC.
 - **1-Command Copy `SKILL.md` to Clipboard** (for **ChatGPT**, **Claude.ai**, **Gemini Web**):
   ```bash
   ./install-skill.sh --clip

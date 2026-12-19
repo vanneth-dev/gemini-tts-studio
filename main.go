@@ -173,7 +173,7 @@ func main() {
 }
 
 func (s *Server) handleGetSkill(w http.ResponseWriter, r *http.Request) {
-	skillPath := filepath.Join("skills", "khmer-reel-video-studio", "SKILL.md")
+	skillPath := filepath.Join(s.cfg.StudioRoot, "skills", "khmer-reel-video-studio", "SKILL.md")
 	data, err := os.ReadFile(skillPath)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "Skill file not found: "+err.Error())

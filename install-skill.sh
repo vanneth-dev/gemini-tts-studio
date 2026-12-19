@@ -16,8 +16,8 @@ usage() {
 Usage: ./install-skill.sh [option]
 
 Options:
-  (no args)   Copy skill folder into all detected local AI agent skill dirs
-  --link      Symlink skill folder instead of copying (auto-updates on git pull)
+  (no args)   Link all detected agents to this checkout
+  --link      Same as no arguments
   --clip      Copy SKILL.md to clipboard (for ChatGPT, Claude.ai, Gemini Web)
   --copy      Alias for --clip
   -h, --help  Show this help
@@ -44,10 +44,8 @@ copy_to_clipboard() {
   fi
 }
 
-MODE="copy"
 case "${1:-}" in
-  "") ;;
-  --link) MODE="link" ;;
+  ""|--link) ;;
   --clip|--copy) copy_to_clipboard; exit 0 ;;
   -h|--help) usage; exit 0 ;;
   *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
@@ -75,14 +73,23 @@ fi
 for target_root in "${TARGETS[@]}"; do
   mkdir -p "$target_root"
   dest="$target_root/$SKILL_NAME"
-  rm -rf "$dest"
-  if [[ "$MODE" == "link" ]]; then
-    ln -s "$SKILL_SRC" "$dest"
-    echo "Linked: $dest -> $SKILL_SRC"
-  else
-    cp -R "$SKILL_SRC" "$dest"
-    echo "Copied: $dest"
+  if [[ -L "$dest" && "$dest" -ef "$SKILL_SRC" ]]; then
+    continue
+  elif [[ -L "$dest" ]]; then
+    unlink "$dest"
+  elif [[ -e "$dest" ]]; then
+    if [[ ! -f "$dest/SKILL.md" || "$dest" -ef "$SKILL_SRC" ]]; then
+      echo "Refusing to replace $dest" >&2
+      exit 1
+    fi
+    archive="$ROOT_DIR/.video-template/archive/agents"
+    mkdir -p "$archive"
+    backup="$(mktemp -d "$archive/installation.XXXXXXXX")"
+    mv "$dest" "$backup/$SKILL_NAME"
+    echo "Saved previous skill in $backup"
   fi
+  ln -s "$SKILL_SRC" "$dest"
+  echo "Linked: $dest -> $SKILL_SRC"
 done
 
 echo "Done! Invoke \$$SKILL_NAME in your agent, or run './install-skill.sh --clip' for Web Chatbots."

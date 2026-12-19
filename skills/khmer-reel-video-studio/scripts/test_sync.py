@@ -1,4 +1,5 @@
 """macOS integration check for the bundled renderer. Run with python3 scripts/test_sync.py."""
+from contextlib import chdir
 import json
 from pathlib import Path
 import subprocess
@@ -8,8 +9,20 @@ import unittest
 
 import numpy as np
 
+from shots import commands
+
+
 
 class SyncTest(unittest.TestCase):
+    def test_story_cut_keeps_absolute_frame(self):
+        with tempfile.TemporaryDirectory() as folder, chdir(folder):
+            Path("assets").mkdir()
+            Path("assets/world.scn").touch()
+            shot = {"file": "assets/world.scn", "camera": "close"}
+            scene = {"startSec": 0.34, "endSec": 1, "shot": shot}
+            command, = commands({"scenes": [scene]}, "camera")
+            self.assertEqual(command[-3:], ["close", "19", "11"])
+
     def test_live_words_and_pause(self):
         scripts = Path(__file__).resolve().parent
         with tempfile.TemporaryDirectory() as folder:
@@ -88,6 +101,24 @@ class SyncTest(unittest.TestCase):
             self.assertIn(b"Missing trigger for scene:2/card:1", failed.stderr)
             self.assertNotEqual(failed.returncode, 0)
             self.assertEqual(captions.read_bytes(), previous)
+
+            (root / "assets/cues").write_text("0|Host|one\n0.5|Demo|two\n")
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                            "color=red:size=320x180:rate=30:duration=0.5", "-f", "lavfi", "-i",
+                            "color=blue:size=320x180:rate=30:duration=0.5",
+                            "-filter_complex", "concat=n=2:v=1:a=0", "assets/cut.mp4"], cwd=root, check=True)
+            timeline["animations"] = []
+            timeline["scenes"][0]["shot"] = {"file": "assets/cut.mp4"}
+            timeline["scenes"][1]["shot"] = {"file": "assets/cut.mp4", "inSec": 0.5, "fit": "contain"}
+            path.write_text(json.dumps(timeline))
+            subprocess.run(render, cwd=root, check=True)
+            frames = subprocess.check_output(["ffmpeg", "-v", "error", "-i", "output/reel.mp4",
+                                              "-vf", "scale=54:96", "-pix_fmt", "rgb24",
+                                              "-f", "rawvideo", "-"], cwd=root)
+            images = np.frombuffer(frames, np.uint8).reshape(30, 96, 54, 3)
+            self.assertTrue((images[:15, 2, 2, 0] > 200).all())
+            self.assertTrue((images[15:, 48, 27, 2] > 200).all())
+            self.assertTrue((images[15:, 2, 2, 2] < 50).all())
 
             for end, reason in [(0.59, "spans silence"), (0.61, "overlaps"), (0.09, "no frame")]:
                 words[0]["endSec"] = end
