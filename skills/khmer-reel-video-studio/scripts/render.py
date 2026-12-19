@@ -12,7 +12,10 @@ import tempfile
 parser = argparse.ArgumentParser()
 parser.add_argument('--reference', action='store_true', help='Replay the original 47.59 s Database Index example')
 parser.add_argument('--scene', type=Path, help='Custom Cocoa animation source')
-parser.add_argument('--bgm', type=Path, help='Optional background music (.mp3/.wav) mixed with sidechain voice ducking')
+parser.add_argument('--no-sfx', action='store_true', help='Mute synthesized effects')
+music = parser.add_mutually_exclusive_group()
+music.add_argument('--no-bgm', action='store_true', help='Ignore background music in assets/audio')
+music.add_argument('--bgm', type=Path, help='Optional background music (.mp3/.wav) mixed with sidechain voice ducking')
 parser.add_argument('--draft', action='store_true', help='Fast 540x960 @ 15fps preview render to output/draft.mp4')
 args = parser.parse_args()
 
@@ -73,14 +76,14 @@ def pick_video_encoder(draft: bool):
 seconds = duration(audio)
 timeline = None
 if not args.reference and (Path("timings.json").exists() or not args.draft):
+    if not Path("timings.json").is_file():
+        parser.error("Final render needs timings.json. See RENDER.md or use --draft for a preview.")
     timeline = json.loads(Path("timings.json").read_text(encoding="utf-8"))
     if timeline["fps"] != 30:
         parser.error("The bundled Cocoa renderer requires 30 fps")
     frames = timeline["totalFrames"]
     verify = [sys.executable, str(here / "verify_sync.py"), "--audio", str(audio),
               "--timings", "timings.json"]
-    srt = output / ("draft.srt" if args.draft else "captions.srt")
-    sp.run(verify + ["--write-srt", str(srt)], check=True)
 else:
     frames = math.ceil(seconds * 30) + (12 if args.reference else 0)
 if args.reference and abs(seconds - 47.59) > .01:
@@ -110,14 +113,23 @@ if args.reference:
 else:
     scene, mix = args.scene or here / 'scene.m', here / 'mixer/mix.go'
 
-with tempfile.TemporaryDirectory() as temp:
-    exe = str(Path(temp) / 'frames')
+with tempfile.TemporaryDirectory(dir=output) as temp:
+    staging = Path(temp)
+    srt = staging / ("draft.srt" if args.draft else "captions.srt")
+    if timeline:
+        sp.run(verify + ["--write-srt", str(srt)], check=True)
+    exe = str(staging / 'frames')
     sp.run(['clang', '-O2', '-fobjc-arc', '-framework', 'Cocoa', str(scene), '-o', exe], check=True)
-    sp.run(['go', 'run', str(mix), str(frames)] + (["--timed"] if timeline else []), check=True)
+    mix_args = ['go', 'run', str(mix), str(frames)]
+    if not args.reference:
+        mix_args.append("--timed" if timeline else str(srt))
+    sp.run(mix_args, check=True)
 
-    target = output / ('draft.mp4' if args.draft else 'reel.mp4')
+    target = staging / ('draft.mp4' if args.draft else 'reel.mp4')
     bgm = args.bgm
-    if bgm is None:
+    if bgm is not None and not bgm.is_file():
+        parser.error(f"Missing background track: {bgm}")
+    if bgm is None and not args.no_bgm:
         for cand in (Path('assets/audio/bgm.mp3'), Path('assets/audio/bgm.wav')):
             if cand.exists():
                 bgm = cand
@@ -133,11 +145,12 @@ with tempfile.TemporaryDirectory() as temp:
         '-r', '30', '-i', '-', '-i', str(audio), '-f', 's16le', '-ar', '48000', '-ac', '1',
         '-i', 'assets/audio/sfx.pcm'
     ]
-    if bgm is not None and bgm.exists():
+    effects = '[2:a]volume=0[s];' if args.no_sfx else '[2:a]volume=0.55[s];'
+    if bgm is not None:
         ff_inputs += ['-stream_loop', '-1', '-i', str(bgm)]
         filters = (
             f'[1:a]{voice_chain},asplit=2[v][vsc];'
-            '[2:a]volume=0.55[s];'
+            f'{effects}'
             f'[3:a]aresample=48000,atrim=0:{total_sec:.3f},afade=t=in:st=0:d=1.0,afade=t=out:st={fade_out_start:.3f}:d=1.2,volume=0.14[braw];'
             '[braw][vsc]sidechaincompress=threshold=0.03:ratio=5:attack=25:release=250:makeup=1[b];'
             '[v][s][b]amix=inputs=3:normalize=0,alimiter=limit=0.9:level=false:latency=true[a]'
@@ -145,7 +158,7 @@ with tempfile.TemporaryDirectory() as temp:
     else:
         filters = (
             f'[1:a]{voice_chain}[v];'
-            '[2:a]volume=0.55[s];'
+            f'{effects}'
             '[v][s]amix=inputs=2:normalize=0,alimiter=limit=0.9:level=false:latency=true[a]'
         )
 
@@ -168,4 +181,7 @@ with tempfile.TemporaryDirectory() as temp:
         raise RuntimeError('Duration mismatch')
     if timeline and not args.draft:
         sp.run(verify + ["--srt", str(srt), "--video", str(target)], check=True)
-    print(target, frames, 'frames', '(draft)' if args.draft else f"({venc_args[1]})")
+    target.replace(output / target.name)
+    if not args.reference:
+        srt.replace(output / srt.name)
+    print(output / target.name, frames, 'frames', '(draft)' if args.draft else f"({venc_args[1]})")

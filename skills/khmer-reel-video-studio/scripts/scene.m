@@ -70,6 +70,5 @@ if (captions) {
     if (ci < captions.count && t >= [captions[ci][@"startSec"] doubleValue]) liveCaption(captions[ci], t);
 } else for(int i=2;i<q.count;i++)txt(q[i],540,1530+(i-2)*94+12*exp(-10*p),61,i==2?W:G,913);
 const char *tag=getenv("CREATOR_TAG");if(tag&&tag[0])txt([NSString stringWithUTF8String:tag],540,1715,28,B,860);
-if(!f)[[im representationUsingType:NSBitmapImageFileTypePNG properties:@{}]writeToFile:@"output/thumbnail.png" atomically:YES];
 fwrite(im.bitmapData,1,4320*1920,stdout);
 }}}

@@ -24,14 +24,16 @@ Listen to the recording. Write assets/cues in UTF-8, one phrase per line. Use se
 2.5|REQUEST~Browser~Server|តើអ្នកណាផ្ញើសំណើទៅ Server?
 ```
 
-Copy scripts/scene.m to the new project. Replace its sample card loop with the recommended animation. Keep the caption drawing, frame loop, thumbnail and stdout stream. Variables t and p are elapsed seconds and time within this cue. `scripts/mixer/mix.go` automatically synthesizes full, clearly audible, peak-normalized Sound Effects (Hook Pop, Scene Transition Whoosh, Command Click, Warning Boom, Comedy Boing, and Outro Sparkle Chime) synced to `assets/cues` and mixed at `volume=0.55` under `-16 LUFS` voiceover; adapt a project copy of `mix.go` if you want extra custom SFX cues.
+Copy scripts/scene.m to the new project. Replace its sample card loop with the recommended animation. Keep liveCaption, the timing-file argument, frame loop and stdout stream. Generate the cover separately. Variables t and p are elapsed seconds and time within this cue. `scripts/mixer/mix.go` automatically synthesizes full, clearly audible, peak-normalized Sound Effects (Hook Pop, Scene Transition Whoosh, Command Click, Warning Boom, Comedy Boing, and Outro Sparkle Chime) synced to `assets/cues` and mixed at `volume=0.55` under `-16 LUFS` voiceover; adapt a project copy of `mix.go` if you want extra custom SFX cues.
 
 ```sh
-SKILL="$HOME/Development/gemini-tts-studio/skills/khmer-reel-video-studio"
+SKILL="$HOME/.codex/skills/khmer-reel-video-studio"  # or the repository skill directory
 cp "$SKILL/scripts/scene.m" scene.m
 # Customize scene.m and prepare assets/cues before rendering
 python3 "$SKILL/scripts/render.py" --scene scene.m
 ```
+
+Use `--no-sfx` for no effects and `--no-bgm` to ignore staged music. Use `--draft` to preview `draft.mp4` and `draft.srt`. Only final renders with a reviewed timeline qualify for delivery. Normal renders stage the new video and SRT until validation succeeds and leave the dedicated thumbnail untouched.
 
 Output includes `reel.mp4` and `captions.srt`. For `output/thumbnail.png`, **do NOT use a plain screenshot of Frame 0**—generate a dedicated, high-CTR cover poster (custom focal artwork via `image-generator` + giant 2–4 word Khmer curiosity headline + accent badge) designed to make viewers want to click and watch. Inspect frame zero, midpoint, transitions and ending. Check every cue by ear, then write `output/post.txt` for the new subject. Horizontal layouts and other platforms need a separate renderer.
 
@@ -41,8 +43,8 @@ Start in an empty folder with SKILL set as above. Supply the 47.59-second second
 
 ```sh
 mkdir -p assets/audio
-cp "$HOME/TeleDrive/*/assets/audio/voice.wav" assets/audio/voice.wav
-cp "$SKILL/references/*/assets/cues" assets/cues
+cp "${REFERENCE_WAV:?Set REFERENCE_WAV to the original second take}" assets/audio/voice.wav
+cp "$SKILL/references/database-index/assets/cues" assets/cues
 python3 "$SKILL/scripts/render.py" --reference
 ```
 
