@@ -220,14 +220,26 @@ Read [RENDER.md](RENDER.md). For the macOS vertical workflow use scripts/render.
    - **Khmer Cluster-Safe Word Segmentation:** Khmer has no spaces between every word — segment lines into natural Khmer words / short 1–2 word spoken chunks + English tech tokens (using spaces, `\u200B`, or Khmer word boundaries). **NEVER split mid-cluster** (never separate a base consonant from its coeng `្` subscript, vowel, or diacritic).
    - **Store ALL timestamps in `timings.json` in EXACT SECONDS (`startSec`, `endSec`)** with a **`words: [{ text, startSec, endSec }]` array on every caption cue** AND an **`animations: [{ id, triggerWord, startSec, endSec, action, target, sfx }]` timeline** bound directly to the exact spoken `word.startSec` / `cue.endSec` alongside `fps`, `durationSec`, and `totalFrames`. Inside Remotion/Cocoa/Go, ALWAYS compute frame positions dynamically with `toFrame(sec) = Math.round(sec * timings.fps)` so a 30fps/60fps mismatch or voice-to-animation drift is **mathematically impossible**!
 
-3. **Hard Sync Assertion Script (MUST PASS Before Rendering!):**
-   Run a verification check (`cmd/verify.go` / `scripts/verify_sync.go`) and **ABORT if any check fails**:
-   - `Math.abs(timings.durationSec - ffprobeSec("public/audio/voiceover_processed.mp3")) < 0.05`
-   - `scenes[0].startSec === 0` and `Math.abs(scenes[last].endSec - timings.durationSec) < 0.25`
-   - Zero gaps or overlaps between consecutive scenes and captions (`caption[i].endSec <= caption[i+1].startSec + 0.02`)
-   - Every caption cue's `words[]` array is non-empty, monotonic (`words[j].endSec <= words[j+1].startSec + 0.01`), and bounded within `[cue.startSec, cue.endSec]`
-   - Last caption and last spoken word end within `0.5s` of the actual end of speech (proving live word-by-word CC did NOT finish early or run faster than audio!)
-   - Every `sfxEvent.sec` AND every `animation.startSec` / `animation.endSec` is derived directly from its bound `scene.startSec` or `word.startSec` / `cue.endSec` (within `±0.05s` of the spoken trigger word — zero hardcoded arbitrary timers so visuals, animations, and SFX land on the exact millisecond of the spoken voiceover).
+3. **Hard 100% VoiceOver ↔ Video ↔ CC ↔ Live Active CC Alignment Law & Gate (MUST PASS Before Rendering & After Rendering!):**
+   - **Single Locked Audio Source Rule (ZERO Post-Alignment Drift!):** ALWAYS finalize `assets/audio/voiceover_processed.mp3` FIRST, then extract word-level timestamps from **that exact file**, and **NEVER** trim leading silence, change `atempo`, or re-encode/shift timing after `timings.json` is built (any tail padding MUST be appended strictly at the end, never the start).
+   - **Exact Active-Word Timing (No Cumulative Rounding Drift):**
+     - Distribute live active `words[]` strictly across **real detected speech segments** (never stretch a word across a silent pause inside a cue).
+     - For ASS karaoke (`libass`), compute each word's centisecond duration from cumulative rounded boundaries (`cs_i = round(word.endSec * 100) - round(word.startSec * 100)`) so rounding errors NEVER accumulate across a sentence.
+     - For Cocoa / Remotion, drive active word highlighting directly from exact seconds `t = frame / timings.fps` against `word.startSec <= t < word.endSec` (single shared `timings.fps` constant across video, lip-sync, SFX, and CC).
+   - **Mandatory Automated Gate (`scripts/verify_sync.py`) — Run TWICE (Pre-Render & Post-Render) and ABORT if ANY check fails:**
+     ```bash
+     # 1) Pre-render check (VoiceOver <-> timings.json <-> CC <-> Live Active CC waveform check)
+     python3 "$SKILL/scripts/verify_sync.py" --audio assets/audio/voiceover_processed.mp3 --timings timings.json --srt assets/subtitles/captions.srt
+     # 2) Post-render check (+ Final MP4 video/audio stream duration & 0.00s A/V start_time offset check)
+     python3 "$SKILL/scripts/verify_sync.py" --audio assets/audio/voiceover_processed.mp3 --timings timings.json --video output/<name>.mp4 --srt output/captions.srt
+     ```
+     Enforces:
+     - `abs(timings.durationSec - ffprobe(audio)) <= 0.03s`
+     - Final MP4 video stream, audio stream, and container durations match `timings.totalFrames / timings.fps` within `±0.05s` AND `abs(video_start_time - audio_start_time) <= 0.02s`
+     - `scenes[0].startSec == 0`, zero scene/caption gaps or overlaps (`<= 0.02s`), and `scenes[-1].endSec` matches audio duration
+     - Every caption cue has non-empty monotonic `words[]` tightly bounded to `[cue.startSec, cue.endSec]` (`<= 0.03s`)
+     - **Real Audio Waveform Speech-Energy Check:** First CC starts within `±0.20s` of real first speech onset, last CC ends within `±0.35s` of real speech end, and `>= 88%` of live active words land on real voiced speech energy (proving Live Active CC is 100% locked to the spoken voice, never early or late!)
+     - Every `sfxEvent.sec` and `animation.startSec` / `animation.endSec` is derived directly from its bound `scene.startSec` or `word.startSec` / `cue.endSec` (`±0.05s`).
 
 4. **Reuse Existing SFX, Fonts & Core Source Code First (Copy, Don't Rewrite — Save Time!):**
    - Before synthesizing SFX, downloading fonts (`Noto Sans Khmer`, `JetBrains Mono`), or writing core Go source code (`go.mod`, `cmd/align.go`, `cmd/sfx.go`, `cmd/verify.go`, shared FFmpeg/subtitle engine code), **FIRST check** `./.video-template/` or any previous video folder in the current workspace.
