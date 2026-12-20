@@ -433,6 +433,12 @@ def generate_clip_phosphene(
     else:
         cli_path, ph_url = cli_spec, ""
 
+    # Re-detect active Phosphene port if the app restarted or rebound to a new port
+    if not ph_url or not probe_url(ph_url, timeout=1.5):
+        prov, fresh_spec = detect_phosphene_running()
+        if prov == "phosphene" and "|" in fresh_spec:
+            cli_path, ph_url = fresh_spec.split("|", 1)
+
     env = os.environ.copy()
     if ph_url:
         env["PHOSPHENE_URL"] = ph_url

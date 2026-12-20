@@ -35,7 +35,7 @@ def duration(path):
 
 
 def measure_loudnorm(path):
-    """Run pass-1 loudnorm analysis for smooth, pump-free two-pass loudness leveling."""
+    """Measure integrated LUFS and return a zero-latency linear gain filter (avoids loudnorm's 80ms buffer)."""
     try:
         res = sp.run([
             'ffmpeg', '-hide_banner', '-i', str(path),
@@ -46,12 +46,8 @@ def measure_loudnorm(path):
         if not m:
             return None
         data = json.loads(m.group(0))
-        return (
-            f"loudnorm=I=-16:TP=-2:LRA=9:linear=true:"
-            f"measured_I={data['input_i']}:measured_LRA={data['input_lra']}:"
-            f"measured_TP={data['input_tp']}:measured_thresh={data['input_thresh']}:"
-            f"offset={data['target_offset']}"
-        )
+        gain_db = max(-12.0, min(12.0, -16.0 - float(data['input_i'])))
+        return f"volume={gain_db:.2f}dB"
     except Exception:
         return None
 
@@ -65,7 +61,16 @@ def pick_video_encoder(draft: bool):
     except Exception:
         encs = ''
     if sys.platform == 'darwin' and 'h264_videotoolbox' in encs:
-        return ['-c:v', 'h264_videotoolbox', '-b:v', '8M', '-pix_fmt', 'yuv420p']
+        try:
+            probe = sp.run(
+                ['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=128x128:d=0.1',
+                 '-frames:v', '1', '-c:v', 'h264_videotoolbox', '-f', 'null', '-'],
+                stdout=sp.DEVNULL, stderr=sp.DEVNULL, timeout=5
+            )
+            if probe.returncode == 0:
+                return ['-c:v', 'h264_videotoolbox', '-b:v', '8M', '-pix_fmt', 'yuv420p']
+        except Exception:
+            pass
     if 'h264_nvenc' in encs and shutil.which('nvidia-smi'):
         try:
             if sp.run(['nvidia-smi'], stdout=sp.DEVNULL, stderr=sp.DEVNULL).returncode == 0:
@@ -174,15 +179,15 @@ with tempfile.TemporaryDirectory(dir=output) as temp:
         filters = (
             f'[1:a]{voice_chain},asplit=2[v][vsc];'
             f'{effects}'
-            f'[3:a]aresample=48000,atrim=0:{total_sec:.3f},afade=t=in:st=0:d=1.0,afade=t=out:st={fade_out_start:.3f}:d=1.2,volume=0.14[braw];'
+            f'[3:a]aresample=48000,atrim=0:{total_sec:.6f},afade=t=in:st=0:d=1.0,afade=t=out:st={fade_out_start:.3f}:d=1.2,volume=0.14[braw];'
             '[braw][vsc]sidechaincompress=threshold=0.03:ratio=5:attack=25:release=250:makeup=1[b];'
-            '[v][s][b]amix=inputs=3:normalize=0,alimiter=limit=0.9:level=false:latency=true[a]'
+            f'[v][s][b]amix=inputs=3:normalize=0,alimiter=limit=0.9:level=false:latency=false,atrim=0:{total_sec:.6f}[a]'
         )
     else:
         filters = (
             f'[1:a]{voice_chain}[v];'
             f'{effects}'
-            '[v][s]amix=inputs=2:normalize=0,alimiter=limit=0.9:level=false:latency=true[a]'
+            f'[v][s]amix=inputs=2:normalize=0,alimiter=limit=0.9:level=false:latency=false,atrim=0:{total_sec:.6f}[a]'
         )
 
     video = "0:v"
