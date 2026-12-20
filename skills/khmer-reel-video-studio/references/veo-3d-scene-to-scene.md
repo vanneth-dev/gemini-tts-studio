@@ -1,6 +1,6 @@
-# Veo 3.1 AI Video Scene-to-Scene Workflow (All Video Styles)
+# Veo 3.1 / Local AI Lively Video Scene-to-Scene Workflow
 
-Use this unified workflow whenever generating **any AI-driven 3D or cinematic video** (`1080x1920`, `30 fps`, or `16:9` when requested) with **Veo 3.1** (default AI video model), **Gemini TTS** (`Charon`), and **FFmpeg or Remotion** clip-by-clip assembly.
+Use this workflow when the user explicitly selects **3D Gen Lively Video (Local AI / Veo 3.1 / Gemini Omni)** or **Cinematic AI Video** (`1080x1920`, `30 fps`, or `16:9` when requested) with **Gemini TTS** (`Charon`) and **FFmpeg or Remotion** assembly. *(For the default fast 3D workflow with zero video API key, use [pixar-keyframes-motion.md](pixar-keyframes-motion.md).)*
 
 **Core Rule — Real 3D / Cinematic Video, NOT Motion Graphics:** Never fake a 3D or AI video using 2D motion-graphics cards, flat diagram slides, or Ken Burns zoom/pan on still images. Every scene must be **real moving 3D/cinematic video** (generated clip-by-clip with Veo 3.1 and merged into one seamless film, with clean full-bleed visuals and no 2D top header banners cluttering the frame—only the live bottom captions and optional confirmed creator signature).
 
