@@ -4,15 +4,16 @@ Load this reference during **Step 1 (Script)** and **Step 2 (Voiceover)**.
 
 ---
 
-## 1. Default Voice Preset (`Charon`, Gemini 3.8 Flash TTS)
+## 1. Default Voice Preset (`Charon`, Gemini 3.8 Flash TTS — Strictly Non-Tonal Native Phnom Penh Khmer)
 
-- **Default:** Single speaker `Charon`, model `gemini-3.8-flash-tts`, speed `1.0x`, dry audio (`enableSfx: false`).
+- **Default (MANDATORY for Khmer):** Single speaker `Charon`, model **`gemini-3.8-flash-tts`**, speed `1.0x`, dry audio (`enableSfx: false`).
+- **STRICT ANTI-THAI ACCENT RULE:** **NEVER use `gemini-2.5-flash-preview-tts` for Khmer voiceovers** — it introduces a Thai tonal cadence/accent that sounds unnatural to Cambodian listeners. Always use **`gemini-3.8-flash-tts`** (`Charon`) with the strict anti-improvisation native Phnom Penh Khmer direction below, and verify by ear from `00:00` before locking `timings.json`.
 - **Take Preservation:** Always preserve the first successful take before retrying. Store each take as a distinct file; never overwrite a chosen take silently.
 - **Alternative Voices:** Use `Piseth`, `Sreymom`, `Orus`, or `Puck` only when explicitly chosen by the user. Never auto-substitute voices.
 
 ### Default Voice Style Direction
 
-> Real native Cambodian male in his late 20s speaking modern everyday Phnom Penh Khmer directly into a close podcast mic, like a warm, witty older brother chatting with a friend across a coffee table—never like a TV newsreader, radio announcer, or AI narrator. Non-tonal authentic Phnom Penh cadence with relaxed natural breathing, subtle micro-pauses between thoughts, natural speed shifts (lighter and quicker on casual setup phrases, leaning in slightly slower on key takeaways), and smooth same-voice transitions into English tech terms without breaking accent or chest resonance. Keep a genuine friendly smile in the voice and crisp, effortless pronunciation. After the funniest line, give one short, soft, natural chuckle (សើចតិចៗ) in the same voice, then resume clearly. Skip the chuckle for serious material or when there is no joke. Never laugh over words, never over-act, and never read stage directions aloud.
+> Read ONLY the exact Khmer script below word-for-word without adding, improvising, or repeating any extra lines. Real native Cambodian male in his late 20s speaking modern everyday Phnom Penh Khmer directly into a close podcast mic, like a warm, witty older brother chatting with a friend across a coffee table—never like a TV newsreader, radio announcer, or AI narrator. Strictly 100% native non-tonal Phnom Penh Cambodian Khmer accent and flat-syllable rhythm—NEVER Thai accent, NEVER Thai tonal pitch contour. Relaxed natural breathing, subtle micro-pauses between thoughts, natural speed shifts (lighter and quicker on casual setup phrases, leaning in slightly slower on key takeaways), and smooth same-voice transitions into English tech terms without breaking Cambodian chest resonance. Keep a genuine friendly smile in the voice and crisp, effortless pronunciation. After the funniest line, give one short, soft, natural chuckle (សើចតិចៗ) in the same voice, then resume clearly. Skip the chuckle for serious material or when there is no joke. Never laugh over words, never over-act, and never read stage directions aloud.
 
 ### Ultra-Human Khmer Voice Rules
 
