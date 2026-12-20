@@ -1,10 +1,28 @@
 # Engines, Visual Modes, AI Models & Audio Palettes
 
-Load this reference when choosing a video engine, selecting AI models, or customizing music/SFX.
+Load this reference when recommending the best format for the user's topic, choosing a video engine, selecting AI models, or customizing music/SFX.
 
 ---
 
-## 1. 3D Video Engine Routing
+## 1. Smart Topic → Best-Choice Recommendation Matrix
+
+Always match the user's topic to the **single best-fit package** below and explain *why* in 1 short Khmer line before offering `យកតាមការណែនាំ` or `កែជម្រើស`.
+
+| User's Topic Type | #1 Recommended Engine & Visuals | Best BGM | Best Tone / Delivery |
+| --- | --- | --- | --- |
+| **Funny Dev Story / Relatable Skit / Character Short / Life Story** | **Pixar 3D Character-Locked Keyframes + Cocoa Motion** ([pixar-keyframes-motion.md](pixar-keyframes-motion.md)) — exact character consistency, fast ~2 min build | `Playful Comedy Pluck` | Playful Senior Bro + subtle chuckle (`សើចតិចៗ`) |
+| **Coding Tutorial / System Design / Bug Trace / API / Data Race** | **Go + FFmpeg + Cocoa** (`RENDER.md`) or **Remotion 2D** — Tech Terminal / Whiteboard + downloaded Devicon/3D icons (pixel-sharp code) | `Lo-Fi Tech Chill` or `Upbeat Reels Tech Beat` | Clear Practical Explainer (warm, crisp) |
+| **UI/UX Design / SaaS / Web App / Tool Comparison** | **Real UI/UX Screenshots + Bento / Remotion 2D** (or **Hybrid**: AI Hook + Real UI) — authentic visual proof | `Corporate Clean / Apple Minimal` | Calm Pro or Peer Reviewer |
+| **AI / Cybersecurity / Tech News / Myth-Busting ("90% ធ្វើខុស!")** | **Hybrid (Lively AI / Pixar Hook + Neon / Bento Diagrams)** — scroll-stopping hook + sharp facts | `Cyber Synthwave` or `Suspense Pulse` | Punchy Myth-Buster (witty, direct) |
+| **Documentary / Tech History / Startup Story / Khmer Business & Culture** | **Cinematic AI Video** ([veo-3d-scene-to-scene.md](veo-3d-scene-to-scene.md)) if video tool is active, else **Pixar 3D / Documentary Kit** | `Cinematic Documentary` or `Khmer Modern Acoustic` | Storytelling / Calm Pro (no chuckle) |
+| **Product Ad / App Launch / 3D Product Showcase** | **Promo Preset** ([pro-editing-presets.md](pro-editing-presets.md) #4) + Real UI/Product or **3D Product** (`camera-production.md`) — show product in first 2s | `Upbeat Reels Tech Beat` | Crisp High-Converting Promo |
+| **Personal Vlog / Direct Advice / Hands-On Demo (User Footage)** | **Camera-Style Presenter** ([camera-production.md](camera-production.md)) — keep original voice & natural cuts | `Lo-Fi Tech Chill` or `No BGM` | Natural Conversational |
+
+> **Rule:** Honor any explicit user override first. If the topic spans two categories (e.g., *funny bug story with real code*), recommend **Hybrid** (Pixar 3D or AI hook + crisp Terminal/Bento diagram) and state why in Khmer.
+
+---
+
+## 2. 3D Video Engine Routing
 
 Honor explicit user engine choices and approved footage first.
 
@@ -30,7 +48,7 @@ Ask `បងចង់បង្កើតវីដេអូ 3D តាមវិធ�
 
 ---
 
-## 2. 2D, Hybrid, Camera & External Editor Options
+## 3. 2D, Hybrid, Camera & External Editor Options
 
 | Mode | When to Recommend |
 | --- | --- |
@@ -51,7 +69,7 @@ Ask `បងចង់បង្កើតវីដេអូ 3D តាមវិធ�
 
 ---
 
-## 3. Google AI Pro Model Recommendations
+## 4. Google AI Pro Model Recommendations
 
 In Gemini and Antigravity, use Gemini reasoning models for recommendations, execution, fallbacks, and Orchestrator roles (exclude Claude models to conserve quota). State the recommended model and one concrete reason before generation; say *"Using [model]"* only when actually selected and accessible.
 
@@ -68,7 +86,7 @@ For media tools (image, video, TTS, music), name the actual model offered by the
 
 ---
 
-## 4. Audio Palettes (BGM & 12-SFX Studio Mixer)
+## 5. Audio Palettes (BGM & 12-SFX Studio Mixer)
 
 ### Background Music (Sidechain Voice-Ducked, `-24 dB` Voice-Safe)
 

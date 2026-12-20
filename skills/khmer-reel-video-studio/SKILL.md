@@ -37,8 +37,7 @@ Read the request, existing project files, and any supplied media before asking q
 
 ### Default Engine & Workspace Conventions
 
-- **Default 3D Style:** Unless the user requests another engine, default all 3D stories/reels to **Pixar 3D Character-Locked Keyframes + Cinematic Cocoa Motion** ([pixar-keyframes-motion.md](references/pixar-keyframes-motion.md)). When customizing 3D or selecting AI models/engines, load [engines-and-models.md](references/engines-and-models.md).
-- **Default 2D Explainer:** `1080×1920 @ 30 fps`, `Charon` voice, Go + FFmpeg + Cocoa (`RENDER.md`) or Remotion, cue-synced SFX under speech.
+- **Smart Topic-First Recommendation:** Never force one style on every topic. Analyze the user's chosen topic first using the **Topic → Best-Choice Matrix** in [engines-and-models.md](references/engines-and-models.md) to pick the single best engine, imagery, BGM, tone, and preset—and explain *why* in 1 short Khmer line. For 3D stories, default to **Pixar 3D Character-Locked Keyframes + Cinematic Cocoa Motion** ([pixar-keyframes-motion.md](references/pixar-keyframes-motion.md)) unless the user picks another 3D engine.
 - **Paths:** Set `STUDIO` to the studio root (ancestor containing `go.mod` and `skills/khmer-reel-video-studio/`). Start new local projects in `$STUDIO/reels/<topic-slug>/`. Keep inputs in `assets/`, `timings.json` at project root, and shared learnings in `$STUDIO/.video-template/` (`learnings.json`, `voice_learnings.json`). Never copy personal files into installed skills.
 - **Revision Clock Rule:** Keep one locked narration source. Any audio retake, trim, or speed change requires re-running alignment, scene triggers, captions, mix, and export. Visual-only edits keep the locked clock.
 
@@ -51,7 +50,7 @@ Use Khmer for the interview. Ask **only unanswered questions** grouped in one co
 1. **Bare invocation:** Ask `បងចង់ធ្វើអ្វីថ្ងៃនេះ?` (New Reel / Khmer Voice Only / Video from Existing Recording).
 2. **Topic & Hook:** If missing, ask `បងចង់ធ្វើវីដេអូអំពីអ្វី?`, check only the current project's reel folders for duplicates, and suggest 5 distinct Khmer hooks.
 3. **Persona & Duration:** Load confirmed preferences from `$STUDIO/.video-template/` if present. Ask missing duration (`45–60s`, `75–90s`, `2–3m`, or custom) and Writer Position/Tone (default: playful senior colleague).
-4. **One Recommended Package:** Propose imagery, engine, BGM, SFX, avatar (skip avatar for default 3D), and voice method in one summary. Offer `យកតាមការណែនាំ`, `កែជម្រើស`, or `បន្ថែមឯកសារយោង`. Expand engine/BGM choices from [engines-and-models.md](references/engines-and-models.md) only when customizing.
+4. **Best-Fit Topic Recommendation:** Match the user's topic against [engines-and-models.md](references/engines-and-models.md) and propose **one tailored recommended package** (best engine, imagery, BGM, SFX, tone/voice delivery, and avatar—skip avatar for 3D) with a **1-line Khmer reason** why it fits their topic best. Offer `យកតាមការណែនាំ`, `កែជម្រើស`, or `បន្ថែមឯកសារយោង`. Expand full option lists only when customizing.
 5. **Single Approval Gate:** Approve new script + scene plan once at **Step 1**, then execute end-to-end without re-interviewing.
 
 ---
