@@ -153,8 +153,73 @@ def probe_url(url: str, timeout: float = 1.5) -> bool:
         return False
 
 
+def find_phosphene_cli() -> Path | None:
+    """Locate Phosphene's bundled agents/phosphene_cli.py if installed."""
+    candidates = [
+        Path.home() / ".local/share/phosphene/agents/phosphene_cli.py",
+        Path("/Applications/Phosphene.app/Contents/Resources/agents/phosphene_cli.py"),
+    ]
+    for c in candidates:
+        if c.is_file():
+            return c
+    return None
+
+
+def detect_phosphene_running() -> tuple[str, str]:
+    """Check if a Phosphene Mac app or Pinokio studio is running (via discovery files or port scan)."""
+    cli = find_phosphene_cli()
+    if not cli:
+        return "none", ""
+
+    # 0. Explicit PHOSPHENE_URL env var
+    env_ph = os.environ.get("PHOSPHENE_URL", "").strip().rstrip("/")
+    if env_ph and probe_url(env_ph, timeout=2.0):
+        return "phosphene", f"{cli}|{env_ph}"
+
+    # 1. Check discovery JSON files if readable
+    disc_dirs = [Path.home() / ".phosphene/servers"]
+    user_name = os.environ.get("USER", "").strip()
+    if user_name:
+        real_home_disc = Path(f"/Users/{user_name}/.phosphene/servers")
+        if real_home_disc not in disc_dirs:
+            disc_dirs.append(real_home_disc)
+    for d in disc_dirs:
+        try:
+            if not d.is_dir():
+                continue
+            entries = list(d.glob("*.json"))
+        except OSError:
+            continue
+        for jf in entries:
+            try:
+                rec = json.loads(jf.read_text(encoding="utf-8"))
+                url = str(rec.get("url", "")).rstrip("/")
+                if url and probe_url(url, timeout=1.0):
+                    return "phosphene", f"{cli}|{url}"
+            except Exception:
+                continue
+
+    # 2. Fallback port scan for Phosphene Mac app (8930-8999) and Pinokio/dev (8198, 8199)
+    host = "127.0.0.1"
+    for port in [8198, 8199] + list(range(8930, 9000)):
+        url = f"http://{host}:{port}"
+        try:
+            req = urllib.request.Request(url, method="GET")
+            with urllib.request.urlopen(req, timeout=0.6) as resp:
+                head = resp.read(256).decode("utf-8", errors="replace").lower()
+                if "phosphene" in head:
+                    return "phosphene", f"{cli}|{url}"
+        except Exception:
+            continue
+    return "none", ""
+
+
 def detect_local_server() -> tuple[str, str]:
-    """Return (provider, base_url) if a local zero-API-key video server is running."""
+    """Return (provider, base_url_or_cli) if a local zero-API-key video server is running."""
+    ph_prov, ph_cli = detect_phosphene_running()
+    if ph_prov != "none":
+        return ph_prov, ph_cli
+
     local_url = os.environ.get("LOCAL_VIDEO_URL", "").strip().rstrip("/")
     if local_url and (probe_url(local_url) or probe_url(f"{local_url}/health")):
         return "local_http", local_url
@@ -352,6 +417,87 @@ def generate_clip_comfyui(
         raise RuntimeError(f"ComfyUI finished prompt {prompt_id} without a video file output.")
 
     raise RuntimeError("ComfyUI generation timed out after 30 minutes.")
+
+
+def generate_clip_phosphene(
+    prompt: str,
+    duration: int,
+    output_path: Path,
+    cli_spec: str,
+    resolution: str,
+    anchor_image: Path | None,
+) -> None:
+    """Generate a clip locally with zero API key via Phosphene's official agents/phosphene_cli.py."""
+    if "|" in cli_spec:
+        cli_path, ph_url = cli_spec.split("|", 1)
+    else:
+        cli_path, ph_url = cli_spec, ""
+
+    env = os.environ.copy()
+    if ph_url:
+        env["PHOSPHENE_URL"] = ph_url
+
+    # Verify video engine is downloaded before queuing
+    status_out = subprocess.check_output(
+        [sys.executable, cli_path, "status", "--json"],
+        env=env,
+        text=True,
+        timeout=15,
+    )
+    status = json.loads(status_out)
+    engines = status.get("engines", {})
+    if engines.get("ltx", {}).get("available"):
+        engine = "ltx"
+        quality = {"360p": "quick", "720p": "balanced", "1080p": "high_720p", "4k": "high_720p"}.get(
+            resolution, "balanced"
+        )
+    elif engines.get("h3", {}).get("available"):
+        engine = "h3"
+        quality = {"360p": "ultra_draft", "720p": "draft", "1080p": "standard", "4k": "high"}.get(
+            resolution, "draft"
+        )
+    else:
+        raise RuntimeError(
+            "Phosphene is running, but no video model (LTX-2.5 or MiniMax H3) is downloaded yet "
+            "(engines.ltx.available=false). Finish downloading the video model inside the Phosphene Mac app first."
+        )
+
+    cmd = [
+        sys.executable,
+        cli_path,
+        "video",
+        prompt,
+        "--engine",
+        engine,
+        "--quality",
+        quality,
+        "--seconds",
+        str(max(3, min(15, int(duration)))),
+        "--wait",
+        "--json",
+    ]
+    if anchor_image and anchor_image.is_file():
+        cmd.extend(["--image", str(anchor_image)])
+
+    res_out = subprocess.check_output(cmd, env=env, text=True)
+    res_json = json.loads(res_out)
+    files = [f for f in res_json.get("files", []) if str(f).endswith(".mp4")]
+    if not files:
+        raise RuntimeError(f"Phosphene finished without producing an MP4: {res_json}")
+
+    src_path = files[0]
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if Path(src_path).is_file():
+            shutil.copy2(src_path, output_path)
+            return
+    except OSError:
+        pass
+
+    if not ph_url:
+        raise RuntimeError(f"Cannot read {src_path} locally and no PHOSPHENE_URL available for HTTP download.")
+    dl_url = f"{ph_url}/file?path={urllib.parse.quote(src_path)}"
+    http_download(dl_url, output_path, timeout=300)
 
 
 def generate_clip_local_http(
@@ -746,7 +892,16 @@ def main() -> int:
         t0 = time.time()
 
         try:
-            if provider == "comfyui":
+            if provider == "phosphene":
+                generate_clip_phosphene(
+                    prompt=shot["prompt"],
+                    duration=shot["duration"],
+                    output_path=out_path,
+                    cli_spec=local_url,
+                    resolution=args.resolution,
+                    anchor_image=use_anchor,
+                )
+            elif provider == "comfyui":
                 generate_clip_comfyui(
                     prompt=shot["prompt"],
                     duration=shot["duration"],

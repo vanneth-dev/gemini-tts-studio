@@ -265,6 +265,24 @@ def recommend_stack(hw: dict[str, Any]) -> dict[str, Any]:
     return rec
 
 
+def find_real_python() -> str:
+    """Find a Python 3 binary capable of creating venv + pip (avoiding read-only managed runtimes)."""
+    candidates = [
+        "/usr/local/bin/python3",
+        "/opt/homebrew/bin/python3",
+        shutil.which("python3") or "",
+        "/usr/bin/python3",
+        sys.executable,
+    ]
+    for cand in candidates:
+        if not cand or not Path(cand).is_file():
+            continue
+        if ".gemini/python-runtime" in cand:
+            continue
+        return cand
+    return sys.executable
+
+
 def install_engine(engine: str, hw: dict[str, Any], rec: dict[str, Any]) -> int:
     """Install the selected zero-API-key local AI video engine for this OS/GPU."""
     if not shutil.which("git"):
@@ -299,57 +317,55 @@ def install_engine(engine: str, hw: dict[str, Any], rec: dict[str, Any]) -> int:
         print(f"[setup] {engine} already exists at {target_dir}; updating...")
         subprocess.run(["git", "-C", str(target_dir), "pull", "--ff-only"], check=False)
 
-    # Create isolated Python venv
+    # Create isolated Python venv using uv (fastest) or real system Python 3
     venv_dir = target_dir / ".venv"
     venv_py = venv_dir / "bin/python"
     venv_pip = venv_dir / "bin/pip"
+    uv_bin = shutil.which("uv") or ("/opt/homebrew/bin/uv" if Path("/opt/homebrew/bin/uv").is_file() else None)
+    real_py = find_real_python()
 
-    if not venv_py.exists():
-        print(f"[setup] Creating Python virtual environment at {venv_dir}...")
-        subprocess.check_call([sys.executable, "-m", "venv", str(venv_dir)])
+    # Clean up half-created venv if pip is missing
+    if venv_dir.exists() and not venv_pip.exists() and not uv_bin:
+        shutil.rmtree(venv_dir, ignore_errors=True)
 
-    print("[setup] Upgrading pip...")
-    subprocess.check_call([str(venv_pip), "install", "--upgrade", "pip"])
+    if not venv_py.exists() or (not venv_pip.exists() and not uv_bin):
+        if venv_dir.exists():
+            shutil.rmtree(venv_dir, ignore_errors=True)
+        if uv_bin:
+            print(f"[setup] Creating Python virtual environment with uv ({venv_dir})...")
+            subprocess.check_call([uv_bin, "venv", "--python", "3.12", str(venv_dir)])
+        else:
+            print(f"[setup] Creating Python virtual environment with {real_py} ({venv_dir})...")
+            subprocess.check_call([real_py, "-m", "venv", str(venv_dir)])
+
+    def pip_install(*pkg_args: str) -> None:
+        if uv_bin:
+            subprocess.check_call([uv_bin, "pip", "install", "--python", str(venv_py), *pkg_args])
+        else:
+            subprocess.check_call([str(venv_pip), "install", *pkg_args])
+
+    if not uv_bin:
+        print("[setup] Upgrading pip...")
+        subprocess.check_call([str(venv_pip), "install", "--upgrade", "pip"])
 
     # Install PyTorch matched to detected OS/GPU (for ComfyUI / WanGP)
     if engine in ("comfyui", "wangp"):
         vendor = hw["gpu_vendor"]
         if hw["os"] == "Linux" and vendor == "nvidia":
             print("[setup] Installing PyTorch with NVIDIA CUDA 12.4 support...")
-            subprocess.check_call(
-                [
-                    str(venv_pip),
-                    "install",
-                    "torch",
-                    "torchvision",
-                    "torchaudio",
-                    "--index-url",
-                    "https://download.pytorch.org/whl/cu124",
-                ]
-            )
+            pip_install("torch", "torchvision", "torchaudio", "--index-url", "https://download.pytorch.org/whl/cu124")
         elif hw["os"] == "Linux" and vendor == "amd_rocm":
             print("[setup] Installing PyTorch with AMD ROCm support...")
-            subprocess.check_call(
-                [
-                    str(venv_pip),
-                    "install",
-                    "torch",
-                    "torchvision",
-                    "torchaudio",
-                    "--index-url",
-                    "https://download.pytorch.org/whl/rocm6.2",
-                ]
-            )
+            pip_install("torch", "torchvision", "torchaudio", "--index-url", "https://download.pytorch.org/whl/rocm6.2")
         else:
             print("[setup] Installing PyTorch (default CPU/MPS wheel)...")
-            subprocess.check_call([str(venv_pip), "install", "torch", "torchvision", "torchaudio"])
+            pip_install("torch", "torchvision", "torchaudio")
 
     req_file = target_dir / "requirements.txt"
     if req_file.is_file():
         print(f"[setup] Installing requirements from {req_file}...")
-        subprocess.check_call([str(venv_pip), "install", "-r", str(req_file)])
+        pip_install("-r", str(req_file))
 
-    # Print exact start command
     print(f"\n[setup] Done! {engine} is installed at: {target_dir}")
     if engine == "comfyui":
         lowvram = " --lowvram" if hw["vram_gb"] and hw["vram_gb"] <= 10 else ""
@@ -358,9 +374,12 @@ def install_engine(engine: str, hw: dict[str, Any], rec: dict[str, Any]) -> int:
     elif engine == "wangp":
         print(f"Start WanGP server:\n  cd {target_dir} && {venv_py} wgp.py")
     elif engine == "phosphene":
-        print(f"Start Phosphene:\n  cd {target_dir} && {venv_py} webapp/app.py  # or launch Phosphene.app")
-
-    print("\nOnce running, `./stitch_veo.sh --provider local` will auto-detect it with ZERO API key.")
+        print(
+            "Phosphene CLI & repo are ready.\n"
+            "For full Apple Silicon Metal GPU rendering on macOS, launch the native Phosphene Mac app "
+            "(https://phosphene.video/download/) — once open, `generate_ai_video.py` auto-discovers it "
+            "via `~/.phosphene/servers/*.json` with zero API key."
+        )
     return 0
 
 
