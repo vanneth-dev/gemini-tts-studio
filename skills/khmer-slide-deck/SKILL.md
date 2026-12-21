@@ -7,7 +7,10 @@ description: Create clean, beautiful, beginner-friendly Khmer slide decks (HTML 
 
 Create clean, easy-to-read, beginner-friendly Khmer slide decks that combine **simple Khmer text**, **clear diagrams**, and **clean visual illustrations** so newcomers understand a topic immediately and enjoy reading every slide.
 
-**Standalone first.** These instructions work alone. Use linked resources only when available. Without tools, skip local operations, give copy-ready outputs in chat and identify unverified steps.
+**Choose for quality across all formats, revisions and AUTO MODE.** Respect explicit constraints and approved content. Use the agent’s hosted tools alone when they match or exceed local quality. Automatically use local tools for steps they handle better or when hosted capabilities are missing. Recommend the finished format without asking users to choose tools.
+- Judge Khmer shaping, contrast, diagram clarity, editability and export fidelity. For example, keep good hosted artwork and use the HTML template with SVG labels if generated labels break Khmer clusters. Preserve editable text for Slides and PPTX.
+- When uncertain, check a representative dense slide before building the rest. Repair failed steps and recheck the export. Follow browser restrictions below. Confirm paid usage and private uploads first.
+- Use paths and commands only for local steps. If neither route can export, supply standalone HTML or editable content in chat. Report missing outputs or checks.
 
 ## Core Principles
 
@@ -41,7 +44,7 @@ Ask `បងចង់ធ្វើស្លាយប្រភេទណាថ្ង
 
 ### B — One short Khmer message
 If no topic is fixed, automatically offer **5–10** numbered Khmer ideas (5 by default), each a one-line social hook with a distinct payoff. Mix local situations, mistakes, surprises and practical wins. Star the best fit with one short reason. Accept a number or an original topic.
-Before proposing ideas, compare against accessible `reels/` and `slides/` names, titles and opening lines. Replace translated or reworded repeats of the same premise and payoff. Without workspace access use supplied history and disclose the limit. Never claim virality or an unchecked search.
+Before suggesting ideas compare accessible `reels/` and `slides/` names, titles and opening lines. Replace translated or reworded repeats of the same premise and payoff. Without workspace access use supplied history and disclose the limit. Never claim virality or an unchecked search.
 Below the ideas show only unanswered choices in one compact recommendation line. Offer alternatives inline or on request. Accept “លេខ ២ តាមការណែនាំ” or edits without another questionnaire.
 1. Recommend beginners unless a specific audience is supplied.
 2. **Format & Size:** **16:9 Interactive HTML Deck + PDF** *(Recommended)*, **Google Slides** (cloud editable), PPTX, 1:1 or **4:5 Carousel** (Facebook/Telegram).
@@ -82,9 +85,9 @@ Load [references/khmer-design-tokens.md](references/khmer-design-tokens.md) and 
 1. **Content & Clarity Check:**
    - Every slide has one clear takeaway and passes the "can a beginner understand this in 5 seconds?" test.
    - Check stacked marks in `ស្ត្រី សង្គ្រោះ កម្មវិធី` in headings, nodes and PDF. Shorten copy if it crowds the frame.
-   - Print/PDF layout rules and image relative paths are valid (`ls` check that all referenced image files exist).
+   - Print/PDF layout rules and image relative paths are valid (check embedded assets or supplied links).
 2. **Visual Verification:** Only run browser automation/Playwright/screenshots if the user explicitly asks in that message; otherwise note `not verified in browser` and give the user the direct file link to open in their browser.
-3. **Final Reply:** Link to `slides/<topic-slug>/index.html`, summarize the slide outline in 1 short table, include quick tips (Press `←`/`→` to navigate, `Cmd+P` → Save as PDF), and optionally offer: `បងចង់ឱ្យខ្ញុំបង្កើត Khmer 2D/3D Reel ពីស្លាយនេះបន្ថែមអត់?` (routes to `khmer-reel-video-studio`).
+3. **Final Reply:** Provide the actual artifact, link or inline content, summarize the slide outline in 1 short table, include quick tips (Press `←`/`→` to navigate, `Cmd+P` → Save as PDF), and optionally offer: `បងចង់ឱ្យខ្ញុំបង្កើត Khmer 2D/3D Reel ពីស្លាយនេះបន្ថែមអត់?` (routes to `khmer-reel-video-studio`).
 
 ## 4. Web Chat / Standalone Upload Mode (When Only `SKILL.md` Is Uploaded)
 

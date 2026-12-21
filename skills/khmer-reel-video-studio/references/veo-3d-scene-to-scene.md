@@ -1,6 +1,6 @@
 # Veo 3.1 / Gemini Omni Lively Video Scene-to-Scene Workflow
 
-Use this workflow when the user explicitly selects **3D Gen Lively Video (Veo 3.1 / Gemini Omni)** or **Cinematic AI Video** (`1080x1920`, `30 fps`, or `16:9` when requested) with **Gemini TTS** (`Charon`) and **FFmpeg or Remotion** assembly. *(For fast zero-video-API-key builds, use [2d-story-video.md](2d-story-video.md) or [pixar-keyframes-motion.md](pixar-keyframes-motion.md). Do NOT install or use local AI video models like Phosphene, WanGP, or ComfyUI.)*
+Use this workflow when the best fit or requested mode is **3D Gen Lively Video (Veo 3.1 / Gemini Omni)** or **Cinematic AI Video** (`1080x1920`, `30 fps`, or `16:9` when requested) with **Gemini TTS** (`Charon`) and hosted assembly or **FFmpeg or Remotion** when beneficial. *(For fast zero-video-API-key builds, use [2d-story-video.md](2d-story-video.md) or [pixar-keyframes-motion.md](pixar-keyframes-motion.md). Do NOT install or use local AI video models like Phosphene, WanGP, or ComfyUI.)*
 
 **Core Rule — Real 3D / Cinematic Video, NOT Motion Graphics:** Never fake a 3D or AI video using 2D motion-graphics cards, flat diagram slides, or Ken Burns zoom/pan on still images. Every scene must be **real moving 3D/cinematic video** (generated clip-by-clip with Veo 3.1 and merged into one seamless film, with clean full-bleed visuals and no 2D top header banners cluttering the frame—only the live bottom captions and optional confirmed creator signature).
 
@@ -117,9 +117,9 @@ Give 3D characters lively, natural body language in every shot instead of stiff 
 - **Shot 02 (`6.0s - 13.8s`, 8s Veo 3.1):**
   `Vertical 9:16, 8 seconds, silent stylized 3D cartoon animation. Same Chibi developer in orange hoodie, short dark hair, big expressive eyes at the same walnut desk and dusk office with warm left sunset light and cool cyan right rim light, subject framed in upper 62%. Dynamic front-right medium shot pushing in slightly then recoiling. Start leaning forward happily typing on the keyboard, press Enter firmly, then the monitor flashes bright crimson red illuminating the room as the Chibi developer recoils backward with both hands raised in shock. End wide-eyed staring at the red glow. No dialogue, no lip movement, no music, no sound effects, no on-screen text, no captions, no watermark.`
 
-## 6. Agent-Driven Full Auto Pipeline (Zero Manual Shell Commands for the User)
+## 6. Optional local assembly
 
-**Agent Execution Rule:** Whenever the user invokes this skill on macOS or Linux inside any AI agent with shell access, **the agent executes Steps 0 → A → B → C automatically from start to finish**—never ask the user to manually copy-paste `.sh` or `python3` commands in their terminal (only report commands if the host environment has no shell access). **Never install or use local AI video servers (Phosphene, WanGP, ComfyUI, LTX/Wan local models).**
+Use the local steps below when they improve continuity, audio sync or export quality, or when requested. Reuse approved hosted clips. Never run local AI video servers.
 
 ### Step 0: Auto-Generate All Missing Clips (`scripts/generate_ai_video.py`)
 

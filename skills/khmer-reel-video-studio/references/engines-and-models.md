@@ -10,8 +10,8 @@ Always match the user's topic to the **single best-fit package** below and expla
 
 | User's Topic Type | #1 Recommended Engine & Visuals | Best BGM | Best Tone / Delivery |
 | --- | --- | --- | --- |
-| **Funny Dev Skit / What-If / Real-Life / Folktale 2D Animation** | **2D Lively Animation Engine** ([2d-story-video.md](2d-story-video.md)) — Style E (Khmer Stick Cartoon) via Code 2D for general stories and skits, A for What-If (10s chained clips), B for illustrated parallax, C for tech overlays, D for paper cutout | `Playful Comedy Pluck` (dev) / `Khmer Modern Acoustic` or ambient pad (life/folktale) | Playful Senior Bro (`Charon`) or Warm Storyteller (`Sreymom`) |
-| **3D Animated Story / Character Short** | **Pixar 3D Character-Locked Keyframes + Cocoa Motion** ([pixar-keyframes-motion.md](pixar-keyframes-motion.md)) — exact character consistency, fast ~2 min build | `Playful Comedy Pluck` | Playful Senior Bro + subtle chuckle (`សើចតិចៗ`) |
+| **Funny Dev Skit / What-If / Real-Life / Folktale 2D Animation** | **2D Lively Animation Engine** ([2d-story-video.md](2d-story-video.md)) — Style E (Khmer Stick Cartoon) for general stories and skits, A for What-If (10s chained clips), B for illustrated parallax, C for tech overlays, D for paper cutout | `Playful Comedy Pluck` (dev) / `Khmer Modern Acoustic` or ambient pad (life/folktale) | Playful Senior Bro (`Charon`) or Warm Storyteller (`Sreymom`) |
+| **3D Animated Story / Character Short** | **Pixar-style 3D with character-locked keyframes** ([pixar-keyframes-motion.md](pixar-keyframes-motion.md)) — consistent characters and camera direction | `Playful Comedy Pluck` | Playful Senior Bro + subtle chuckle (`សើចតិចៗ`) |
 | **Coding Tutorial / System Design / Bug Trace / API / Data Race** | **Go + FFmpeg + Cocoa** (`RENDER.md`) or **Remotion 2D** — Tech Terminal / Whiteboard + downloaded Devicon/3D icons (pixel-sharp code) | `Lo-Fi Tech Chill` or `Upbeat Reels Tech Beat` | Clear Practical Explainer (warm, crisp) |
 | **UI/UX Design / SaaS / Web App / Tool Comparison** | **Real UI/UX Screenshots + Bento / Remotion 2D** (or **Hybrid**: AI Hook + Real UI) — authentic visual proof | `Corporate Clean / Apple Minimal` | Calm Pro or Peer Reviewer |
 | **AI / Cybersecurity / Tech News / Myth-Busting ("90% ធ្វើខុស!")** | **Hybrid (Lively AI / Pixar Hook + Neon / Bento Diagrams)** — scroll-stopping hook + sharp facts | `Cyber Synthwave` or `Suspense Pulse` | Punchy Myth-Buster (witty, direct) |
@@ -25,25 +25,25 @@ Always match the user's topic to the **single best-fit package** below and expla
 
 ## 2. 3D Video Engine Routing
 
-Honor explicit user engine choices and approved footage first.
+Apply the [quality criteria](../SKILL.md) before choosing a renderer. Treat rankings as style suggestions. Preserve approved footage.
 
 | Priority | Engine | Best For | Reference / Script |
 | --- | --- | --- | --- |
-| **1 (Default)** | **Pixar 3D Character-Locked Keyframes + Cinematic Cocoa Motion** | Default for all 3D stories, comedy dev reels, and character shorts. Exact `thumbnail.png` character across every scene, zero video API key, ~2 min build. | [pixar-keyframes-motion.md](pixar-keyframes-motion.md) · `scripts/render_pixar.m` |
+| **1** | **Pixar 3D Character-Locked Keyframes + Cinematic Cocoa Motion** | For shots that require a consistent approved character and controlled camera movement without video generation credits. | [pixar-keyframes-motion.md](pixar-keyframes-motion.md) · `scripts/render_pixar.m` |
 | **2** | **Code-Driven 3D Motion Graphics** | Precision camera moves, procedural 3D, or developer stories without AI video APIs (Swift SceneKit `Chibi.swift` / `CartoonLead.swift` / `AnimeLead.swift`, Remotion + Three.js, or Blender / 3D-Agent MCP in Claude Code). | [camera-production.md](camera-production.md) · `references/Chibi.swift` |
-| **3** | **3D Gen Lively Video (Veo 3.1 / Gemini Omni)** | Real moving cloud AI-generated 3D/cinematic video clips when explicitly selected (do NOT install or use local AI video servers like Phosphene, WanGP, or ComfyUI). Never silently substitute stills/2D when the user chooses this mode. | [veo-3d-scene-to-scene.md](veo-3d-scene-to-scene.md) · `scripts/generate_ai_video.py` |
+| **3** | **3D Gen Lively Video (Veo 3.1 / Gemini Omni)** | Real moving cloud AI-generated 3D/cinematic video clips when requested or best for the shot (do NOT install or use local AI video servers like Phosphene, WanGP, or ComfyUI). Never silently substitute stills/2D when the user chooses this mode. | [veo-3d-scene-to-scene.md](veo-3d-scene-to-scene.md) · `scripts/generate_ai_video.py` |
 
 ### Guided Mode Khmer Prompt for 3D Customization
 
-Ask `បងចង់បង្កើតវីដេអូ 3D តាមវិធីណា?`:
-1. **`(Default / Recommended)` Pixar 3D Character-Locked Keyframes + Cinematic Motion** — exact `thumbnail.png` Pixar character in every scene, fast local Cocoa render, zero video API key.
+Choose automatically. Show these options only if the user asks to customize the renderer.
+1. **Pixar 3D Character-Locked Keyframes + Cinematic Motion** — exact `thumbnail.png` Pixar character in every scene, fast local Cocoa render, zero video API key.
 2. **Code-Driven 3D Motion Graphics** — Swift SceneKit, Remotion + Three.js, or Blender locked to `timings.json`.
 3. **3D Gen Lively Video (Veo 3.1 / Gemini Omni)** — full-motion cloud AI video clips (or Hybrid 3D hook + 2D/3D motion).
 
 ### Rules for AI Lively Video (Option 3)
 
 - **Full One-Shot First, Clip-by-Clip Only When Needed:** If the active video model can generate the entire target duration in one pass, generate one full video directly (`assets/raw/full.mp4`). Split into chained clips (`01.mp4 .. NN.mp4`) and merge seamlessly only when duration exceeds the single-shot limit.
-- **Zero-Manual-Shell Execution:** In any agent with shell access, execute every step end-to-end automatically (`generate_ai_video.py` → strip AI audio → sync voice + captions → `output/reel.mp4`). Never install or run local AI video servers (Phosphene, WanGP, ComfyUI). Never ask the user to manually run shell scripts unless the host blocks shell execution.
+- **Zero-Manual-Shell Execution:** For local production with shell access, execute every step end-to-end automatically (`generate_ai_video.py` → strip AI audio → sync voice + captions → `output/reel.mp4`). Never install or run local AI video servers (Phosphene, WanGP, ComfyUI). Never ask the user to manually run shell scripts unless the host blocks shell execution.
 - **Silent Video Handoff:** Always lock narration first, request silent 9:16 video (no dialogue, music, SFX, or text), strip any returned audio (`ffmpeg -i raw.mp4 -map 0:v:0 -c:v copy -an shot.mp4`), and composite locked voice + captions + SFX once at 1080×1920 @ 30fps.
 - **Character Continuity:** Default Chibi lead (`references/Chibi.swift` — orange hoodie, big expressive eyes, red sneakers) with expressive upper-62% gestures and pose-to-pose continuity. Skip personal avatar questions for default 3D.
 

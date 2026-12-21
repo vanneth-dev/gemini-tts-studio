@@ -8,8 +8,8 @@ Use this mode when the user wants a **shareable, team-editable Google Slides dec
 
 | Available Tools | Action |
 | --- | --- |
-| **Google Slides tool / plugin connected** | Create the presentation directly in Google Slides (16:9), set `Kantumruy Pro` font on all text boxes, place clean text-free images from `assets/images/`, and return the live link. |
-| **No Google Slides integration** | Generate a clean 16:9 `.pptx` using the `pptx` skill (same design tokens + `Kantumruy Pro` + embedded `assets/images/`), then give the user 2-step import instructions: **Google Drive → Upload `.pptx` → Open with Google Slides → File → Save as Google Slides**. |
+| **Google Slides tool / plugin connected** | Create the presentation directly in Google Slides (16:9), set `Kantumruy Pro` font on all text boxes, use supplied or hosted text-free images, and return the live link. |
+| **No Google Slides integration** | Choose the PPTX exporter that best preserves editable Khmer and layout. If neither route can export, return editable slide copy and layout notes. For an exported 16:9 deck, embed the images, retain `Kantumruy Pro` and explain how to import it: **Google Drive → Upload `.pptx` → Open with Google Slides → File → Save as Google Slides**. |
 
 > **Critical `.pptx` Warning:** Offline/headless `.pptx` viewers drop Khmer glyphs completely if the Khmer font is missing (leaving only English words and punctuation). **Google Slides** natively includes **Kantumruy Pro** from Google Fonts, so always verify Khmer rendering **inside Google Slides itself**—or export PNG slides from HTML for guaranteed pixel-perfect sharing.
 

@@ -1,4 +1,7 @@
-# Khmer Code-Drawn 2D Animation Engine ($0 Video Credits — ReachMora-Style, Khmer-Unique)
+# Khmer Stick Cartoon — optional local rendering
+
+Use when requested or when a rig gives better control over character motion and timing under the [quality criteria](../SKILL.md). For code-only requests return source in chat.
+
 
 End-to-end automated pipeline for creating **viral 9:16 (`1080×1920`, `30 fps`) Khmer 2D animated Shorts/Reels using pure code** (SVG / HTML5 Canvas / Remotion → FFmpeg MP4) — **no Blender, no CapCut, \$0 AI video credits, and 0% face/hand warping**. Each lead and its interacting props is programmatically animated and locked millisecond-for-millisecond to your native Phnom Penh Khmer voiceover (`timings.json`).
 

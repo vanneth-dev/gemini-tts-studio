@@ -14,7 +14,15 @@ Never start or recommend local AI video servers.
 
 ## 1. Workflow Router
 
-Read the request, existing project files, and any supplied media before asking questions.
+### Choose for quality across all formats, revisions and AUTO MODE
+- Respect explicit choices, approved assets and prompt-only requests first. Recommend the result in one short Khmer line. Choose tools automatically without asking the user to pick a renderer.
+- Compare available capabilities against the requested output per step. Use the agent’s hosted model alone when it meets the requirements as well as or better than local tools. Automatically use available local rendering or editing where it improves quality or fills a gap. Mix routes only where useful. No local setup or duplicate renders just to compare.
+- For 2D, 3D, camera and avatar shots judge identity, motion, contact and continuity. Use hosted video for natural action when reliable. Favor rigged SVG, Cocoa or Blender when they better preserve poses, camera paths or timing. For tutorials use real UI and readable overlays. Preserve approved recordings and visible speech.
+- For hosted shots generate silent clips within supported limits and carry the previous end frame, palette and prop state forward. For voice use Step 2’s exact model and direction through either route. Prefer measured timing for captions, speech and edits. Check Khmer glyphs, sound and export specs.
+- Use existing evidence or inspect one representative shot when uncertain. If a check fails, fix only that step using the better permitted tool and recheck downstream sync. Confirm paid usage and private uploads first. If neither route works, deliver completed assets and copy-ready instructions for missing parts. State what remains unverified.
+- Legacy “Khmer Code 2D engine” means Khmer Stick Cartoon. For code-only requests return source.
+
+### Workflow by input (paths and shell commands apply only to local steps)
 
 | Starting Point | Action | Deliverables |
 | --- | --- | --- |
@@ -23,22 +31,22 @@ Read the request, existing project files, and any supplied media before asking q
 | **Approved recording** | Preserve original audio, verify duration/transcript, stage at `assets/audio/voice.wav`. Skip Steps 1–2. | Align and continue from **Step 3** |
 | **Voice only** | Collect script, voice, and delivery choices. Approve new script once, then run **Step 2 + alignment**. | Dry WAV, MP3, and aligned SRT |
 | **What-If 2D-in-3D** | Guided Mode → five stages below. Prompts only unless generation explicitly requested. | Continuity guide, clip prompts, narration, upload pack |
-| **Khmer Code-Drawn 2D Engine (\$0 Video Credits)** | Load [references/khmer-code-2d-engine.md](references/khmer-code-2d-engine.md) — code-drawn SVG/Canvas/Remotion 2D (Vector or Paper Cutout `បែបក្រដាស`) with living character rig & animated objects → local MP4. | `output/reel.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` |
+| **Local Khmer Stick Cartoon** | Use the [code workflow](references/khmer-code-2d-engine.md). | Rendered MP4, captions, cover and social pack |
 
-### Default Engine & Workspace Conventions
+### Style and project conventions
 
-- **Smart Topic-First Recommendation:** Never force one style on every topic. Analyze the user's chosen topic first using the **Topic → Best-Choice Matrix** in [engines-and-models.md](references/engines-and-models.md) to pick the single best engine, imagery, BGM, tone, and preset—and explain *why* in 1 short Khmer line. For general 2D stories and skits recommend [Khmer Stick Cartoon](references/2d-story-video.md) via Code 2D. Keep character-locked Cocoa/Remotion keyframes for illustrated stories. Explicit styles and What-If take precedence. For **3D stories**, default to **Pixar 3D Character-Locked Keyframes + Cinematic Cocoa Motion** ([pixar-keyframes-motion.md](references/pixar-keyframes-motion.md)) unless the user picks another 3D engine.
+- **Smart Topic-First Recommendation:** Never force one style on every topic. Analyze the user's chosen topic first using the **Topic → Best-Choice Matrix** in [engines-and-models.md](references/engines-and-models.md) to pick the single best engine, imagery, BGM, tone, and preset—and explain *why* in 1 short Khmer line. For general 2D stories and skits recommend [Khmer Stick Cartoon](references/2d-story-video.md) when suited to the story. Keep character-locked keyframes for illustrated stories. Explicit styles and What-If take precedence. For **3D stories**, default to **Pixar-style 3D with consistent characters and cinematic motion** ([pixar-keyframes-motion.md](references/pixar-keyframes-motion.md)) unless the user picks another 3D engine.
 - **Paths:** Set `STUDIO` to the studio root (ancestor containing `go.mod` and `skills/khmer-reel-video-studio/`). Set `SKILL=$STUDIO/skills/khmer-reel-video-studio`. Start new local projects in `$STUDIO/reels/<topic-slug>/`. Keep inputs in `assets/`, `timings.json` at project root, and shared learnings in `$STUDIO/.video-template/` (`learnings.json`, `voice_learnings.json`). Never copy personal files into installed skills.
 - **Revision Clock Rule:** Keep one locked narration source. Any audio retake, trim, or speed change requires re-running alignment, scene triggers, captions, mix, and export. Visual-only edits keep the locked clock.
 
 ## 2. Guided Mode (2-Step Khmer Interview — Never Guess Unclear Details)
 
-Use clickable Khmer options when available. Explicit `AUTO MODE` skips interview and script approval. Apply supplied settings → confirmed `$STUDIO/.video-template/` preferences → defaults. Never publish automatically.
+Use clickable Khmer options when available. Explicit `AUTO MODE` skips interview and script approval. Apply supplied settings → confirmed chat preferences → defaults. Never publish automatically.
 
 ### A — Topic Type only
 Ask this first in Guided Mode and wait. Mark a supplied type as answered. Offer numbered Khmer choices or free text.
 Ask `បងចង់ធ្វើវីដេអូប្រភេទណាថ្ងៃនេះ?`:
-- **Fun Dev / IT 2D Lively Story** (`រឿងកំប្លែង / ជីវិត Dev 2D` — Khmer Stick Cartoon, Cel-in-Depth, Paper Cutout `បែបក្រដាស`, or Code 2D)
+- **Fun Dev / IT 2D Lively Story** (`រឿងកំប្លែង / ជីវិត Dev 2D` — Khmer Stick Cartoon, Cel-in-Depth, Paper Cutout `បែបក្រដាស`, or Vector Cartoon)
 - **What-If / Real-Life / Folktale 2D Animation** (`រឿង 2D What-If / ជីវិតពិត / រឿងនិទាន / បែបក្រដាស`)
 - **3D Animated Story** (`រឿង 3D Pixar`)
 - **Coding / Tech Tutorial** (`បង្រៀនកូដ / បច្ចេកទេស`)
@@ -48,14 +56,14 @@ Ask `បងចង់ធ្វើវីដេអូប្រភេទណាថ្
 
 ### B — One short Khmer message
 If no topic is fixed, automatically offer **5–10** numbered Khmer ideas (5 normally, 10 for What-If), each a one-line social hook with a distinct payoff. Mix local situations, mistakes, surprises and practical wins. Star the best fit with one short reason. Accept a number or an original topic.
-Before proposing ideas, compare against accessible `reels/` and `slides/` names, titles and opening lines. Replace translated or reworded repeats of the same premise and payoff. Without workspace access use supplied history and disclose the limit. Never claim virality or an unchecked search.
+Before suggesting ideas compare accessible `reels/` and `slides/` names, titles and opening lines. Replace translated or reworded repeats of the same premise and payoff. Without workspace access use supplied history and disclose the limit. Never claim virality or an unchecked search.
 Below the ideas show only unanswered choices in one compact recommendation line. Offer alternatives inline or on request. Accept “លេខ ២ តាមការណែនាំ” or edits without another questionnaire.
 1. Voice (recommend the Step 2 default by name), Piseth, Sreymom, Puck, Orus or recording.
 2. Playful senior colleague, 45–60s (also 75–90s, 2–3m or custom). What-If uses its own duration menu below.
 3. Recommend one package per the topic matrix including BGM, SFX and optional avatar (omit for 3D). Offer យកតាមការណែនាំ / កែជម្រើស / បន្ថែមឯកសារយោង.
 4. **Creator Signature:** Default `@vannethtak · Full-Stack Developer` — always let the user **keep, edit, or skip** it.
 
-## 3. Production Pipeline (Steps 0–5)
+## 3. Production pipeline
 
 ### Step 0 — 100% Live Fact Verification & Visual Sourcing
 - **Research (`assets/research.md`):** Before writing any factual, tech, news, business, or comparison script, verify **every** stat, version, price, date, benchmark, and product claim LIVE via `search_web` against **primary/official sources** (official docs, release notes, pricing pages, repos, official announcements). Record each verified fact, exact number, **date checked**, and **source URL** in `assets/research.md`. *(Skip only for pure fictional comedy/stories or local timing-only repairs with zero real-world claims.)*
@@ -71,7 +79,7 @@ Below the ideas show only unanswered choices in one compact recommendation line.
 ### Step 2 — Continuous Single-Take Dry Voiceover
 - Default `Charon`. For every synthesized voice use ONLY `gemini-3.8-flash-tts`, dry `speed: 1.0`, `enableSfx: false`, one continuous take, never stitch. Listen from the start and reject any drift from the native Phnom Penh Khmer accent. Mandatory direction:
 *"Read ONLY the exact Khmer script word-for-word. Speak with a 100% native Phnom Penh Khmer accent, chatting warmly into a close podcast mic. STRICTLY 100% non-tonal Phnom Penh Khmer pronunciation and flat-syllable rhythm. Preserve natural Khmer vowel lengths and sentence endings. Use pitch for expression only, never to assign tones to syllables. Same warm Cambodian chest resonance on English tech terms; subtle chuckle (សើចតិចៗ) only after the funniest line."*
-- Use Local Studio (`http://127.0.0.1:8787/` via `GET /api/config` → `POST /api/generate`) by default, or print copy-ready Style Direction + Normalized Script for external generation.
+- When using Local Studio, call (`http://127.0.0.1:8787/` via `GET /api/config` → `POST /api/generate`) with the same settings. If neither route supports the required voice, provide copy-ready direction and script.
 - Preserve every successful take; verify file existence and `ffprobe` duration; stage PCM WAV at `assets/audio/voice.wav`.
 
 ### Step 3 — Lock Audio, Word-Level Alignment & Mix
@@ -113,4 +121,4 @@ For ordinary reels without production tools provide script, voice direction, sho
 - **What-If** — 1 Topic Type → 2 grouped idea + duration (60s recommended, 30s/2m/3m/5m/10m or 30–600s divisible by 10, confirm invalid lengths) → 3 cast, setting and cause/effect guide + one copyable 10s prompt per clip (six per batch, CONTINUE for more) → 4 clean Khmer narration + 10s cue table → 5 on NEXT give thumbnail prompt, five Khmer titles and branded description per choice. Offer another story.
 - **Locked Khmer 2D-in-3D Style (repeat verbatim in EVERY clip prompt):** Strictly flat 2D characters (warm ivory/cream rounded faces, crisp dark-charcoal outlines, graphic oval eyes, separate eyebrows, drawn mouths, flat solid-color Cambodian/dev outfits, slim 2D limbs, ZERO 3D face shading/thickness) composited into stylized 3D environments with perspective, directional light, and ground shadows. Clip `2..N` open with: *"Use the attached final-frame screenshot from the previous clip as the starting image. Match pose, screen direction, light, camera and changed props exactly."* Script 2–4 timed actions in a specific Cambodian setting. End every non-final clip on a clean `0.5s` hold; close every prompt with: **`Silent output. No speech, lip-sync, narration, music, sound effects, captions, logos, or text.`**
 - **Khmer Stick Cartoon (តុក្កតាតួដំបង)** — Turn a story into an original vertical short automatically. Draw large round ivory faces, bold brows, tiny mouths, narrow colored costumes and thin hinged limbs over layered illustrated Khmer scenery. Reuse cast and props throughout. Stage a wide setup → escalating action → silent reaction close-up → wide reveal → visual callback. Cut on spoken beats, animate a cause and its visible consequence, keep the joke readable on mute. Offer 30s for a quick gag.
-- **Other 2D Styles:** **Code 2D** (output runnable single-file HTML5 Canvas/SVG or Remotion component with jointed `CharacterRig`, gaze leading gestures, planted feet and 1–2 reactive props), **Paper Cutout (`បែបក្រដាស`)** (matte cardstock + white die-cut borders + soft drop shadows + `12 fps` stepped hinge motion settling to rest at 30 fps), or **Layered Parallax 2D** (four planes: background, environment, cast, foreground with increasing travel).
+- **Other 2D Styles:** **Vector Cartoon** (on explicit code request, output runnable single-file HTML5 Canvas/SVG or Remotion component with jointed `CharacterRig`, gaze leading gestures, planted feet and 1–2 reactive props), **Paper Cutout (`បែបក្រដាស`)** (matte cardstock + white die-cut borders + soft drop shadows + `12 fps` stepped hinge motion settling to rest at 30 fps), or **Layered Parallax 2D** (four planes: background, environment, cast, foreground with increasing travel).

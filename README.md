@@ -63,14 +63,18 @@ Each PC keeps its own settings and files. The shared `.video-template/` folder h
 
 ---
 
-## Agent Skill (All-in-One 1-Prompt Video & Voiceover Studio)
+## Khmer video and slide skills
 
-This repo bundles one unified Agent Skill in `skills/khmer-reel-video-studio/` for Gemini CLI, Antigravity, Claude Code, and Codex:
-- **`khmer-reel-video-studio`** (All-in-One): Works from **either** a Topic/Script (Research -> Khmer Comedy Script -> Approval -> 100% Native Khmer Voiceover -> Full Video) **or** an existing `voiceover.mp3` + `captions.srt`, outputting a clean `output/` folder (`.mp4`, `thumbnail.png`, `captions.srt`, and Khmer multi-platform `post.txt`).
+Start with the [copyable Khmer prompts](skills/README.md) or upload either linked `SKILL.md` to a web chat.
 
-Start with `$khmer-reel-video-studio` alone for guided Khmer recommendations. Use the [renderer guide](skills/khmer-reel-video-studio/RENDER.md) to reproduce the Database Index reel. Charon is the default for new jobs. The Studio video button runs in automatic mode using the selected settings.
+- [khmer-reel-video-studio](skills/khmer-reel-video-studio/SKILL.md) turns a topic, script or recording into a narrated reel. Try **Khmer Stick Cartoon** for general 2D stories. Optional local renders include `output/reel.mp4`, `captions.srt`, `thumbnail.png` and `post.txt`.
+- [khmer-slide-deck](skills/khmer-slide-deck/SKILL.md) turns a topic, finished project or reel into beginner-friendly Khmer slides. Choose Dark Tech or Light Neutral for HTML, PDF, Google Slides or a social carousel.
 
-For new 3D shots the skill prefers Veo 3.1 in Gemini and Antigravity, and Claude Code with 3D-Agent and Blender for precise camera moves and developer stories. These integrations require separate access. [See the renderer workflow](skills/khmer-reel-video-studio/references/camera-production.md#3d-renderer-selection-and-handoff) for silent vertical clips, Remotion and the Go/FFmpeg voice and caption pipeline.
+Both skills choose tools by output quality. They use hosted tools alone when equally good or better, and automatically use local tools for steps that benefit from them.
+
+Start with `$khmer-reel-video-studio` or `$khmer-slide-deck` for Guided Mode. New narration defaults to Charon on `gemini-3.8-flash-tts` with a native, non-tonal Phnom Penh Khmer accent. The Studio video button uses the selected settings in automatic mode. See the [renderer guide](skills/khmer-reel-video-studio/RENDER.md) to reproduce the Database Index reel.
+
+For 3D shots, options include Veo 3.1 in Gemini and Antigravity, and Claude Code with 3D-Agent and Blender for precise camera moves and developer stories. These integrations require separate access. [See the renderer workflow](skills/khmer-reel-video-studio/references/camera-production.md#3d-renderer-selection-and-handoff) for silent vertical clips, Remotion and the Go/FFmpeg voice and caption pipeline.
 
 ### 1. Easy 1-Command Install or Copy
 
@@ -98,12 +102,14 @@ For new 3D shots the skill prefers Veo 3.1 in Gemini and Antigravity, and Claude
 
 ### 2. How to Use It (1-Line Prompts)
 
+- **Khmer Stick Cartoon**
+  > Make a 30-second Khmer Stick Cartoon about a market vendor chasing a receipt blown away by a fan.
 - **1-Prompt Full Video (Topic -> Script -> Voiceover -> Video + SFX):**
   > *"Make a full Khmer tech Reel video about Docker basics (60s)"*
 - **Already have `voiceover.mp3` + `captions.srt` in a folder:**
   > *"Make a 9:16 Reel video from this voiceover (60s)"*
 - **No files or topic yet:**
-  > *"Make a full Khmer video"* *(the skill will ask Topic Type first in Khmer, then group 5–10 ideas with production choices and Web Search / NotebookLM options)*
+  > *"Make a full Khmer video"* *(choose a topic type, then pick from 5–10 Khmer ideas and recommended settings in one reply)*
 
 ---
 

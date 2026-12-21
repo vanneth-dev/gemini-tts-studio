@@ -16,7 +16,7 @@ Shared visual styles, living-object rules, and **Layered Parallax 2D** workflow 
 | **B. Khmer Storybook Parallax 2D** | Real-life Cambodian stories, wholesome-spooky folktales | Soft-cel 2D vector characters across **4 separated depth layers** (BG, midground, characters, foreground props) with dusk/night or golden-hour lighting. |
 | **C. Hybrid 2D + Tech Overlay** | Story-driven coding / beginner tutorials | Expressive 2D character reacting to clean dark-navy terminal/code/diagram cards in the upper safe zone. |
 | **D. Khmer Paper Cutout 2D (`បែបក្រដាស`)** | Dev comedy, explainers, storytelling, viral Shorts | Matte cardstock cutouts with white die-cut borders, soft drop shadows, craft-paper/collage backgrounds, and tactile `12 fps` stepped hinge motion on a `30 fps` timeline. |
-| **E. Khmer Stick Cartoon** | Narrated comedy, history explainers, everyday mishaps | Simple expressive actors against colorful illustrated scenery. Use [Code 2D](khmer-code-2d-engine.md). |
+| **E. Khmer Stick Cartoon** | Narrated comedy, history explainers, everyday mishaps | Simple expressive actors against colorful illustrated scenery. Apply the [quality criteria](../SKILL.md). |
 
 ### E — From a story to a short
 - Before drawing, map each narration cue to a framing, actor verb, prop change and exit pose. Reuse the same set from multiple distances. Keep the horizon, screen direction and prop ownership consistent across cuts.

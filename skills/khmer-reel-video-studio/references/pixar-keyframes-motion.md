@@ -1,6 +1,6 @@
-# Pixar 3D Character-Locked Keyframes + Cinematic Cocoa Motion (Default 3D Style)
+# Pixar-style 3D stories with consistent characters
 
-This is the **default 3D visual pipeline** for Khmer Reel Video Studio when creating 3D animated stories, comedy dev reels, and character-led shorts. It delivers **true Pixar 3D character likeness matching `output/thumbnail.png` across every scene** with **zero external video API keys**, fast local rendering (~45s encode on Apple Silicon), and 100% deterministic `timings.json` sync.
+Choose Cocoa when it better preserves approved keyframes and timing. Use hosted motion alone when equally good or better.
 
 ---
 
