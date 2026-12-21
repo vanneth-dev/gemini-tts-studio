@@ -1,0 +1,105 @@
+{
+  "title": "Friday Deploy",
+  "aspect": "9:16",
+  "fps": 30,
+  "theme": "whiteboard",
+  "wobble": true,
+  "scenes": [
+    {
+      "duration": 2.5,
+      "caption": "5:00 PM Friday: Just one tiny code change...",
+      "camera": { "zoom": 1.0, "zoom_end": 1.06, "focus_x": 0.5, "focus_y": 0.55 },
+      "characters": [
+        {
+          "x": 0.36,
+          "pose": "typing",
+          "expression": "smile",
+          "facing": "right",
+          "accessory": "glasses",
+          "label": "Dev",
+          "speech": "Easy fix!"
+        }
+      ],
+      "props": [
+        { "type": "desk", "x": 0.55, "scale": 1.2, "layer": "back" },
+        { "type": "laptop", "x": 0.54, "y": 0.625, "scale": 1.15, "layer": "front" },
+        { "type": "coffee", "x": 0.67, "y": 0.625, "scale": 1.0, "layer": "front" }
+      ],
+      "sfx": [
+        { "type": "typing", "at": 0.2 },
+        { "type": "typing", "at": 0.5 },
+        { "type": "typing", "at": 0.8 },
+        { "type": "pop", "at": 1.5 }
+      ]
+    },
+    {
+      "duration": 2.5,
+      "caption": "Production immediately catches fire!",
+      "camera": { "zoom": 1.08, "zoom_end": 1.16, "focus_x": 0.5, "focus_y": 0.52, "shake": 10 },
+      "characters": [
+        {
+          "x": 0.42,
+          "pose": "panic",
+          "expression": "shocked",
+          "facing": "right",
+          "accessory": "glasses",
+          "color": "black",
+          "speech": "NOOO! PROD IS DOWN!"
+        }
+      ],
+      "props": [
+        { "type": "bug", "x": 0.72, "y": 0.50, "scale": 1.4, "bob": true, "layer": "front" },
+        { "type": "exclamation", "x": 0.72, "y": 0.38, "scale": 1.3, "accent": "red", "layer": "front" }
+      ],
+      "sfx": [
+        { "type": "impact", "at": 0.05 },
+        { "type": "buzz", "at": 0.35 }
+      ]
+    },
+    {
+      "duration": 2.5,
+      "caption": "Wait... it was just a missing semicolon!",
+      "camera": { "zoom": 1.05, "zoom_end": 1.0, "focus_x": 0.5, "focus_y": 0.5 },
+      "characters": [
+        {
+          "x": 0.48,
+          "pose": "think",
+          "expression": "surprised",
+          "facing": "right",
+          "accessory": "glasses",
+          "thought": "Found it!"
+        }
+      ],
+      "props": [
+        { "type": "lightbulb", "x": 0.66, "y": 0.40, "scale": 1.3, "bob": true, "layer": "front" }
+      ],
+      "sfx": [
+        { "type": "ding", "at": 0.25 }
+      ]
+    },
+    {
+      "duration": 2.5,
+      "caption": "All green! Happy weekend!",
+      "camera": { "zoom": 1.0, "zoom_end": 1.05, "focus_x": 0.5, "focus_y": 0.52 },
+      "characters": [
+        {
+          "x": 0.35,
+          "x_end": 0.55,
+          "pose": "celebrate",
+          "expression": "laugh",
+          "facing": "right",
+          "accessory": "glasses",
+          "accent": "green",
+          "speech": "SHIPPED!"
+        }
+      ],
+      "props": [
+        { "type": "heart", "x": 0.72, "y": 0.45, "scale": 1.3, "bob": true, "layer": "front" }
+      ],
+      "sfx": [
+        { "type": "boing", "at": 0.1 },
+        { "type": "ding", "at": 0.8 }
+      ]
+    }
+  ]
+}
