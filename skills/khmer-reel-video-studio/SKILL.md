@@ -44,22 +44,28 @@ Read the request, existing project files, and any supplied media before asking q
 
 ---
 
-## 2. Guided Mode (Khmer Interview)
+## 2. Guided Mode (2-Step Khmer Interview — Never Guess Unclear Details)
 
-Use Khmer for the interview. Ask **only unanswered questions** grouped in one concise message with clickable options (recommendation first). Explicit **`AUTO MODE`** skips questions and script approval using supplied settings → project learnings → defaults. Never publish automatically.
+Use **Khmer** for the interview with clickable options (recommendation first). **Never assume or guess any unclear user preference** — ask every missing detail cleanly in **2 quick steps**, then build. Explicit **`AUTO MODE`** skips questions and script approval using supplied settings → project learnings → defaults (`Piseth`, `45–60s`, `@vannethtak · Full-Stack Developer`). Never publish automatically.
 
-1. **Choose Type of Topic First (Bare invocation):** Ask `បងចង់ធ្វើវីដេអូប្រភេទណាថ្ងៃនេះ?` with clear options before diving into details:
-   - **Fun Dev / IT 2D Story** (`រឿងកំប្លែង / ជីវិត Dev 2D`)
-   - **Real-Life 2D Story** (`រឿងជីវិតពិត 2D`)
-   - **3D Animated Story** (`រឿង 3D Pixar`)
-   - **Coding / Tech Tutorial** (`បង្រៀនកូដ / បច្ចេកទេស`)
-   - **UI/UX / Tool Comparison** (`ប្រៀបធៀប UI/UX / ឧបករណ៍`)
-   - **AI / News / Myth-Busting** (`ព័ត៌មាន AI / កែការយល់ច្រឡំ`)
-   - **Khmer Voice Only** (`បង្កើតតែសំឡេង`) or **From Existing Recording** (`កាត់តពីវីដេអូ/សំឡេងមានស្រាប់`)
-2. **Topic & Hook:** If missing, ask `បងចង់ធ្វើវីដេអូអំពីអ្វី?`, check only the current project's reel folders for duplicates, and suggest 5 distinct Khmer hooks.
-3. **Persona, Voice & Duration:** Load confirmed preferences from `$STUDIO/.video-template/` if present. Ask missing duration (`45–60s`, `75–90s`, `2–3m`, or custom), Writer Position/Tone (default: playful senior colleague), and **Khmer Voice choice** (`Piseth` *(Recommended)*, `Sreymom`, `Charon`, `Puck`, `Orus`, or `Your Own Recording / Voice Clone` — see [khmer-voice-and-script.md](references/khmer-voice-and-script.md)).
-4. **Best-Fit Topic Recommendation:** Match the user's topic against [engines-and-models.md](references/engines-and-models.md) and propose **one tailored recommended package** (best engine, imagery, BGM, SFX, tone/voice delivery, and avatar—skip avatar for 3D) with a **1-line Khmer reason** why it fits their topic best. Offer `យកតាមការណែនាំ`, `កែជម្រើស`, or `បន្ថែមឯកសារយោង`. Expand full option lists only when customizing.
-5. **Single Approval Gate:** Approve new script + scene plan once at **Step 1**, then execute end-to-end without re-interviewing.
+### Step A — Choose Type of Topic First (Skip Only If User Already Named It)
+Ask `បងចង់ធ្វើវីដេអូប្រភេទណាថ្ងៃនេះ?`:
+- **Fun Dev / IT 2D Story** (`រឿងកំប្លែង / ជីវិត Dev 2D`)
+- **Real-Life 2D Story** (`រឿងជីវិតពិត 2D`)
+- **3D Animated Story** (`រឿង 3D Pixar`)
+- **Coding / Tech Tutorial** (`បង្រៀនកូដ / បច្ចេកទេស`)
+- **UI/UX / Tool Comparison** (`ប្រៀបធៀប UI/UX / ឧបករណ៍`)
+- **AI / News / Myth-Busting** (`ព័ត៌មាន AI / កែការយល់ច្រឡំ`)
+- **Khmer Voice Only** (`បង្កើតតែសំឡេង`) or **From Existing Recording** (`កាត់តពីវីដេអូ/សំឡេងមានស្រាប់`)
+
+### Step B — One Grouped Card for All Remaining Unclear Details
+Load confirmed preferences from `$STUDIO/.video-template/` if present, then ask **only unanswered items** together in one concise Khmer message:
+1. **Specific Topic & Hook:** If missing, ask `បងចង់ធ្វើវីដេអូអំពីអ្វី?`, check only the current project's reel folders for duplicates, and suggest 5 distinct Khmer hooks.
+2. **Khmer Voice Choice:** `Piseth` *(Recommended)*, `Sreymom`, `Charon`, `Puck`, `Orus`, or `សំឡេងផ្ទាល់ខ្លួន / Recording` (see [khmer-voice-and-script.md](references/khmer-voice-and-script.md)).
+3. **Duration & Tone:** `45–60s` *(Recommended)*, `75–90s`, `2–3m`, or custom; Writer Tone (default: playful senior colleague).
+4. **Best-Fit Visual Package:** Match the topic against [engines-and-models.md](references/engines-and-models.md) and propose **one tailored recommended package** (engine, 2D/3D/UI visuals, BGM, SFX, avatar—skip avatar for 3D) with a **1-line Khmer reason**. Offer `យកតាមការណែនាំ`, `កែជម្រើស`, or `បន្ថែមឯកសារយោង`.
+5. **Creator Signature:** Default `@vannethtak · Full-Stack Developer` — always let the user **keep, edit, or skip** it.
+6. **Single Approval Gate:** Approve the new script + scene plan once at **Step 1**, then execute end-to-end without re-interviewing.
 
 ---
 
@@ -108,7 +114,7 @@ Load [references/khmer-voice-and-script.md](references/khmer-voice-and-script.md
 1. **Visual Preview Gate:** Render and visually inspect (`read_file`) peak frames for **every scene (`1..N`)**, mid-animation frames, and `output/thumbnail.png`. Verify zero text overflow, intact Khmer subscripts, clean face/safe zones ([audio-and-qa-checklist.md](references/audio-and-qa-checklist.md)), crisp contrast, and clean anatomy.
 2. **Post-Render Verification:** Run `verify_sync.py` (post-render), verify dimensions/FPS/audio/duration with `ffprobe`, and complete **Listening Pass 2** on the actual exported `output/reel.mp4`. Repair and re-verify any mismatch—never shift good audio to hide visual delay.
 3. **Deliverables & Social Pack:** Export `output/reel.mp4`, `output/captions.srt`, `output/thumbnail.png`, and `output/post.txt` (and print in chat in Khmer): 3 Hook titles, Facebook Reels post, TikTok post, YouTube Shorts SEO pack, and Pinned First Comment.
-4. **Handoff & Learning:** Report verified paths, models used, checks performed, and any unverified items. Invite brief Khmer feedback and save confirmed reusable rules to `$STUDIO/.video-template/` with a 1-line summary.
+4. **Handoff, Learning & Optional Khmer Slide Deck:** Report verified paths, models used, checks performed, and any unverified items. Invite brief Khmer feedback, save confirmed reusable rules to `$STUDIO/.video-template/` with a 1-line summary, and offer a 1-click add-on: `បងចង់ឱ្យខ្ញុំបង្កើត Khmer Slide Deck សម្រាប់អ្នកថ្មី ពីប្រធានបទនេះបន្ថែមអត់?` (routes to `khmer-slide-deck` using the same verified facts).
 
 ---
 

@@ -40,16 +40,25 @@ Create clean, easy-to-read, beginner-friendly Khmer slide decks that combine **s
 
 ---
 
-## 2. Quick Guided Mode (Only If Unspecified)
+## 2. Guided Mode (2-Step Khmer Interview — Never Guess Unclear Details)
 
-Ask **only missing details** in **one short Khmer message** with recommendations first:
+Use **Khmer** with clickable options (recommendation first). **Never assume any unclear preference** — ask missing details in **2 quick steps** so the deck matches 100% of what the user wants. (If the user says `AUTO MODE` or *"make it now with defaults"*, skip straight to building.)
 
-1. **Topic & Goal:** `បងចង់ធ្វើស្លាយពន្យល់អំពីអ្វី?` (skip if topic already given or coming from a completed task).
-2. **Format & Size:** Default **16:9 Interactive HTML Slide Deck** (view in browser, press arrows, Print → Save as PDF). Alternatives: **Google Slides** (editable cloud link via `.pptx` import) or **4:5 Carousel** for Facebook/Telegram.
-3. **Slide Count:** Default **8–10 slides** (short, focused, easy to finish). Options: `5–6` (Quick), `8–10` (Standard), `12–15` (Deep Guide).
-4. **Audience:** Default **អ្នកថ្មី (Complete Beginners)** in simple Khmer + light English terms in parentheses where helpful.
+### Step A — Choose Type of Topic First (Skip Only If Already Clear)
+Ask `បងចង់ធ្វើស្លាយប្រភេទណាថ្ងៃនេះ?`:
+- **Coding / IT Beginner Guide** (`មេរៀនកូដ / IT សម្រាប់អ្នកថ្មី` — Dark Tech theme)
+- **General / Life / Business Explainer** (`ពន្យល់មេរៀនទូទៅ / អាជីវកម្ម` — Light Neutral theme)
+- **Step-by-Step Tutorial / Setup** (`របៀបធ្វើ / ដំឡើងជាជំហាន`)
+- **Comparison / Pros & Cons** (`ប្រៀបធៀបជម្រើស / គួរធ្វើ និងមិនគួរធ្វើ`)
+- **Summary Deck From Completed Project / Video** (`សង្ខេបពីគម្រោង ឬវីដេអូដែលទើបធ្វើរួច`)
 
-If the user already provided the topic and says "make it now", skip questions and use the defaults directly.
+### Step B — One Grouped Card for All Remaining Unclear Details
+Ask **only unanswered items** together in one concise Khmer message:
+1. **Specific Topic & Audience:** `បងចង់ពន្យល់អំពីអ្វី?` (default audience: **អ្នកថ្មី / Complete Beginners** in simple Khmer + light English terms in parentheses).
+2. **Format & Size:** **16:9 Interactive HTML Deck + PDF** *(Recommended)*, **Google Slides** (cloud editable), or **4:5 Carousel** (Facebook/Telegram).
+3. **Theme:** **Auto-fit by topic** *(Recommended — Dark Tech for coding/IT, Light Neutral for general)*, or let user pick Dark / Light explicitly.
+4. **Slide Count:** `8–11 slides` *(Recommended)*, `5–6` (Quick), or `12–15` (Deep Guide).
+5. **Creator Footer:** Default `@vannethtak · Full-Stack Developer` — always let the user **keep, edit, or skip** it.
 
 ---
 
@@ -89,4 +98,4 @@ Load [references/khmer-design-tokens.md](references/khmer-design-tokens.md) and 
    - Khmer text uses natural, friendly phrasing with intact spelling and `line-height ≥ 1.5`.
    - Print/PDF layout rules and image relative paths are valid (`ls` check that all referenced image files exist).
 2. **Visual Verification:** Only run browser automation/Playwright/screenshots if the user explicitly asks in that message; otherwise note `not verified in browser` and give the user the direct file link to open in their browser.
-3. **Final Reply:** Link to `slides/<topic-slug>/index.html`, summarize the slide outline in 1 short table, and include quick tips (Press `←`/`→` to navigate, `Cmd+P` → Save as PDF).
+3. **Final Reply:** Link to `slides/<topic-slug>/index.html`, summarize the slide outline in 1 short table, include quick tips (Press `←`/`→` to navigate, `Cmd+P` → Save as PDF), and optionally offer: `បងចង់ឱ្យខ្ញុំបង្កើត Khmer 2D/3D Reel ពីស្លាយនេះបន្ថែមអត់?` (routes to `khmer-reel-video-studio`).
