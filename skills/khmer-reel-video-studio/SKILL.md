@@ -1,6 +1,6 @@
 ---
 name: khmer-reel-video-studio
-description: Use when creating, editing, repairing timing on, or auditing Khmer short-form reels, 3D animated stories, YouTuber/camera videos, voiceovers, live Khmer captions, thumbnails, or Gemini TTS Studio video projects from a topic, script, recording, or existing project.
+description: Use when creating, editing, repairing timing on, or auditing Khmer short-form reels, 2D animated story videos (fun dev skits, real-life stories), 3D animated stories, YouTuber/camera videos, voiceovers, live Khmer captions, thumbnails, or Gemini TTS Studio video projects from a topic, script, recording, or existing project.
 ---
 
 # Khmer Reel Video Studio
@@ -13,6 +13,7 @@ End-to-end production system for high-retention Khmer vertical reels (`1080×192
 | --- | --- |
 | [references/engines-and-models.md](references/engines-and-models.md) | Choosing 3D/2D/hybrid engines, AI model recommendations, or BGM/SFX palettes |
 | [references/pixar-keyframes-motion.md](references/pixar-keyframes-motion.md) | **Default 3D style** — Pixar 3D character-locked keyframes + Cocoa motion (`scripts/render_pixar.m`) |
+| [references/2d-story-video.md](references/2d-story-video.md) | **2D Story / Cartoon Video** — fun dev skits, relatable real-life 2D stories, character-locked 2D keyframes + snappy motion |
 | [references/veo-3d-scene-to-scene.md](references/veo-3d-scene-to-scene.md) | User explicitly selects **3D Gen Lively Video** (Local AI / Veo 3.1 / Gemini Omni) |
 | [references/camera-production.md](references/camera-production.md) | Camera-style videos (short film, tutorial, YouTuber, 3D product) or Blender / SceneKit 3D |
 | [references/khmer-voice-and-script.md](references/khmer-voice-and-script.md) | Writing spoken Khmer scripts (`ភាសានិយាយ`), TTS normalization, and generating `Charon` voiceovers |
@@ -37,7 +38,7 @@ Read the request, existing project files, and any supplied media before asking q
 
 ### Default Engine & Workspace Conventions
 
-- **Smart Topic-First Recommendation:** Never force one style on every topic. Analyze the user's chosen topic first using the **Topic → Best-Choice Matrix** in [engines-and-models.md](references/engines-and-models.md) to pick the single best engine, imagery, BGM, tone, and preset—and explain *why* in 1 short Khmer line. For 3D stories, default to **Pixar 3D Character-Locked Keyframes + Cinematic Cocoa Motion** ([pixar-keyframes-motion.md](references/pixar-keyframes-motion.md)) unless the user picks another 3D engine.
+- **Smart Topic-First Recommendation:** Never force one style on every topic. Analyze the user's chosen topic first using the **Topic → Best-Choice Matrix** in [engines-and-models.md](references/engines-and-models.md) to pick the single best engine, imagery, BGM, tone, and preset—and explain *why* in 1 short Khmer line. For **2D stories / fun dev skits / real-life stories**, default to **2D Character-Locked Keyframes + Snappy Cocoa/Remotion Motion** ([2d-story-video.md](references/2d-story-video.md)). For **3D stories**, default to **Pixar 3D Character-Locked Keyframes + Cinematic Cocoa Motion** ([pixar-keyframes-motion.md](references/pixar-keyframes-motion.md)) unless the user picks another 3D engine.
 - **Paths:** Set `STUDIO` to the studio root (ancestor containing `go.mod` and `skills/khmer-reel-video-studio/`). Start new local projects in `$STUDIO/reels/<topic-slug>/`. Keep inputs in `assets/`, `timings.json` at project root, and shared learnings in `$STUDIO/.video-template/` (`learnings.json`, `voice_learnings.json`). Never copy personal files into installed skills.
 - **Revision Clock Rule:** Keep one locked narration source. Any audio retake, trim, or speed change requires re-running alignment, scene triggers, captions, mix, and export. Visual-only edits keep the locked clock.
 
@@ -92,7 +93,7 @@ Load [references/khmer-voice-and-script.md](references/khmer-voice-and-script.md
   ```
 
 ### Step 4 — Scene Design, Live Captions & Cover Poster
-- Load [pixar-keyframes-motion.md](references/pixar-keyframes-motion.md) (default 3D), [visual-production.md](references/visual-production.md) (2D kits/avatar), or [camera-production.md](references/camera-production.md) (camera/Blender/SceneKit), plus [pro-editing-presets.md](references/pro-editing-presets.md).
+- Load [2d-story-video.md](references/2d-story-video.md) (2D dev/real-life stories), [pixar-keyframes-motion.md](references/pixar-keyframes-motion.md) (default 3D), [visual-production.md](references/visual-production.md) (2D kits/avatar), or [camera-production.md](references/camera-production.md) (camera/Blender/SceneKit), plus [pro-editing-presets.md](references/pro-editing-presets.md).
 - Drive active-word highlights directly from `t = frame / timings.fps` against `word.startSec <= t < word.endSec`; clear highlights during pauses. Shape the full Khmer line together (never negative stroke width on Khmer text).
 - Generate a dedicated high-CTR `output/thumbnail.png` poster (one focal subject + bold 2–4 word Khmer hook). Never insert the thumbnail into Frame 0 or screenshot Frame 0 as the cover.
 

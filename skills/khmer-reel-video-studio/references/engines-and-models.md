@@ -10,7 +10,8 @@ Always match the user's topic to the **single best-fit package** below and expla
 
 | User's Topic Type | #1 Recommended Engine & Visuals | Best BGM | Best Tone / Delivery |
 | --- | --- | --- | --- |
-| **Funny Dev Story / Relatable Skit / Character Short / Life Story** | **Pixar 3D Character-Locked Keyframes + Cocoa Motion** ([pixar-keyframes-motion.md](pixar-keyframes-motion.md)) — exact character consistency, fast ~2 min build | `Playful Comedy Pluck` | Playful Senior Bro + subtle chuckle (`សើចតិចៗ`) |
+| **Funny Dev Skit / Real-Life 2D Story / Comic Reel** | **2D Character-Locked Story Video** ([2d-story-video.md](2d-story-video.md)) — flat comic (dev) or warm slice-of-life (real life) + snappy punch-in/shake Cocoa or Remotion motion | `Playful Comedy Pluck` (dev) / `Khmer Modern Acoustic` (life) | Playful Senior Bro + subtle chuckle (`សើចតិចៗ`) |
+| **3D Animated Story / Character Short** | **Pixar 3D Character-Locked Keyframes + Cocoa Motion** ([pixar-keyframes-motion.md](pixar-keyframes-motion.md)) — exact character consistency, fast ~2 min build | `Playful Comedy Pluck` | Playful Senior Bro + subtle chuckle (`សើចតិចៗ`) |
 | **Coding Tutorial / System Design / Bug Trace / API / Data Race** | **Go + FFmpeg + Cocoa** (`RENDER.md`) or **Remotion 2D** — Tech Terminal / Whiteboard + downloaded Devicon/3D icons (pixel-sharp code) | `Lo-Fi Tech Chill` or `Upbeat Reels Tech Beat` | Clear Practical Explainer (warm, crisp) |
 | **UI/UX Design / SaaS / Web App / Tool Comparison** | **Real UI/UX Screenshots + Bento / Remotion 2D** (or **Hybrid**: AI Hook + Real UI) — authentic visual proof | `Corporate Clean / Apple Minimal` | Calm Pro or Peer Reviewer |
 | **AI / Cybersecurity / Tech News / Myth-Busting ("90% ធ្វើខុស!")** | **Hybrid (Lively AI / Pixar Hook + Neon / Bento Diagrams)** — scroll-stopping hook + sharp facts | `Cyber Synthwave` or `Suspense Pulse` | Punchy Myth-Buster (witty, direct) |
