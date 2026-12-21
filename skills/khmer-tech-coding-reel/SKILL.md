@@ -19,11 +19,13 @@ Focused production workflow for crisp, high-retention Khmer tech & coding videos
 - Save each verified fact, date checked, and source URL in `assets/research.md`. **Never invent stats or placeholder numbers.**
 - Download ready-made SVG/PNG tech logos/icons first into `assets/images/icons/` (cache in `$STUDIO/.video-template/icons/`), strip backgrounds with `swift "$CORE/scripts/remove_bg.swift"`.
 
-## 3. Quick Setup (Skip in `AUTO MODE`)
+## 3. Ask Once at Start → Then Auto-All
 Ask only missing choices in one short Khmer message:
 1. **Topic:** Suggest 5 numbered Khmer tech/coding hooks if no topic is given (check `reels/` and `slides/` to avoid repeats).
 2. **Format, Duration & Kit:** `9:16` Shorts (`45–60s`) or `16:9` YouTube Tutorial (`2–15m`), recommended visual kit + BGM (`Lo-Fi Tech Chill` / `Upbeat Reels Tech Beat` / `Corporate Clean`).
 3. **Voice & Signature:** Default `Charon` (`gemini-3.8-flash-tts`, native Phnom Penh Khmer) and `@vannethtak · Full-Stack Developer` (keep/edit/skip).
+
+**Once the user answers once, run Steps 2 & 4 automatically end-to-end with zero extra stops** (research → script → voiceover → sync → render → QA → deliver).
 
 ## 4. Production Pipeline
 1. **Spoken Khmer Script (`assets/script.txt`):** 3-second hook + practical takeaway in natural Phnom Penh `ភាសានិយាយ`. Expand spoken acronyms (`API` → `A P I`) in TTS copy while keeping clean code/labels on screen. Cross-check every number against `assets/research.md`.

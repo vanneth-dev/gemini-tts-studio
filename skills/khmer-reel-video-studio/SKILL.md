@@ -16,6 +16,7 @@ Each major video style now has its own focused skill that reuses this core's scr
 | **3D Pixar Keyframes, Veo/Omni 3D, SceneKit/Blender** | `khmer-3d-pixar-video` |
 | **Coding Tutorial, UI/UX Comparison, AI News, Diagrams** | `khmer-tech-coding-reel` |
 | **Camera / YouTuber Presenter, Footage Editing, Short Film, Product Ad** | `khmer-camera-video` |
+| **Gemini Omni Video** (hands, fluid acting, physics, cinematic scenes local code cannot do) | `khmer-omni-video` |
 | **Voice Only / General Guided Mode / Mixed Projects** | Stay in `khmer-reel-video-studio` below |
 
 **Standalone first.** These instructions work alone. Use linked resources only when available. Without tools, skip local operations, give copy-ready outputs in chat and identify unverified steps.
@@ -62,7 +63,10 @@ Ask `បងចង់ធ្វើវីដេអូ Style ណាថ្ងៃន�
 3. **3D Pixar Story** (`រឿង 3D Pixar / Veo 3D`) → loads **`khmer-3d-pixar-video`**
 4. **Coding / UI-UX / AI News** (`បង្រៀនកូដ / ប្រៀបធៀប UI-UX / ព័ត៌មាន AI`) → loads **`khmer-tech-coding-reel`**
 5. **Camera / YouTuber / Edit Footage** (`វីដេអូកាមេរ៉ា / កាត់តវីដេអូមានស្រាប់ / ផលិតផល`) → loads **`khmer-camera-video`**
-6. **Khmer Voice Only** (`បង្កើតតែសំឡេង + SRT`) → stays in **`khmer-reel-video-studio`**
+6. **Gemini Omni Video** (`វីដេអូ AI ចលនាធម្មជាតិ — ដៃ, មនុស្ស, Physics, ឈុតដែល Code គូរមិនស្អាត`) → loads **`khmer-omni-video`**
+7. **Khmer Voice Only** (`បង្កើតតែសំឡេង + SRT`) → stays in **`khmer-reel-video-studio`**
+
+> **Smart Auto-Routing Rule:** If any requested video needs realistic **hands, finger gestures, fluid body acting, or complex physics** that local code cannot animate cleanly, recommend or route those shots to **`khmer-omni-video`** (Gemini App `gemini.google.com` Omni workflow) and composite Khmer voice + captions locally.
 
 ### Choice 2 — Pick Topic (Then AUTO ALL!)
 Once Choice 1 is picked (and no topic is fixed), compare accessible `reels/` and `slides/` to avoid repeats and offer **5–10** numbered Khmer topic ideas tailored to that style (5 normally, 10 for What-If), starring the best fit with a 1-line reason.

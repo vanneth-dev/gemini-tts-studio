@@ -20,8 +20,9 @@ Each major video style also has its own direct skill if you want to skip Choice 
 | **`khmer-2d-story-video`** | 2D Paper Cutout (`បែបក្រដាស`), Layered Parallax 2D, Cel-in-Depth, What-If 2D-in-3D | `reel.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` |
 | **`khmer-3d-pixar-video`** | 3D Pixar Character-Locked Keyframes, SceneKit/Blender 3D, Veo/Omni 3D | `reel.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` |
 | **`khmer-tech-coding-reel`** | Coding Tutorials, System Design, UI/UX Comparisons, AI News & Myth-Busting | `reel.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` |
-| **`khmer-camera-video`** | YouTuber/Presenter Camera Video, Editing Existing Footage, Short Film, Product Ad | `reel.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` |
-| **`khmer-reel-video-studio`** | Shared Core + Router (Khmer Voice Only, mixed projects, Guided Mode) | Voice WAV/MP3/SRT or routed reel |
+| **`khmer-camera-video`** | YouTuber/Presenter Camera Video, Editing Existing Footage, Short Film, Product Ad | `video.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` |
+| **`khmer-omni-video`** | Gemini Omni (`gemini.google.com`) for hands, fluid acting, physics, cinematic scenes local code cannot do | Omni prompts + Khmer voice + final synced `video.mp4` |
+| **`khmer-reel-video-studio`** | Shared Core + Router (2 Choices → Auto-All, Khmer Voice Only, mixed projects) | Voice WAV/MP3/SRT or routed video |
 | **`khmer-slide-deck`** | Clean beginner-friendly Khmer slides (`សម្រាប់អ្នកថ្មី`), diagrams, Google Slides | HTML, PDF, PPTX, Google Slides, carousel |
 
 ---
@@ -64,7 +65,12 @@ For Web Chatbots (ChatGPT / Claude.ai / Gemini Web):
 ប្រើ khmer-camera-video កាត់តវីដេអូថតផ្ទាល់ខ្លួនរបស់ខ្ញុំ រក្សាសំឡេងដើម និងដាក់ Khmer Captions ឱ្យស្អាត។
 ```
 
-### 6. `khmer-slide-deck` (Beginner Khmer Slides)
+### 6. `khmer-omni-video` (Gemini Omni — Hands, Physics & Fluid Action)
+```text
+ប្រើ khmer-omni-video ធ្វើវីដេអូដោយប្រើ Gemini Omni (9:16 ឬ 16:9, សំឡេង Charon Phnom Penh) សម្រាប់ឈុតមានចលនាដៃ និងសកម្មភាពធម្មជាតិ អំពី៖ [ប្រធានបទ]
+```
+
+### 7. `khmer-slide-deck` (Beginner Khmer Slides)
 ```text
 ប្រើ khmer-slide-deck ធ្វើស្លាយ Dark Tech ភាសាខ្មែរសម្រាប់អ្នកថ្មី (8–10 slides, មាន diagram & រូបភាពងាយយល់) អំពី៖ [ប្រធានបទ]
 ```

@@ -15,9 +15,9 @@ Focused production and editing workflow for camera-style videos, presenter foota
 | **Short Film (`ភាពយន្តខ្លី`)** | Lens choices, blocking, lighting, scene continuity, and transitions | `$CORE/references/camera-production.md` |
 | **Product Ad / 3D Product Showcase** | Show product in first 2s, crisp promo cuts, benefit callouts, clean CTA | `$CORE/references/pro-editing-presets.md` · `$CORE/references/camera-production.md` |
 
-## 2. Quick Setup (Skip When Footage & Instructions Are Provided)
-- **If user supplies a recording:** Inspect file with `ffprobe`, preserve original audio/speech (never replace approved voice with synthetic TTS unless explicitly requested), stage audio at `assets/audio/voice.wav`, and skip script/TTS generation.
-- **If starting from scratch:** Ask one short Khmer question for missing details (mode, duration, aspect `9:16` or `16:9`, voice/presenter, signature `@vannethtak · Full-Stack Developer`).
+## 2. Ask Once at Start → Then Auto-All (Skip When Footage & Instructions Are Provided)
+- **If user supplies a recording:** Inspect file with `ffprobe`, preserve original audio/speech (never replace approved voice with synthetic TTS unless explicitly requested), stage audio at `assets/audio/voice.wav`, and run Step 3 automatically end-to-end.
+- **If starting from scratch:** Ask one short Khmer question for missing details (mode, duration, aspect `9:16` or `16:9`, voice/presenter, signature `@vannethtak · Full-Stack Developer`), then **run Step 3 automatically end-to-end with zero extra stops**.
 
 ## 3. Production & Editing Pipeline
 1. **Audio & Transcript Lock:**

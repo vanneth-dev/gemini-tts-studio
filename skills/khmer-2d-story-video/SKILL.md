@@ -17,14 +17,16 @@ Focused production workflow for Khmer 2D animated story videos — supports **Ve
 
 > If the user asks for **Stickman / Timeless Moments Stick-Cartoon**, route to `stickman-animation`.
 
-## 2. Quick Setup (Skip in `AUTO MODE`)
+## 2. Ask Once at Start → Then Auto-All
 Ask only missing choices in one short Khmer message (with recommendation):
 1. **Topic:** Suggest 5 numbered Khmer story hooks (10 for What-If) if no topic is given. Check `reels/` to avoid repeats.
 2. **Sub-style, Format & Duration:** Support `9:16` Shorts (`45–60s`) or `16:9` YouTube (`2–10m`).
 3. **Voice & Signature:** Default `Charon` (`gemini-3.8-flash-tts`, native Phnom Penh Khmer) and `@vannethtak · Full-Stack Developer` (keep/edit/skip).
 
+**Once the user answers once, run Step 3 automatically end-to-end with zero extra stops** (no script approval pause unless the user explicitly asks to review the script first).
+
 ## 3. Production Pipeline
-1. **Spoken Khmer Script (`assets/script.txt`):** Write a 3-second cold-open hook + escalating beats in authentic Phnom Penh `ភាសានិយាយ` (`អ៊ីចឹង`, `តែ`, `ព្រោះ`, `អត់`, `ម៉េច`, `ហ្មង` — never textbook `ដូច្នេះ`/`ប៉ុន្តែ`/`ពីព្រោះ`). Single-pass approval unless `AUTO MODE`.
+1. **Spoken Khmer Script (`assets/script.txt`):** Write a 3-second cold-open hook + escalating beats in authentic Phnom Penh `ភាសានិយាយ` (`អ៊ីចឹង`, `តែ`, `ព្រោះ`, `អត់`, `ម៉េច`, `ហ្មង` — never textbook `ដូច្នេះ`/`ប៉ុន្តែ`/`ពីព្រោះ`). Proceed straight to voiceover automatically.
 2. **Dry Single-Take Voiceover (`assets/audio/voice.wav`):** Generate via local Gemini TTS Studio (`http://127.0.0.1:8787/`, `gemini-3.8-flash-tts`, `Charon`, `speed: 1.0`, `enableSfx: false`, mandatory non-tonal Phnom Penh Khmer direction in `$CORE/references/khmer-voice-and-script.md`). Never chop or `silenceremove`.
 3. **Word-Level Sync & Mix:** Build `timings.json` (`fps: 30`, intact Khmer clusters) and run pre-render gate:
    ```sh

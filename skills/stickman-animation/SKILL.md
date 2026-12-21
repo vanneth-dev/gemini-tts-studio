@@ -15,11 +15,13 @@ Build deterministic, local 2D stickman and **Story Stick-Cartoon** MP4 videos us
 
 ## Workflow
 
-### 1. Confirm Missing Inputs (Skip if Supplied or `AUTO`)
+### 1. Ask Once at Start → Then Auto-All (Skip if Supplied)
 Ask **one short grouped question** only for missing items:
-- **Topic / Story:** What happens in the short? (e.g., *"Why They Put Tires on a Train"*, funny history, dev skit, real-life story)
-- **Style & Aspect:** `story` (default) or `classic`; `9:16` (`1080×1920`, default) or `16:9` (`1920×1080`)
+- **Topic / Story:** What happens in the video? (e.g., *"Why They Put Tires on a Train"*, funny history, dev skit, real-life story)
+- **Style & Format:** `story` (default) or `classic`; `9:16` (`1080×1920`, default) or `16:9` (`1920×1080`)
 - **Language & Voiceover:** Khmer (`Charon` Phnom Penh voice via Gemini TTS Studio, default), English, or SFX-only
+
+**Once the user answers once, run Steps 2–6 automatically end-to-end with zero extra stops** (no script approval pause, no mid-run questionnaires).
 
 ### 2. Spoken Khmer Script (Existing Studio Style)
 When making a Khmer video:
