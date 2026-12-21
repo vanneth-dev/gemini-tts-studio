@@ -13,7 +13,8 @@ End-to-end production system for high-retention Khmer vertical reels (`1080×192
 | --- | --- |
 | [references/engines-and-models.md](references/engines-and-models.md) | Choosing 3D/2D/hybrid engines, AI model recommendations, or BGM/SFX palettes |
 | [references/pixar-keyframes-motion.md](references/pixar-keyframes-motion.md) | **Default 3D style** — Pixar 3D character-locked keyframes + Cocoa motion (`scripts/render_pixar.m`) |
-| [references/2d-story-video.md](references/2d-story-video.md) | **2D Lively Animation Engine** — all 3 routes in one unique Khmer skill: (1) Pure Code-Drawn SVG/Canvas/Remotion 2D, (2) Layered Parallax 2D, (3) 10s End-Frame Chained Khmer What-If Clips — with living animated objects |
+| [references/2d-story-video.md](references/2d-story-video.md) | **2D Lively Animation Engine** — all 3 routes in one unique Khmer skill: (1) Pure Code-Drawn SVG/Canvas/Remotion 2D, (2) Layered Parallax / Paper Cutout 2D, (3) 10s End-Frame Chained Clips — with living animated objects |
+| [references/khmer-what-if-2d-engine.md](references/khmer-what-if-2d-engine.md) | **Khmer What-If 2D-in-3D 5-Stage Engine** — exact stage-by-stage workflow (Stage 1 Duration → Stage 2 10 Ideas → Stage 3 10s End-Frame Chained Prompts → Stage 4 Phnom Penh Khmer Narration → Stage 5 Upload Pack) |
 | [references/veo-3d-scene-to-scene.md](references/veo-3d-scene-to-scene.md) | User explicitly selects **3D Gen Lively Video** (Veo 3.1 / Gemini Omni — cloud only) |
 | [references/camera-production.md](references/camera-production.md) | Camera-style videos (short film, tutorial, YouTuber, 3D product) or Blender / SceneKit 3D |
 | [references/khmer-voice-and-script.md](references/khmer-voice-and-script.md) | Writing spoken Khmer scripts (`ភាសានិយាយ`), TTS normalization, and generating 100% native Phnom Penh Khmer voiceovers (`Charon` / `Piseth`, ZERO Thai accent) |
@@ -34,7 +35,7 @@ Read the request, existing project files, and any supplied media before asking q
 | **Topic or draft script** | Run Guided Mode (below) unless `AUTO MODE` is specified, then execute **Steps 0–5**. | `output/reel.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` |
 | **Approved recording** | Preserve original audio, verify duration/transcript, stage at `assets/audio/voice.wav`. Skip Steps 1–2. | Align and continue from **Step 3** |
 | **Voice only** | Collect script, voice, and delivery choices. Approve new script once, then run **Step 2 + alignment**. | Dry WAV, MP3, and aligned SRT |
-| **No local renderer / kit request** | Output copy-ready voice direction, spoken script, storyboard, cue table, audio plan, cover prompt, and Khmer posts. | Mark estimated times provisional; never claim rendered |
+| **Khmer What-If 2D-in-3D Engine** | Load [references/khmer-what-if-2d-engine.md](references/khmer-what-if-2d-engine.md) and start strictly at **Stage 1 (Duration)** — one stage at a time, zero credits spent unless requested. | Continuity bible, 10s end-frame chained prompts, Phnom Penh Khmer script, upload pack |
 
 ### Default Engine & Workspace Conventions
 
