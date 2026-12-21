@@ -103,7 +103,7 @@ Choose the formula that fits the user's topic:
 
 ## 5. Narration, Sound Design & Broadcast QC
 
-- **Khmer Voiceover:** Use locked single-take **Khmer spoken narration (`ភាសានិយាយ`)** with the user's chosen voice (`Piseth` default, `Sreymom` for warm stories, or multi-voice `[NARRATOR]` + character tags for folktales). Estimate ~20–25 spoken Khmer words per 10s clip (or ~3.5–4 syllables/sec for dense folktale narration) and always lock visuals to the real measured `timings.json`.
+- **Khmer Voiceover:** Use locked single-take **Khmer spoken narration (`ភាសានិយាយ`)** via `gemini-3.8-flash-tts` with the user's chosen voice (`Charon` proven Phnom Penh default, `Piseth`, `Sreymom`, etc.) and the **mandatory 100% native non-tonal Phnom Penh Khmer style direction (ZERO Thai accent/cadence)** from [khmer-voice-and-script.md](khmer-voice-and-script.md). Estimate ~20–25 spoken Khmer words per 10s clip (or ~3.5–4 syllables/sec for dense folktale narration) and always lock visuals to the real measured `timings.json`.
 - **Sound Mix Targets:**
   - Voice on top (`-14` to `-16 LUFS` integrated, true peak `<= -1.0 dBFS`, `48 kHz` AAC).
   - Subtle sidechain-ducked BGM or low ambient pad (`~14–24 dB` under voice — drop cleanly on punchlines or before a final startle).

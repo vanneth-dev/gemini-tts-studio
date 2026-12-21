@@ -16,7 +16,7 @@ End-to-end production system for high-retention Khmer vertical reels (`1080×192
 | [references/2d-story-video.md](references/2d-story-video.md) | **2D Lively Animation Engine** — all 3 routes in one unique Khmer skill: (1) Pure Code-Drawn SVG/Canvas/Remotion 2D, (2) Layered Parallax 2D, (3) 10s End-Frame Chained Khmer What-If Clips — with living animated objects |
 | [references/veo-3d-scene-to-scene.md](references/veo-3d-scene-to-scene.md) | User explicitly selects **3D Gen Lively Video** (Veo 3.1 / Gemini Omni — cloud only) |
 | [references/camera-production.md](references/camera-production.md) | Camera-style videos (short film, tutorial, YouTuber, 3D product) or Blender / SceneKit 3D |
-| [references/khmer-voice-and-script.md](references/khmer-voice-and-script.md) | Writing spoken Khmer scripts (`ភាសានិយាយ`), TTS normalization, and generating `Piseth` voiceovers |
+| [references/khmer-voice-and-script.md](references/khmer-voice-and-script.md) | Writing spoken Khmer scripts (`ភាសានិយាយ`), TTS normalization, and generating 100% native Phnom Penh Khmer voiceovers (`Charon` / `Piseth`, ZERO Thai accent) |
 | [references/visual-production.md](references/visual-production.md) | 2D Visual Kits (Terminal, Bento, Neon, Documentary, Whiteboard) and optional talking avatar |
 | [references/pro-editing-presets.md](references/pro-editing-presets.md) | Pacing, typography, and editing presets by format |
 | [references/audio-and-qa-checklist.md](references/audio-and-qa-checklist.md) | Loudness targets, TikTok/Reels safe zones, and pre-export QA checklist |
@@ -61,7 +61,7 @@ Ask `បងចង់ធ្វើវីដេអូប្រភេទណាថ្
 ### Step B — One Grouped Card for All Remaining Unclear Details
 Load confirmed preferences from `$STUDIO/.video-template/` if present, then ask **only unanswered items** together in one concise Khmer message:
 1. **Specific Topic, Viral Ideas & Hooks:** If the user hasn't picked a specific topic yet, **auto-recommend 5 viral Khmer social media topic ideas** matching their chosen Topic Type (high-retention hooks for TikTok / Facebook Reels / YouTube Shorts: relatable dev pain, funny real-life twist, `"90% ធ្វើខុស!"` myth-buster, or beginner `"Before vs After"` — checking current reel folders to avoid duplicates) so they can click 1 or type their own. Once chosen, suggest 5 distinct Khmer hooks.
-2. **Khmer Voice Choice:** `Piseth` *(Recommended)*, `Sreymom`, `Charon`, `Puck`, `Orus`, or `សំឡេងផ្ទាល់ខ្លួន / Recording` (see [khmer-voice-and-script.md](references/khmer-voice-and-script.md)).
+2. **Khmer Voice Choice (100% Native Phnom Penh — ZERO Thai Accent):** `Charon` *(Proven Phnom Penh Default)*, `Piseth`, `Sreymom`, `Puck`, `Orus`, or `សំឡេងផ្ទាល់ខ្លួន / Recording` — ALWAYS using `gemini-3.8-flash-tts` + strict non-tonal Phnom Penh Khmer direction (see [khmer-voice-and-script.md](references/khmer-voice-and-script.md)).
 3. **Duration & Tone:** `45–60s` *(Recommended)*, `75–90s`, `2–3m`, or custom; Writer Tone (default: playful senior colleague).
 4. **Best-Fit Visual Package:** Match the topic against [engines-and-models.md](references/engines-and-models.md) and propose **one tailored recommended package** (engine, 2D/3D/UI visuals, BGM, SFX, avatar—skip avatar for 3D) with a **1-line Khmer reason**. Offer `យកតាមការណែនាំ`, `កែជម្រើស`, or `បន្ថែមឯកសារយោង`.
 5. **Creator Signature:** Default `@vannethtak · Full-Stack Developer` — always let the user **keep, edit, or skip** it.
@@ -85,7 +85,7 @@ Load [references/khmer-voice-and-script.md](references/khmer-voice-and-script.md
 
 ### Step 2 — Continuous Single-Take Dry Voiceover
 Load [references/khmer-voice-and-script.md](references/khmer-voice-and-script.md).
-- **One Continuous Take Rule:** Generate the full 45–90s script in **one single TTS call** (`gemini-3.8-flash-tts`, `Piseth`, `speed: 1.0`, `enableSfx: false`)—never split and stitch multiple TTS calls.
+- **One Continuous Take Rule:** Generate the full 45–90s script in **one single TTS call** (`gemini-3.8-flash-tts`, user's chosen voice — default `Charon` or `Piseth`, `speed: 1.0`, `enableSfx: false`) with the **mandatory 100% non-tonal Phnom Penh Khmer style direction (ZERO Thai accent/intonation)**—never split and stitch multiple TTS calls, and reject/regenerate immediately if any Thai tonal drift is heard.
 - Use Local Studio (`http://127.0.0.1:8787/` via `GET /api/config` → `POST /api/generate`) by default, or print copy-ready Style Direction + Normalized Script for external generation.
 - Preserve every successful take; verify file existence and `ffprobe` duration; stage PCM WAV at `assets/audio/voice.wav`.
 
