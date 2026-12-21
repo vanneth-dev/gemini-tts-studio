@@ -3,9 +3,20 @@ name: khmer-reel-video-studio
 description: Use when creating, editing, repairing timing on, or auditing Khmer short-form reels, 2D animated story videos (fun dev skits, real-life stories), 3D animated stories, YouTuber/camera videos, voiceovers, live Khmer captions, thumbnails, or Gemini TTS Studio video projects from a topic, script, recording, or existing project.
 ---
 
-# Khmer Reel Video Studio
+# Khmer Reel Video Studio (Shared Core & Router)
 
-End-to-end production system for high-retention Khmer vertical reels (`1080×1920`, `30 fps`), voiceovers, and camera/3D videos with locked audio-visual sync.
+End-to-end production system and **shared core** (Khmer voiceover, `verify_sync.py`, audio mixer, QA) for high-retention Khmer vertical reels (`1080×1920`, `30 fps`).
+
+### Dedicated Style Skills (Route Here First)
+Each major video style now has its own focused skill that reuses this core's scripts and Khmer voice rules:
+| Video Style | Dedicated Skill |
+| --- | --- |
+| **Stickman & Story Stick-Cartoon** (Timeless Moments / Whiteboard) | `stickman-animation` |
+| **2D Story, Paper Cutout (`បែបក្រដាស`), Parallax, What-If 2D** | `khmer-2d-story-video` |
+| **3D Pixar Keyframes, Veo/Omni 3D, SceneKit/Blender** | `khmer-3d-pixar-video` |
+| **Coding Tutorial, UI/UX Comparison, AI News, Diagrams** | `khmer-tech-coding-reel` |
+| **Camera / YouTuber Presenter, Footage Editing, Short Film, Product Ad** | `khmer-camera-video` |
+| **Voice Only / General Guided Mode / Mixed Projects** | Stay in `khmer-reel-video-studio` below |
 
 **Standalone first.** These instructions work alone. Use linked resources only when available. Without tools, skip local operations, give copy-ready outputs in chat and identify unverified steps.
 
@@ -39,29 +50,27 @@ Never start or recommend local AI video servers.
 - **Paths:** Set `STUDIO` to the studio root (ancestor containing `go.mod` and `skills/khmer-reel-video-studio/`). Set `SKILL=$STUDIO/skills/khmer-reel-video-studio`. Start new local projects in `$STUDIO/reels/<topic-slug>/`. Keep inputs in `assets/`, `timings.json` at project root, and shared learnings in `$STUDIO/.video-template/` (`learnings.json`, `voice_learnings.json`). Never copy personal files into installed skills.
 - **Revision Clock Rule:** Keep one locked narration source. Any audio retake, trim, or speed change requires re-running alignment, scene triggers, captions, mix, and export. Visual-only edits keep the locked clock.
 
-## 2. Guided Mode (2-Step Khmer Interview — Never Guess Unclear Details)
+## 2. Guided Mode (2 Choices → Auto-All)
 
-Use clickable Khmer options when available. Explicit `AUTO MODE` skips interview and script approval. Apply supplied settings → confirmed chat preferences → defaults. Never publish automatically.
+Make it effortless: the user only needs to prompt **`khmer-reel-video-studio`**, answer **2 quick choices**, and then **AUTO ALL** runs end-to-end with zero extra questions (skip script approval unless the user explicitly asks to review the script first). Explicit `AUTO MODE` with a topic skips both choices too. Never publish automatically.
 
-### A — Topic Type only
-Ask this first in Guided Mode and wait. Mark a supplied type as answered. Offer numbered Khmer choices or free text.
-Ask `បងចង់ធ្វើវីដេអូប្រភេទណាថ្ងៃនេះ?`:
-- **Fun Dev / IT 2D Lively Story** (`រឿងកំប្លែង / ជីវិត Dev 2D` — Khmer Stick Cartoon, Cel-in-Depth, Paper Cutout `បែបក្រដាស`, or Vector Cartoon)
-- **What-If / Real-Life / Folktale 2D Animation** (`រឿង 2D What-If / ជីវិតពិត / រឿងនិទាន / បែបក្រដាស`)
-- **3D Animated Story** (`រឿង 3D Pixar`)
-- **Coding / Tech Tutorial** (`បង្រៀនកូដ / បច្ចេកទេស`)
-- **UI/UX / Tool Comparison** (`ប្រៀបធៀប UI/UX / ឧបករណ៍`)
-- **AI / News / Myth-Busting** (`ព័ត៌មាន AI / កែការយល់ច្រឡំ`)
-- **Khmer Voice Only** (`បង្កើតតែសំឡេង`) or **From Existing Recording** (`កាត់តពីវីដេអូ/សំឡេងមានស្រាប់`)
+### Choice 1 — Pick Video Style
+Ask this first and wait (skip if style is already given). Offer clickable/numbered Khmer choices:
+Ask `បងចង់ធ្វើវីដេអូ Style ណាថ្ងៃនេះ?`:
+1. **Story Stick-Cartoon / Stickman** (`តុក្កតាតួដំបង បែប Timeless Moments ឬ Whiteboard`) → loads **`stickman-animation`**
+2. **2D Story / Paper Cutout / What-If** (`រឿង 2D បែបក្រដាស / Layered Parallax / What-If`) → loads **`khmer-2d-story-video`**
+3. **3D Pixar Story** (`រឿង 3D Pixar / Veo 3D`) → loads **`khmer-3d-pixar-video`**
+4. **Coding / UI-UX / AI News** (`បង្រៀនកូដ / ប្រៀបធៀប UI-UX / ព័ត៌មាន AI`) → loads **`khmer-tech-coding-reel`**
+5. **Camera / YouTuber / Edit Footage** (`វីដេអូកាមេរ៉ា / កាត់តវីដេអូមានស្រាប់ / ផលិតផល`) → loads **`khmer-camera-video`**
+6. **Khmer Voice Only** (`បង្កើតតែសំឡេង + SRT`) → stays in **`khmer-reel-video-studio`**
 
-### B — One short Khmer message
-If no topic is fixed, automatically offer **5–10** numbered Khmer ideas (5 normally, 10 for What-If), each a one-line social hook with a distinct payoff. Mix local situations, mistakes, surprises and practical wins. Star the best fit with one short reason. Accept a number or an original topic.
-Before suggesting ideas compare accessible `reels/` and `slides/` names, titles and opening lines. Replace translated or reworded repeats of the same premise and payoff. Without workspace access use supplied history and disclose the limit. Never claim virality or an unchecked search.
-Below the ideas show only unanswered choices in one compact recommendation line. Offer alternatives inline or on request. Accept “លេខ ២ តាមការណែនាំ” or edits without another questionnaire.
-1. Voice (recommend the Step 2 default by name), Piseth, Sreymom, Puck, Orus or recording.
-2. Playful senior colleague, 45–60s (also 75–90s, 2–3m or custom). What-If uses its own duration menu below.
-3. Recommend one package per the topic matrix including BGM, SFX and optional avatar (omit for 3D). Offer យកតាមការណែនាំ / កែជម្រើស / បន្ថែមឯកសារយោង.
-4. **Creator Signature:** Default `@vannethtak · Full-Stack Developer` — always let the user **keep, edit, or skip** it.
+### Choice 2 — Pick Topic (Then AUTO ALL!)
+Once Choice 1 is picked (and no topic is fixed), compare accessible `reels/` and `slides/` to avoid repeats and offer **5–10** numbered Khmer topic ideas tailored to that style (5 normally, 10 for What-If), starring the best fit with a 1-line reason.
+Below the list, show 1 compact default line (no extra questionnaire):
+- **Defaults:** Voice `Charon` (`gemini-3.8-flash-tts`), `45–60s`, best-fit BGM/SFX, signature `@vannethtak · Full-Stack Developer` (user can reply `លេខ ២` to auto-run all, or `លេខ ២ សំឡេង Sreymom 30s` to tweak).
+
+### Auto-All Execution (Immediately After Choice 2)
+Once the user picks a topic number (or gives their own topic), **immediately load the matching style skill and run the full pipeline automatically from start to finish** (Research → Script → Voiceover → Sync → Visuals → Render → Visual QA → Deliver `reel.mp4`, `captions.srt`, `thumbnail.png`, `post.txt`) without stopping for more confirmations (except before paid cloud video API calls or destructive actions).
 
 ## 3. Production pipeline
 
