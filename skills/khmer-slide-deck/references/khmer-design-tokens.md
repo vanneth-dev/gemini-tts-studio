@@ -1,0 +1,76 @@
+# Khmer Slide Design Tokens & Writing Guide
+
+Clean, calm, minimal design tokens tailored for **Khmer readability** and **beginner-friendly education**.
+
+---
+
+## 1. Color Palette (Soft Neutral Default)
+
+Use soft, comfortable surfaces so readers stay happy reading 10+ slides without eye fatigue.
+
+| Role | Token | Hex | Usage |
+| --- | --- | --- | --- |
+| Slide background | `--bg` | `#FAF9F6` | Warm off-white paper canvas |
+| Card / Diagram box | `--surface` | `#FFFFFF` | Diagrams, step cards, comparisons |
+| Subtle tint panel | `--surface-muted` | `#F2F1EC` | Highlight boxes, analogies, headers |
+| Primary text | `--ink` | `#1F2421` | Headings and main Khmer body text |
+| Secondary text | `--ink-muted` | `#5B645F` | Captions, notes, English terms |
+| Hairline border | `--line` | `#E3E1D8` | Card outlines, dividers (`1px solid`) |
+| Primary accent | `--accent` | `#1F6E6C` | Deep teal — key highlights, active step, numbers |
+| Accent soft tint | `--accent-soft` | `#E6F2F1` | Soft badge/callout background |
+| Positive (Do) | `--ok` | `#2E7D4F` | Checkmarks, "គួរធ្វើ" badges |
+| Caution (Don't) | `--warn` | `#B45309` | Warnings, "មិនគួរធ្វើ" badges |
+
+> **Rule:** Never use more than 1 primary accent color plus muted semantic colors (`--ok` / `--warn`). Keep contrast `>= 4.5:1` for body text.
+
+---
+
+## 2. Typography (`Kantumruy Pro`)
+
+Khmer script has tall stacked subscripts (`ជើងអក្សរ`) and diacritics above/below the baseline. Tight line-height clips them.
+
+```css
+font-family: "Kantumruy Pro", "Khmer OS Battambang", "Noto Sans Khmer", system-ui, sans-serif;
+```
+
+| Element | Size (`16:9` 1280×720 canvas) | Weight | Line Height |
+| --- | --- | --- | --- |
+| Cover title | `48px–54px` | `700` | `1.35` |
+| Slide title | `30px–34px` | `700` | `1.4` |
+| Section eyebrow / badge | `13px–14px` | `600` | `1.3` |
+| Body / Bullet text | `18px–21px` | `400–500` | `1.65` |
+| Diagram label | `14px–16px` | `600` | `1.45` |
+| Caption / Slide number | `12px–13px` | `400` | `1.4` |
+
+**Typography Safety Rules:**
+- **Minimum body size:** Never drop below `17px` on a `1280×720` slide.
+- **Keep Khmer lines unbroken mid-word:** Let text wrap naturally at spaces/zero-width spaces; avoid narrow forced widths on single Khmer phrases.
+- **English terms:** Put key English terms cleanly in parentheses right after the Khmer phrase — e.g. `ឃ្លាំងផ្ទុកទិន្នន័យ (Database)`.
+
+---
+
+## 3. Spacing, Radius & Shadows
+
+- **Radius:** `4px` on cards, boxes, images; `2px` on subtle bars/accents; pill (`999px`) only for small step/category tags.
+- **Shadows:** Keep nearly flat — `0 1px 2px rgba(31, 36, 33, 0.04)` max. Rely on clean `1px solid var(--line)` borders and whitespace instead.
+- **Safe padding:** `48px 56px` around every `1280×720` slide.
+- **Whitespace target:** Leave `>= 30%` of each slide open so it breathes and looks calm.
+
+---
+
+## 4. Beginner Khmer Copywriting Style (`សម្រាប់អ្នកថ្មី`)
+
+| Avoid (Hard to Read) | Prefer (Clean & Friendly) |
+| --- | --- |
+| Long formal textbook paragraphs | Short natural Khmer sentences (1 idea per line) |
+| Technical jargon alone (`Idempotency`, `ORM`) | Simple Khmer + everyday example (`មិនបារម្ភថាផ្ញើស្ទួន (Idempotency)`) |
+| 6–8 dense bullet points per slide | 3–4 crisp bullets, `<= 12 words` each |
+| Abstract definitions only | 1 simple analogy (`ប្រៀបដូចជា...`) |
+| Passive filler intros | Direct action titles (`តើវាដំណើរការយ៉ាងម៉េច?`) |
+
+### Helpful Beginner Framing Phrases
+- `សរុបខ្លីៗ៖` (In short:)
+- `ប្រៀបដូចជា...` (Think of it like...)
+- `ហេតុអ្វីសំខាន់?` (Why does it matter?)
+- `កំហុសដែលអ្នកថ្មីជួបញឹកញាប់` (Common beginner mistake)
+- `អនុវត្តភ្លាមៗ៖` (Try this right now:)
