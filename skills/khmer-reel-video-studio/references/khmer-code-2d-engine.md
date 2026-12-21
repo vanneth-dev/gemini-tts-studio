@@ -50,6 +50,7 @@ Follow the shared **Living Objects, Camera Energy & Safe Zone rules** in [2d-sto
 ## Stage 4 — Audio Mix, MP4 Export, Visual QC & Social Pack
 
 1. **Mix Audio (`scripts/mixer/mix.go`):** Voice `-14` to `-16 LUFS` on top, sidechain-ducked BGM (`-24 dB` under speech), synced 12-SFX hits (`click`, `pop`, `boing`, `glitch`, `whoosh`, `chime`), true peak `<= -1.0 dBFS`, `48 kHz`.
+   - **Conditional Surprise-Ending SFX (`IF` ending has a surprise/twist/gag):** Right after the final spoken word, leave a brief `~0.15s` beat, then hit **1 punchy ending surprise SFX sting** (`boing`, `boom`, `glitch`, or `pop + chime`, `~0.25–0.35s`, synced to the exact reveal frame) with a clean `0.6–0.9s` silent/fade tail so the surprise lands hard. If the ending has **no surprise**, skip the sting and fade out smoothly.
 2. **Compile Final MP4:** Encode `output/reel.mp4` (`1080×1920`, `30 fps`, `h264_videotoolbox` or `libx264 -crf 16`, `yuv420p`, `+faststart`, `48 kHz 192k AAC`) and `output/captions.srt`.
 3. **Mandatory QA Gates:**
    - Run **post-render `verify_sync.py`** + `ffprobe` duration/dimensions check.
