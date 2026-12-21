@@ -18,7 +18,7 @@ Each major video style also has its own direct skill if you want to skip Choice 
 | --- | --- | --- |
 | **`stickman-animation`** | Story Stick-Cartoon (Timeless Moments style) & Classic Whiteboard Stickman | Local MP4, SRT, previews |
 | **`khmer-2d-story-video`** | 2D Paper Cutout (`បែបក្រដាស`), Layered Parallax 2D, Cel-in-Depth, What-If 2D-in-3D | `reel.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` |
-| **`khmer-3d-pixar-video`** | 3D Pixar Character-Locked Keyframes, SceneKit/Blender 3D, Veo/Omni 3D | `reel.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` |
+| **`khmer-3d-pixar-video`** | Local 3D Pixar Character-Locked Keyframes & Code 3D (SceneKit / Three.js / Blender) | `video.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` |
 | **`khmer-tech-coding-reel`** | Coding Tutorials, System Design, UI/UX Comparisons, AI News & Myth-Busting | `reel.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` |
 | **`khmer-camera-video`** | YouTuber/Presenter Camera Video, Editing Existing Footage, Short Film, Product Ad | `video.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` |
 | **`khmer-omni-video`** | Gemini Omni (`gemini.google.com`) for hands, fluid acting, physics, cinematic scenes local code cannot do | Omni prompts + Khmer voice + final synced `video.mp4` |

@@ -13,7 +13,7 @@ Each major video style now has its own focused skill that reuses this core's scr
 | --- | --- |
 | **Stickman & Story Stick-Cartoon** (Timeless Moments / Whiteboard) | `stickman-animation` |
 | **2D Story, Paper Cutout (`បែបក្រដាស`), Parallax, What-If 2D** | `khmer-2d-story-video` |
-| **3D Pixar Keyframes, Veo/Omni 3D, SceneKit/Blender** | `khmer-3d-pixar-video` |
+| **3D Pixar Keyframes & Code 3D** (SceneKit / Three.js / Blender) | `khmer-3d-pixar-video` |
 | **Coding Tutorial, UI/UX Comparison, AI News, Diagrams** | `khmer-tech-coding-reel` |
 | **Camera / YouTuber Presenter, Footage Editing, Short Film, Product Ad** | `khmer-camera-video` |
 | **Gemini Omni Video** (hands, fluid acting, physics, cinematic scenes local code cannot do) | `khmer-omni-video` |
@@ -32,22 +32,18 @@ Never start or recommend local AI video servers.
 - For 2D, 3D, camera and avatar shots judge identity, motion, contact and continuity. Use hosted video for natural action when reliable. Favor rigged SVG, Cocoa or Blender when they better preserve poses, camera paths or timing. For tutorials use real UI and readable overlays. Preserve approved recordings and visible speech.
 - For hosted shots generate silent clips within supported limits and carry the previous end frame, palette and prop state forward. For voice use Step 2’s exact model and direction through either route. Prefer measured timing for captions, speech and edits. Check Khmer glyphs, sound and export specs.
 - Use existing evidence or inspect one representative shot when uncertain. If a check fails, fix only that step using the better permitted tool and recheck downstream sync. Confirm paid usage and private uploads first. If neither route works, deliver completed assets and copy-ready instructions for missing parts. State what remains unverified.
-- Legacy “Khmer Code 2D engine” means Khmer Stick Cartoon. For code-only requests return source.
 
 ### Workflow by input (paths and shell commands apply only to local steps)
 
 | Starting Point | Action | Deliverables |
 | --- | --- | --- |
 | **Existing project / revision** | Inspect affected files. Preserve approved takes, visual style, and unrelated edits. Skip new-project interview. | Regenerate changed outputs + re-verify sync |
-| **Topic or draft script** | Run Guided Mode (below) unless `AUTO MODE` is specified, then execute **Steps 0–5**. | `output/reel.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` |
-| **Approved recording** | Preserve original audio, verify duration/transcript, stage at `assets/audio/voice.wav`. Skip Steps 1–2. | Align and continue from **Step 3** |
-| **Voice only** | Collect script, voice, and delivery choices. Approve new script once, then run **Step 2 + alignment**. | Dry WAV, MP3, and aligned SRT |
-| **What-If 2D-in-3D** | Guided Mode → five stages below. Prompts only unless generation explicitly requested. | Continuity guide, clip prompts, narration, upload pack |
-| **Local Khmer Stick Cartoon** | Use the [code workflow](references/khmer-code-2d-engine.md). | Rendered MP4, captions, cover and social pack |
+| **Topic or draft script** | Run **2 Choices → Auto-All** below (routes to the matching style skill). | `output/video.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` |
+| **Approved recording** | Route to `khmer-camera-video` (preserve original audio at `assets/audio/voice.wav`, skip Steps 1–2). | Aligned edited MP4 + SRT |
+| **Voice only** | Collect script, voice, and delivery choices, then run **Step 2 + alignment**. | Dry WAV, MP3, and aligned SRT |
 
-### Style and project conventions
+### Project conventions
 
-- **Smart Topic-First Recommendation:** Never force one style on every topic. Analyze the user's chosen topic first using the **Topic → Best-Choice Matrix** in [engines-and-models.md](references/engines-and-models.md) to pick the single best engine, imagery, BGM, tone, and preset—and explain *why* in 1 short Khmer line. For general 2D stories and skits recommend [Khmer Stick Cartoon](references/2d-story-video.md) when suited to the story. Keep character-locked keyframes for illustrated stories. Explicit styles and What-If take precedence. For **3D stories**, default to **Pixar-style 3D with consistent characters and cinematic motion** ([pixar-keyframes-motion.md](references/pixar-keyframes-motion.md)) unless the user picks another 3D engine.
 - **Paths:** Set `STUDIO` to the studio root (ancestor containing `go.mod` and `skills/khmer-reel-video-studio/`). Set `SKILL=$STUDIO/skills/khmer-reel-video-studio`. Start new local projects in `$STUDIO/reels/<topic-slug>/`. Keep inputs in `assets/`, `timings.json` at project root, and shared learnings in `$STUDIO/.video-template/` (`learnings.json`, `voice_learnings.json`). Never copy personal files into installed skills.
 - **Revision Clock Rule:** Keep one locked narration source. Any audio retake, trim, or speed change requires re-running alignment, scene triggers, captions, mix, and export. Visual-only edits keep the locked clock.
 
@@ -60,7 +56,7 @@ Ask this first and wait (skip if style is already given). Offer clickable/number
 Ask `បងចង់ធ្វើវីដេអូ Style ណាថ្ងៃនេះ?`:
 1. **Story Stick-Cartoon / Stickman** (`តុក្កតាតួដំបង បែប Timeless Moments ឬ Whiteboard`) → loads **`stickman-animation`**
 2. **2D Story / Paper Cutout / What-If** (`រឿង 2D បែបក្រដាស / Layered Parallax / What-If`) → loads **`khmer-2d-story-video`**
-3. **3D Pixar Story** (`រឿង 3D Pixar / Veo 3D`) → loads **`khmer-3d-pixar-video`**
+3. **3D Pixar Story** (`រឿង 3D Pixar / SceneKit / Blender`) → loads **`khmer-3d-pixar-video`**
 4. **Coding / UI-UX / AI News** (`បង្រៀនកូដ / ប្រៀបធៀប UI-UX / ព័ត៌មាន AI`) → loads **`khmer-tech-coding-reel`**
 5. **Camera / YouTuber / Edit Footage** (`វីដេអូកាមេរ៉ា / កាត់តវីដេអូមានស្រាប់ / ផលិតផល`) → loads **`khmer-camera-video`**
 6. **Gemini Omni Video** (`វីដេអូ AI ចលនាធម្មជាតិ — ដៃ, មនុស្ស, Physics, ឈុតដែល Code គូរមិនស្អាត`) → loads **`khmer-omni-video`**
