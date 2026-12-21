@@ -13,7 +13,7 @@ Each major video style now has its own focused skill that reuses this core's scr
 | --- | --- |
 | **Stickman & Story Stick-Cartoon** (Timeless Moments / Whiteboard) | `stickman-animation` |
 | **2D Story, Paper Cutout (`បែបក្រដាស`), Parallax, What-If 2D** | `khmer-2d-story-video` |
-| **3D Pixar Keyframes & Code 3D** (SceneKit / Three.js / Blender) | `khmer-3d-pixar-video` |
+| **3D Pixar Keyframes & Code 3D** (Swift SceneKit / Three.js) | `khmer-3d-pixar-video` |
 | **Coding Tutorial, UI/UX Comparison, AI News, Diagrams** | `khmer-tech-coding-reel` |
 | **Camera / YouTuber Presenter, Footage Editing, Short Film, Product Ad** | `khmer-camera-video` |
 | **Gemini Omni Video** (hands, fluid acting, physics, cinematic scenes local code cannot do) | `khmer-omni-video` |
@@ -21,7 +21,7 @@ Each major video style now has its own focused skill that reuses this core's scr
 
 **Standalone first.** These instructions work alone. Use linked resources only when available. Without tools, skip local operations, give copy-ready outputs in chat and identify unverified steps.
 
-Optional local guides: [voice](references/khmer-voice-and-script.md), [What-If](references/khmer-what-if-2d-engine.md), [camera/Blender/SceneKit](references/camera-production.md), [cloud Veo/Omni](references/veo-3d-scene-to-scene.md), [visual kits/avatar](references/visual-production.md), [editing](references/pro-editing-presets.md), [macOS renderer](RENDER.md).
+Optional local guides: [voice](references/khmer-voice-and-script.md), [What-If](references/khmer-what-if-2d-engine.md), [camera/SceneKit](references/camera-production.md), [cloud Veo/Omni](references/veo-3d-scene-to-scene.md), [visual kits/avatar](references/visual-production.md), [editing](references/pro-editing-presets.md), [macOS renderer](RENDER.md).
 Never start or recommend local AI video servers.
 
 ## 1. Workflow Router
@@ -29,7 +29,7 @@ Never start or recommend local AI video servers.
 ### Choose for quality across all formats, revisions and AUTO MODE
 - Respect explicit choices, approved assets and prompt-only requests first. Recommend the result in one short Khmer line. Choose tools automatically without asking the user to pick a renderer.
 - Compare available capabilities against the requested output per step. Use the agent’s hosted model alone when it meets the requirements as well as or better than local tools. Automatically use available local rendering or editing where it improves quality or fills a gap. Mix routes only where useful. No local setup or duplicate renders just to compare.
-- For 2D, 3D, camera and avatar shots judge identity, motion, contact and continuity. Use hosted video for natural action when reliable. Favor rigged SVG, Cocoa or Blender when they better preserve poses, camera paths or timing. For tutorials use real UI and readable overlays. Preserve approved recordings and visible speech.
+- For 2D, 3D, camera and avatar shots judge identity, motion, contact and continuity. Use hosted video for natural action when reliable. Favor rigged SVG, Cocoa or SceneKit when they better preserve poses, camera paths or timing. For tutorials use real UI and readable overlays. Preserve approved recordings and visible speech.
 - For hosted shots generate silent clips within supported limits and carry the previous end frame, palette and prop state forward. For voice use Step 2’s exact model and direction through either route. Prefer measured timing for captions, speech and edits. Check Khmer glyphs, sound and export specs.
 - Use existing evidence or inspect one representative shot when uncertain. If a check fails, fix only that step using the better permitted tool and recheck downstream sync. Confirm paid usage and private uploads first. If neither route works, deliver completed assets and copy-ready instructions for missing parts. State what remains unverified.
 
@@ -56,7 +56,7 @@ Ask this first and wait (skip if style is already given). Offer clickable/number
 Ask `បងចង់ធ្វើវីដេអូ Style ណាថ្ងៃនេះ?`:
 1. **Story Stick-Cartoon / Stickman** (`តុក្កតាតួដំបង បែប Timeless Moments ឬ Whiteboard`) → loads **`stickman-animation`**
 2. **2D Story / Paper Cutout / What-If** (`រឿង 2D បែបក្រដាស / Layered Parallax / What-If`) → loads **`khmer-2d-story-video`**
-3. **3D Pixar Story** (`រឿង 3D Pixar / SceneKit / Blender`) → loads **`khmer-3d-pixar-video`**
+3. **3D Pixar Story** (`រឿង 3D Pixar / Swift SceneKit`) → loads **`khmer-3d-pixar-video`**
 4. **Coding / UI-UX / AI News** (`បង្រៀនកូដ / ប្រៀបធៀប UI-UX / ព័ត៌មាន AI`) → loads **`khmer-tech-coding-reel`**
 5. **Camera / YouTuber / Edit Footage** (`វីដេអូកាមេរ៉ា / កាត់តវីដេអូមានស្រាប់ / ផលិតផល`) → loads **`khmer-camera-video`**
 6. **Gemini Omni Video** (`វីដេអូ AI ចលនាធម្មជាតិ — ដៃ, មនុស្ស, Physics, ឈុតដែល Code គូរមិនស្អាត`) → loads **`khmer-omni-video`**
@@ -93,7 +93,7 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
 
 ### Step 3 — Lock Audio, Word-Level Alignment & Mix
 - **Never Chop Voice:** Keep continuous `1.0x` audio; **never** run `silenceremove`. Apply smooth loudness leveling (`-16 LUFS` voice before mix, `48 kHz`).
-- **Word-Level Timestamps (`timings.json`):** Extract real speech timestamps (`faster-whisper` / `whisper` with `word_timestamps=True`, `language="km"`), then do **Listening Pass 1** on the dry narration to verify every word, pause, and repeated token.
+- **Word-Level Timestamps (`timings.json`):** Align real speech timestamps using Gemini TTS Studio (`subtitles.go`) / Gemini audio alignment + `ffprobe` duration, then do **Listening Pass 1** on the dry narration to verify every word, pause, and repeated token.
 - **Khmer Cluster Safety:** Never split mid-cluster (keep base consonants bound to `្` subscripts, vowels, and diacritics).
 - **Single Clock:** Store one `fps` (`30`), `durationSec`, `totalFrames = ceil(durationSec * fps)`, `scenes[]`, `captions[].words[]`, and `animations[]` (each naming exact `triggerWord` and `startSec`) in `timings.json`. First visible frame = `ceil(startSec * fps)`; exclusive end = `ceil(endSec * fps)`.
 - **Reuse Before Rewriting:** Reuse compatible fonts, SFX, and core code from `$STUDIO/.video-template/`. Mix 12-SFX palette (`scripts/mixer/mix.go`) + voice-ducked BGM (`-24 dB`). Every animated mouse click must trigger a `"click"` SFX on the exact click frame.

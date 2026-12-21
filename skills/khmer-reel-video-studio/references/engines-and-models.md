@@ -30,14 +30,14 @@ Apply the [quality criteria](../SKILL.md) before choosing a renderer. Treat rank
 | Priority | Engine | Best For | Reference / Script |
 | --- | --- | --- | --- |
 | **1** | **Pixar 3D Character-Locked Keyframes + Cinematic Cocoa Motion** | For shots that require a consistent approved character and controlled camera movement without video generation credits. | [pixar-keyframes-motion.md](pixar-keyframes-motion.md) · `scripts/render_pixar.m` |
-| **2** | **Code-Driven 3D Motion Graphics** | Precision camera moves, procedural 3D, or developer stories without AI video APIs (Swift SceneKit `Chibi.swift` / `CartoonLead.swift` / `AnimeLead.swift`, Remotion + Three.js, or Blender / 3D-Agent MCP in Claude Code). | [camera-production.md](camera-production.md) · `references/Chibi.swift` |
+| **2** | **Code-Driven 3D Motion Graphics** | Precision camera moves, procedural 3D, or developer stories without AI video APIs (Swift SceneKit `Chibi.swift` / `CartoonLead.swift` / `AnimeLead.swift`, or Remotion + Three.js). | [camera-production.md](camera-production.md) · `references/Chibi.swift` |
 | **3** | **3D Gen Lively Video (Veo 3.1 / Gemini Omni)** | Real moving cloud AI-generated 3D/cinematic video clips when requested or best for the shot (do NOT install or use local AI video servers like Phosphene, WanGP, or ComfyUI). Never silently substitute stills/2D when the user chooses this mode. | [veo-3d-scene-to-scene.md](veo-3d-scene-to-scene.md) · `scripts/generate_ai_video.py` |
 
 ### Guided Mode Khmer Prompt for 3D Customization
 
 Choose automatically. Show these options only if the user asks to customize the renderer.
 1. **Pixar 3D Character-Locked Keyframes + Cinematic Motion** — exact `thumbnail.png` Pixar character in every scene, fast local Cocoa render, zero video API key.
-2. **Code-Driven 3D Motion Graphics** — Swift SceneKit, Remotion + Three.js, or Blender locked to `timings.json`.
+2. **Code-Driven 3D Motion Graphics** — Swift SceneKit or Remotion + Three.js locked to `timings.json`.
 3. **3D Gen Lively Video (Veo 3.1 / Gemini Omni)** — full-motion cloud AI video clips (or Hybrid 3D hook + 2D/3D motion).
 
 ### Rules for AI Lively Video (Option 3)
@@ -57,7 +57,6 @@ Choose automatically. Show these options only if the user asks to customize the 
 | **Remotion 2D Pro Motion Graphics** | Rich React/SVG spring choreography, animated charts, bar races, and interactive UI mockups. |
 | **Hybrid (AI Hook + 2D/UI)** | Viral tech reels: lively AI video opening hook/metaphor + crisp 2D diagrams or real UI captures. |
 | **Camera-Style Video** | Short film (`ភាពយន្តខ្លី`), tutorial (`វីដេអូបង្រៀន`), YouTuber presenter (`និយាយមុខកាមេរ៉ា`), or 3D product (`បង្ហាញផលិតផល 3D`). Follow [camera-production.md](camera-production.md). |
-| **invideo Live Timeline** | Multitrack timeline editing (J/L-cuts, grading, ducking) via `invideo` MCP/CLI. |
 | **CapCut Desktop Prep** | Trimmed clips, mastered voiceover, `.srt`, and B-roll ready for CapCut Desktop. |
 
 ### Imagery Sourcing Modes

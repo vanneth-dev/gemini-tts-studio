@@ -1,6 +1,6 @@
 ---
 name: khmer-3d-pixar-video
-description: Create Khmer 3D animated story videos — Pixar-style 3D character-locked keyframes with cinematic Cocoa motion and Code-Driven 3D (Swift SceneKit / Remotion Three.js / Blender) — with native Phnom Penh Khmer voiceover, synced captions, and thumbnails. Use whenever the user asks for 3D Pixar keyframes, Chibi/Cartoon 3D, or local code-driven 3D Khmer videos. (For cloud AI video generation via Gemini Omni / Veo, use khmer-omni-video.)
+description: Create Khmer 3D animated story videos — Pixar-style 3D character-locked keyframes with cinematic Cocoa motion and Code-Driven 3D (Swift SceneKit / Remotion Three.js) — with native Phnom Penh Khmer voiceover, synced captions, and thumbnails. Use whenever the user asks for 3D Pixar keyframes, Chibi/Cartoon 3D, or local code-driven 3D Khmer videos. (For cloud AI video generation via Gemini Omni / Veo, use khmer-omni-video.)
 ---
 
 # Khmer 3D Pixar & Cinematic Video (`khmer-3d-pixar-video`)
@@ -11,7 +11,7 @@ Focused production workflow for Khmer 3D animated videos — supports **Vertical
 | Priority | Engine | Best For | Reference & Script |
 | --- | --- | --- | --- |
 | **1 (Default)** | **Pixar 3D Character-Locked Keyframes + Cocoa Motion** | Exact consistent Pixar character in every scene, fast local Cocoa render, `$0` video API credits | `$CORE/references/pixar-keyframes-motion.md` · `$CORE/scripts/render_pixar.m` |
-| **2** | **Code-Driven 3D Motion** | Precision camera paths, Swift SceneKit (`Chibi.swift` / `CartoonLead.swift` / `AnimeLead.swift`), Three.js, or Blender | `$CORE/references/camera-production.md` · `$CORE/references/Chibi.swift` |
+| **2** | **Code-Driven 3D Motion** | Precision camera paths, Swift SceneKit (`Chibi.swift` / `CartoonLead.swift` / `AnimeLead.swift`), or Three.js | `$CORE/references/camera-production.md` · `$CORE/references/Chibi.swift` |
 
 > If the user wants **Cloud AI 3D Video (Gemini Omni / Veo)**, route to **`khmer-omni-video`**.
 
@@ -29,7 +29,7 @@ Ask only missing choices in one short Khmer message:
 3. **Word-Level Sync & Mix:** Build `timings.json` (`fps: 30`), run pre-render gate (`$CORE/scripts/verify_sync.py`), and mix `-16 LUFS` voice + SFX (`$CORE/scripts/mixer/mix.go`) + ducked BGM (`-24 dB`).
 4. **3D Visuals & Continuity:**
    - **Pixar Keyframes:** Lock cast & palette in Scene 1 (`NO text, NO letters, NO watermarks`), carry character reference across scenes `01..NN`, and render smooth cinematic camera motion via `$CORE/scripts/render_pixar.m`.
-   - **Code-Driven 3D:** Animate SceneKit / Three.js / Blender locked directly to `timings.json`.
+   - **Code-Driven 3D:** Animate Swift SceneKit or Three.js locked directly to `timings.json`.
 5. **Render, QA & Deliver:**
    - Export `output/reel.mp4`, `output/captions.srt`, high-CTR `output/thumbnail.png`, and `output/post.txt`.
    - Visually inspect (`read_file`) peak frames for every scene + `thumbnail.png`, and verify with post-render `verify_sync.py` + `ffprobe`.
