@@ -566,7 +566,8 @@ def draw_character(
     hair_color: Tuple[int, int, int],
     facing: str = "right",
     accessory: Optional[str] = None,
-    talking: bool = False,
+    mouth_open: float = 0.0,
+    mouth_wide: float = 0.5,
     wobble: bool = True,
     label: Optional[str] = None,
     accent: Tuple[int, int, int] = (37, 99, 235),
@@ -771,11 +772,19 @@ def draw_character(
         draw.line([(fx - eye_dx - 5 * face_scale, ey - by_off), (fx - eye_dx + 5 * face_scale, ey - by_off)], fill=outline, width=brow_w)
         draw.line([(fx + eye_dx - 5 * face_scale, ey - by_off), (fx + eye_dx + 5 * face_scale, ey - by_off)], fill=outline, width=brow_w)
 
-    # Mouth
+    # Mouth (Khmer vowel-synced lip-sync: closed on silence/consonants, soft/open/round-vs-wide on vowels)
     my = hy + 11.5 * face_scale
     mw = max(2, int(round((3.8 if is_story else 3.2) * s)))
-    if talking and int(t * 10) % 2 == 0 and expression not in ("dead",):
-        draw.ellipse((fx - 6 * face_scale, my - 4 * face_scale, fx + 6 * face_scale, my + 6 * face_scale), fill=(120, 30, 40) if is_story else None, outline=outline, width=mw)
+    if mouth_open >= 0.08 and expression not in ("dead",):
+        m_lvl = clamp((mouth_open - 0.08) / 0.92, 0.0, 1.0)
+        # mouth_wide: 0.0 = rounder back vowel (ូ/ោ/ុ), 1.0 = wider front vowel (ា/ែ/េ/ី)
+        w_factor = 0.78 + 0.44 * clamp(mouth_wide, 0.0, 1.0)
+        rx = (4.2 + 3.4 * m_lvl) * w_factor * face_scale
+        ry = (1.6 + 5.2 * m_lvl) * (1.12 - 0.20 * clamp(mouth_wide, 0.0, 1.0)) * face_scale
+        draw.ellipse((fx - rx, my - ry * 0.72, fx + rx, my + ry * 1.15), fill=(120, 30, 40) if is_story else None, outline=outline, width=mw)
+        # Subtle inner tongue hint on wide open Khmer vowels in story style
+        if is_story and m_lvl > 0.45:
+            draw.arc((fx - rx * 0.55, my + ry * 0.15, fx + rx * 0.55, my + ry * 1.05), 195, 345, fill=(224, 112, 120), width=max(2, int(2.4 * s)))
     elif expression in ("happy", "smile", "laugh"):
         if expression == "laugh":
             draw.chord((fx - 10 * face_scale, my - 6 * face_scale, fx + 10 * face_scale, my + 10 * face_scale), 0, 180, fill=(140, 36, 46) if is_story else outline, outline=outline, width=mw)
@@ -1185,6 +1194,8 @@ def render_scene_frame(
     title_badge: Optional[str],
     caption_style: str,
     base_dir: Path,
+    voice_level: Optional[float] = None,
+    voice_wide: float = 0.5,
 ) -> Image.Image:
     dur = max(0.1, float(scene.get("duration", 3.0)))
     prog = clamp(scene_t / dur, 0.0, 1.0)
@@ -1223,6 +1234,10 @@ def render_scene_frame(
         speech = ch.get("speech") or ""
         thought = ch.get("thought") or ""
 
+        is_speaker = bool(speech) or bool(ch.get("talking", False))
+        # Only open mouth when real voiceover audio is actively speaking (never flap on silence)
+        mouth_open = float(voice_level) if (is_speaker and voice_level is not None) else 0.0
+
         head_top = draw_character(
             draw=draw,
             x=cx,
@@ -1241,7 +1256,8 @@ def render_scene_frame(
             hair_color=parse_color(ch.get("hair_color"), (36, 28, 26)),
             facing=ch.get("facing", "right"),
             accessory=ch.get("accessory"),
-            talking=bool(speech) or bool(ch.get("talking", False)),
+            mouth_open=mouth_open,
+            mouth_wide=voice_wide,
             wobble=wobble,
             label=ch.get("label"),
             accent=parse_color(ch.get("accent"), theme["accent"]),
@@ -1325,6 +1341,78 @@ def write_srt(storyboard: Dict[str, Any], srt_path: str) -> None:
     Path(srt_path).write_text("\n".join(out_lines), encoding="utf-8")
 
 
+def gaussian_smooth_zero_phase(arr: np.ndarray, sigma_frames: float) -> np.ndarray:
+    """Symmetric zero-phase Gaussian smoothing (kills rapid mouth jitter with ZERO timing lag)."""
+    if sigma_frames <= 0.25 or len(arr) < 3:
+        return arr.astype(np.float32, copy=True)
+    radius = max(1, int(math.ceil(3.0 * sigma_frames)))
+    x = np.arange(-radius, radius + 1, dtype=np.float32)
+    kernel = np.exp(-0.5 * (x / sigma_frames) ** 2)
+    kernel /= float(np.sum(kernel))
+    padded = np.pad(arr.astype(np.float32), (radius, radius), mode="edge")
+    return np.convolve(padded, kernel, mode="valid").astype(np.float32)
+
+
+def extract_mouth_envelope(audio_path: str, total_frames: int, fps: int) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+    """
+    Khmer-tuned vowel-band lip-sync extractor.
+    - Uses 180-2400 Hz vowel formant energy (ignores breaths/sibilants like 's'/'t'/'k').
+    - 15ms anticipation lead so mouth opens naturally with Khmer syllables.
+    - Zero-phase Gaussian smoothing kills fast robotic flapping with zero timing lag.
+    - Returns (openness[0..1], wideness[0..1]) per frame (round back vowels vs wide front vowels).
+    """
+    sr = 16000
+    res = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", audio_path, "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if res.returncode != 0 or not res.stdout:
+        return None
+    samples = np.frombuffer(res.stdout, dtype=np.int16).astype(np.float32) / 32768.0
+    if len(samples) == 0:
+        return None
+
+    hop = sr / fps
+    win = int(sr * 0.060)  # 60ms syllable window matching Khmer vowel rhythm
+    lead_samples = int(sr * 0.015)  # 15ms natural human anticipation
+    hann = np.hanning(win).astype(np.float32)
+    freqs = np.fft.rfftfreq(win, d=1.0 / sr)
+    vowel_mask = (freqs >= 180.0) & (freqs <= 2400.0)
+    round_mask = (freqs >= 180.0) & (freqs <= 850.0)
+    wide_mask = (freqs > 850.0) & (freqs <= 2400.0)
+
+    padded = np.pad(samples, (win // 2, win))
+    raw_rms = np.zeros(total_frames, dtype=np.float32)
+    raw_wide = np.full(total_frames, 0.5, dtype=np.float32)
+
+    for i in range(total_frames):
+        s0 = int(round(i * hop)) + lead_samples
+        if s0 + win <= len(padded):
+            chunk = padded[s0:s0 + win]
+            mag = np.abs(np.fft.rfft(chunk * hann))
+            v_mag = mag[vowel_mask]
+            raw_rms[i] = float(np.sqrt(np.mean(v_mag * v_mag) + 1e-12))
+            e_round = float(np.sum(mag[round_mask] ** 2)) + 1e-9
+            e_wide = float(np.sum(mag[wide_mask] ** 2)) + 1e-9
+            raw_wide[i] = float(clamp(e_wide / (e_round + e_wide), 0.0, 1.0))
+
+    max_v = float(raw_rms.max())
+    active = raw_rms[raw_rms > max(0.01, max_v * 0.04)]
+    if len(active) == 0:
+        return (np.zeros(total_frames, dtype=np.float32), raw_wide)
+
+    peak = float(np.percentile(active, 92))
+    floor = max(0.01, min(float(np.percentile(raw_rms, 12)), peak * 0.08))
+    level = np.clip((raw_rms - floor) / max(peak - floor, 0.01), 0.0, 1.0)
+    # Slightly gentler smoothing (sigma ~ 0.032s) removes rapid flapping while preserving Khmer syllable closures
+    smooth_open = gaussian_smooth_zero_phase(level ** 0.68, sigma_frames=0.032 * fps)
+    smooth_open[smooth_open < 0.08] = 0.0
+    smooth_wide = gaussian_smooth_zero_phase(raw_wide, sigma_frames=0.040 * fps)
+    return (smooth_open, smooth_wide)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Render stickman animation MP4 from storyboard JSON.")
     parser.add_argument("storyboard", help="Path to storyboard JSON file")
@@ -1399,7 +1487,7 @@ def main() -> None:
             idx += 1
 
         if len(audio_inputs) > 1:
-            mix = "".join(audio_inputs) + f"amix=inputs={len(audio_inputs)}:duration=first:normalize=0[aout]"
+            mix = "".join(audio_inputs) + f"amix=inputs={len(audio_inputs)}:duration=longest:normalize=0[aout]"
             cmd += ["-filter_complex", ";".join(filter_parts + [mix]), "-map", "0:v", "-map", "[aout]"]
         elif len(audio_inputs) == 1:
             cmd += ["-filter_complex", filter_parts[0], "-map", "0:v", "-map", audio_inputs[0]]
@@ -1408,11 +1496,20 @@ def main() -> None:
 
         cmd += ["-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
         if audio_inputs:
-            cmd += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest"]
+            cmd += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", f"{total_dur:.3f}"]
         cmd.append(str(out_path))
 
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
         assert proc.stdin is not None
+
+        total_frames = sum(max(1, int(round(float(s.get("duration", 3.0)) * fps))) for s in scenes)
+        mouth_data = (
+            extract_mouth_envelope(args.audio, total_frames, fps)
+            if (args.audio and os.path.exists(args.audio))
+            else None
+        )
+        mouth_env = mouth_data[0] if mouth_data is not None else None
+        mouth_wide_env = mouth_data[1] if mouth_data is not None else None
 
         global_frame = 0
         for s_idx, sc in enumerate(scenes):
@@ -1420,6 +1517,8 @@ def main() -> None:
             n_frames = max(1, int(round(dur * fps)))
             snap_frame = n_frames // 2
             for f in range(n_frames):
+                v_lvl = float(mouth_env[global_frame]) if (mouth_env is not None and global_frame < len(mouth_env)) else None
+                v_wide = float(mouth_wide_env[global_frame]) if (mouth_wide_env is not None and global_frame < len(mouth_wide_env)) else 0.5
                 img = render_scene_frame(
                     scene=sc,
                     scene_t=f / fps,
@@ -1436,6 +1535,8 @@ def main() -> None:
                     title_badge=title_badge,
                     caption_style=caption_style,
                     base_dir=sb_path.parent,
+                    voice_level=v_lvl,
+                    voice_wide=v_wide,
                 )
                 if snap_dir and f == snap_frame:
                     img.save(snap_dir / f"scene_{s_idx + 1:02d}.png")
