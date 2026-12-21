@@ -16,6 +16,17 @@ Pick varied layouts across consecutive slides so the deck feels thoughtfully des
 | **F. Annotated Visual / Hub** | Architecture or "key parts" | Center: clean SVG hub/layers diagram. Short labels connected with straight lines. |
 | **G. Real-World Mini Example** | Concrete walkthrough | Clean framed input → arrow → output card pair so beginners immediately *see* the result. |
 | **H. Recap & Action Checklist** | Final slide | 3 crisp summary takeaways + 1 small "ជំហានបន្ទាប់" (next step) box. |
+| **I. Roadmap Overview (`#01–#07`)** | Tech / course intro | Two-column numbered cards with colored inline SVG icon chips + short titles; last dashed card highlights the core lesson. |
+| **J. Ratio / Progress Bar (`20 / 80`)** | Mindset, time split, rules | Full-width pill progress bar showing proportion (e.g. `20%` theory vs `80%` practice) + 2 clean explanation columns below + 1 warning/tip callout. |
+| **K. Debug / Terminal Console** | Coding errors, CLI guides | Framed window with 3 subtle dots (`#FB7185`, `#FBBF24`, `#34D399`), monospace red error line → green `[FIXED]` line, paired with a calm encouragement note below. |
+| **L. Quiz (`Option A` vs `Option B`)** | Active recall / engagement | 2 side-by-side choice cards with clear pill badges, visible check/X SVG icons, passive vs active label, and a concise answer takeaway bar underneath. |
+| **M. Next-Part Series Teaser** | Multi-part tutorials | Compact numbered recap chips (`01`–`07`) at top, highlighted `NEXT: PART 2` preview card (with mini code snippet if coding), and clean `Save / Comment / Follow` line in footer. |
+
+### Upgrades Over Typical Dark Tech Slides
+- **Generous breathing room:** Keep card padding `20px–24px` and avoid dense neon borders on every element — only accent **1 focus card** per slide so the reader's eye lands immediately.
+- **No black icons on dark cards:** Always use colored inline SVG stroke icons inside `36×36` bordered chips.
+- **Bigger, calmer Khmer body:** Keep Khmer body `18px–21px`, `line-height: 1.6`, and cap each card at 1–2 short lines.
+- **Clear header rhythm:** Eyebrow pill (2–4 English or Khmer words) → bold Khmer title → main visual → 1-line takeaway bar → clean footer (`@handle · role` on left, `Part / Page` on right).
 
 ---
 

@@ -23,8 +23,8 @@ Create clean, easy-to-read, beginner-friendly Khmer slide decks that combine **s
 1. **Beginner-First (`សម្រាប់អ្នកថ្មី`):** Write as if explaining to a smart friend seeing the topic for the very first time. Use short spoken-friendly Khmer sentences, everyday analogies, and a 1-line Khmer explanation whenever an English technical term appears.
 2. **One Idea Per Slide:** Never cram paragraphs onto a slide. Aim for **1 clear title + 1 visual/diagram + at most 3–4 short points** (6–12 words each) with generous whitespace.
 3. **Visuals Teach Faster Than Text:** Give every content slide a clear visual anchor—a clean SVG diagram, step flow, comparison table, labeled card, or custom illustration.
-4. **Flawless Khmer Text Rendering:** Keep **all Khmer text as real HTML/SVG text** using `Kantumruy Pro` (`line-height: 1.5–1.65`) so stacked consonants (`ជើងអក្សរ`) and vowels never clip or scramble. Never ask `image-generator` to draw Khmer text inside images.
-5. **Clean Minimal Aesthetic:** Soft neutrals, crisp 1px borders, subtle radius (`2px–4px` or clean pill badges), minimal shadows, high contrast (`≥ 4.5:1`), and one consistent accent color.
+4. **Flawless Khmer Text Rendering:** Keep **all Khmer text as real HTML/SVG text** using `Kantumruy Pro` (`line-height: 1.5–1.65`) so stacked consonants (`ជើងអក្សរ`) and vowels never clip or scramble. Never ask `image-generator` to draw Khmer text inside images. **Never trust offline `.pptx` previews for Khmer** — viewers without the Khmer font drop every Khmer glyph silently.
+5. **Clean Minimal Aesthetic + Colored SVG Icons:** Choose **Light Neutral** (default, general topics) or **Dark Tech Explainer** (coding/IT tutorials, `@vannethtak` style). Use crisp 1px borders, subtle radius (`2px–8px`), high contrast (`≥ 4.5:1`), minimal shadows, and **colored inline SVG icons** (never dark emoji glyphs on dark cards).
 
 ---
 
@@ -57,15 +57,15 @@ If the user already provided the topic and says "make it now", skip questions an
 
 ### Step 1 — Verify Facts & Plan the Story Arc
 - **Zero Fake Info:** Do not invent stats, prices, dates, or benchmarks. Verify live facts via `search_web` when needed, or ground everything in the completed workspace files.
-- **Beginner Story Arc (8–10 slides default):**
-  1. **Cover:** Big clean Khmer title + 1-line subtitle + clean hero illustration.
-  2. **The Problem / Why Care:** Relatable real-life pain point (before knowing this).
-  3. **Simple Big Picture:** What is it in 1 simple sentence + everyday analogy + overview diagram.
-  4. **How It Works (Diagram):** Clean 3–4 box SVG flow showing the big picture step by step.
-  5. **Key Parts (2–3 slides):** Break into bite-sized pieces; 1 concept + 1 visual per slide.
-  6. **Real-World Example:** Concrete mini walkthrough a beginner can picture.
-  7. **Common Mistakes / Do vs Don't:** Side-by-side comparison table/cards.
-  8. **Quick Recap & Next Step:** 3–4 takeaways + simple checklist to try today.
+- **Beginner Story Arc (8–11 slides default):**
+  1. **Cover:** Big clean Khmer title + 1-line subtitle + clean hero art (or terminal window frame for coding decks).
+  2. **Roadmap / Why Care:** Relatable pain point OR clean `#01–#07` overview roadmap.
+  3. **Simple Big Picture:** What is it in 1 simple sentence + everyday analogy + overview diagram (e.g. `Input → Process → Output`).
+  4. **Compare / Key Parts (2–3 slides):** Side-by-side comparison cards (e.g. 3 options), numbered concepts, or setup guide.
+  5. **Actionable Rule / Visual Bar:** Ratio bar (`20/80`), step flow, or mini project cards.
+  6. **Real-World Example / Debug Console:** Concrete walkthrough or red-error → green-fix terminal + encouragement note.
+  7. **Quick Check (Quiz / Do vs Don't):** `Option A vs Option B` quiz or clean Do/Don't comparison.
+  8. **Recap & Next Step:** Numbered recap chips + `Next Part` teaser / action checklist to try today.
 
 ### Step 2 — Generate Clean Illustrations & Diagrams
 Load [references/slide-layouts-and-diagrams.md](references/slide-layouts-and-diagrams.md).

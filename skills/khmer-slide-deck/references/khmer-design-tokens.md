@@ -8,20 +8,24 @@ Clean, calm, minimal design tokens tailored for **Khmer readability** and **begi
 
 Use soft, comfortable surfaces so readers stay happy reading 10+ slides without eye fatigue.
 
-| Role | Token | Hex | Usage |
-| --- | --- | --- | --- |
-| Slide background | `--bg` | `#FAF9F6` | Warm off-white paper canvas |
-| Card / Diagram box | `--surface` | `#FFFFFF` | Diagrams, step cards, comparisons |
-| Subtle tint panel | `--surface-muted` | `#F2F1EC` | Highlight boxes, analogies, headers |
-| Primary text | `--ink` | `#1F2421` | Headings and main Khmer body text |
-| Secondary text | `--ink-muted` | `#5B645F` | Captions, notes, English terms |
-| Hairline border | `--line` | `#E3E1D8` | Card outlines, dividers (`1px solid`) |
-| Primary accent | `--accent` | `#1F6E6C` | Deep teal — key highlights, active step, numbers |
-| Accent soft tint | `--accent-soft` | `#E6F2F1` | Soft badge/callout background |
-| Positive (Do) | `--ok` | `#2E7D4F` | Checkmarks, "គួរធ្វើ" badges |
-| Caution (Don't) | `--warn` | `#B45309` | Warnings, "មិនគួរធ្វើ" badges |
+| Role | Light Neutral (Default) | Dark Tech Explainer (Coding / IT) |
+| --- | --- | --- |
+| Slide background | `--bg: #FAF9F6` | `--bg: #0D1520` (soft grid lines `rgba(148,163,184,0.06)`) |
+| Card / Diagram box | `--surface: #FFFFFF` | `--surface: #151F2E` |
+| Subtle tint panel | `--surface-muted: #F2F1EC` | `--surface-muted: #1B283A` |
+| Primary text | `--ink: #1F2421` | `--ink: #F1F5F9` |
+| Secondary text | `--ink-muted: #5B645F` | `--ink-muted: #A3B1C2` |
+| Hairline border | `--line: #E3E1D8` | `--line: rgba(148,163,184,0.22)` |
+| Primary accent | `--accent: #1F6E6C` (soft `#E6F2F1`) | `--accent: #38BDF8` (sky) |
+| Positive (Do / Fix) | `--ok: #2E7D4F` (soft `#EAF5EE`) | `--ok: #34D399` (mint) |
+| Highlight / Tip | `--warn: #B45309` (soft `#FDF3E7`) | `--warn: #FBBF24` (amber) |
+| Danger / Error | `--bad: #B91C1C` (soft `#FEE2E2`) | `--bad: #FB7185` (coral) |
 
-> **Rule:** Never use more than 1 primary accent color plus muted semantic colors (`--ok` / `--warn`). Keep contrast `>= 4.5:1` for body text.
+> **Theme rule:** Use **Light Neutral** for general/business/beginner education. Use **Dark Tech Explainer** for coding, IT, AI, or developer tutorials (optional `@vannethtak · Full-Stack Developer` footer). Never mix more than 1 primary accent + semantic ok/warn/bad colors per slide. Keep contrast `>= 4.5:1` for body text.
+
+### Icon Visibility Rule (Prevents Dark-on-Dark Bugs)
+- Never use raw emoji or black font glyphs on dark cards.
+- Always use **inline SVG icons** (`width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"`) inside a subtle bordered icon chip whose text color matches the card accent (`--accent`, `--ok`, `--warn`, or `--bad`).
 
 ---
 
