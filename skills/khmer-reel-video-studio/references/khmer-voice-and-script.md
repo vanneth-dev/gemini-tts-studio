@@ -4,12 +4,25 @@ Load this reference during **Step 1 (Script)** and **Step 2 (Voiceover)**.
 
 ---
 
-## 1. Default Voice Preset (`Charon`, Gemini 3.8 Flash TTS — Strictly Non-Tonal Native Phnom Penh Khmer)
+## 1. Default Voice Preset (`Piseth`, Gemini 3.8 Flash TTS — Strictly Non-Tonal Native Phnom Penh Khmer)
 
-- **Default (MANDATORY for Khmer):** Single speaker `Charon`, model **`gemini-3.8-flash-tts`**, speed `1.0x`, dry audio (`enableSfx: false`).
-- **STRICT ANTI-THAI ACCENT RULE:** **NEVER use `gemini-2.5-flash-preview-tts` for Khmer voiceovers** — it introduces a Thai tonal cadence/accent that sounds unnatural to Cambodian listeners. Always use **`gemini-3.8-flash-tts`** (`Charon`) with the strict anti-improvisation native Phnom Penh Khmer direction below, and verify by ear from `00:00` before locking `timings.json`.
+- **Default (MANDATORY for Khmer):** Single speaker `Piseth`, model **`gemini-3.8-flash-tts`**, speed `1.0x`, dry audio (`enableSfx: false`).
+- **STRICT ANTI-THAI ACCENT RULE:** **NEVER use `gemini-2.5-flash-preview-tts` for Khmer voiceovers** — it introduces a Thai tonal cadence/accent that sounds unnatural to Cambodian listeners. Always use **`gemini-3.8-flash-tts`** (`Piseth`) with the strict anti-improvisation native Phnom Penh Khmer direction below, and verify by ear from `00:00` before locking `timings.json`.
 - **Take Preservation:** Always preserve the first successful take before retrying. Store each take as a distinct file; never overwrite a chosen take silently.
-- **Alternative Voices:** Use `Piseth`, `Sreymom`, `Orus`, or `Puck` only when explicitly chosen by the user. Never auto-substitute voices.
+- **Alternative Voices:** Never auto-substitute voices—let the user pick from the table below if they want something different from `Piseth`.
+
+### Best Voice Options for Khmer
+
+| Option | Voice / Source | Best For | Why |
+| --- | --- | --- | --- |
+| **1. Default (Best Overall)** | **`Piseth`** (`gemini-3.8-flash-tts`) | Most reels, coding tips, **2D fun dev skits**, everyday stories | Natural native Cambodian male tone, clear Phnom Penh rhythm, reliable code-switching on English tech terms |
+| **2. Warm Story / Female Lead** | **`Sreymom`** (`gemini-3.8-flash-tts`) | **2D real-life stories**, lifestyle, tips, gentle explainers | Friendly, clear Cambodian female tone for warm storytelling |
+| **3. Friendly Bro / Podcast** | **`Charon`** (`gemini-3.8-flash-tts`) | Tech news, dev banter, coffee-table advice | Smooth deep conversational podcast cadence (use strict non-tonal Khmer direction) |
+| **4. Punchy / Energetic** | **`Puck`** (`gemini-3.8-flash-tts`) | Short comedy hooks, fast viral tips, myth-busting | Higher energy and snappy rhythm for punchlines |
+| **5. Calm Authority** | **`Orus`** (`gemini-3.8-flash-tts`) | Serious tech deep dives, security warnings, documentary | Steady, composed delivery without jokes |
+| **6. Your Own Voice / Clone** | **User Recording** (`.wav` / `.mp3` — or external clone like ElevenLabs) | Personal brand, authentic founder/creator stories | Uses your real voice untouched and auto-syncs scenes, captions, and SFX to it |
+
+> **Guided Mode prompt (only if user wants to choose voice):** `បងចង់ប្រើសំឡេងមួយណាសម្រាប់ Khmer voiceover?` → show `Piseth (Default)`, `Sreymom`, `Charon`, `Puck`, `Orus`, or `សំឡេងផ្ទាល់ខ្លួន / Recording`.
 
 ### Default Voice Style Direction
 
@@ -69,7 +82,7 @@ Apply these rules to the **spoken TTS text** (`assets/script.txt`) while keeping
 ### Option A (Recommended): Local Gemini TTS Studio (`http://127.0.0.1:8787/`)
 
 1. Check `GET /api/config` for available models, voices, and `keyCount` (never expose API keys).
-2. Call `POST /api/generate` with a unique filename, `model: "gemini-3.8-flash-tts"`, `voice: "Charon"`, adapted style direction, approved normalized script, `speed: 1.0`, and `enableSfx: false`.
+2. Call `POST /api/generate` with a unique filename, `model: "gemini-3.8-flash-tts"`, `voice: "Piseth"`, adapted style direction, approved normalized script, `speed: 1.0`, and `enableSfx: false`.
 3. Verify the returned WAV exists on disk, check duration with `ffprobe`, and stage at `assets/audio/voice.wav`.
 
 ### Option B: External AI App (Google AI Studio / ElevenLabs / User Recording)
