@@ -72,7 +72,8 @@ For Web Chatbots (ChatGPT / Claude.ai / Gemini Web):
 ---
 
 ## Useful Modifiers (Add to Any Prompt)
-- **`AUTO MODE`** — Skip the interview and use defaults (`Charon`, `gemini-3.8-flash-tts`, `45–60s`).
+- **Format & Length** — Works for **any video format**, not just Reels: `9:16` Shorts/Reels (`30–60s`), `16:9` YouTube/Long-Form (`2–15m+`), or `1:1` / `4:5` Social Feed (e.g., reply `លេខ ២ 16:9 5m`).
+- **`AUTO MODE`** — Skip the interview and use defaults (`Charon`, `gemini-3.8-flash-tts`).
 - **`សំឡេង Piseth` / `សំឡេង Sreymom` / `ប្រើសំឡេងថតផ្ទាល់ខ្លួន`** — Switch voice (all built-in voices strictly enforce native non-tonal Phnom Penh Khmer).
 - **`+ ធ្វើ Khmer Slide Deck បន្ថែម`** — Also generate matching beginner Khmer slides from the same verified facts.
 - **Branding** — Default `@vannethtak · Full-Stack Developer` (keep, edit, or skip).

@@ -5,7 +5,7 @@ description: Create Khmer 2D animated story videos and reels — Paper Cutout (�
 
 # Khmer 2D Story Video (`khmer-2d-story-video`)
 
-Focused production workflow for Khmer 2D animated story reels (`1080×1920`, `30 fps`) using the shared Gemini TTS Studio voice, alignment, and QA core (`$CORE = $STUDIO/skills/khmer-reel-video-studio`).
+Focused production workflow for Khmer 2D animated story videos — supports **Vertical Shorts/Reels (`9:16`, `1080×1920`)** and **Horizontal YouTube/Long-form (`16:9`, `1920×1080`)** at `30 fps`, using the shared Gemini TTS Studio core (`$CORE = $STUDIO/skills/khmer-reel-video-studio`).
 
 ## 1. Choose 2D Sub-Style (Lock 1 Per Video)
 | Sub-Style | Best For | Reference |
@@ -20,7 +20,7 @@ Focused production workflow for Khmer 2D animated story reels (`1080×1920`, `30
 ## 2. Quick Setup (Skip in `AUTO MODE`)
 Ask only missing choices in one short Khmer message (with recommendation):
 1. **Topic:** Suggest 5 numbered Khmer story hooks (10 for What-If) if no topic is given. Check `reels/` to avoid repeats.
-2. **Sub-style & Duration:** Default `45–60s` (`60s–3.5m` for real-life/folktale).
+2. **Sub-style, Format & Duration:** Support `9:16` Shorts (`45–60s`) or `16:9` YouTube (`2–10m`).
 3. **Voice & Signature:** Default `Charon` (`gemini-3.8-flash-tts`, native Phnom Penh Khmer) and `@vannethtak · Full-Stack Developer` (keep/edit/skip).
 
 ## 3. Production Pipeline
@@ -33,5 +33,5 @@ Ask only missing choices in one short Khmer message (with recommendation):
    Mix voice (`-16 LUFS`) + 12-SFX palette (`$CORE/scripts/mixer/mix.go`) + ducked BGM (`-24 dB`).
 4. **Living 2D Visuals:** Lock character sheet (`assets/character.md`), generate clean scene art (`NO text, NO letters, NO watermarks`), cut layers via `swift "$CORE/scripts/remove_bg.swift"` when needed, and animate both character AND `1–2` living props per scene synced to `timings.json`.
 5. **Render, QA & Deliver:**
-   - Render `output/reel.mp4` (`1080×1920`, `30 fps`), `output/captions.srt`, dedicated `output/thumbnail.png`, and `output/post.txt`.
+   - Render `output/video.mp4` (`1080×1920` for `9:16` or `1920×1080` for `16:9`, `30 fps`), `output/captions.srt`, dedicated `output/thumbnail.png`, and `output/post.txt`.
    - Visually inspect (`read_file`) peak frames for every scene + `thumbnail.png`, and run post-render `verify_sync.py` + `ffprobe`.

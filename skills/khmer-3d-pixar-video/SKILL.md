@@ -5,7 +5,7 @@ description: Create Khmer 3D animated story videos and reels — Pixar-style 3D 
 
 # Khmer 3D Pixar & Cinematic Video (`khmer-3d-pixar-video`)
 
-Focused production workflow for Khmer 3D animated stories (`1080×1920`, `30 fps`) using the shared Gemini TTS Studio voice, sync, and QA core (`$CORE = $STUDIO/skills/khmer-reel-video-studio`).
+Focused production workflow for Khmer 3D animated videos — supports **Vertical Shorts/Reels (`9:16`, `1080×1920`)** and **Horizontal YouTube/Long-form (`16:9`, `1920×1080`)** at `30 fps`, using the shared Gemini TTS Studio core (`$CORE = $STUDIO/skills/khmer-reel-video-studio`).
 
 ## 1. 3D Engine Routing (Default: Pixar Keyframes + Cinematic Motion)
 | Priority | Engine | Best For | Reference & Script |
@@ -17,7 +17,7 @@ Focused production workflow for Khmer 3D animated stories (`1080×1920`, `30 fps
 ## 2. Quick Setup (Skip in `AUTO MODE`)
 Ask only missing choices in one short Khmer message:
 1. **Topic:** Suggest 5 numbered Khmer 3D story hooks if no topic is given (check `reels/` to avoid repeats).
-2. **3D Engine & Duration:** Default **Pixar 3D Character-Locked Keyframes**, `45–60s`.
+2. **3D Engine, Format & Duration:** Default **Pixar 3D Character-Locked Keyframes**; `9:16` (`45–60s`) or `16:9` YouTube (`2–10m`).
 3. **Voice & Signature:** Default `Charon` (`gemini-3.8-flash-tts`, native Phnom Penh Khmer) and `@vannethtak · Full-Stack Developer` (keep/edit/skip). Omit personal 2D avatar overlay on 3D stories.
 
 ## 3. Production Pipeline

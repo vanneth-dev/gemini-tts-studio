@@ -1,11 +1,11 @@
 ---
 name: khmer-tech-coding-reel
-description: Create Khmer coding tutorial, system design, UI/UX tool comparison, and AI/tech news myth-busting reels (1080x1920 @ 30fps) with 100% live fact verification, crisp code terminals, bento diagrams, real UI screenshots, downloaded Devicon/3D icons, native Phnom Penh Khmer voiceover, and synced karaoke captions. Use whenever the user asks for a coding reel, tech tutorial, UI/UX comparison, AI news, or myth-busting Khmer short.
+description: Create Khmer coding tutorial, system design, UI/UX tool comparison, and AI/tech news myth-busting videos (both 9:16 Shorts/Reels and 16:9 YouTube tutorials @ 30fps) with 100% live fact verification, crisp code terminals, bento diagrams, real UI screenshots, downloaded Devicon/3D icons, native Phnom Penh Khmer voiceover, and synced karaoke captions. Use whenever the user asks for a coding video/reel, tech tutorial, UI/UX comparison, AI news, or myth-busting Khmer video.
 ---
 
 # Khmer Tech, Coding & UI/UX Reel (`khmer-tech-coding-reel`)
 
-Focused production workflow for crisp, high-retention Khmer tech & coding reels (`1080×1920`, `30 fps`) using the shared Gemini TTS Studio voice, sync, and renderer core (`$CORE = $STUDIO/skills/khmer-reel-video-studio`).
+Focused production workflow for crisp, high-retention Khmer tech & coding videos — supports **Vertical Shorts/Reels (`9:16`, `1080×1920`)** and **Horizontal YouTube Tutorials (`16:9`, `1920×1080`)** at `30 fps`, using the shared Gemini TTS Studio core (`$CORE = $STUDIO/skills/khmer-reel-video-studio`).
 
 ## 1. Visual Kits & Renderers
 | Topic Type | Visual Kit & Engine | Reference |
@@ -22,7 +22,7 @@ Focused production workflow for crisp, high-retention Khmer tech & coding reels 
 ## 3. Quick Setup (Skip in `AUTO MODE`)
 Ask only missing choices in one short Khmer message:
 1. **Topic:** Suggest 5 numbered Khmer tech/coding hooks if no topic is given (check `reels/` and `slides/` to avoid repeats).
-2. **Duration & Kit:** Default `45–60s`, recommended visual kit + BGM (`Lo-Fi Tech Chill` / `Upbeat Reels Tech Beat` / `Corporate Clean`).
+2. **Format, Duration & Kit:** `9:16` Shorts (`45–60s`) or `16:9` YouTube Tutorial (`2–15m`), recommended visual kit + BGM (`Lo-Fi Tech Chill` / `Upbeat Reels Tech Beat` / `Corporate Clean`).
 3. **Voice & Signature:** Default `Charon` (`gemini-3.8-flash-tts`, native Phnom Penh Khmer) and `@vannethtak · Full-Stack Developer` (keep/edit/skip).
 
 ## 4. Production Pipeline

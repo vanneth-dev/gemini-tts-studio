@@ -1,11 +1,11 @@
 ---
 name: khmer-reel-video-studio
-description: Use when creating, editing, repairing timing on, or auditing Khmer short-form reels, 2D animated story videos (fun dev skits, real-life stories), 3D animated stories, YouTuber/camera videos, voiceovers, live Khmer captions, thumbnails, or Gemini TTS Studio video projects from a topic, script, recording, or existing project.
+description: Use when creating, editing, repairing timing on, or auditing Khmer videos of any format — vertical Shorts/Reels (9:16), horizontal YouTube/long-form (16:9), 2D animated stories, 3D Pixar stories, stickman animations, tech/coding videos, YouTuber/camera videos, voiceovers, live Khmer captions, or thumbnails from a topic, script, recording, or existing project.
 ---
 
-# Khmer Reel Video Studio (Shared Core & Router)
+# Khmer Video Studio (Shared Core & Router)
 
-End-to-end production system and **shared core** (Khmer voiceover, `verify_sync.py`, audio mixer, QA) for high-retention Khmer vertical reels (`1080×1920`, `30 fps`).
+End-to-end production system and **shared core** (Khmer voiceover, `verify_sync.py`, audio mixer, QA) for Khmer videos in **any format**: vertical Shorts/Reels (`9:16`, `1080×1920`), horizontal YouTube/long-form (`16:9`, `1920×1080`), or social feed (`1:1` / `4:5`), at `30 fps`.
 
 ### Dedicated Style Skills (Route Here First)
 Each major video style now has its own focused skill that reuses this core's scripts and Khmer voice rules:
@@ -67,10 +67,10 @@ Ask `បងចង់ធ្វើវីដេអូ Style ណាថ្ងៃន�
 ### Choice 2 — Pick Topic (Then AUTO ALL!)
 Once Choice 1 is picked (and no topic is fixed), compare accessible `reels/` and `slides/` to avoid repeats and offer **5–10** numbered Khmer topic ideas tailored to that style (5 normally, 10 for What-If), starring the best fit with a 1-line reason.
 Below the list, show 1 compact default line (no extra questionnaire):
-- **Defaults:** Voice `Charon` (`gemini-3.8-flash-tts`), `45–60s`, best-fit BGM/SFX, signature `@vannethtak · Full-Stack Developer` (user can reply `លេខ ២` to auto-run all, or `លេខ ២ សំឡេង Sreymom 30s` to tweak).
+- **Defaults:** Format `9:16` Shorts/Reels (`45–60s`) **or** `16:9` YouTube (`2–5m+`), Voice `Charon` (`gemini-3.8-flash-tts`), best-fit BGM/SFX, signature `@vannethtak · Full-Stack Developer` (user can reply `លេខ ២` for default, or `លេខ ២ 16:9 3m` / `លេខ ២ YouTube 5m សំឡេង Sreymom` to pick YouTube/long-form).
 
 ### Auto-All Execution (Immediately After Choice 2)
-Once the user picks a topic number (or gives their own topic), **immediately load the matching style skill and run the full pipeline automatically from start to finish** (Research → Script → Voiceover → Sync → Visuals → Render → Visual QA → Deliver `reel.mp4`, `captions.srt`, `thumbnail.png`, `post.txt`) without stopping for more confirmations (except before paid cloud video API calls or destructive actions).
+Once the user picks a topic number (or gives their own topic), **immediately load the matching style skill and run the full pipeline automatically from start to finish** (Research → Script → Voiceover → Sync → Visuals → Render → Visual QA → Deliver `output/video.mp4` or `output/reel.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` — with YouTube title/description/chapters for `16:9` or Reels/Shorts/TikTok pack for `9:16`) without stopping for more confirmations (except before paid cloud video API calls or destructive actions).
 
 ## 3. Production pipeline
 
