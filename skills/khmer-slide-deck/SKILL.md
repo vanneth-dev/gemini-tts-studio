@@ -54,7 +54,7 @@ Ask `បងចង់ធ្វើស្លាយប្រភេទណាថ្ង
 
 ### Step B — One Grouped Card for All Remaining Unclear Details
 Ask **only unanswered items** together in one concise Khmer message:
-1. **Specific Topic & Audience:** `បងចង់ពន្យល់អំពីអ្វី?` (default audience: **អ្នកថ្មី / Complete Beginners** in simple Khmer + light English terms in parentheses).
+1. **Specific Topic, Viral Ideas & Audience:** If the user hasn't picked a specific topic yet, **auto-recommend 5 viral Khmer social media slide/carousel topics** matching their chosen Topic Type (beginner cheatsheets, `"កុំធ្វើបែបនេះ!"` mistakes, `"Zero to Pro"` roadmaps, or everyday comparisons that get high Saves/Shares on Facebook & Telegram) so they can pick 1 or type their own. Default audience: **អ្នកថ្មី / Complete Beginners** in simple Khmer + light English terms in parentheses.
 2. **Format & Size:** **16:9 Interactive HTML Deck + PDF** *(Recommended)*, **Google Slides** (cloud editable), or **4:5 Carousel** (Facebook/Telegram).
 3. **Theme:** **Auto-fit by topic** *(Recommended — Dark Tech for coding/IT, Light Neutral for general)*, or let user pick Dark / Light explicitly.
 4. **Slide Count:** `8–11 slides` *(Recommended)*, `5–6` (Quick), or `12–15` (Deep Guide).

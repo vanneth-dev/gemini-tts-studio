@@ -60,7 +60,7 @@ Ask `បងចង់ធ្វើវីដេអូប្រភេទណាថ្
 
 ### Step B — One Grouped Card for All Remaining Unclear Details
 Load confirmed preferences from `$STUDIO/.video-template/` if present, then ask **only unanswered items** together in one concise Khmer message:
-1. **Specific Topic & Hook:** If missing, ask `បងចង់ធ្វើវីដេអូអំពីអ្វី?`, check only the current project's reel folders for duplicates, and suggest 5 distinct Khmer hooks.
+1. **Specific Topic, Viral Ideas & Hooks:** If the user hasn't picked a specific topic yet, **auto-recommend 5 viral Khmer social media topic ideas** matching their chosen Topic Type (high-retention hooks for TikTok / Facebook Reels / YouTube Shorts: relatable dev pain, funny real-life twist, `"90% ធ្វើខុស!"` myth-buster, or beginner `"Before vs After"` — checking current reel folders to avoid duplicates) so they can click 1 or type their own. Once chosen, suggest 5 distinct Khmer hooks.
 2. **Khmer Voice Choice:** `Piseth` *(Recommended)*, `Sreymom`, `Charon`, `Puck`, `Orus`, or `សំឡេងផ្ទាល់ខ្លួន / Recording` (see [khmer-voice-and-script.md](references/khmer-voice-and-script.md)).
 3. **Duration & Tone:** `45–60s` *(Recommended)*, `75–90s`, `2–3m`, or custom; Writer Tone (default: playful senior colleague).
 4. **Best-Fit Visual Package:** Match the topic against [engines-and-models.md](references/engines-and-models.md) and propose **one tailored recommended package** (engine, 2D/3D/UI visuals, BGM, SFX, avatar—skip avatar for 3D) with a **1-line Khmer reason**. Offer `យកតាមការណែនាំ`, `កែជម្រើស`, or `បន្ថែមឯកសារយោង`.
