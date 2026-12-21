@@ -18,7 +18,7 @@ Copy and paste any short prompt below to trigger the exact workflow you want.
 
 ### B. Pure Code-Drawn 2D Animation (`$0` Video Credits → Local MP4)
 ```text
-start Khmer Code 2D engine — ធ្វើវីដេអូ 2D Animation ភាសាខ្មែរ (9:16, 45–60s, សំឡេង Charon/Piseth Phnom Penh, ចលនាតួអង្គនិងវត្ថុរស់រវើក) អំពី៖ [ប្រធានបទ]
+start Khmer Code 2D engine — ធ្វើវីដេអូ 2D Animation ភាសាខ្មែរ (9:16, 45–60s, សំឡេង Charon Phnom Penh, ចលនាតួអង្គនិងវត្ថុរស់រវើក) អំពី៖ [ប្រធានបទ]
 ```
 
 ### C. 2D Paper Cutout Animation (`បែបក្រដាស`)

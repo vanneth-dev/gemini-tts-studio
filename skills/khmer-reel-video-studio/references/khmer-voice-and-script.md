@@ -8,7 +8,7 @@ Load this reference during **Step 1 (Script)** and **Step 2 (Voiceover)**.
 
 - **MANDATORY MODEL (`gemini-3.8-flash-tts` ONLY):** Always use **`gemini-3.8-flash-tts`**, speed `1.0x`, dry audio (`enableSfx: false`).
 - **HARD ZERO-THAI-ACCENT BAN (NEVER BREAK THIS):** **NEVER use `gemini-2.5-flash-preview-tts`** or any tonal TTS model for Khmer — it adds a Thai tonal pitch contour that sounds unnatural to Cambodian listeners. For **EVERY** voice (`Charon`, `Piseth`, `Sreymom`, `Orus`, `Puck`), ALWAYS prepend the strict non-tonal Phnom Penh Khmer style direction below, and verify by ear from `00:00` before locking `timings.json` (if ANY word has Thai-like tonal pitch rise/fall, reject and regenerate immediately).
-- **Proven Default Voices:** Both **`Charon`** (proven in `.video-template/voice_learnings.json`) and **`Piseth`** are first-class defaults — always let the user pick in Guided Mode (or load from `voice_learnings.json` in `AUTO MODE`).
+- **Default Voice:** **`Charon`** (proven 100% non-tonal Phnom Penh voice in `.video-template/voice_learnings.json`). Let the user switch to `Piseth`, `Sreymom`, `Puck`, `Orus`, or their own recording in Guided Mode.
 - **Take Preservation:** Always preserve the first successful take before retrying. Store each take as a distinct file; never overwrite a chosen take silently.
 - **Alternative Voices:** Never auto-substitute voices—let the user pick from the table below.
 
@@ -83,7 +83,7 @@ Apply these rules to the **spoken TTS text** (`assets/script.txt`) while keeping
 ### Option A (Recommended): Local Gemini TTS Studio (`http://127.0.0.1:8787/`)
 
 1. Check `GET /api/config` for available models, voices, and `keyCount` (never expose API keys).
-2. Call `POST /api/generate` with a unique filename, `model: "gemini-3.8-flash-tts"`, `voice: "Piseth"`, adapted style direction, approved normalized script, `speed: 1.0`, and `enableSfx: false`.
+2. Call `POST /api/generate` with a unique filename, `model: "gemini-3.8-flash-tts"`, `voice: "Charon"` (or user-selected voice), adapted style direction, approved normalized script, `speed: 1.0`, and `enableSfx: false`.
 3. Verify the returned WAV exists on disk, check duration with `ffprobe`, and stage at `assets/audio/voice.wav`.
 
 ### Option B: External AI App (Google AI Studio / ElevenLabs / User Recording)

@@ -49,7 +49,7 @@ Read the request, existing project files, and any supplied media before asking q
 
 ## 2. Guided Mode (2-Step Khmer Interview — Never Guess Unclear Details)
 
-Use **Khmer** for the interview with clickable options (recommendation first). **Never assume or guess any unclear user preference** — ask every missing detail cleanly in **2 quick steps**, then build. Explicit **`AUTO MODE`** skips questions and script approval using supplied settings → project learnings → defaults (`Piseth`, `45–60s`, `@vannethtak · Full-Stack Developer`). Never publish automatically.
+Use **Khmer** for the interview with clickable options (recommendation first). **Never assume or guess any unclear user preference** — ask every missing detail cleanly in **2 quick steps**, then build. Explicit **`AUTO MODE`** skips questions and script approval using supplied settings → project learnings → defaults (`Charon`, `45–60s`, `@vannethtak · Full-Stack Developer`). Never publish automatically.
 
 ### Step A — Choose Type of Topic First (Skip Only If User Already Named It)
 Ask `បងចង់ធ្វើវីដេអូប្រភេទណាថ្ងៃនេះ?`:
@@ -88,7 +88,7 @@ Load [references/khmer-voice-and-script.md](references/khmer-voice-and-script.md
 
 ### Step 2 — Continuous Single-Take Dry Voiceover
 Load [references/khmer-voice-and-script.md](references/khmer-voice-and-script.md).
-- **One Continuous Take Rule:** Generate the full 45–90s script in **one single TTS call** (`gemini-3.8-flash-tts`, user's chosen voice — default `Charon` or `Piseth`, `speed: 1.0`, `enableSfx: false`) with the **mandatory 100% non-tonal Phnom Penh Khmer style direction (ZERO Thai accent/intonation)**—never split and stitch multiple TTS calls, and reject/regenerate immediately if any Thai tonal drift is heard.
+- **One Continuous Take Rule:** Generate the full 45–90s script in **one single TTS call** (`gemini-3.8-flash-tts`, default `Charon` or user-selected voice, `speed: 1.0`, `enableSfx: false`) with the **mandatory 100% non-tonal Phnom Penh Khmer style direction (ZERO Thai accent/intonation)**—never split and stitch multiple TTS calls, and reject/regenerate immediately if any Thai tonal drift is heard.
 - Use Local Studio (`http://127.0.0.1:8787/` via `GET /api/config` → `POST /api/generate`) by default, or print copy-ready Style Direction + Normalized Script for external generation.
 - Preserve every successful take; verify file existence and `ffprobe` duration; stage PCM WAV at `assets/audio/voice.wav`.
 
