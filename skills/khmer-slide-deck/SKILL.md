@@ -99,3 +99,14 @@ Load [references/khmer-design-tokens.md](references/khmer-design-tokens.md) and 
    - Print/PDF layout rules and image relative paths are valid (`ls` check that all referenced image files exist).
 2. **Visual Verification:** Only run browser automation/Playwright/screenshots if the user explicitly asks in that message; otherwise note `not verified in browser` and give the user the direct file link to open in their browser.
 3. **Final Reply:** Link to `slides/<topic-slug>/index.html`, summarize the slide outline in 1 short table, include quick tips (Press `←`/`→` to navigate, `Cmd+P` → Save as PDF), and optionally offer: `បងចង់ឱ្យខ្ញុំបង្កើត Khmer 2D/3D Reel ពីស្លាយនេះបន្ថែមអត់?` (routes to `khmer-reel-video-studio`).
+
+---
+
+## 4. Web Chat / Standalone Upload Mode (When Only `SKILL.md` Is Uploaded)
+
+If `references/` or `assets/deck-template.html` are unavailable (e.g., Claude.ai, ChatGPT, or Gemini Web): **do NOT fail or ask for missing files.** Run the exact same 2-Step Khmer Guided Mode and output a complete, self-contained single-file `16:9` HTML slide deck (with Google Font `Kantumruy Pro`, `←`/`→`/`Space` navigation, progress bar, and `@media print` 1280×720 PDF export) using these embedded tokens:
+
+- **Light Neutral (General/Life/Business):** BG `#FAF9F6`, card `#FFFFFF` (`1px solid #E3E1D8`), muted `#F2F1EC`, ink `#1F2421`, muted ink `#5B645F`, accent `#1F6E6C` (soft `#E6F2F1`), ok `#2E7D4F`, warn `#B45309`.
+- **Dark Tech Explainer (Coding/IT):** BG `#0D1520` (subtle grid `rgba(148,163,184,0.06)`), card `#151F2E` (`1px solid rgba(148,163,184,0.22)`), ink `#F1F5F9`, muted `#A3B1C2`, accents sky `#38BDF8`, mint `#34D399`, amber `#FBBF24`, coral `#FB7185`.
+- **Icons & Visuals:** Always use **colored inline SVG icons** (`stroke="currentColor"`, never dark emoji on dark cards), clean HTML/SVG diagrams (Flow, Roadmap `#01–#07`, `20/80` Bar, Debug Terminal, Quiz `Option A vs B`, Do/Don't), and text-free illustration prompts if images are needed.
+- **Khmer Readability & Branding:** `Kantumruy Pro`, body `18–21px`, `line-height: 1.55–1.65`, `>= 30%` whitespace, 1 idea per slide, simple beginner Khmer (`សម្រាប់អ្នកថ្មី`), footer `@vannethtak · Full-Stack Developer` (keep/edit/skip). For Google Slides, output clean slide-by-slide content + layout spec and warn never to trust offline `.pptx` previews for Khmer.
