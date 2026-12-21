@@ -20,8 +20,8 @@ Use this mode when the user wants a **shareable, team-editable Google Slides dec
 Reuse either **Light Neutral** (default) or **Dark Tech Explainer** tokens from [khmer-design-tokens.md](khmer-design-tokens.md):
 - **Light Neutral:** BG `#FAF9F6`, card `#FFFFFF` (`0.75pt` `#E3E1D8`), accent `#1F6E6C`, text `#1F2421` / `#5B645F`.
 - **Dark Tech Explainer:** BG `#0D1520`, card `#151F2E` (`0.75pt` `#334155`), accents `#38BDF8` / `#34D399` / `#FBBF24` / `#FB7185`, text `#F1F5F9` / `#A3B1C2`.
-- **Icons:** Always use **colored SVG/PNG icons** with high contrast — never dark emoji glyphs on dark cards.
-- **Font:** `Kantumruy Pro` everywhere (`Title 24–30pt`, `Body 14–16pt`, `Caption 10–11pt`, line spacing `1.25–1.35` so tall Khmer subscripts never clip)
+- **Icons:** Always use **colored SVG/PNG icons** with high contrast — resolve currentColor to the actual theme hex before export.
+- **Font:** `Kantumruy Pro` everywhere (`Title 24–30pt`, `Body 14–16pt`, `Caption 10–11pt`, line spacing `1.6–1.65` and check stacked marks after import)
 - **Margins:** Keep at least `0.5 in` open on all four sides
 
 ---
@@ -37,6 +37,6 @@ Reuse either **Light Neutral** (default) or **Dark Tech Explainer** tokens from 
 ## 4. Handoff Checklist
 
 Before finishing a Google Slides deck:
-- Confirm all slides use `Kantumruy Pro` and `lineSpacing >= 1.25`.
+- Confirm all slides use `Kantumruy Pro` and `line spacing ≥ 160%`.
 - Confirm zero fake stats/numbers and beginner-friendly Khmer phrasing.
 - Give the user the file path or live Google Slides URL plus a 1-line note on any unverified visual rendering (`not verified in Google Slides UI`).

@@ -103,7 +103,7 @@ For new 3D shots the skill prefers Veo 3.1 in Gemini and Antigravity, and Claude
 - **Already have `voiceover.mp3` + `captions.srt` in a folder:**
   > *"Make a 9:16 Reel video from this voiceover (60s)"*
 - **No files or topic yet:**
-  > *"Make a full Khmer video"* *(the skill will ask in Khmer, recommend 4–5 viral topics + duration options, and offer Web Search / NotebookLM research)*
+  > *"Make a full Khmer video"* *(the skill will ask Topic Type first in Khmer, then group 5–10 ideas with production choices and Web Search / NotebookLM options)*
 
 ---
 

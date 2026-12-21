@@ -17,8 +17,8 @@ Use soft, comfortable surfaces so readers stay happy reading 10+ slides without 
 | Secondary text | `--ink-muted: #5B645F` | `--ink-muted: #A3B1C2` |
 | Hairline border | `--line: #E3E1D8` | `--line: rgba(148,163,184,0.22)` |
 | Primary accent | `--accent: #1F6E6C` (soft `#E6F2F1`) | `--accent: #38BDF8` (sky) |
-| Positive (Do / Fix) | `--ok: #2E7D4F` (soft `#EAF5EE`) | `--ok: #34D399` (mint) |
-| Highlight / Tip | `--warn: #B45309` (soft `#FDF3E7`) | `--warn: #FBBF24` (amber) |
+| Positive (Do / Fix) | `--ok: #286F46` (soft `#EAF5EE`) | `--ok: #34D399` (mint) |
+| Highlight / Tip | `--warn: #A44808` (soft `#FDF3E7`) | `--warn: #FBBF24` (amber) |
 | Danger / Error | `--bad: #B91C1C` (soft `#FEE2E2`) | `--bad: #FB7185` (coral) |
 
 > **Theme rule:** Use **Light Neutral** for general/business/beginner education. Use **Dark Tech Explainer** for coding, IT, AI, or developer tutorials (optional `@vannethtak · Full-Stack Developer` footer). Never mix more than 1 primary accent + semantic ok/warn/bad colors per slide. Keep contrast `>= 4.5:1` for body text.
@@ -28,6 +28,8 @@ Use soft, comfortable surfaces so readers stay happy reading 10+ slides without 
 - Always use **inline SVG icons** (`width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"`) inside a subtle bordered icon chip whose text color matches the card accent (`--accent`, `--ok`, `--warn`, or `--bad`).
 
 ---
+
+Set `data-theme="light"` or `data-theme="dark"` on the template’s `<html>`. Keep both token blocks. For offline delivery embed licensed Khmer and Latin font subsets for all used weights. Check that the Khmer subset actually loads before printing.
 
 ## 2. Typography (`Kantumruy Pro`)
 
@@ -39,12 +41,12 @@ font-family: "Kantumruy Pro", "Khmer OS Battambang", "Noto Sans Khmer", system-u
 
 | Element | Size (`16:9` 1280×720 canvas) | Weight | Line Height |
 | --- | --- | --- | --- |
-| Cover title | `48px–54px` | `700` | `1.35` |
-| Slide title | `30px–34px` | `700` | `1.4` |
-| Section eyebrow / badge | `13px–14px` | `600` | `1.3` |
+| Cover title | `48px–54px` | `700` | `1.6` |
+| Slide title | `30px–34px` | `700` | `1.6` |
+| Section eyebrow / badge | `13px–14px` | `600` | `1.6` |
 | Body / Bullet text | `18px–21px` | `400–500` | `1.65` |
-| Diagram label | `14px–16px` | `600` | `1.45` |
-| Caption / Slide number | `12px–13px` | `400` | `1.4` |
+| Diagram label | `14px–16px` | `600` | `1.6` |
+| Caption / Slide number | `12px–13px` | `400` | `1.6` |
 
 **Typography Safety Rules:**
 - **Minimum body size:** Never drop below `17px` on a `1280×720` slide.

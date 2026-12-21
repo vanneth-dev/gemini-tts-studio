@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="km">
+<html lang="km" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
+      --bad: #B91C1C;
       --bg: #FAF9F6;
       --surface: #FFFFFF;
       --surface-muted: #F2F1EC;
@@ -17,9 +18,9 @@
       --line: #E3E1D8;
       --accent: #1F6E6C;
       --accent-soft: #E6F2F1;
-      --ok: #2E7D4F;
+      --ok: #286F46;
       --ok-soft: #EAF5EE;
-      --warn: #B45309;
+      --warn: #A44808;
       --warn-soft: #FDF3E7;
       --radius: 4px;
       --shadow: 0 1px 2px rgba(31, 36, 33, 0.04);
@@ -27,11 +28,39 @@
       --slide-h: 720px;
     }
 
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0D1520;
+      --surface: #151F2E;
+      --surface-muted: #1C293B;
+      --ink: #F1F5F9;
+      --ink-muted: #A3B1C2;
+      --line: #334155;
+      --accent: #38BDF8;
+      --accent-soft: #102E42;
+      --ok: #34D399;
+      --ok-soft: #102F2B;
+      --warn: #FBBF24;
+      --warn-soft: #352A18;
+      --bad: #FB7185;
+    }
+
+    .icon { width: 24px; height: 24px; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 2; }
+    .card-ok .icon { color: var(--ok); }
+    .card-warn .icon { color: var(--warn); }
+    .terminal { background: #0D1520; color: #F1F5F9; padding: 24px; border: 1px solid #334155; border-radius: var(--radius); }
+    .terminal pre { color: #34D399; font: 18px/1.6 monospace; white-space: pre-wrap; }
+    .terminal .icon { color: #38BDF8; }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       font-family: "Kantumruy Pro", "Khmer OS Battambang", "Noto Sans Khmer", system-ui, sans-serif;
-      background: #E9E7E0;
+      background: var(--surface-muted);
+      line-height: 1.65;
+      letter-spacing: normal;
+      word-break: normal;
+      font-synthesis: none;
       color: var(--ink);
       min-height: 100vh;
       display: flex;
@@ -42,8 +71,9 @@
     }
 
     .stage {
-      width: min(100%, var(--slide-w));
-      aspect-ratio: 16 / 9;
+      width: var(--slide-w);
+      height: var(--slide-h);
+      zoom: var(--scale, 1);
       position: relative;
       background: var(--bg);
       border: 1px solid var(--line);
@@ -70,36 +100,36 @@
       font-weight: 600;
       color: var(--accent);
       background: var(--accent-soft);
-      border: 1px solid #C8E1DF;
+      border: 1px solid var(--line);
       border-radius: 999px;
       padding: 4px 12px;
       margin-bottom: 12px;
     }
 
     h1 {
-      font-size: clamp(32px, 4vw, 50px);
+      font-size: 50px;
       font-weight: 700;
-      line-height: 1.35;
+      line-height: 1.6;
       color: var(--ink);
     }
 
     h2 {
-      font-size: clamp(24px, 2.5vw, 33px);
+      font-size: 33px;
       font-weight: 700;
-      line-height: 1.4;
+      line-height: 1.6;
       color: var(--ink);
     }
 
     h3 {
       font-size: 19px;
       font-weight: 600;
-      line-height: 1.45;
+      line-height: 1.6;
       color: var(--ink);
       margin-bottom: 6px;
     }
 
     p, li {
-      font-size: clamp(16px, 1.5vw, 19px);
+      font-size: 19px;
       line-height: 1.65;
       color: var(--ink);
     }
@@ -139,14 +169,14 @@
 
     .card-ok {
       background: var(--ok-soft);
-      border: 1px solid #C6E2CF;
+      border: 1px solid var(--line);
       border-radius: var(--radius);
       padding: 20px 22px;
     }
 
     .card-warn {
       background: var(--warn-soft);
-      border: 1px solid #F1D3AE;
+      border: 1px solid var(--line);
       border-radius: var(--radius);
       padding: 20px 22px;
     }
@@ -304,18 +334,25 @@
       transition: width 0.2s ease;
     }
 
+    @media screen and (max-width: 540px) {
+      body { padding: 8px; }
+      .controls { gap: 6px; flex-wrap: wrap; }
+      .progress-track { flex-basis: 100%; order: -1; }
+    }
+
     @page {
       size: 1280px 720px;
       margin: 0;
     }
 
     @media print {
+      :root { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
       body { background: none; padding: 0; display: block; }
       .controls { display: none; }
       .stage {
         width: 1280px;
         height: auto;
-        aspect-ratio: auto;
+        zoom: 1;
         border: none;
         box-shadow: none;
         overflow: visible;
@@ -343,11 +380,13 @@
         </div>
         <div class="visual-frame">
           <!-- Replace with: <img src="assets/images/hero.png" alt="Hero illustration" /> -->
-          <span class="muted">assets/images/hero.png</span>
+          <svg class="icon" style="width:112px;height:112px" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 4h18v13H3zM8 21h8M12 17v4M7 8l3 3-3 3M12 14h5"/>
+          </svg>
         </div>
       </div>
       <footer class="slide-footer">
-        <span>ឈ្មោះប្រធានបទ</span>
+        <span>@vannethtak · Full-Stack Developer</span>
         <span class="page-num">1 / 3</span>
       </footer>
     </section>
@@ -363,25 +402,25 @@
           <div class="flow-node">
             <span class="step-tag">01</span>
             <h3>ចាប់ផ្ដើម</h3>
-            <p class="muted">ពន្យល់ខ្លី ១ ឃ្លា</p>
+            <p class="muted">អ្នកប្រើផ្ញើសំណួរ</p>
           </div>
           <div class="flow-arrow" aria-hidden="true">→</div>
           <div class="flow-node is-focus">
             <span class="step-tag">02</span>
             <h3>ជំហានសំខាន់</h3>
-            <p class="muted">ចំណុចដែលត្រូវចាំ</p>
+            <p class="muted">ប្រព័ន្ធស្វែងរកព័ត៌មាន</p>
           </div>
           <div class="flow-arrow" aria-hidden="true">→</div>
           <div class="flow-node">
             <span class="step-tag">03</span>
             <h3>លទ្ធផល</h3>
-            <p class="muted">អ្វីដែលអ្នកទទួលបាន</p>
+            <p class="muted">អ្នកប្រើឃើញចម្លើយ</p>
           </div>
         </div>
-        <div class="takeaway"><strong>សរុបខ្លីៗ៖</strong> គ្រាន់តែចាំ ៣ ជំហាននេះជាមូលដ្ឋាន។</div>
+        <div class="takeaway"><strong>សរុបខ្លីៗ៖</strong> ផ្ញើសំណួរ → ស្វែងរក → បង្ហាញចម្លើយ។</div>
       </div>
       <footer class="slide-footer">
-        <span>ឈ្មោះប្រធានបទ</span>
+        <span>@vannethtak · Full-Stack Developer</span>
         <span class="page-num">2 / 3</span>
       </footer>
     </section>
@@ -411,7 +450,7 @@
         </div>
       </div>
       <footer class="slide-footer">
-        <span>ឈ្មោះប្រធានបទ</span>
+        <span>@vannethtak · Full-Stack Developer</span>
         <span class="page-num">3 / 3</span>
       </footer>
     </section>
@@ -420,7 +459,7 @@
   <nav class="controls" aria-label="Slide navigation">
     <button class="btn" id="prevBtn" type="button">← មុន</button>
     <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
-    <span class="muted" id="counter">1 / 3</span>
+    <select class="btn" id="counter" aria-label="ជ្រើសរើសស្លាយ"></select>
     <button class="btn" id="nextBtn" type="button">បន្ទាប់ →</button>
     <button class="btn" id="printBtn" type="button">PDF</button>
   </nav>
@@ -432,7 +471,21 @@
     const printBtn = document.getElementById("printBtn");
     const counter = document.getElementById("counter");
     const progressFill = document.getElementById("progressFill");
+    slides.forEach((slide, i) => {
+      const option = new Option(`${i + 1} / ${slides.length}`, i);
+      option.title = slide.querySelector("h1,h2")?.textContent || "";
+      counter.add(option);
+    });
     let current = 0;
+    counter.addEventListener("change", () => go(counter.selectedIndex - current));
+
+    const deck = document.getElementById("deck");
+    function fit() {
+      const room = document.body.clientWidth - 2 * parseFloat(getComputedStyle(document.body).paddingLeft);
+      deck.style.setProperty("--scale", Math.min(1, room / deck.offsetWidth));
+    }
+    window.addEventListener("resize", fit);
+    fit();
 
     function render() {
       slides.forEach((s, i) => {
@@ -440,7 +493,7 @@
         const num = s.querySelector(".page-num");
         if (num) num.textContent = `${i + 1} / ${slides.length}`;
       });
-      counter.textContent = `${current + 1} / ${slides.length}`;
+      counter.selectedIndex = current;
       progressFill.style.width = `${((current + 1) / slides.length) * 100}%`;
       prevBtn.disabled = current === 0;
       nextBtn.disabled = current === slides.length - 1;
@@ -453,8 +506,21 @@
 
     prevBtn.addEventListener("click", () => go(-1));
     nextBtn.addEventListener("click", () => go(1));
-    printBtn.addEventListener("click", () => window.print());
+    printBtn.addEventListener("click", async () => {
+      try {
+        for (const weight of [400, 500, 600, 700]) {
+          const faces = await document.fonts.load(`${weight} 19px "Kantumruy Pro"`, "ស្ត្រី កម្មវិធី");
+          if (!faces.length) throw new Error("Missing Khmer font");
+        }
+        await document.fonts.ready;
+      } catch {
+        alert("សូមភ្ជាប់អ៊ីនធឺណិត ហើយផ្ទុកទំព័រឡើងវិញ ដើម្បីប្រើ Kantumruy Pro។");
+        return;
+      }
+      window.print();
+    });
     document.addEventListener("keydown", (e) => {
+      if (e.target.matches("select, input, textarea") || (e.key === " " && e.target.matches("button"))) return;
       if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); go(1); }
       if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
     });

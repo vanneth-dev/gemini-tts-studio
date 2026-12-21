@@ -17,7 +17,7 @@ Pick varied layouts across consecutive slides so the deck feels thoughtfully des
 | **G. Real-World Mini Example** | Concrete walkthrough | Clean framed input → arrow → output card pair so beginners immediately *see* the result. |
 | **H. Recap & Action Checklist** | Final slide | 3 crisp summary takeaways + 1 small "ជំហានបន្ទាប់" (next step) box. |
 | **I. Roadmap Overview (`#01–#07`)** | Tech / course intro | Two-column numbered cards with colored inline SVG icon chips + short titles; last dashed card highlights the core lesson. |
-| **J. Ratio / Progress Bar (`20 / 80`)** | Mindset, time split, rules | Full-width pill progress bar showing proportion (e.g. `20%` theory vs `80%` practice) + 2 clean explanation columns below + 1 warning/tip callout. |
+| **J. Ratio / Progress Bar** | Mindset, time split, rules | Full-width pill progress bar showing a verified proportion with source and units + 2 clean explanation columns below + 1 warning/tip callout. |
 | **K. Debug / Terminal Console** | Coding errors, CLI guides | Framed window with 3 subtle dots (`#FB7185`, `#FBBF24`, `#34D399`), monospace red error line → green `[FIXED]` line, paired with a calm encouragement note below. |
 | **L. Quiz (`Option A` vs `Option B`)** | Active recall / engagement | 2 side-by-side choice cards with clear pill badges, visible check/X SVG icons, passive vs active label, and a concise answer takeaway bar underneath. |
 | **M. Next-Part Series Teaser** | Multi-part tutorials | Compact numbered recap chips (`01`–`07`) at top, highlighted `NEXT: PART 2` preview card (with mini code snippet if coding), and clean `Save / Comment / Follow` line in footer. |
@@ -38,6 +38,31 @@ Prefer **HTML/CSS flexbox/grid cards + minimal inline SVG arrows** over giant co
 - **Clear direction:** Flow left → right (or top → bottom) consistently.
 - **Label every arrow** when helpful with 1–2 simple Khmer words (e.g., `ផ្ញើ`, `រក្សាទុក`, `ឆ្លើយតប`).
 - **Color sparingly:** Use `--accent-soft` fill + `--accent` border on **only 1–2 focus nodes** so the reader's eye lands in the right spot first.
+
+### Drop-in slide bodies for the template
+Use either inside a slide between its heading and footer. Keep explanatory text outside code. Reserve arrows for actions, keep dependencies in reading order and split branches before lines cross.
+
+Dark Tech
+```html
+<div class="slide-body split">
+  <div><h3>បង្ហាញលទ្ធផល</h3><p>បូកលេខទាំងពីរ រួចបង្ហាញចម្លើយក្នុងកុងសូល។</p></div>
+  <div class="terminal">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l7 7-7 7M13 19h7"/></svg>
+    <pre lang="en">console.log(2 + 3)</pre>
+    <div>លទ្ធផល៖ ៥</div>
+  </div>
+</div>
+```
+
+Light Neutral
+```html
+<div class="slide-body">
+  <div class="grid-2">
+    <div class="card-warn"><h3>ជៀសវាង</h3><p>កុំចម្លងកូដទាំងមូលដោយមិនសាកល្បង។</p></div>
+    <div class="card-ok"><h3>សាកល្បង</h3><p>ប្ដូរលេខមួយ ហើយទាយចម្លើយមុនពេលដំណើរការកូដ។</p></div>
+  </div>
+</div>
+```
 
 ### Mini Flow Pattern (Reusable)
 ```html

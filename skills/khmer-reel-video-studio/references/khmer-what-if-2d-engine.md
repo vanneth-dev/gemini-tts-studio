@@ -1,6 +1,6 @@
 # Khmer What-If 2D-in-3D Story Engine (5-Stage Production Spec)
 
-Follow these 5 stages **strictly in order** whenever the user invokes the **Khmer What-If 2D-in-3D Engine** (manual copyable 10s clip prompt + Khmer narration workflow, spending zero credits unless the user explicitly asks to generate media). Ask one stage at a time and wait for the user's answer. Accept numbers, Khmer, or plain English. Never explain these rules as a sample — start directly at **Stage 1**.
+Use [Guided Mode](../SKILL.md) for stages 1–2. Accept numbers, Khmer or English. Produce manual prompts without spending credits unless media generation is requested.
 
 ---
 
@@ -28,36 +28,12 @@ Change the story, cast, clothes, locations, and palette between videos — **nev
 
 ---
 
-## Stage 1 — Duration
+## Stage 1 — Topic Type
+Use the shared first question. A named What-If type already answers it.
 
-First reply must ask cleanly in Khmer/English:
-
-> **បងចង់ធ្វើវីដេអូប្រវែងប៉ុន្មាន? (How long do you want your video to be?)**
-> 1. `30 seconds` — 3 clips
-> 2. `60 seconds` — 6 clips
-> 3. `2 minutes` — 12 clips
-> 4. `3 minutes` — 18 clips
-> 5. `5 minutes` — 30 clips
-> 6. `10 minutes` — 60 clips
-> *(ឬវាយប្រវែងផ្ទាល់ខ្លួន ចន្លោះ 30s ដល់ 10m ដែលចែកដាច់នឹង 10 វិនាទី)*
-
-- Wait for the user's answer. Each clip = **exactly 10 seconds** (`clipCount = totalSeconds / 10`).
-- If duration is not divisible by 10, ask the user to pick the nearest lower or higher multiple of 10; never silently change it.
-- Default to vertical **`9:16`** unless another ratio is specified (do not add an extra format question). Preserve any chosen ratio across all prompts and thumbnail.
-
----
-
-## Stage 2 — Idea
-
-Ask:
-
-> **បងមានប្រធានបទរួចហើយឬនៅ? (Do you already have a video idea?)**
-> 1. `Yes` — ខ្ញុំនឹងប្រាប់ប្រធានបទផ្ទាល់ខ្លួន
-> 2. `No` — បង្កើត 10 គំនិត Viral Khmer What-If ឱ្យខ្ញុំជ្រើស
-
-- If the user provides an idea, keep its central events and ending intact.
-- If the user picks Option 2, generate **exactly 10 numbered Khmer What-If ideas** (short Khmer title + 1-sentence hook). Focus on imaginative what-if premises, fun dev/tech twists, strange everyday Cambodian discoveries, mysterious objects, unexpected rules, and visual twists. Vary locations and premises (never make every idea a button, mirror, time-freeze, or horror trope). Every idea must be achievable with clear physical actions inside the chosen duration.
-- Wait for the user's pick. Never write clip prompts for all 10 ideas.
+## Stage 2 — One grouped choice
+Use the shared idea and duration card. Vary the rules, settings and physical consequences across ten hooks. Preserve a supplied plot and ending. Produce prompts only for the selected idea.
+Use 9:16 unless specified. Carry the chosen ratio through the thumbnail. Compute N = seconds / 10. For invalid lengths offer the nearest valid choices within bounds and wait for correction.
 
 ---
 
@@ -85,9 +61,12 @@ Once the idea is chosen, produce the full Stage 3 package immediately (no extra 
      6. **Precise `FINAL FRAME`** held cleanly for `0.5s` (no dissolve, flash, or motion blur) that matches Clip N+1's opening 100%.
      7. Exact closing lock: **`Silent output. No speech, lip-sync, narration, music, sound effects, captions, logos, or text.`**
 
-### Few-Shot Quality Standard (Clip 1 → Clip 2 Continuity)
-- **Clip 1 (`00:00–00:10`)** establishes the 3D Phnom Penh cafe/desk, introduces the flat 2D Khmer dev (warm ivory face, thick charcoal outline, short black hair, teal hoodie, slim black line limbs), triggers the key 3D prop action at `6–8s`, shows the visual twist at `8–10s`, and holds a crisp readable full-body `FINAL FRAME` for `0.5s`.
-- **Clip 2 (`00:10–00:20`)** starts with `"Use the attached final-frame screenshot from the previous clip as the starting image..."`, keeps every changed 3D prop and character position identical, escalates the consequence purely through silent gestures/eyebrows/eyes, and holds a new clean `FINAL FRAME` for `0.5s`.
+### Continuity example — morning rain at a Phnom Penh coffee cart
+Keep one local detail active in the story. Use the exact style and silent locks above in both prompts.
+- Clip 1, 0–3s: teal-shirted flat cel vendor looks right under a striped awning. 3–7s: she slides a dimensional iced coffee toward the counter edge. 7–9.5s: the cup stops but its reflection keeps moving across a puddle. Hold through 10s.
+- FINAL FRAME → next START: eye-level medium shot, vendor left third looking down-right, right fingers open, cup at two-thirds width, straw leaning right, reflection at far right, rain backlit from left. Copy these values into both prompts.
+- Clip 2, 0–2s: resume from that exact frame. Only the reflection slips out of view. 2–6s: her eyes lead a lean over the counter, the awning hides the top of her hair. 6–9.5s: track right to reveal the reflection beneath a passing tuk-tuk. Hold. Keep the real cup planted and its shadow attached.
+- Compare successive frames for flipped handedness, camera-axis jumps, duplicated props and incorrect occlusion. Correct the first mismatch before continuing.
 
 ---
 
@@ -95,8 +74,8 @@ Once the idea is chosen, produce the full Stage 3 package immediately (no extra 
 
 Immediately after ALL clip prompts finish (do not ask), provide the matching **Khmer spoken narrator script (`ភាសានិយាយ`)**:
 
-1. **Mandatory Voice Direction (100% Native Phnom Penh — ZERO Thai Accent):**
-   - Lock **`gemini-3.8-flash-tts`**, default **`Charon`** (proven Phnom Penh older-brother voice) or **`Piseth`** / user choice, `1.0x`, dry audio — strictly non-tonal Phnom Penh Cambodian Khmer cadence, **ZERO Thai accent, ZERO Thai tonal pitch contour** (follow [khmer-voice-and-script.md](khmer-voice-and-script.md)).
+1. **Mandatory Voice Direction (100% Native Phnom Penh Khmer Accent):**
+   - Lock **`gemini-3.8-flash-tts`**, default **`Charon`** (proven Phnom Penh older-brother voice) or **`Piseth`** / user choice, `1.0x`, dry audio — strictly non-tonal Phnom Penh Cambodian Khmer cadence (follow [khmer-voice-and-script.md](khmer-voice-and-script.md)).
    - Narrator tells the story; characters never speak.
 2. **Clip-by-Clip Alignment Table:** One row per 10-second clip (`00:00–00:10`, ...) aligning ~20–25 spoken Khmer words with each visible beat (allowing fewer words for dramatic pauses; never pad).
 3. **Clean Copyable Khmer Script:** Full narration in natural Phnom Penh `ភាសានិយាយ` with **no timestamps, headings, clip numbers, or bracketed directions** inside the copyable block. Note that runtime is an estimate until recorded (`assets/audio/voice.wav`) and should be measured/trimmed gently if needed without cutting sentences.
@@ -113,7 +92,7 @@ When the user types `NEXT`, deliver:
 - **C. COPY-READY KHMER DESCRIPTION:**
   - Strong premise hook without spoiling the ending.
   - Natural Khmer question inviting viewers to comment on the dilemma.
-  - Brief Follow/Subscribe line (`@vannethtak · Full-Stack Developer`).
+  - Brief Follow/Subscribe line respecting the selected signature or omission.
   - Short disclosure: `"វីដេអូគំនូរជីវចលប្រឌិតបង្កើតដោយជំនួយ AI សម្រាប់ការកម្សាន្ត។"`
   - 3 relevant Khmer/tech hashtags.
 

@@ -1,31 +1,23 @@
 # Khmer Code-Drawn 2D Animation Engine ($0 Video Credits — ReachMora-Style, Khmer-Unique)
 
-End-to-end automated pipeline for creating **viral 9:16 (`1080×1920`, `30 fps`) Khmer 2D animated Shorts/Reels using pure code** (SVG / HTML5 Canvas / Remotion → FFmpeg MP4) — **no Blender, no CapCut, \$0 AI video credits, and 0% face/hand warping**. Every character AND every scene object is programmatically animated and locked millisecond-for-millisecond to your native Phnom Penh Khmer voiceover (`timings.json`).
+End-to-end automated pipeline for creating **viral 9:16 (`1080×1920`, `30 fps`) Khmer 2D animated Shorts/Reels using pure code** (SVG / HTML5 Canvas / Remotion → FFmpeg MP4) — **no Blender, no CapCut, \$0 AI video credits, and 0% face/hand warping**. Each lead and its interacting props is programmatically animated and locked millisecond-for-millisecond to your native Phnom Penh Khmer voiceover (`timings.json`).
 
 ---
 
-## Stage 1 — Topic, Style & Voice (Quick 1-Message Setup)
-
-Ask only missing details in Khmer:
-1. **Idea:** Does the user have a topic, or generate **10 viral Khmer 2D Short ideas** (fun dev skits, real-life Cambodian twists, "Did You Know / Tech History" stories, or beginner explainers — zero duplicates of existing `reels/` folders)?
-2. **Code-Drawn 2D Visual Style (pick 1):**
-   - **A. Khmer Dev / Story Vector Cartoon (Default):** Clean bold-outlined flat 2D characters (warm ivory faces, expressive floating eyebrows/eyes/mouths, hoodie/polo/coffee props) on crisp dark-tech (`#0D1520`) or daylight scenes.
-   - **B. Khmer Paper Cutout 2D (`បែបក្រដាស`):** Matte cardstock cutouts with white die-cut borders, soft drop shadows, warm craft-paper background, and tactile `12 fps` stepped paper-boil wiggle on a `30 fps` timeline.
-3. **Duration & Voice:** Default `45–60s` (`30s` or `75–90s` optional) + **100% Native Phnom Penh Khmer voice** (`Charon` proven default, `Piseth`, `Sreymom`, or user recording — strictly `gemini-3.8-flash-tts`, **ZERO Thai accent**).
-4. **Footer Signature:** Default `@vannethtak · Full-Stack Developer` (keep / edit / skip).
-
----
+## Stage 1 — Use the shared [Guided Mode](../SKILL.md)
+Include the visual choice in the grouped reply. Use [Style E, Khmer Stick Cartoon](2d-story-video.md) for narrated shorts. Offer bold vector cartoon (ivory faces, charcoal contours on daylight or navy) for fast acting or បែបក្រដាស for tactile comedy. Reuse the chosen voice, duration and signature.
 
 ## Stage 2 — Spoken Khmer Script, Single-Take Voiceover & Locked `timings.json`
 
 Follow [khmer-voice-and-script.md](khmer-voice-and-script.md):
 1. Write a high-retention Phnom Penh `ភាសានិយាយ` script:
+   - Scale this example to the requested runtime. For Style E use the shot sequence in the shared style guide.
    - `0–3s` Cold-open visual + verbal hook (zero slow intros)
    - `3–15s` Relatable setup
    - `15–38s` 2–3 escalating comic/visual beats (1 visual beat every `3–5s`)
    - `38–52s` Twist / punchline + 1-line Khmer takeaway & subtle CTA
 2. Present script + scene beat list for **one single approval** (skip in `AUTO MODE`).
-3. Generate **1 continuous single-take dry voiceover** (`gemini-3.8-flash-tts`, chosen voice, `1.0x`, `enableSfx: false`, mandatory zero-Thai Phnom Penh direction) → stage at `assets/audio/voice.wav`.
+3. Generate **1 continuous single-take dry voiceover** (`gemini-3.8-flash-tts`, chosen voice, `1.0x`, `enableSfx: false`, mandatory native non-tonal Phnom Penh Khmer direction) → stage at `assets/audio/voice.wav`.
 4. Extract word-level timestamps into `timings.json` (`fps: 30`, `scenes[]`, `captions[].words[]`, `animations[]` with exact `triggerWord` and `startSec`) and run the **pre-render `verify_sync.py` gate**.
 
 ---
@@ -40,9 +32,15 @@ Define a clean parametric character component in code (`CharacterRig`) driven by
 - **Mood Presets (`mood`):** `happy`, `curious`, `shocked`, `panic`, `smug`, `facepalm`, `proud` — swaps graphic eyebrows, pupil size, mouth shape, and sweat-drop/sparkle accents instantaneously on trigger words.
 - **Limb & Head Motion (`pose`):** Hinged SVG arm/hand rotations (`typing`, `pointing`, `hands_up`, `holding_coffee`, `shrug`) + subtle head tilt (`±6°`) on questions and punchlines.
 
+- Parent hips → chest → neck → head → facial features. Attach shoulder → elbow → wrist → grip in local coordinates. Draw back arm behind torso and front fingers over the held object. Pin feet while breathing.
+- On a grab, switch the prop from table to wrist at contact using inverse wrist transform × world prop transform. Preserve the world pose on release. Check contact ±1 frame for jumps.
+- Example at 30 fps, cue F = keypress. Eyes aim at F−6, wrist lifts at F−3, fingertip and key meet at F, key rebounds at F+2, screen changes at F+3, brow reacts at F+6. Hold the reaction before resetting. Suppress idle blinks across the reveal.
+
+For Style E, draw each actor once in local coordinates. Place copies with independent pose and expression tracks. For walks alternate contact → down → passing → up, counter-swing the arms and solve the planted ankle against ground travel. Stop the gait on arrival. On turns swap front and rear limbs and redraw the face, preserving the accessory side. Render near props after the actors for occlusion.
+
 ### 2. Living Scene Objects (Mandatory)
 Follow the shared **Living Objects, Camera Energy & Safe Zone rules** in [2d-story-video.md](2d-story-video.md) (every scene animates both `CharacterRig` and `1–2` living props synced to `timings.json`).
-- **Live Khmer Karaoke Captions:** Render intact Khmer lines in `Kantumruy Pro` / `Noto Sans Khmer` (`lineHeight >= 1.5`) inside the bottom 24% safe zone, highlighting the active spoken word (`word.startSec <= t < word.endSec`), with optional `@vannethtak · Full-Stack Developer` below.
+- **Live Khmer Karaoke Captions:** Render intact Khmer lines in `Kantumruy Pro` / `Noto Sans Khmer` (`lineHeight >= 1.5`) inside the bottom 24% safe zone, highlighting the active spoken word (`word.startSec <= t < word.endSec`), with the selected signature below if retained.
 
 ---
 

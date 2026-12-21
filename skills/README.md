@@ -11,7 +11,7 @@ Copy and paste any short prompt below to trigger the exact workflow you want.
 
 ## 1. `khmer-reel-video-studio` — Short Copyable Prompts
 
-### A. Full Guided Mode (Asks Topic Type → Suggests 5 Viral Ideas → Voice Choice)
+### A. Full Guided Mode (Asks Topic Type → 5–10 ideas and remaining choices together)
 ```text
 ប្រើ skill khmer-reel-video-studio ធ្វើវីដេអូ Short ភាសាខ្មែរ។ សួរខ្ញុំជ្រើសប្រភេទប្រធានបទមុន រួចណែនាំ ៥ ប្រធានបទ Viral។
 ```
@@ -30,7 +30,7 @@ start Khmer Code 2D engine — ធ្វើវីដេអូ 2D Animation ភ�
 ```text
 start Khmer What-If 2D engine
 ```
-*(Starts strictly at Stage 1 Duration → Stage 2 10 Viral Ideas → Stage 3 10s Chained Prompts → Stage 4 Phnom Penh Khmer Script → Stage 5 Upload Pack.)*
+*(Starts strictly at Stage 1 Topic Type → Stage 2 ten ideas and duration together → Stage 3 10s Chained Prompts → Stage 4 Phnom Penh Khmer Script → Stage 5 Upload Pack.)*
 
 ### E. Real-Life / Wholesome-Spooky Layered 2D Story
 ```text
@@ -46,7 +46,7 @@ start Khmer What-If 2D engine
 
 ## 2. `khmer-slide-deck` — Short Copyable Prompts
 
-### A. Guided Mode (Asks Slide Type → Suggests 5 Viral Slide Topics)
+### A. Guided Mode (Topic Type → 5–10 ideas and deck choices together)
 ```text
 ប្រើ skill khmer-slide-deck ធ្វើស្លាយពន្យល់ជាភាសាខ្មែរសម្រាប់អ្នកថ្មី។ សួរខ្ញុំជ្រើសប្រភេទមុន រួចណែនាំ ៥ ប្រធានបទ។
 ```
@@ -65,5 +65,5 @@ start Khmer What-If 2D engine
 
 ## 3. Useful Modifiers (Add to Any Prompt)
 - **`AUTO MODE`** — Skip interview questions and build straight away with defaults (`Charon`, `gemini-3.8-flash-tts`, `45–60s`, `@vannethtak · Full-Stack Developer`).
-- **`សំឡេង Piseth` / `សំឡេង Sreymom` / `ប្រើសំឡេងថតផ្ទាល់ខ្លួន`** — Switch voice (all built-in voices strictly enforce `gemini-3.8-flash-tts` 100% native Phnom Penh Khmer, ZERO Thai accent).
+- **`សំឡេង Piseth` / `សំឡេង Sreymom` / `ប្រើសំឡេងថតផ្ទាល់ខ្លួន`** — Switch voice (all built-in voices strictly enforce `gemini-3.8-flash-tts` with a 100% native, non-tonal Phnom Penh Khmer accent).
 - **`+ ធ្វើ Khmer Slide Deck បន្ថែម`** — After finishing a video, also generate matching beginner Khmer slides from the same verified facts.
