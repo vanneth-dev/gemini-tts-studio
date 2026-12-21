@@ -1,74 +1,62 @@
 ---
 name: stickman-animation
-description: Generate local 2D stickman animation videos (MP4) from a topic, idea, or script with articulated stickman rigs, expressive faces, props, speech bubbles, camera zoom/shake, comic SFX, captions (English and Khmer), and optional voiceover. Use whenever the user asks to make, generate, create, or edit a stickman animation, stick figure video, whiteboard stickman explainer, stickman comedy skit, or 2D stick-figure reel/YouTube video.
+description: Generate local 2D stickman and Story Stick-Cartoon animation videos (MP4) in Khmer or English with big round ivory faces, hair, colored outfits, thin stick limbs, illustrated backgrounds, expressive faces, props, camera zoom/shake, comic SFX, bold outlined captions, and native Phnom Penh Khmer voiceover (Gemini TTS Studio). Use whenever the user asks to make, generate, create, or edit a stickman animation, Timeless Moments style story short, stick-figure explainer, whiteboard stickman skit, or 2D stick-cartoon reel/YouTube video.
 ---
 
-# Stickman Animation Video Generator
+# Stickman & Story Stick-Cartoon Video Generator
 
-Build deterministic, zero-API-cost 2D stickman animation MP4 videos locally using `scripts/render_stickman.py` (Python 3 + Pillow + NumPy + FFmpeg).
+Build deterministic, local 2D stickman and **Story Stick-Cartoon** MP4 videos using `scripts/render_stickman.py` (Python 3 + Pillow + NumPy + FFmpeg) paired with your existing **Gemini TTS Studio** Khmer voiceover workflow.
 
-Supports:
-- **Aspect ratios:** `9:16` (`1080×1920`, Reels/Shorts/TikTok) and `16:9` (`1920×1080`, YouTube)
-- **Themes:** `whiteboard` (default), `dark`, `notebook`
-- **Languages:** English & Khmer (auto-detects Khmer font for captions and bubbles)
-- **Audio:** Built-in comic SFX (`pop`, `whoosh`, `boing`, `ding`, `buzz`, `impact`, `typing`) + optional `--audio` voiceover and `--bgm` music
+## Visual Styles
+- **`story` (Default — Viral Story Stick-Cartoon):** Big round ivory faces with thick charcoal outlines, expressive cartoon eyes & eyebrows, hair (`bob`, `bun`, `curly`, `spiky`, `short`), colored outfits, thin stick arms/legs, rich illustrated scene backgrounds (`bg_image`), and bold white captions with thick black outlines.
+- **`classic` (Whiteboard / Minimal Stickman):** Clean line-drawn stickman on `whiteboard`, `dark`, or `notebook` paper.
 
 ---
 
 ## Workflow
 
-### 1. Confirm Missing Inputs (Skip if Supplied)
-If the user only gave a rough request, ask **one short grouped question** for any missing items (with defaults):
-- **Topic / Story:** What happens in the animation?
-- **Aspect:** `9:16` (Vertical, default) or `16:9` (Horizontal)
-- **Theme:** `whiteboard` (default), `dark`, or `notebook`
-- **Language & Audio:** English or Khmer; SFX only (default) or add voiceover/BGM
+### 1. Confirm Missing Inputs (Skip if Supplied or `AUTO`)
+Ask **one short grouped question** only for missing items:
+- **Topic / Story:** What happens in the short? (e.g., *"Why They Put Tires on a Train"*, funny history, dev skit, real-life story)
+- **Style & Aspect:** `story` (default) or `classic`; `9:16` (`1080×1920`, default) or `16:9` (`1920×1080`)
+- **Language & Voiceover:** Khmer (`Charon` Phnom Penh voice via Gemini TTS Studio, default), English, or SFX-only
 
-If the user already provided the topic/style or says `AUTO`, use defaults and go straight to Step 2.
+### 2. Spoken Khmer Script (Existing Studio Style)
+When making a Khmer video:
+- Write a 3-second cold-open hook + tight story beats (`45–60s` or requested length) in authentic **Phnom Penh spoken Khmer (`ភាសានិយាយ`)**: use `អ៊ីចឹង`, `តែ`, `ព្រោះ`, `អត់`, `ម៉េច`, `ហ្មង` — never stiff textbook `ដូច្នេះ`/`ប៉ុន្តែ`/`ពីព្រោះ`.
+- Save the approved script to `assets/script.txt` inside `reels/<topic-slug>/`.
 
-### 2. Write `storyboard.json`
-Read [references/storyboard-schema.md](references/storyboard-schema.md) for all supported poses, expressions, accessories, props, camera controls, and SFX.
+### 3. Continuous Single-Take Khmer Voiceover (Gemini TTS Studio)
+When voiceover is requested:
+- Use **ONLY** `gemini-3.8-flash-tts`, default voice `Charon` (or user-chosen voice), dry `speed: 1.0`, `enableSfx: false`, **one continuous take** (never stitch, never `silenceremove`).
+- Mandatory voice direction:
+  > *"Read ONLY the exact Khmer script word-for-word. Speak with a 100% native Phnom Penh Khmer accent, chatting warmly into a close podcast mic. STRICTLY 100% non-tonal Phnom Penh Khmer pronunciation and flat-syllable rhythm. Preserve natural Khmer vowel lengths and sentence endings. Use pitch for expression only, never to assign tones to syllables. Same warm Cambodian chest resonance on English tech terms; subtle chuckle (សើចតិចៗ) only after the funniest line."*
+- Call local Gemini TTS Studio (`http://127.0.0.1:8787/` via `GET /api/config` → `POST /api/generate`), stage PCM WAV at `assets/audio/voice.wav`, and verify exact duration with `ffprobe`.
 
-Save the project inside a dedicated folder (for example, `reels/<topic-slug>/` in this workspace, or a folder the user specifies):
-- `storyboard.json` — scene-by-scene beats (aim for `2.5–4.5s` per scene so motion stays lively)
-- Use distinct `color` or `accessory` (`glasses`, `cap`, `tie`, `crown`, `headband`) when 2+ stickmen share a scene.
-- Pair every key action with a matching `sfx` event (e.g., `ding` on lightbulb, `buzz` on bug/error, `boing` on jump/celebrate, `whoosh` on walk/run entrance, `impact` on punch/fall).
-- Keep speech bubbles short (`<= 6` words) and captions concise (`1–2` lines) so nothing crowds the frame.
+### 4. Scene Backgrounds & `storyboard.json`
+Read [references/storyboard-schema.md](references/storyboard-schema.md) for all fields, poses, expressions, hair, outfits, props, and SFX.
+- **Illustrated Backgrounds (`story` style):** Generate `2–4` clean 2D storybook background images (`assets/bg_01.png`, ...) via `image-generator` with **`NO text, NO letters, NO characters, NO watermarks`** and reference them in scenes via `"bg_image": "assets/bg_01.png"`. (If no `bg_image` is set, the renderer draws a warm atmospheric storybook backdrop automatically.)
+- **Lock Timing to Voiceover:** Split the story into lively `2.5–4.5s` scenes whose total `duration` matches `assets/audio/voice.wav`. Use camera push-ins (`zoom: 1.0 -> 1.08`), reaction holds, and `shake` on dramatic beats.
+- **Cast & Props:** Differentiate characters by `hair`, `hair_color`, `outfit` color, and `accessory` (`glasses`, `cap`, `tie`, `krama`, `crown`). Keep captions short (`1–2` lines) and pair key beats with `sfx`.
 
-### 3. Optional Voiceover (Only When Requested)
-- If the user provides an audio file, pass `--audio <path>`.
-- If the user wants generated Khmer/English TTS in Gemini TTS Studio, generate the voiceover first, check its duration with `ffprobe`, and adjust scene `duration` values in `storyboard.json` so total scene duration matches the audio.
-
-### 4. Render MP4 + Preview Frames + SRT
+### 5. Render MP4 + Preview Frames + SRT
 Locate `SKILL_DIR` (the directory containing this `SKILL.md`) and run:
 
 ```bash
 python3 "$SKILL_DIR/scripts/render_stickman.py" \
   storyboard.json \
   -o output/stickman.mp4 \
+  --audio assets/audio/voice.wav \
   --write-srt output/captions.srt \
   --snapshots output/previews
 ```
 
-Optional flags:
-- `--audio assets/voice.wav` — mix narration
-- `--bgm assets/bgm.mp3` — loop quiet background music (`16%` volume)
-- `--scale 0.5` — half-resolution fast draft preview before final `1.0` render
+Optional flags: `--bgm assets/bgm.mp3` (quiet looped BGM), `--scale 0.5` (fast draft preview). Omit `--audio` for SFX-only renders.
 
-### 5. Visual QA & Verification
-1. Inspect the generated PNGs in `output/previews/` (`scene_01.png` .. `scene_N.png`) using `read_file` to confirm:
-   - No overlapping text, bubbles, or cut-off heads
-   - Clean contrast and readable English/Khmer text
-   - Props line up with characters (e.g., laptop on desk)
-2. Verify the final MP4 stream metadata:
+### 6. Visual QA & Verification
+1. Inspect `output/previews/scene_01.png` .. `scene_N.png` via `read_file` to check framing, faces, hair/outfit alignment, intact Khmer subscripts, and zero text overlap.
+2. Verify final MP4 metadata:
    ```bash
    ffprobe -v error -show_entries format=duration:stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 output/stickman.mp4
    ```
-3. If any scene has layout issues, tweak coordinates/durations in `storyboard.json` and re-render.
-
-### 6. Deliver
-Return clickable links to:
-- `output/stickman.mp4`
-- `output/captions.srt`
-- `storyboard.json`
-And summarize total duration, resolution, scene count, and any unrun checks.
+3. Fix any framing or timing issue in `storyboard.json` and re-render before delivering `output/stickman.mp4`, `output/captions.srt`, and `storyboard.json`.

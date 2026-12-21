@@ -1,0 +1,106 @@
+{
+  "style": "story",
+  "title": "ហេតុអ្វីគេដាក់កង់កៅស៊ូលើរថភ្លើង?",
+  "aspect": "9:16",
+  "fps": 30,
+  "theme": "story_warm",
+  "caption_style": "outline",
+  "wobble": true,
+  "scenes": [
+    {
+      "duration": 3.0,
+      "caption": "កាលមុន រថភ្លើងកង់ដែក លាន់សំឡេងថ្លង់ណាស់!",
+      "camera": { "zoom": 1.0, "zoom_end": 1.08, "focus_x": 0.5, "focus_y": 0.55, "shake": 6 },
+      "characters": [
+        {
+          "x": 0.28,
+          "ground_y": 0.62,
+          "scale": 0.92,
+          "pose": "idle",
+          "expression": "squint",
+          "hair": "bun",
+          "hair_color": "black",
+          "outfit": "pink",
+          "facing": "right"
+        },
+        {
+          "x": 0.72,
+          "ground_y": 0.62,
+          "scale": 0.92,
+          "pose": "idle",
+          "expression": "sad",
+          "hair": "curly",
+          "hair_color": "brown",
+          "outfit": "orange",
+          "facing": "left"
+        },
+        {
+          "x": 0.50,
+          "ground_y": 0.72,
+          "scale": 1.28,
+          "pose": "hold_both",
+          "expression": "angry",
+          "hair": "bob",
+          "hair_color": "blonde",
+          "outfit": "burgundy",
+          "facing": "right",
+          "talking": true
+        }
+      ],
+      "sfx": [
+        { "type": "buzz", "at": 0.2 },
+        { "type": "impact", "at": 1.4 }
+      ]
+    },
+    {
+      "duration": 3.0,
+      "caption": "អ៊ីចឹង អ្នកបង្កើតថ្មីក៏មានគំនិតដាក់កង់កៅស៊ូ!",
+      "camera": { "zoom": 1.02, "zoom_end": 1.1, "focus_x": 0.5, "focus_y": 0.54 },
+      "characters": [
+        {
+          "x": 0.44,
+          "pose": "point_right",
+          "expression": "smug",
+          "hair": "short",
+          "hair_color": "brown",
+          "outfit": "navy",
+          "accessory": "glasses",
+          "facing": "right",
+          "talking": true
+        }
+      ],
+      "props": [
+        { "type": "tire", "x": 0.74, "y": 0.63, "scale": 1.5, "bob": true, "layer": "front" },
+        { "type": "lightbulb", "x": 0.72, "y": 0.42, "scale": 1.35, "bob": true, "layer": "front" }
+      ],
+      "sfx": [
+        { "type": "ding", "at": 0.3 }
+      ]
+    },
+    {
+      "duration": 3.0,
+      "caption": "រថភ្លើងរត់ស្ងាត់ ហើយហ្វ្រាំងឈប់លឿនជាងមុនហ្មង!",
+      "camera": { "zoom": 1.0, "zoom_end": 1.06, "focus_x": 0.5, "focus_y": 0.55 },
+      "characters": [
+        {
+          "x": 0.35,
+          "x_end": 0.55,
+          "pose": "celebrate",
+          "expression": "laugh",
+          "hair": "short",
+          "hair_color": "brown",
+          "outfit": "teal",
+          "accessory": "glasses",
+          "facing": "right"
+        }
+      ],
+      "props": [
+        { "type": "heart", "x": 0.72, "y": 0.46, "scale": 1.35, "bob": true, "layer": "front" }
+      ],
+      "sfx": [
+        { "type": "boing", "at": 0.15 },
+        { "type": "ding", "at": 1.2 }
+      ]
+    }
+  ]
+}

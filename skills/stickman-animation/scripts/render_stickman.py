@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
 Stickman Animation Video Renderer (Local, Zero-API, Deterministic)
-Renders a storyboard JSON into an MP4 video with articulated stickman rigs,
-expressive faces, props, speech bubbles, camera motion, captions, and SFX.
+Supports two styles:
+  - "story" (default): Viral Story Stick-Cartoon (big round ivory heads, thick
+    charcoal outlines, expressive cartoon eyes/brows, hair & colored outfits,
+    thin stick limbs, illustrated scene backgrounds, bold outlined captions).
+  - "classic": Minimal whiteboard / dark / notebook line-drawn stickman.
 
 Dependencies: Python 3, Pillow (PIL), NumPy, FFmpeg.
 """
@@ -25,11 +28,29 @@ from PIL import Image, ImageDraw, ImageFont
 # Themes & Color Palettes
 # ---------------------------------------------------------------------------
 THEMES: Dict[str, Dict[str, Any]] = {
+    "story_warm": {
+        "bg": (38, 28, 32),
+        "bg_top": (74, 52, 46),
+        "bg_bot": (28, 20, 26),
+        "grid": (56, 44, 48),
+        "ground": (64, 46, 42),
+        "ink": (24, 24, 28),
+        "skin": (252, 243, 232),
+        "accent": (234, 179, 8),
+        "accent2": (220, 38, 38),
+        "accent3": (16, 185, 129),
+        "bubble_bg": (255, 253, 248),
+        "bubble_border": (24, 24, 28),
+        "caption_bg": (16, 16, 20, 205),
+        "caption_fg": (255, 255, 255),
+        "caption_hi": (250, 204, 21),
+    },
     "whiteboard": {
         "bg": (250, 250, 247),
         "grid": (235, 236, 232),
         "ground": (210, 212, 208),
         "ink": (30, 32, 38),
+        "skin": (252, 246, 238),
         "accent": (37, 99, 235),
         "accent2": (239, 68, 68),
         "accent3": (16, 185, 129),
@@ -37,12 +58,14 @@ THEMES: Dict[str, Dict[str, Any]] = {
         "bubble_border": (30, 32, 38),
         "caption_bg": (20, 22, 28, 215),
         "caption_fg": (255, 255, 255),
+        "caption_hi": (250, 204, 21),
     },
     "dark": {
         "bg": (18, 21, 28),
         "grid": (30, 35, 46),
         "ground": (52, 60, 76),
         "ink": (242, 245, 250),
+        "skin": (248, 242, 234),
         "accent": (56, 189, 248),
         "accent2": (248, 113, 113),
         "accent3": (52, 211, 153),
@@ -50,6 +73,7 @@ THEMES: Dict[str, Dict[str, Any]] = {
         "bubble_border": (220, 228, 240),
         "caption_bg": (0, 0, 0, 210),
         "caption_fg": (255, 255, 255),
+        "caption_hi": (250, 204, 21),
     },
     "notebook": {
         "bg": (253, 251, 242),
@@ -57,6 +81,7 @@ THEMES: Dict[str, Dict[str, Any]] = {
         "margin": (238, 175, 175),
         "ground": (165, 180, 200),
         "ink": (28, 42, 74),
+        "skin": (252, 246, 238),
         "accent": (220, 38, 38),
         "accent2": (217, 119, 6),
         "accent3": (22, 163, 74),
@@ -64,20 +89,30 @@ THEMES: Dict[str, Dict[str, Any]] = {
         "bubble_border": (28, 42, 74),
         "caption_bg": (24, 34, 58, 220),
         "caption_fg": (255, 255, 255),
+        "caption_hi": (250, 204, 21),
     },
 }
 
 NAMED_COLORS: Dict[str, Tuple[int, int, int]] = {
-    "black": (30, 32, 38),
-    "white": (245, 247, 250),
+    "black": (26, 28, 34),
+    "white": (248, 249, 252),
+    "ivory": (252, 243, 232),
     "blue": (37, 99, 235),
-    "red": (220, 38, 38),
+    "navy": (30, 58, 138),
+    "red": (185, 28, 52),
+    "crimson": (153, 27, 56),
+    "burgundy": (136, 32, 58),
     "green": (22, 163, 74),
-    "orange": (234, 88, 12),
-    "purple": (124, 58, 237),
+    "teal": (15, 118, 110),
+    "orange": (217, 95, 32),
+    "amber": (217, 119, 6),
+    "purple": (109, 40, 217),
     "cyan": (8, 145, 178),
     "yellow": (234, 179, 8),
-    "pink": (219, 39, 119),
+    "gold": (234, 179, 8),
+    "pink": (190, 24, 93),
+    "brown": (110, 56, 36),
+    "blonde": (226, 205, 152),
     "gray": (107, 114, 128),
 }
 
@@ -96,6 +131,14 @@ def parse_color(val: Any, default: Tuple[int, int, int]) -> Tuple[int, int, int]
                 return tuple(int(c * 2, 16) for c in s[1:])  # type: ignore
             return (int(s[1:3], 16), int(s[3:5], 16), int(s[5:7], 16))
     return default
+
+
+def darken(col: Tuple[int, int, int], amt: int = 28) -> Tuple[int, int, int]:
+    return (max(0, col[0] - amt), max(0, col[1] - amt), max(0, col[2] - amt))
+
+
+def lighten(col: Tuple[int, int, int], amt: int = 28) -> Tuple[int, int, int]:
+    return (min(255, col[0] + amt), min(255, col[1] + amt), min(255, col[2] + amt))
 
 
 # ---------------------------------------------------------------------------
@@ -121,7 +164,6 @@ def ease_val(t: float, mode: str = "ease_in_out") -> float:
         c1 = 1.70158
         c3 = c1 + 1.0
         return 1.0 + c3 * ((t - 1.0) ** 3) + c1 * ((t - 1.0) ** 2)
-    # default ease_in_out
     return 3 * t * t - 2 * t * t * t
 
 
@@ -130,9 +172,55 @@ def has_khmer(text: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Font Discovery & Caching
+# Font & Image Caching
 # ---------------------------------------------------------------------------
 _FONT_CACHE: Dict[Tuple[str, int], ImageFont.FreeTypeFont] = {}
+_BG_CACHE: Dict[Tuple[str, int, int], Image.Image] = {}
+_TEXT_IMG_CACHE: Dict[Tuple[str, int, int, int, str, str], Optional[Image.Image]] = {}
+_SWIFT_TEXT_HELPER = Path(__file__).resolve().parent / "render_text_macos.swift"
+
+
+def rgb_to_hex(col: Tuple[int, int, int]) -> str:
+    return f"#{col[0]:02x}{col[1]:02x}{col[2]:02x}"
+
+
+def render_khmer_block(
+    text: str,
+    max_w: int,
+    font_size: int,
+    stroke_w: int,
+    fill_col: Tuple[int, int, int],
+    stroke_col: Tuple[int, int, int],
+) -> Optional[Image.Image]:
+    """Use macOS CoreText via Swift for 100% intact Khmer shaping (cached per unique text)."""
+    if sys.platform != "darwin" or not _SWIFT_TEXT_HELPER.exists():
+        return None
+    fhex = rgb_to_hex(fill_col)
+    shex = rgb_to_hex(stroke_col)
+    key = (text, max_w, font_size, stroke_w, fhex, shex)
+    if key in _TEXT_IMG_CACHE:
+        return _TEXT_IMG_CACHE[key]
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf:
+            tmp_png = tf.name
+        res = subprocess.run(
+            ["swift", str(_SWIFT_TEXT_HELPER), tmp_png, str(max_w), str(font_size), str(stroke_w), fhex, shex, text],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        if res.returncode == 0 and os.path.exists(tmp_png):
+            im = Image.open(tmp_png).convert("RGBA")
+            im.load()
+            os.unlink(tmp_png)
+            _TEXT_IMG_CACHE[key] = im
+            return im
+        if os.path.exists(tmp_png):
+            os.unlink(tmp_png)
+    except Exception:
+        pass
+    _TEXT_IMG_CACHE[key] = None
+    return None
 
 
 def find_font_path(khmer: bool = False) -> Optional[str]:
@@ -202,208 +290,164 @@ def wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont
     return lines
 
 
+def load_bg_image(path: str, w: int, h: int, base_dir: Path) -> Optional[Image.Image]:
+    p = Path(path)
+    if not p.is_absolute():
+        p = base_dir / p
+    resolved = str(p)
+    key = (resolved, w, h)
+    if key in _BG_CACHE:
+        return _BG_CACHE[key].copy()
+    if not p.exists():
+        return None
+    src = Image.open(p).convert("RGB")
+    sw, sh = src.size
+    scale = max(w / sw, h / sh)
+    nw, nh = int(round(sw * scale)), int(round(sh * scale))
+    src = src.resize((nw, nh), Image.Resampling.LANCZOS)
+    left = (nw - w) // 2
+    top = (nh - h) // 2
+    cropped = src.crop((left, top, left + w, top + h))
+    _BG_CACHE[key] = cropped
+    return cropped.copy()
+
+
 # ---------------------------------------------------------------------------
-# Articulated Stickman Pose Library
-# Angles in degrees relative to downward vertical (0 = straight down, + = forward/right, - = backward/left)
+# Articulated Pose Library
 # ---------------------------------------------------------------------------
 def get_pose_angles(pose: str, t: float) -> Dict[str, float]:
-    """Return joint angles and hip offset for a named pose at time t (seconds)."""
     breath = math.sin(t * 2.8) * 2.5
     p: Dict[str, float] = {
         "hip_dy": 0.0,
-        "torso": 0.0,       # tilt of spine (+ leans forward)
-        "head": 0.0,        # extra head tilt
-        "l_sh": -18.0,      # back arm shoulder
-        "l_el": -10.0,      # back forearm relative to upper arm
-        "r_sh": 18.0,       # front arm shoulder
-        "r_el": 12.0,       # front forearm
-        "l_hip": -10.0,     # back leg thigh
-        "l_knee": 4.0,      # back shin
-        "r_hip": 10.0,      # front leg thigh
-        "r_knee": -4.0,     # front shin
+        "torso": 0.0,
+        "head": 0.0,
+        "l_sh": -18.0,
+        "l_el": -10.0,
+        "r_sh": 18.0,
+        "r_el": 12.0,
+        "l_hip": -10.0,
+        "l_knee": 4.0,
+        "r_hip": 10.0,
+        "r_knee": -4.0,
     }
 
     if pose == "idle":
-        p["torso"] = breath * 0.6
+        p["torso"] = breath * 0.5
         p["l_sh"] = -16.0 - breath
         p["r_sh"] = 16.0 + breath
         p["l_el"] = 10.0
         p["r_el"] = 15.0
-
     elif pose == "walk":
         cyc = t * 7.5
-        s = math.sin(cyc)
-        c = math.cos(cyc)
+        s, c = math.sin(cyc), math.cos(cyc)
         p["hip_dy"] = -abs(s) * 10.0
         p["torso"] = 6.0
-        p["l_hip"] = s * 32.0
-        p["l_knee"] = max(0.0, -c) * 40.0
-        p["r_hip"] = -s * 32.0
-        p["r_knee"] = max(0.0, c) * 40.0
-        p["l_sh"] = -s * 28.0
-        p["l_el"] = 22.0
-        p["r_sh"] = s * 28.0
-        p["r_el"] = 22.0
-
+        p["l_hip"], p["l_knee"] = s * 32.0, max(0.0, -c) * 40.0
+        p["r_hip"], p["r_knee"] = -s * 32.0, max(0.0, c) * 40.0
+        p["l_sh"], p["l_el"] = -s * 28.0, 22.0
+        p["r_sh"], p["r_el"] = s * 28.0, 22.0
     elif pose == "run":
         cyc = t * 12.5
-        s = math.sin(cyc)
-        c = math.cos(cyc)
+        s, c = math.sin(cyc), math.cos(cyc)
         p["hip_dy"] = -abs(s) * 20.0
         p["torso"] = 20.0
-        p["l_hip"] = s * 52.0
-        p["l_knee"] = max(0.0, -c) * 75.0
-        p["r_hip"] = -s * 52.0
-        p["r_knee"] = max(0.0, c) * 75.0
-        p["l_sh"] = -s * 55.0
-        p["l_el"] = 70.0
-        p["r_sh"] = s * 55.0
-        p["r_el"] = 70.0
-
+        p["l_hip"], p["l_knee"] = s * 52.0, max(0.0, -c) * 75.0
+        p["r_hip"], p["r_knee"] = -s * 52.0, max(0.0, c) * 75.0
+        p["l_sh"], p["l_el"] = -s * 55.0, 70.0
+        p["r_sh"], p["r_el"] = s * 55.0, 70.0
     elif pose == "jump":
         j = abs(math.sin(t * 5.0))
         p["hip_dy"] = -j * 75.0
         p["torso"] = -4.0
-        p["l_sh"] = -140.0 - j * 15.0
-        p["r_sh"] = 140.0 + j * 15.0
-        p["l_el"] = -15.0
-        p["r_el"] = 15.0
-        p["l_hip"] = -25.0
-        p["l_knee"] = 45.0
-        p["r_hip"] = 25.0
-        p["r_knee"] = 45.0
-
+        p["l_sh"], p["r_sh"] = -140.0 - j * 15.0, 140.0 + j * 15.0
+        p["l_el"], p["r_el"] = -15.0, 15.0
+        p["l_hip"], p["l_knee"] = -25.0, 45.0
+        p["r_hip"], p["r_knee"] = 25.0, 45.0
     elif pose == "wave":
         w = math.sin(t * 11.0) * 22.0
         p["torso"] = -3.0 + breath * 0.4
-        p["r_sh"] = 135.0
-        p["r_el"] = 25.0 + w
-        p["l_sh"] = -18.0
-        p["l_el"] = 12.0
-
+        p["r_sh"], p["r_el"] = 135.0, 25.0 + w
+        p["l_sh"], p["l_el"] = -18.0, 12.0
     elif pose in ("point_right", "point"):
         p["torso"] = 6.0
-        p["r_sh"] = 86.0 + math.sin(t * 4.0) * 4.0
-        p["r_el"] = 4.0
-        p["l_sh"] = -22.0
-        p["l_el"] = 18.0
-
+        p["r_sh"], p["r_el"] = 86.0 + math.sin(t * 4.0) * 4.0, 4.0
+        p["l_sh"], p["l_el"] = -22.0, 18.0
     elif pose == "point_left":
         p["torso"] = -6.0
-        p["l_sh"] = -86.0 - math.sin(t * 4.0) * 4.0
-        p["l_el"] = -4.0
-        p["r_sh"] = 22.0
-        p["r_el"] = -18.0
-
+        p["l_sh"], p["l_el"] = -86.0 - math.sin(t * 4.0) * 4.0, -4.0
+        p["r_sh"], p["r_el"] = 22.0, -18.0
     elif pose == "think":
         p["torso"] = 4.0
         p["head"] = -8.0 + math.sin(t * 2.0) * 3.0
-        p["r_sh"] = 42.0
-        p["r_el"] = 105.0
-        p["l_sh"] = -28.0
-        p["l_el"] = 55.0
-
+        p["r_sh"], p["r_el"] = 42.0, 105.0
+        p["l_sh"], p["l_el"] = -28.0, 55.0
     elif pose == "shrug":
         b = math.sin(t * 4.0) * 5.0
         p["head"] = 8.0
-        p["l_sh"] = -48.0 - b
-        p["l_el"] = -62.0
-        p["r_sh"] = 48.0 + b
-        p["r_el"] = 62.0
-
+        p["l_sh"], p["l_el"] = -48.0 - b, -62.0
+        p["r_sh"], p["r_el"] = 48.0 + b, 62.0
     elif pose == "celebrate":
         b = abs(math.sin(t * 8.0))
         p["hip_dy"] = -b * 28.0
         p["torso"] = math.sin(t * 8.0) * 5.0
-        p["l_sh"] = -148.0 - math.sin(t * 10.0) * 12.0
-        p["r_sh"] = 148.0 + math.sin(t * 10.0) * 12.0
-        p["l_el"] = -15.0
-        p["r_el"] = 15.0
-        p["l_hip"] = -16.0
-        p["r_hip"] = 16.0
-
+        p["l_sh"], p["r_sh"] = -148.0 - math.sin(t * 10.0) * 12.0, 148.0 + math.sin(t * 10.0) * 12.0
+        p["l_el"], p["r_el"] = -15.0, 15.0
+        p["l_hip"], p["r_hip"] = -16.0, 16.0
     elif pose == "facepalm":
-        p["torso"] = 10.0
-        p["head"] = 16.0
-        p["r_sh"] = 62.0
-        p["r_el"] = 95.0
-        p["l_sh"] = -18.0
-        p["l_el"] = 15.0
-
+        p["torso"], p["head"] = 10.0, 16.0
+        p["r_sh"], p["r_el"] = 62.0, 95.0
+        p["l_sh"], p["l_el"] = -18.0, 15.0
     elif pose == "panic":
         sh = math.sin(t * 22.0)
         p["hip_dy"] = -abs(sh) * 10.0
-        p["torso"] = sh * 7.0
-        p["head"] = -sh * 8.0
-        p["l_sh"] = -135.0 + sh * 20.0
-        p["r_sh"] = 135.0 + sh * 20.0
-        p["l_el"] = 45.0
-        p["r_el"] = -45.0
-        p["l_hip"] = -20.0 + sh * 8.0
-        p["r_hip"] = 20.0 - sh * 8.0
-
+        p["torso"], p["head"] = sh * 7.0, -sh * 8.0
+        p["l_sh"], p["r_sh"] = -135.0 + sh * 20.0, 135.0 + sh * 20.0
+        p["l_el"], p["r_el"] = 45.0, -45.0
+        p["l_hip"], p["r_hip"] = -20.0 + sh * 8.0, 20.0 - sh * 8.0
     elif pose in ("sit_desk", "typing"):
         p["hip_dy"] = 36.0
         p["torso"] = 10.0 + breath * 0.4
-        p["l_hip"] = 78.0
-        p["l_knee"] = -78.0
-        p["r_hip"] = 85.0
-        p["r_knee"] = -82.0
+        p["l_hip"], p["l_knee"] = 78.0, -78.0
+        p["r_hip"], p["r_knee"] = 85.0, -82.0
         if pose == "typing":
             tp = math.sin(t * 20.0) * 10.0
-            p["l_sh"] = 36.0 + tp
-            p["l_el"] = 58.0 - tp
-            p["r_sh"] = 46.0 - tp
-            p["r_el"] = 50.0 + tp
+            p["l_sh"], p["l_el"] = 36.0 + tp, 58.0 - tp
+            p["r_sh"], p["r_el"] = 46.0 - tp, 50.0 + tp
         else:
-            p["l_sh"] = 25.0
-            p["l_el"] = 55.0
-            p["r_sh"] = 32.0
-            p["r_el"] = 50.0
-
+            p["l_sh"], p["l_el"] = 25.0, 55.0
+            p["r_sh"], p["r_el"] = 32.0, 50.0
+    elif pose == "hold_both":
+        b = math.sin(t * 3.5) * 4.0
+        p["l_sh"], p["l_el"] = -65.0 - b, -30.0
+        p["r_sh"], p["r_el"] = 65.0 + b, 30.0
     elif pose == "kick":
         k = max(0.0, math.sin(t * 8.0))
         p["torso"] = -15.0 * k
-        p["r_hip"] = 15.0 + 78.0 * k
-        p["r_knee"] = -10.0 * (1.0 - k)
-        p["l_hip"] = -12.0
-        p["l_sh"] = -45.0
-        p["r_sh"] = 45.0
-
+        p["r_hip"], p["r_knee"] = 15.0 + 78.0 * k, -10.0 * (1.0 - k)
+        p["l_hip"], p["l_sh"], p["r_sh"] = -12.0, -45.0, 45.0
     elif pose == "punch":
         k = max(0.0, math.sin(t * 9.0))
         p["torso"] = 14.0 * k
-        p["r_sh"] = 30.0 + 62.0 * k
-        p["r_el"] = 60.0 * (1.0 - k)
-        p["l_sh"] = -35.0
-        p["l_el"] = 65.0
-        p["l_hip"] = -22.0
-        p["r_hip"] = 24.0
-
+        p["r_sh"], p["r_el"] = 30.0 + 62.0 * k, 60.0 * (1.0 - k)
+        p["l_sh"], p["l_el"] = -35.0, 65.0
+        p["l_hip"], p["r_hip"] = -22.0, 24.0
     elif pose == "fall":
-        p["hip_dy"] = 82.0
-        p["torso"] = -78.0
-        p["l_sh"] = -120.0
-        p["r_sh"] = -60.0
-        p["l_hip"] = 45.0
-        p["r_hip"] = 70.0
-
+        p["hip_dy"], p["torso"] = 82.0, -78.0
+        p["l_sh"], p["r_sh"] = -120.0, -60.0
+        p["l_hip"], p["r_hip"] = 45.0, 70.0
     elif pose == "bow":
-        p["torso"] = 48.0
-        p["head"] = 15.0
-        p["l_sh"] = 15.0
-        p["r_sh"] = 18.0
+        p["torso"], p["head"] = 48.0, 15.0
+        p["l_sh"], p["r_sh"] = 15.0, 18.0
 
     return p
 
 
 # ---------------------------------------------------------------------------
-# Drawing Primitives (Smooth Caps, Joints, Optional Hand-Drawn Boil)
+# Drawing Primitives
 # ---------------------------------------------------------------------------
 def jitter(seed: int, amp: float) -> float:
     if amp <= 0.0:
         return 0.0
-    # Deterministic hash-based jitter
     x = math.sin(seed * 12.9898 + 78.233) * 43758.5453
     return ((x - math.floor(x)) * 2.0 - 1.0) * amp
 
@@ -430,17 +474,96 @@ def draw_limb(
     draw.ellipse((x2 - r, y2 - r, x2 + r, y2 + r), fill=color)
 
 
-def draw_stickman(
+def draw_hair(
+    draw: ImageDraw.ImageDraw,
+    hx: float,
+    hy: float,
+    head_r: float,
+    s: float,
+    dir_sign: float,
+    hair: Optional[str],
+    hair_col: Tuple[int, int, int],
+    outline: Tuple[int, int, int],
+    sw: int,
+    layer: str = "front",
+) -> None:
+    if not hair or hair == "bald":
+        return
+    if hair == "bob":
+        if layer == "back":
+            draw.rounded_rectangle(
+                (hx - head_r * 1.18, hy - head_r * 1.12, hx + head_r * 1.18, hy + head_r * 1.15),
+                radius=int(head_r * 0.75),
+                fill=hair_col,
+                outline=outline,
+                width=sw,
+            )
+        else:
+            # Top bangs + side sweep
+            draw.chord(
+                (hx - head_r * 1.12, hy - head_r * 1.12, hx + head_r * 1.12, hy + head_r * 0.15),
+                180, 360, fill=hair_col, outline=outline, width=sw,
+            )
+            # Cute hair clip
+            cx = hx + head_r * 0.45 * dir_sign
+            cy = hy - head_r * 0.55
+            draw.rounded_rectangle((cx - 10 * s, cy - 4 * s, cx + 10 * s, cy + 4 * s), radius=3, fill=(250, 204, 21), outline=outline, width=max(2, sw // 2))
+    elif hair == "bun":
+        if layer == "back":
+            bx = hx - head_r * 0.15 * dir_sign
+            by = hy - head_r * 1.22
+            br = head_r * 0.45
+            draw.ellipse((bx - br, by - br, bx + br, by + br), fill=hair_col, outline=outline, width=sw)
+        else:
+            draw.chord(
+                (hx - head_r * 1.06, hy - head_r * 1.08, hx + head_r * 1.06, hy - head_r * 0.05),
+                180, 360, fill=hair_col, outline=outline, width=sw,
+            )
+    elif hair == "curly":
+        if layer == "front":
+            for deg in range(190, 355, 26):
+                rad = math.radians(deg)
+                px = hx + math.cos(rad) * head_r * 0.96
+                py = hy + math.sin(rad) * head_r * 0.96
+                pr = head_r * 0.34
+                draw.ellipse((px - pr, py - pr, px + pr, py + pr), fill=hair_col, outline=outline, width=max(2, sw - 1))
+    elif hair == "spiky":
+        if layer == "front":
+            pts = [
+                (hx - head_r * 0.95, hy - head_r * 0.3),
+                (hx - head_r * 0.75, hy - head_r * 1.18),
+                (hx - head_r * 0.3, hy - head_r * 0.85),
+                (hx, hy - head_r * 1.32),
+                (hx + head_r * 0.35, hy - head_r * 0.85),
+                (hx + head_r * 0.8, hy - head_r * 1.15),
+                (hx + head_r * 0.95, hy - head_r * 0.3),
+            ]
+            draw.polygon(pts, fill=hair_col, outline=outline)
+            draw.line(pts, fill=outline, width=sw)
+    elif hair == "short":
+        if layer == "front":
+            draw.chord(
+                (hx - head_r * 1.05, hy - head_r * 1.08, hx + head_r * 1.05, hy - head_r * 0.15),
+                185, 355, fill=hair_col, outline=outline, width=sw,
+            )
+
+
+def draw_character(
     draw: ImageDraw.ImageDraw,
     x: float,
     ground_y: float,
     scale: float,
+    style: str,
     pose: str,
     expression: str,
     t: float,
     frame_idx: int,
     color: Tuple[int, int, int],
     bg_color: Tuple[int, int, int],
+    skin_color: Tuple[int, int, int],
+    outfit_color: Optional[Tuple[int, int, int]],
+    hair: Optional[str],
+    hair_color: Tuple[int, int, int],
     facing: str = "right",
     accessory: Optional[str] = None,
     talking: bool = False,
@@ -448,22 +571,32 @@ def draw_stickman(
     label: Optional[str] = None,
     accent: Tuple[int, int, int] = (37, 99, 235),
 ) -> Tuple[float, float]:
-    """Draw a stickman standing on ground_y at horizontal x. Returns (head_cx, head_top_y)."""
+    """Draw a stickman ('classic') or dressed story stick-cartoon ('story'). Returns (head_cx, head_top_y)."""
     dir_sign = 1.0 if facing != "left" else -1.0
     ang = get_pose_angles(pose, t)
     s = scale
+    is_story = style == "story"
 
-    # Proportions (base height ~ 260px at scale 1.0)
-    leg_upper = 54.0 * s
-    leg_lower = 54.0 * s
-    torso_len = 76.0 * s
-    arm_upper = 44.0 * s
-    arm_lower = 42.0 * s
-    head_r = 28.0 * s
-    stroke = max(3, int(round(6.5 * s)))
+    # Proportions: Story style has larger round head (~1/3 total height) & dressed torso
+    if is_story:
+        leg_upper, leg_lower = 46.0 * s, 46.0 * s
+        torso_len = 86.0 * s
+        arm_upper, arm_lower = 44.0 * s, 42.0 * s
+        head_r = 52.0 * s
+        stroke = max(3, int(round(6.5 * s)))
+        outline = (24, 24, 28)
+        limb_col = (24, 24, 28)
+    else:
+        leg_upper, leg_lower = 54.0 * s, 54.0 * s
+        torso_len = 76.0 * s
+        arm_upper, arm_lower = 44.0 * s, 42.0 * s
+        head_r = 28.0 * s
+        stroke = max(3, int(round(6.5 * s)))
+        outline = color
+        limb_col = color
 
-    boil_step = frame_idx // 3  # 10fps boiling line feel
-    wamp = 1.3 * s if wobble else 0.0
+    boil_step = frame_idx // 3
+    wamp = (0.8 * s if is_story else 1.3 * s) if wobble else 0.0
 
     hip_x = x
     hip_y = ground_y - (leg_upper + leg_lower) + ang["hip_dy"] * s
@@ -478,178 +611,227 @@ def draw_stickman(
 
     hip = (hip_x, hip_y)
     shoulder = vec_up(hip, ang["torso"], torso_len)
-    neck = vec_up(shoulder, ang["torso"] + ang["head"] * 0.4, 8.0 * s)
-    head_c = vec_up(neck, ang["torso"] + ang["head"], head_r)
+    neck = vec_up(shoulder, ang["torso"] + ang["head"] * 0.4, 6.0 * s)
+    head_c = vec_up(neck, ang["torso"] + ang["head"], head_r * 0.92)
 
-    # Legs
     l_knee = vec_down(hip, ang["l_hip"], leg_upper)
     l_foot = vec_down(l_knee, ang["l_hip"] + ang["l_knee"], leg_lower)
     r_knee = vec_down(hip, ang["r_hip"], leg_upper)
     r_foot = vec_down(r_knee, ang["r_hip"] + ang["r_knee"], leg_lower)
 
-    # Arms
-    l_elbow = vec_down(shoulder, ang["l_sh"], arm_upper)
+    l_sh_pt = (shoulder[0] - (22.0 * s if is_story else 0.0), shoulder[1] + (10.0 * s if is_story else 0.0))
+    r_sh_pt = (shoulder[0] + (22.0 * s if is_story else 0.0), shoulder[1] + (10.0 * s if is_story else 0.0))
+    l_elbow = vec_down(l_sh_pt, ang["l_sh"], arm_upper)
     l_hand = vec_down(l_elbow, ang["l_sh"] + ang["l_el"], arm_lower)
-    r_elbow = vec_down(shoulder, ang["r_sh"], arm_upper)
+    r_elbow = vec_down(r_sh_pt, ang["r_sh"], arm_upper)
     r_hand = vec_down(r_elbow, ang["r_sh"] + ang["r_el"], arm_lower)
 
-    # Soft ground shadow
-    sh_rx = 34.0 * s
-    sh_ry = 7.0 * s
-    shadow_col = tuple(max(0, c - 26) for c in bg_color)
-    draw.ellipse(
-        (x - sh_rx, ground_y - sh_ry, x + sh_rx, ground_y + sh_ry),
-        fill=shadow_col,
-    )
+    # Contact shadow
+    sh_rx = (44.0 if is_story else 34.0) * s
+    sh_ry = 8.0 * s
+    draw.ellipse((x - sh_rx, ground_y - sh_ry, x + sh_rx, ground_y + sh_ry), fill=darken(bg_color, 26))
+
+    # Back hair (behind head/torso)
+    if is_story:
+        draw_hair(draw, head_c[0], head_c[1], head_r, s, dir_sign, hair, hair_color, outline, stroke, layer="back")
 
     # Back limbs
-    draw_limb(draw, hip, l_knee, color, stroke, boil_step * 11 + 1, wamp)
-    draw_limb(draw, l_knee, l_foot, color, stroke, boil_step * 11 + 2, wamp)
-    draw_limb(draw, shoulder, l_elbow, color, stroke, boil_step * 11 + 3, wamp)
-    draw_limb(draw, l_elbow, l_hand, color, stroke, boil_step * 11 + 4, wamp)
+    draw_limb(draw, hip, l_knee, limb_col, stroke, boil_step * 11 + 1, wamp)
+    draw_limb(draw, l_knee, l_foot, limb_col, stroke, boil_step * 11 + 2, wamp)
+    draw_limb(draw, l_sh_pt, l_elbow, limb_col, stroke, boil_step * 11 + 3, wamp)
+    draw_limb(draw, l_elbow, l_hand, limb_col, stroke, boil_step * 11 + 4, wamp)
 
-    # Torso
-    draw_limb(draw, hip, shoulder, color, stroke, boil_step * 11 + 5, wamp)
+    # Torso: dressed tunic/coat for story style, classic line for classic style
+    if is_story:
+        body_col = outfit_color or accent
+        top_w = 28.0 * s
+        bot_w = 38.0 * s
+        # Rounded trapezoid coat/tunic
+        body_poly = [
+            (shoulder[0] - top_w, shoulder[1] - 4 * s),
+            (shoulder[0] + top_w, shoulder[1] - 4 * s),
+            (hip[0] + bot_w, hip[1] + 10 * s),
+            (hip[0] - bot_w, hip[1] + 10 * s),
+        ]
+        draw.polygon(body_poly, fill=body_col)
+        # Subtle side shading
+        shade_poly = [
+            (shoulder[0] + top_w * 0.25, shoulder[1] - 2 * s),
+            (shoulder[0] + top_w, shoulder[1] - 2 * s),
+            (hip[0] + bot_w, hip[1] + 10 * s),
+            (hip[0] + bot_w * 0.35, hip[1] + 10 * s),
+        ]
+        draw.polygon(shade_poly, fill=darken(body_col, 24))
+        # Collar / lapel V
+        v_tip = (lerp(shoulder[0], hip[0], 0.42), lerp(shoulder[1], hip[1], 0.42))
+        draw.polygon(
+            [(shoulder[0] - 14 * s, shoulder[1] - 2 * s), (shoulder[0] + 14 * s, shoulder[1] - 2 * s), v_tip],
+            fill=lighten(body_col, 42),
+        )
+        # Crisp outline
+        draw.line(body_poly + [body_poly[0]], fill=outline, width=stroke, joint="curve")
+    else:
+        draw_limb(draw, hip, shoulder, limb_col, stroke, boil_step * 11 + 5, wamp)
 
-    # Optional tie accessory on torso
     if accessory == "tie":
         t_mid = (lerp(shoulder[0], hip[0], 0.52), lerp(shoulder[1], hip[1], 0.52))
         t_tip = (lerp(shoulder[0], hip[0], 0.72), lerp(shoulder[1], hip[1], 0.72))
-        poly = [
-            (shoulder[0], shoulder[1] + 4 * s),
-            (t_mid[0] - 6 * s, t_mid[1]),
-            t_tip,
-            (t_mid[0] + 6 * s, t_mid[1]),
-        ]
-        draw.polygon(poly, fill=accent)
+        draw.polygon(
+            [(shoulder[0], shoulder[1] + 4 * s), (t_mid[0] - 6 * s, t_mid[1]), t_tip, (t_mid[0] + 6 * s, t_mid[1])],
+            fill=accent,
+            outline=outline if is_story else None,
+        )
+    elif accessory == "krama":
+        # Traditional checked scarf around neck
+        draw.rounded_rectangle(
+            (shoulder[0] - 26 * s, shoulder[1] - 8 * s, shoulder[0] + 26 * s, shoulder[1] + 10 * s),
+            radius=int(6 * s),
+            fill=(185, 28, 52),
+            outline=outline,
+            width=max(2, stroke // 2),
+        )
 
     # Front limbs
-    draw_limb(draw, hip, r_knee, color, stroke, boil_step * 11 + 6, wamp)
-    draw_limb(draw, r_knee, r_foot, color, stroke, boil_step * 11 + 7, wamp)
-    draw_limb(draw, shoulder, r_elbow, color, stroke, boil_step * 11 + 8, wamp)
-    draw_limb(draw, r_elbow, r_hand, color, stroke, boil_step * 11 + 9, wamp)
+    draw_limb(draw, hip, r_knee, limb_col, stroke, boil_step * 11 + 6, wamp)
+    draw_limb(draw, r_knee, r_foot, limb_col, stroke, boil_step * 11 + 7, wamp)
+    draw_limb(draw, r_sh_pt, r_elbow, limb_col, stroke, boil_step * 11 + 8, wamp)
+    draw_limb(draw, r_elbow, r_hand, limb_col, stroke, boil_step * 11 + 9, wamp)
 
-    # Head circle (filled with bg so lines don't poke through)
+    # Head circle
     hx, hy = head_c
-    draw.ellipse(
-        (hx - head_r, hy - head_r, hx + head_r, hy + head_r),
-        fill=bg_color,
-        outline=color,
-        width=stroke,
-    )
+    head_fill = skin_color if is_story else bg_color
+    draw.ellipse((hx - head_r, hy - head_r, hx + head_r, hy + head_r), fill=head_fill, outline=outline, width=stroke)
+    if is_story:
+        # Subtle warm shading arc at bottom-right of face
+        draw.arc(
+            (hx - head_r + stroke, hy - head_r + stroke, hx + head_r - stroke, hy + head_r - stroke),
+            start=15,
+            end=135,
+            fill=darken(head_fill, 18),
+            width=max(3, int(6 * s)),
+        )
 
-    # Facial features (shifted slightly toward facing direction)
-    fx = hx + 5.0 * s * dir_sign
-    ey = hy - 4.0 * s
-    eye_dx = 9.0 * s
-    eye_r = max(2.2, 3.2 * s)
+    # Facial features
+    face_scale = (1.55 if is_story else 1.0) * s
+    fx = hx + (6.0 if is_story else 5.0) * s * dir_sign
+    ey = hy - (3.0 if is_story else 4.0) * face_scale
+    eye_dx = 10.5 * face_scale
+    eye_r = max(2.5, (5.8 if is_story else 3.2) * face_scale)
+    blink = (t % 3.4) > 3.28 and expression not in ("shocked", "surprised", "dead", "angry", "squint")
 
-    # Automatic blink every ~3.4s for 0.12s
-    blink = (t % 3.4) > 3.28 and expression not in ("shocked", "surprised", "dead", "angry")
-
-    def draw_eye(ex: float, ey_pos: float) -> None:
+    def draw_eye(ex: float, ey_pos: float, is_left: bool) -> None:
         if expression == "dead":
-            d = 4.5 * s
-            draw.line([(ex - d, ey_pos - d), (ex + d, ey_pos + d)], fill=color, width=max(2, stroke // 2))
-            draw.line([(ex - d, ey_pos + d), (ex + d, ey_pos - d)], fill=color, width=max(2, stroke // 2))
+            d = 5.0 * face_scale
+            draw.line([(ex - d, ey_pos - d), (ex + d, ey_pos + d)], fill=outline, width=max(2, int(3 * s)))
+            draw.line([(ex - d, ey_pos + d), (ex + d, ey_pos - d)], fill=outline, width=max(2, int(3 * s)))
+        elif expression == "squint":
+            d = 6.0 * face_scale
+            if is_left:
+                draw.line([(ex - d, ey_pos - d * 0.7), (ex + d, ey_pos), (ex - d, ey_pos + d * 0.7)], fill=outline, width=max(3, int(3.8 * s)))
+            else:
+                draw.line([(ex + d, ey_pos - d * 0.7), (ex - d, ey_pos), (ex + d, ey_pos + d * 0.7)], fill=outline, width=max(3, int(3.8 * s)))
         elif blink or expression == "laugh":
-            draw.arc(
-                (ex - 5 * s, ey_pos - 3 * s, ex + 5 * s, ey_pos + 5 * s),
-                start=190,
-                end=350,
-                fill=color,
-                width=max(2, stroke // 2),
-            )
+            draw.arc((ex - 6 * face_scale, ey_pos - 4 * face_scale, ex + 6 * face_scale, ey_pos + 6 * face_scale), 190, 350, fill=outline, width=max(2, int(3.2 * s)))
+        elif is_story:
+            # Cartoon expressive sclera + pupil + catchlight
+            er = eye_r * (1.2 if expression in ("shocked", "surprised") else 1.0)
+            draw.ellipse((ex - er, ey_pos - er * 1.1, ex + er, ey_pos + er * 1.1), fill=(255, 255, 255), outline=outline, width=max(2, int(2.8 * s)))
+            pr = er * (0.38 if expression in ("shocked", "surprised") else 0.56)
+            px = ex + 1.5 * s * dir_sign
+            draw.ellipse((px - pr, ey_pos - pr, px + pr, ey_pos + pr), fill=outline)
+            # White shine dot
+            sr_dot = max(1.2, pr * 0.35)
+            draw.ellipse((px - pr * 0.4 - sr_dot, ey_pos - pr * 0.4 - sr_dot, px - pr * 0.4 + sr_dot, ey_pos - pr * 0.4 + sr_dot), fill=(255, 255, 255))
         elif expression in ("shocked", "surprised"):
             er = 5.5 * s
-            draw.ellipse((ex - er, ey_pos - er, ex + er, ey_pos + er), outline=color, width=max(2, stroke // 2))
-            pr = 2.0 * s
-            draw.ellipse((ex - pr, ey_pos - pr, ex + pr, ey_pos + pr), fill=color)
+            draw.ellipse((ex - er, ey_pos - er, ex + er, ey_pos + er), outline=outline, width=max(2, stroke // 2))
+            draw.ellipse((ex - 2 * s, ey_pos - 2 * s, ex + 2 * s, ey_pos + 2 * s), fill=outline)
         else:
-            draw.ellipse((ex - eye_r, ey_pos - eye_r, ex + eye_r, ey_pos + eye_r), fill=color)
+            draw.ellipse((ex - eye_r, ey_pos - eye_r, ex + eye_r, ey_pos + eye_r), fill=outline)
 
-    draw_eye(fx - eye_dx, ey)
-    draw_eye(fx + eye_dx, ey)
+    draw_eye(fx - eye_dx, ey, True)
+    draw_eye(fx + eye_dx, ey, False)
 
     # Eyebrows
-    brow_w = max(2, int(round(3.0 * s)))
+    brow_w = max(2, int(round((4.2 if is_story else 3.0) * s)))
+    by_off = 10.5 * face_scale
     if expression == "angry":
-        draw.line([(fx - eye_dx - 5 * s, ey - 10 * s), (fx - eye_dx + 6 * s, ey - 5 * s)], fill=color, width=brow_w)
-        draw.line([(fx + eye_dx - 6 * s, ey - 5 * s), (fx + eye_dx + 5 * s, ey - 10 * s)], fill=color, width=brow_w)
+        draw.line([(fx - eye_dx - 6 * face_scale, ey - by_off - 2 * s), (fx - eye_dx + 7 * face_scale, ey - by_off + 5 * s)], fill=outline, width=brow_w)
+        draw.line([(fx + eye_dx - 7 * face_scale, ey - by_off + 5 * s), (fx + eye_dx + 6 * face_scale, ey - by_off - 2 * s)], fill=outline, width=brow_w)
     elif expression in ("sad", "sweat"):
-        draw.line([(fx - eye_dx - 5 * s, ey - 5 * s), (fx - eye_dx + 5 * s, ey - 10 * s)], fill=color, width=brow_w)
-        draw.line([(fx + eye_dx - 5 * s, ey - 10 * s), (fx + eye_dx + 5 * s, ey - 5 * s)], fill=color, width=brow_w)
+        draw.line([(fx - eye_dx - 6 * face_scale, ey - by_off + 4 * s), (fx - eye_dx + 6 * face_scale, ey - by_off - 3 * s)], fill=outline, width=brow_w)
+        draw.line([(fx + eye_dx - 6 * face_scale, ey - by_off - 3 * s), (fx + eye_dx + 6 * face_scale, ey - by_off + 4 * s)], fill=outline, width=brow_w)
     elif expression == "confused":
-        draw.line([(fx - eye_dx - 5 * s, ey - 8 * s), (fx - eye_dx + 5 * s, ey - 8 * s)], fill=color, width=brow_w)
-        draw.arc((fx + eye_dx - 6 * s, ey - 14 * s, fx + eye_dx + 6 * s, ey - 4 * s), 190, 350, fill=color, width=brow_w)
+        draw.line([(fx - eye_dx - 5 * face_scale, ey - by_off), (fx - eye_dx + 5 * face_scale, ey - by_off)], fill=outline, width=brow_w)
+        draw.arc((fx + eye_dx - 6 * face_scale, ey - by_off - 6 * s, fx + eye_dx + 6 * face_scale, ey - by_off + 4 * s), 190, 350, fill=outline, width=brow_w)
     elif expression == "smug":
-        draw.line([(fx - eye_dx - 5 * s, ey - 9 * s), (fx - eye_dx + 5 * s, ey - 7 * s)], fill=color, width=brow_w)
-        draw.line([(fx + eye_dx - 5 * s, ey - 7 * s), (fx + eye_dx + 5 * s, ey - 11 * s)], fill=color, width=brow_w)
+        draw.line([(fx - eye_dx - 6 * face_scale, ey - by_off), (fx - eye_dx + 6 * face_scale, ey - by_off + 2 * s)], fill=outline, width=brow_w)
+        draw.line([(fx + eye_dx - 6 * face_scale, ey - by_off + 2 * s), (fx + eye_dx + 6 * face_scale, ey - by_off - 4 * s)], fill=outline, width=brow_w)
+    elif is_story and expression not in ("squint", "dead"):
+        draw.line([(fx - eye_dx - 5 * face_scale, ey - by_off), (fx - eye_dx + 5 * face_scale, ey - by_off)], fill=outline, width=brow_w)
+        draw.line([(fx + eye_dx - 5 * face_scale, ey - by_off), (fx + eye_dx + 5 * face_scale, ey - by_off)], fill=outline, width=brow_w)
 
     # Mouth
-    my = hy + 10.0 * s
-    mw = max(2, int(round(3.2 * s)))
+    my = hy + 11.5 * face_scale
+    mw = max(2, int(round((3.8 if is_story else 3.2) * s)))
     if talking and int(t * 10) % 2 == 0 and expression not in ("dead",):
-        draw.ellipse((fx - 6 * s, my - 4 * s, fx + 6 * s, my + 6 * s), outline=color, width=mw)
+        draw.ellipse((fx - 6 * face_scale, my - 4 * face_scale, fx + 6 * face_scale, my + 6 * face_scale), fill=(120, 30, 40) if is_story else None, outline=outline, width=mw)
     elif expression in ("happy", "smile", "laugh"):
         if expression == "laugh":
-            draw.chord((fx - 10 * s, my - 6 * s, fx + 10 * s, my + 10 * s), 0, 180, fill=color)
+            draw.chord((fx - 10 * face_scale, my - 6 * face_scale, fx + 10 * face_scale, my + 10 * face_scale), 0, 180, fill=(140, 36, 46) if is_story else outline, outline=outline, width=mw)
         else:
-            draw.arc((fx - 10 * s, my - 8 * s, fx + 10 * s, my + 8 * s), 15, 165, fill=color, width=mw)
+            draw.arc((fx - 9 * face_scale, my - 7 * face_scale, fx + 9 * face_scale, my + 7 * face_scale), 15, 165, fill=outline, width=mw)
     elif expression in ("shocked", "surprised"):
-        draw.ellipse((fx - 6 * s, my - 5 * s, fx + 6 * s, my + 8 * s), outline=color, width=mw)
-    elif expression in ("sad", "angry", "sweat"):
-        draw.arc((fx - 9 * s, my - 2 * s, fx + 9 * s, my + 12 * s), 195, 345, fill=color, width=mw)
+        draw.ellipse((fx - 6 * face_scale, my - 5 * face_scale, fx + 6 * face_scale, my + 8 * face_scale), fill=(90, 26, 36) if is_story else None, outline=outline, width=mw)
+    elif expression in ("sad", "angry", "sweat", "squint"):
+        draw.arc((fx - 8 * face_scale, my - 1 * face_scale, fx + 8 * face_scale, my + 11 * face_scale), 195, 345, fill=outline, width=mw)
     elif expression == "confused":
-        draw.line([(fx - 7 * s, my + 2 * s), (fx + 7 * s, my - 2 * s)], fill=color, width=mw)
+        draw.line([(fx - 7 * face_scale, my + 2 * s), (fx + 7 * face_scale, my - 2 * s)], fill=outline, width=mw)
     elif expression == "smug":
-        draw.arc((fx - 6 * s, my - 5 * s, fx + 11 * s, my + 7 * s), 10, 145, fill=color, width=mw)
-    elif expression == "dead":
-        draw.line([(fx - 7 * s, my + 2 * s), (fx + 7 * s, my + 2 * s)], fill=color, width=mw)
+        draw.arc((fx - 6 * face_scale, my - 5 * face_scale, fx + 10 * face_scale, my + 6 * face_scale), 10, 145, fill=outline, width=mw)
     else:
-        draw.line([(fx - 7 * s, my + 1 * s), (fx + 7 * s, my + 1 * s)], fill=color, width=mw)
+        draw.line([(fx - 7 * face_scale, my + 1 * s), (fx + 7 * face_scale, my + 1 * s)], fill=outline, width=mw)
 
-    # Sweat drop accent
+    # Sweat drop
     if expression == "sweat" or pose == "panic":
-        drop_y = hy - 14 * s + (t * 28 % 12) * s
-        drop_x = hx - 22 * s * dir_sign
-        draw.polygon(
-            [(drop_x, drop_y - 8 * s), (drop_x - 5 * s, drop_y + 4 * s), (drop_x + 5 * s, drop_y + 4 * s)],
-            fill=(56, 189, 248),
-        )
+        drop_y = hy - 14 * face_scale + (t * 28 % 12) * s
+        drop_x = hx - 26 * face_scale * dir_sign
+        draw.polygon([(drop_x, drop_y - 8 * s), (drop_x - 5 * s, drop_y + 4 * s), (drop_x + 5 * s, drop_y + 4 * s)], fill=(56, 189, 248))
         draw.ellipse((drop_x - 5 * s, drop_y, drop_x + 5 * s, drop_y + 9 * s), fill=(56, 189, 248))
 
-    # Head Accessories
+    # Front hair
+    if is_story:
+        draw_hair(draw, hx, hy, head_r, s, dir_sign, hair, hair_color, outline, stroke, layer="front")
+
+    # Head accessories
     if accessory == "glasses":
-        gr = 8.0 * s
-        draw.ellipse((fx - eye_dx - gr, ey - gr, fx - eye_dx + gr, ey + gr), outline=accent, width=max(2, int(2.6 * s)))
-        draw.ellipse((fx + eye_dx - gr, ey - gr, fx + eye_dx + gr, ey + gr), outline=accent, width=max(2, int(2.6 * s)))
-        draw.line([(fx - eye_dx + gr, ey), (fx + eye_dx - gr, ey)], fill=accent, width=max(2, int(2.6 * s)))
+        gr = 8.5 * face_scale
+        gw = max(2, int(3.0 * s))
+        draw.ellipse((fx - eye_dx - gr, ey - gr, fx - eye_dx + gr, ey + gr), outline=accent, width=gw)
+        draw.ellipse((fx + eye_dx - gr, ey - gr, fx + eye_dx + gr, ey + gr), outline=accent, width=gw)
+        draw.line([(fx - eye_dx + gr, ey), (fx + eye_dx - gr, ey)], fill=accent, width=gw)
     elif accessory == "cap":
-        draw.chord((hx - head_r * 1.05, hy - head_r * 1.15, hx + head_r * 1.05, hy - head_r * 0.1), 180, 360, fill=accent)
-        brim_x2 = hx + head_r * 1.45 * dir_sign
-        draw.line([(hx - head_r * 0.9 * dir_sign, hy - head_r * 0.62), (brim_x2, hy - head_r * 0.62)], fill=accent, width=max(4, int(6 * s)))
+        draw.chord((hx - head_r * 1.06, hy - head_r * 1.15, hx + head_r * 1.06, hy - head_r * 0.1), 180, 360, fill=accent, outline=outline if is_story else None, width=max(2, stroke // 2))
+        brim_x2 = hx + head_r * 1.42 * dir_sign
+        draw.line([(hx - head_r * 0.9 * dir_sign, hy - head_r * 0.62), (brim_x2, hy - head_r * 0.62)], fill=accent, width=max(4, int(6.5 * s)))
     elif accessory == "crown":
         cy = hy - head_r - 2 * s
         pts = [
-            (hx - 18 * s, cy),
-            (hx - 20 * s, cy - 18 * s),
-            (hx - 8 * s, cy - 8 * s),
-            (hx, cy - 22 * s),
-            (hx + 8 * s, cy - 8 * s),
-            (hx + 20 * s, cy - 18 * s),
-            (hx + 18 * s, cy),
+            (hx - 20 * s, cy), (hx - 22 * s, cy - 20 * s), (hx - 9 * s, cy - 9 * s),
+            (hx, cy - 24 * s), (hx + 9 * s, cy - 9 * s), (hx + 22 * s, cy - 20 * s), (hx + 20 * s, cy),
         ]
-        draw.polygon(pts, fill=(234, 179, 8), outline=color)
+        draw.polygon(pts, fill=(234, 179, 8), outline=outline)
     elif accessory == "headband":
-        draw.line([(hx - head_r, hy - 12 * s), (hx + head_r, hy - 12 * s)], fill=accent, width=max(4, int(6 * s)))
+        draw.line([(hx - head_r, hy - 14 * s), (hx + head_r, hy - 14 * s)], fill=accent, width=max(4, int(6 * s)))
 
-    # Optional name tag below feet
     if label:
-        fnt = get_font(max(16, int(20 * s)), label)
+        fnt = get_font(max(18, int(22 * s)), label)
         tb = draw.textbbox((0, 0), label, font=fnt)
         tw = tb[2] - tb[0]
-        draw.text((x - tw * 0.5, ground_y + 12 * s), label, fill=color, font=fnt)
+        if is_story:
+            draw.text((x - tw * 0.5, ground_y + 12 * s), label, fill=(255, 255, 255), font=fnt, stroke_width=3, stroke_fill=(20, 20, 24))
+        else:
+            draw.text((x - tw * 0.5, ground_y + 12 * s), label, fill=outline, font=fnt)
 
     return (hx, hy - head_r)
 
@@ -675,7 +857,6 @@ def draw_prop(
     acc = parse_color(prop.get("accent"), theme["accent"])
     sw = max(3, int(round(5 * s)))
 
-    # Optional bob animation
     if prop.get("bob", False):
         y += math.sin(t * 4.5) * 8.0 * s
 
@@ -684,48 +865,35 @@ def draw_prop(
         draw.line([(x - dw / 2, y - dh), (x + dw / 2, y - dh)], fill=col, width=sw + 2)
         draw.line([(x - dw / 2 + 16 * s, y - dh), (x - dw / 2 + 16 * s, y)], fill=col, width=sw)
         draw.line([(x + dw / 2 - 16 * s, y - dh), (x + dw / 2 - 16 * s, y)], fill=col, width=sw)
-
     elif ptype == "laptop":
         lw, lh = 68 * s, 44 * s
-        # Screen
         draw.polygon(
             [(x - lw * 0.55, y - lh), (x + lw * 0.35, y - lh), (x + lw * 0.45, y - 6 * s), (x - lw * 0.45, y - 6 * s)],
-            fill=theme["bg"],
-            outline=col,
-            width=sw,
+            fill=theme["bubble_bg"], outline=col, width=sw,
         )
-        # Base
         draw.line([(x - lw * 0.5, y - 4 * s), (x + lw * 0.65, y - 4 * s)], fill=col, width=sw + 2)
-        # Blinking code lines
         if int(t * 4) % 2 == 0:
             draw.line([(x - lw * 0.3, y - lh * 0.65), (x + lw * 0.1, y - lh * 0.65)], fill=acc, width=max(2, int(3 * s)))
             draw.line([(x - lw * 0.3, y - lh * 0.4), (x + lw * 0.22, y - lh * 0.4)], fill=theme["accent3"], width=max(2, int(3 * s)))
-
     elif ptype == "coffee":
         cw, ch = 26 * s, 32 * s
-        draw.rectangle((x - cw / 2, y - ch, x + cw / 2, y), fill=theme["bg"], outline=col, width=sw)
+        draw.rectangle((x - cw / 2, y - ch, x + cw / 2, y), fill=theme["bubble_bg"], outline=col, width=sw)
         draw.arc((x + cw / 2 - 6 * s, y - ch * 0.8, x + cw / 2 + 12 * s, y - ch * 0.2), 270, 90, fill=col, width=sw)
-        # Steam
         st = math.sin(t * 5.0) * 4 * s
         draw.line([(x - 5 * s, y - ch - 6 * s), (x - 5 * s + st, y - ch - 22 * s)], fill=col, width=max(2, int(2.5 * s)))
         draw.line([(x + 5 * s, y - ch - 10 * s), (x + 5 * s - st, y - ch - 26 * s)], fill=col, width=max(2, int(2.5 * s)))
-
     elif ptype == "lightbulb":
         r = 26 * s
         pulse = 1.0 + 0.08 * math.sin(t * 10.0)
-        # Glow rays
         for deg in range(0, 360, 45):
             rad = math.radians(deg)
-            r1 = r * 1.35 * pulse
-            r2 = r * 1.85 * pulse
             draw.line(
-                [(x + math.cos(rad) * r1, y + math.sin(rad) * r1), (x + math.cos(rad) * r2, y + math.sin(rad) * r2)],
-                fill=(234, 179, 8),
-                width=max(3, int(4 * s)),
+                [(x + math.cos(rad) * r * 1.35 * pulse, y + math.sin(rad) * r * 1.35 * pulse),
+                 (x + math.cos(rad) * r * 1.85 * pulse, y + math.sin(rad) * r * 1.85 * pulse)],
+                fill=(234, 179, 8), width=max(3, int(4 * s)),
             )
         draw.ellipse((x - r, y - r, x + r, y + r), fill=(254, 240, 138), outline=col, width=sw)
         draw.rectangle((x - r * 0.42, y + r * 0.8, x + r * 0.42, y + r * 1.35), fill=(156, 163, 175), outline=col, width=max(2, sw - 1))
-
     elif ptype == "bug":
         r = 22 * s
         bx = x + math.sin(t * 16.0) * 4 * s
@@ -734,21 +902,22 @@ def draw_prop(
         for side in (-1, 1):
             for dy in (-10, 0, 10):
                 draw.line([(bx + side * r * 0.8, by + dy * s), (bx + side * r * 1.5, by + (dy + 6) * s)], fill=col, width=max(2, int(3 * s)))
-
+    elif ptype == "tire":
+        r = 34 * s
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=(38, 40, 46), outline=(16, 18, 22), width=sw)
+        draw.ellipse((x - r * 0.48, y - r * 0.48, x + r * 0.48, y + r * 0.48), fill=(196, 202, 210), outline=(16, 18, 22), width=max(2, sw - 1))
     elif ptype in ("exclamation", "question_mark"):
         sym = "!" if ptype == "exclamation" else "?"
         fnt = get_font(max(36, int(68 * s)), sym)
         tb = draw.textbbox((0, 0), sym, font=fnt)
         tw, th = tb[2] - tb[0], tb[3] - tb[1]
-        draw.text((x - tw / 2, y - th / 2), sym, fill=acc, font=fnt)
-
+        draw.text((x - tw / 2, y - th / 2), sym, fill=acc, font=fnt, stroke_width=3, stroke_fill=(20, 20, 24))
     elif ptype == "heart":
         r = 18 * s * (1.0 + 0.1 * abs(math.sin(t * 6.0)))
         hc = theme["accent2"]
         draw.ellipse((x - r * 1.1, y - r, x + r * 0.1, y + r * 0.2), fill=hc)
         draw.ellipse((x - r * 0.1, y - r, x + r * 1.1, y + r * 0.2), fill=hc)
         draw.polygon([(x - r * 1.05, y - r * 0.15), (x + r * 1.05, y - r * 0.15), (x, y + r * 1.3)], fill=hc)
-
     elif ptype == "text_card":
         txt = str(prop.get("text", ""))
         fnt = get_font(max(24, int(38 * s)), txt)
@@ -756,43 +925,27 @@ def draw_prop(
         pad_x, pad_y = int(28 * s), int(18 * s)
         line_h = int(48 * s)
         max_lw = max((draw.textbbox((0, 0), ln, font=fnt)[2] for ln in lines), default=100)
-        bw = max_lw + pad_x * 2
-        bh = len(lines) * line_h + pad_y * 2
-        draw.rounded_rectangle(
-            (x - bw / 2, y - bh / 2, x + bw / 2, y + bh / 2),
-            radius=int(14 * s),
-            fill=theme["bubble_bg"],
-            outline=acc,
-            width=sw,
-        )
+        bw, bh = max_lw + pad_x * 2, len(lines) * line_h + pad_y * 2
+        draw.rounded_rectangle((x - bw / 2, y - bh / 2, x + bw / 2, y + bh / 2), radius=int(14 * s), fill=theme["bubble_bg"], outline=acc, width=sw)
         cur_y = y - bh / 2 + pad_y
         for ln in lines:
             lw = draw.textbbox((0, 0), ln, font=fnt)[2]
             draw.text((x - lw / 2, cur_y), ln, fill=col, font=fnt)
             cur_y += line_h
-
     elif ptype == "arrow":
-        x2 = float(prop.get("x2", prop.get("x", 0.5) + 0.15)) * w
-        y2 = float(prop.get("y2", prop.get("y", 0.5))) * h
+        x2, y2 = float(prop.get("x2", prop.get("x", 0.5) + 0.15)) * w, float(prop.get("y2", prop.get("y", 0.5))) * h
         draw.line([(x, y), (x2, y2)], fill=acc, width=sw)
         ang = math.atan2(y2 - y, x2 - x)
         hl = 18 * s
-        p_left = (x2 - hl * math.cos(ang - 0.45), y2 - hl * math.sin(ang - 0.45))
-        p_right = (x2 - hl * math.cos(ang + 0.45), y2 - hl * math.sin(ang + 0.45))
-        draw.polygon([(x2, y2), p_left, p_right], fill=acc)
-
+        draw.polygon([(x2, y2), (x2 - hl * math.cos(ang - 0.45), y2 - hl * math.sin(ang - 0.45)), (x2 - hl * math.cos(ang + 0.45), y2 - hl * math.sin(ang + 0.45))], fill=acc)
     elif ptype == "explosion":
         prog = clamp((t % 1.2) / 1.2, 0.1, 1.0)
-        pts = []
-        for i in range(16):
-            rad = math.radians(i * 22.5)
-            rr = (70 if i % 2 == 0 else 32) * s * prog
-            pts.append((x + math.cos(rad) * rr, y + math.sin(rad) * rr))
+        pts = [(x + math.cos(math.radians(i * 22.5)) * (70 if i % 2 == 0 else 32) * s * prog,
+                y + math.sin(math.radians(i * 22.5)) * (70 if i % 2 == 0 else 32) * s * prog) for i in range(16)]
         draw.polygon(pts, fill=(251, 146, 60), outline=(220, 38, 38), width=sw)
-
-    else:  # generic box
+    else:
         bw, bh = 80 * s, 80 * s
-        draw.rectangle((x - bw / 2, y - bh, x + bw / 2, y), fill=theme["bg"], outline=col, width=sw)
+        draw.rectangle((x - bw / 2, y - bh, x + bw / 2, y), fill=theme["bubble_bg"], outline=col, width=sw)
 
 
 def draw_speech_bubble(
@@ -805,28 +958,19 @@ def draw_speech_bubble(
 ) -> None:
     if not text:
         return
-    fnt = get_font(max(24, int(w * 0.026)), text)
-    max_tw = int(w * 0.44)
-    lines = wrap_text(draw, text, fnt, max_tw)
+    fnt = get_font(max(24, int(w * 0.028)), text)
+    lines = wrap_text(draw, text, fnt, int(w * 0.46))
     if not lines:
         return
-    line_h = int(fnt.size * 1.45)
+    line_h = int(fnt.size * 1.48)
     pad_x, pad_y = 24, 16
     text_w = max(draw.textbbox((0, 0), ln, font=fnt)[2] for ln in lines)
-    bw = text_w + pad_x * 2
-    bh = len(lines) * line_h + pad_y * 2
-
+    bw, bh = text_w + pad_x * 2, len(lines) * line_h + pad_y * 2
     ax, ay = anchor
     bx = clamp(ax - bw / 2, 24, w - bw - 24)
     by = max(24, ay - bh - 34)
 
-    draw.rounded_rectangle(
-        (bx, by, bx + bw, by + bh),
-        radius=20,
-        fill=theme["bubble_bg"],
-        outline=theme["bubble_border"],
-        width=4,
-    )
+    draw.rounded_rectangle((bx, by, bx + bw, by + bh), radius=20, fill=theme["bubble_bg"], outline=theme["bubble_border"], width=4)
     if thought:
         draw.ellipse((ax - 8, by + bh + 4, ax + 8, by + bh + 20), fill=theme["bubble_bg"], outline=theme["bubble_border"], width=3)
         draw.ellipse((ax - 4, by + bh + 24, ax + 6, by + bh + 34), fill=theme["bubble_bg"], outline=theme["bubble_border"], width=3)
@@ -842,22 +986,62 @@ def draw_speech_bubble(
         cy += line_h
 
 
-def draw_caption(img: Image.Image, text: str, theme: Dict[str, Any], vertical: bool) -> None:
+def draw_caption(
+    img: Image.Image,
+    text: str,
+    theme: Dict[str, Any],
+    vertical: bool,
+    caption_style: str = "box",
+) -> None:
     if not text:
         return
     w, h = img.size
+    fsize = max(28, int(w * (0.048 if caption_style == "outline" else 0.044) if vertical else 0.03))
+    max_w = int(w * 0.86)
+
+    if has_khmer(text):
+        sw = max(4, int(fsize * 0.14)) if caption_style == "outline" else 0
+        txt_im = render_khmer_block(text, max_w, fsize, sw, theme["caption_fg"], (14, 14, 18))
+        if txt_im is not None:
+            tw, th = txt_im.size
+            if caption_style == "outline":
+                bx = int((w - tw) / 2)
+                by = int(h * (0.76 if vertical else 0.82) - th / 2)
+                img.paste(txt_im, (bx, by), txt_im)
+            else:
+                pad_x, pad_y = 24, 12
+                bw, bh = tw + pad_x * 2, th + pad_y * 2
+                bx, by = int((w - bw) / 2), int(h * (0.80 if vertical else 0.84) - bh / 2)
+                ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+                ImageDraw.Draw(ov).rounded_rectangle((bx, by, bx + bw, by + bh), radius=16, fill=theme["caption_bg"])
+                img.paste(ov, (0, 0), ov)
+                img.paste(txt_im, (bx + pad_x, by + pad_y), txt_im)
+            return
+
+    fnt = get_font(fsize, text)
+
+    if caption_style == "outline":
+        # Viral Shorts style: bold white text with thick black outline (no heavy box)
+        d = ImageDraw.Draw(img)
+        lines = wrap_text(d, text, fnt, max_w)
+        line_h = int(fsize * 1.52)
+        total_h = len(lines) * line_h
+        cy = h * (0.76 if vertical else 0.82) - total_h / 2
+        sw = max(4, int(fsize * 0.14))
+        for ln in lines:
+            lw = d.textbbox((0, 0), ln, font=fnt)[2]
+            d.text(((w - lw) / 2, cy), ln, fill=theme["caption_fg"], font=fnt, stroke_width=sw, stroke_fill=(14, 14, 18))
+            cy += line_h
+        return
+
     overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     od = ImageDraw.Draw(overlay)
-    fsize = max(30, int(w * (0.044 if vertical else 0.028)))
-    fnt = get_font(fsize, text)
     lines = wrap_text(od, text, fnt, int(w * 0.84))
-    line_h = int(fsize * 1.48)
+    line_h = int(fsize * 1.52)
     pad_x, pad_y = 32, 18
     tw = max(od.textbbox((0, 0), ln, font=fnt)[2] for ln in lines)
-    bw = tw + pad_x * 2
-    bh = len(lines) * line_h + pad_y * 2
-    bx = (w - bw) / 2
-    by = h * (0.80 if vertical else 0.84) - bh / 2
+    bw, bh = tw + pad_x * 2, len(lines) * line_h + pad_y * 2
+    bx, by = (w - bw) / 2, h * (0.80 if vertical else 0.84) - bh / 2
 
     od.rounded_rectangle((bx, by, bx + bw, by + bh), radius=16, fill=theme["caption_bg"])
     cy = by + pad_y
@@ -865,8 +1049,7 @@ def draw_caption(img: Image.Image, text: str, theme: Dict[str, Any], vertical: b
         lw = od.textbbox((0, 0), ln, font=fnt)[2]
         od.text((bx + (bw - lw) / 2, cy), ln, fill=theme["caption_fg"], font=fnt)
         cy += line_h
-
-    img.alpha_composite(overlay) if img.mode == "RGBA" else img.paste(overlay, (0, 0), overlay)
+    img.paste(overlay, (0, 0), overlay)
 
 
 # ---------------------------------------------------------------------------
@@ -877,28 +1060,22 @@ def synth_sfx(kind: str, sr: int = 48000) -> np.ndarray:
         dur = 0.12
         t = np.linspace(0, dur, int(sr * dur), endpoint=False)
         freq = np.linspace(260, 780, len(t))
-        env = np.exp(-t * 28.0)
-        return 0.45 * np.sin(2 * np.pi * np.cumsum(freq) / sr) * env
+        return 0.45 * np.sin(2 * np.pi * np.cumsum(freq) / sr) * np.exp(-t * 28.0)
     if kind == "whoosh":
         dur = 0.28
         t = np.linspace(0, dur, int(sr * dur), endpoint=False)
         noise = np.random.default_rng(42).uniform(-1, 1, len(t))
-        # simple moving average low-pass
-        kernel = np.ones(18) / 18.0
-        filt = np.convolve(noise, kernel, mode="same")
-        env = np.sin(np.pi * t / dur) ** 2
-        return 0.35 * filt * env
+        filt = np.convolve(noise, np.ones(18) / 18.0, mode="same")
+        return 0.35 * filt * (np.sin(np.pi * t / dur) ** 2)
     if kind == "boing":
         dur = 0.42
         t = np.linspace(0, dur, int(sr * dur), endpoint=False)
         freq = 180 + 160 * np.sin(2 * np.pi * 7.0 * t) * np.exp(-t * 4.0) + 220 * t
-        env = np.exp(-t * 5.0)
-        return 0.4 * np.sin(2 * np.pi * np.cumsum(freq) / sr) * env
+        return 0.4 * np.sin(2 * np.pi * np.cumsum(freq) / sr) * np.exp(-t * 5.0)
     if kind == "ding":
         dur = 0.55
         t = np.linspace(0, dur, int(sr * dur), endpoint=False)
-        sig = np.sin(2 * np.pi * 1046.5 * t) + 0.5 * np.sin(2 * np.pi * 1568.0 * t)
-        return 0.35 * sig * np.exp(-t * 6.0)
+        return 0.35 * (np.sin(2 * np.pi * 1046.5 * t) + 0.5 * np.sin(2 * np.pi * 1568.0 * t)) * np.exp(-t * 6.0)
     if kind == "buzz":
         dur = 0.35
         t = np.linspace(0, dur, int(sr * dur), endpoint=False)
@@ -907,16 +1084,13 @@ def synth_sfx(kind: str, sr: int = 48000) -> np.ndarray:
     if kind == "impact":
         dur = 0.25
         t = np.linspace(0, dur, int(sr * dur), endpoint=False)
-        freq = np.linspace(150, 42, len(t))
-        boom = np.sin(2 * np.pi * np.cumsum(freq) / sr)
+        boom = np.sin(2 * np.pi * np.cumsum(np.linspace(150, 42, len(t))) / sr)
         noise = np.random.default_rng(7).uniform(-1, 1, len(t)) * np.exp(-t * 35.0)
         return 0.5 * (boom * np.exp(-t * 14.0) + 0.35 * noise)
     if kind == "typing":
         dur = 0.06
         t = np.linspace(0, dur, int(sr * dur), endpoint=False)
-        noise = np.random.default_rng(11).uniform(-1, 1, len(t))
-        return 0.25 * noise * np.exp(-t * 90.0)
-    # default soft click
+        return 0.25 * np.random.default_rng(11).uniform(-1, 1, len(t)) * np.exp(-t * 90.0)
     dur = 0.08
     t = np.linspace(0, dur, int(sr * dur), endpoint=False)
     return 0.3 * np.sin(2 * np.pi * 600 * t) * np.exp(-t * 40.0)
@@ -926,7 +1100,6 @@ def build_sfx_track(storyboard: Dict[str, Any], total_dur: float, out_wav: str, 
     n_samples = int(math.ceil(total_dur * sr))
     buf = np.zeros(n_samples, dtype=np.float32)
     has_any = False
-
     cur_t = 0.0
     for sc in storyboard.get("scenes", []):
         dur = float(sc.get("duration", 3.0))
@@ -947,9 +1120,7 @@ def build_sfx_track(storyboard: Dict[str, Any], total_dur: float, out_wav: str, 
 
     if not has_any:
         return False
-
-    buf = np.clip(buf, -0.95, 0.95)
-    pcm = (buf * 32767.0).astype(np.int16)
+    pcm = (np.clip(buf, -0.95, 0.95) * 32767.0).astype(np.int16)
     with wave.open(out_wav, "wb") as wf:
         wf.setnchannels(1)
         wf.setsampwidth(2)
@@ -961,7 +1132,27 @@ def build_sfx_track(storyboard: Dict[str, Any], total_dur: float, out_wav: str, 
 # ---------------------------------------------------------------------------
 # Background & Frame Rendering
 # ---------------------------------------------------------------------------
-def draw_background(draw: ImageDraw.ImageDraw, w: int, h: int, ground_y: float, theme_name: str, theme: Dict[str, Any]) -> None:
+def draw_procedural_bg(img: Image.Image, draw: ImageDraw.ImageDraw, w: int, h: int, ground_y: float, style: str, theme_name: str, theme: Dict[str, Any]) -> None:
+    if style == "story" and theme_name == "story_warm":
+        # Warm storybook interior/hallway perspective backdrop
+        top_c = theme.get("bg_top", (74, 52, 46))
+        bot_c = theme.get("bg_bot", (28, 20, 26))
+        bands = 32
+        for i in range(bands):
+            f = i / max(1, bands - 1)
+            c = (int(lerp(top_c[0], bot_c[0], f)), int(lerp(top_c[1], bot_c[1], f)), int(lerp(top_c[2], bot_c[2], f)))
+            y0, y1 = int(h * i / bands), int(h * (i + 1) / bands) + 1
+            draw.rectangle((0, y0, w, y1), fill=c)
+        # Warm ceiling glow lamp
+        cx, cy = w * 0.5, h * 0.16
+        for r_mult, col in [(2.6, (96, 72, 54)), (1.7, (148, 114, 74)), (1.0, (254, 240, 178))]:
+            r = w * 0.045 * r_mult
+            draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=col)
+        # Floor deck
+        draw.rectangle((0, ground_y - 10, w, h), fill=(46, 32, 30))
+        draw.line([(0, ground_y - 10), (w, ground_y - 10)], fill=(22, 16, 18), width=4)
+        return
+
     draw.rectangle((0, 0, w, h), fill=theme["bg"])
     if theme_name == "notebook":
         step = max(36, h // 28)
@@ -975,8 +1166,6 @@ def draw_background(draw: ImageDraw.ImageDraw, w: int, h: int, ground_y: float, 
             draw.line([(xx, 0), (xx, h)], fill=theme["grid"], width=1)
         for yy in range(0, h, step):
             draw.line([(0, yy), (w, yy)], fill=theme["grid"], width=1)
-
-    # Clean horizon / floor line
     draw.line([(0, ground_y), (w, ground_y)], fill=theme["ground"], width=4)
 
 
@@ -988,27 +1177,36 @@ def render_scene_frame(
     w: int,
     h: int,
     res_scale: float,
+    style: str,
     theme_name: str,
     theme: Dict[str, Any],
     wobble: bool,
     vertical: bool,
     title_badge: Optional[str],
+    caption_style: str,
+    base_dir: Path,
 ) -> Image.Image:
     dur = max(0.1, float(scene.get("duration", 3.0)))
     prog = clamp(scene_t / dur, 0.0, 1.0)
-    ground_y = h * float(scene.get("ground_y", 0.68 if vertical else 0.74))
+    ground_y = h * float(scene.get("ground_y", 0.70 if vertical else 0.75))
 
-    img = Image.new("RGB", (w, h), theme["bg"])
-    draw = ImageDraw.Draw(img)
-    draw_background(draw, w, h, ground_y, theme_name, theme)
+    bg_path = scene.get("bg_image")
+    img = load_bg_image(bg_path, w, h, base_dir) if bg_path else None
+    if img is None:
+        img = Image.new("RGB", (w, h), theme["bg"])
+        draw = ImageDraw.Draw(img)
+        draw_procedural_bg(img, draw, w, h, ground_y, style, theme_name, theme)
+    else:
+        dim = float(scene.get("bg_dim", 0.0))
+        if dim > 0:
+            arr = (np.asarray(img, dtype=np.float32) * (1.0 - clamp(dim, 0.0, 0.8))).astype(np.uint8)
+            img = Image.fromarray(arr, mode="RGB")
+        draw = ImageDraw.Draw(img)
 
-    # Draw props behind characters
     for prop in scene.get("props", []):
         if prop.get("layer", "back") == "back":
-            p_scaled = dict(prop, scale=float(prop.get("scale", 1.0)) * res_scale)
-            draw_prop(draw, p_scaled, w, h, ground_y, global_t, theme)
+            draw_prop(draw, dict(prop, scale=float(prop.get("scale", 1.0)) * res_scale), w, h, ground_y, global_t, theme)
 
-    # Draw stickman characters
     bubbles_to_draw: List[Tuple[Tuple[float, float], str, bool]] = []
     for ch in scene.get("characters", []):
         x0 = float(ch.get("x", 0.5))
@@ -1016,100 +1214,106 @@ def render_scene_frame(
         ease_mode = ch.get("ease", "ease_in_out")
         cx = lerp(x0, x1, ease_val(prog, ease_mode)) * w
 
-        sc0 = float(ch.get("scale", 1.15 if vertical else 1.1)) * res_scale
-        sc1 = float(ch.get("scale_end", ch.get("scale", 1.15 if vertical else 1.1))) * res_scale
+        base_sc = float(ch.get("scale", 1.25 if (style == "story" and vertical) else 1.15))
+        sc0 = base_sc * res_scale
+        sc1 = float(ch.get("scale_end", base_sc)) * res_scale
         sc = lerp(sc0, sc1, ease_val(prog, ease_mode))
 
-        pose = ch.get("pose", "idle")
-        expr = ch.get("expression", "neutral")
-        facing = ch.get("facing", "right")
-        col = parse_color(ch.get("color"), theme["ink"])
-        acc_col = parse_color(ch.get("accent"), theme["accent"])
+        ch_gy = h * float(ch.get("ground_y", scene.get("ground_y", 0.70 if vertical else 0.75)))
         speech = ch.get("speech") or ""
         thought = ch.get("thought") or ""
 
-        head_top = draw_stickman(
+        head_top = draw_character(
             draw=draw,
             x=cx,
-            ground_y=ground_y,
+            ground_y=ch_gy,
             scale=sc,
-            pose=pose,
-            expression=expr,
+            style=ch.get("style", style),
+            pose=ch.get("pose", "idle"),
+            expression=ch.get("expression", "neutral"),
             t=global_t,
             frame_idx=frame_idx,
-            color=col,
+            color=parse_color(ch.get("color"), theme["ink"]),
             bg_color=theme["bg"],
-            facing=facing,
+            skin_color=parse_color(ch.get("skin"), theme.get("skin", (252, 243, 232))),
+            outfit_color=parse_color(ch.get("outfit"), theme["accent"]) if ch.get("outfit") else None,
+            hair=ch.get("hair"),
+            hair_color=parse_color(ch.get("hair_color"), (36, 28, 26)),
+            facing=ch.get("facing", "right"),
             accessory=ch.get("accessory"),
-            talking=bool(speech),
+            talking=bool(speech) or bool(ch.get("talking", False)),
             wobble=wobble,
             label=ch.get("label"),
-            accent=acc_col,
+            accent=parse_color(ch.get("accent"), theme["accent"]),
         )
         if speech:
             bubbles_to_draw.append((head_top, speech, False))
         elif thought:
             bubbles_to_draw.append((head_top, thought, True))
 
-    # Draw foreground props
     for prop in scene.get("props", []):
         if prop.get("layer", "back") == "front":
-            p_scaled = dict(prop, scale=float(prop.get("scale", 1.0)) * res_scale)
-            draw_prop(draw, p_scaled, w, h, ground_y, global_t, theme)
+            draw_prop(draw, dict(prop, scale=float(prop.get("scale", 1.0)) * res_scale), w, h, ground_y, global_t, theme)
 
-    # Draw speech/thought bubbles on top
     for anchor, txt, is_thought in bubbles_to_draw:
         draw_speech_bubble(draw, anchor, txt, w, theme, thought=is_thought)
 
-    # Camera zoom / pan / shake
     cam = scene.get("camera", {})
     zoom0 = float(cam.get("zoom", 1.0))
     zoom1 = float(cam.get("zoom_end", zoom0))
     zoom = lerp(zoom0, zoom1, ease_val(prog, cam.get("ease", "ease_in_out")))
-    shake = float(cam.get("shake", 0.0))
+    shake = float(cam.get("shake", 0.0)) * res_scale
     if zoom != 1.0 or shake > 0.0:
         sx = jitter(frame_idx * 13 + 3, shake) if shake > 0 else 0.0
         sy = jitter(frame_idx * 13 + 7, shake) if shake > 0 else 0.0
-        cw = w / max(1.0, zoom)
-        ch_h = h / max(1.0, zoom)
+        cw, ch_h = w / max(1.0, zoom), h / max(1.0, zoom)
         focus_x = float(cam.get("focus_x", 0.5)) * w + sx
         focus_y = float(cam.get("focus_y", 0.5)) * h + sy
         left = clamp(focus_x - cw / 2, 0, w - cw)
         top = clamp(focus_y - ch_h / 2, 0, h - ch_h)
         img = img.crop((left, top, left + cw, top + ch_h)).resize((w, h), Image.Resampling.BILINEAR)
 
-    # Optional scene title header (always sharp, never clipped by camera zoom)
     header = scene.get("title") or title_badge
     if header:
-        hdr_draw = ImageDraw.Draw(img)
-        hf = get_font(max(26, int(w * (0.038 if vertical else 0.026))), header)
-        tb = hdr_draw.textbbox((0, 0), header, font=hf)
-        tw = tb[2] - tb[0]
-        hdr_draw.text(((w - tw) / 2, h * 0.06), header, fill=theme["ink"], font=hf)
+        hfsize = max(24, int(w * (0.04 if vertical else 0.026)))
+        if has_khmer(header):
+            sw = max(3, int(hfsize * 0.12)) if style == "story" else 0
+            fg = (255, 255, 255) if style == "story" else theme["ink"]
+            hdr_im = render_khmer_block(header, int(w * 0.88), hfsize, sw, fg, (14, 14, 18))
+            if hdr_im is not None:
+                img.paste(hdr_im, (int((w - hdr_im.width) / 2), int(h * 0.045)), hdr_im)
+                header = None
+        if header:
+            hdr_draw = ImageDraw.Draw(img)
+            hf = get_font(hfsize, header)
+            lines = wrap_text(hdr_draw, header, hf, int(w * 0.88))
+            cy = h * 0.055
+            for ln in lines:
+                tb = hdr_draw.textbbox((0, 0), ln, font=hf)
+                tw = tb[2] - tb[0]
+                if style == "story":
+                    hdr_draw.text(((w - tw) / 2, cy), ln, fill=(255, 255, 255), font=hf, stroke_width=max(3, int(hfsize * 0.12)), stroke_fill=(14, 14, 18))
+                else:
+                    hdr_draw.text(((w - tw) / 2, cy), ln, fill=theme["ink"], font=hf)
+                cy += int(hfsize * 1.38)
 
-    # Bottom caption overlay (always sharp, unaffected by camera shake)
     caption = scene.get("caption")
     if caption:
-        draw_caption(img, caption, theme, vertical=vertical)
+        draw_caption(img, caption, theme, vertical=vertical, caption_style=caption_style)
 
     return img
 
 
 # ---------------------------------------------------------------------------
-# SRT Export
+# SRT Export & Main Pipeline
 # ---------------------------------------------------------------------------
 def fmt_srt_time(sec: float) -> str:
     ms = int(round(sec * 1000))
-    hh = ms // 3600000
-    mm = (ms % 3600000) // 60000
-    ss = (ms % 60000) // 1000
-    rem = ms % 1000
-    return f"{hh:02d}:{mm:02d}:{ss:02d},{rem:03d}"
+    return f"{ms // 3600000:02d}:{(ms % 3600000) // 60000:02d}:{(ms % 60000) // 1000:02d},{ms % 1000:03d}"
 
 
 def write_srt(storyboard: Dict[str, Any], srt_path: str) -> None:
-    cur = 0.0
-    idx = 1
+    cur, idx = 0.0, 1
     out_lines: List[str] = []
     for sc in storyboard.get("scenes", []):
         dur = float(sc.get("duration", 3.0))
@@ -1121,9 +1325,6 @@ def write_srt(storyboard: Dict[str, Any], srt_path: str) -> None:
     Path(srt_path).write_text("\n".join(out_lines), encoding="utf-8")
 
 
-# ---------------------------------------------------------------------------
-# Main Pipeline
-# ---------------------------------------------------------------------------
 def main() -> None:
     parser = argparse.ArgumentParser(description="Render stickman animation MP4 from storyboard JSON.")
     parser.add_argument("storyboard", help="Path to storyboard JSON file")
@@ -1135,17 +1336,21 @@ def main() -> None:
     parser.add_argument("--scale", type=float, default=1.0, help="Resolution scale (e.g. 0.5 for fast preview)")
     args = parser.parse_args()
 
-    sb = json.loads(Path(args.storyboard).read_text(encoding="utf-8"))
+    sb_path = Path(args.storyboard).resolve()
+    sb = json.loads(sb_path.read_text(encoding="utf-8"))
+    style = sb.get("style", "story")
     aspect = sb.get("aspect", "9:16")
     vertical = aspect != "16:9"
     base_w, base_h = (1080, 1920) if vertical else (1920, 1080)
     w = int(round(base_w * args.scale)) // 2 * 2
     h = int(round(base_h * args.scale)) // 2 * 2
     fps = int(sb.get("fps", 30))
-    theme_name = sb.get("theme", "whiteboard")
-    theme = THEMES.get(theme_name, THEMES["whiteboard"])
+    default_theme = "story_warm" if style == "story" else "whiteboard"
+    theme_name = sb.get("theme", default_theme)
+    theme = THEMES.get(theme_name, THEMES[default_theme])
     wobble = bool(sb.get("wobble", True))
     title_badge = sb.get("title")
+    caption_style = sb.get("caption_style", "outline" if style == "story" else "box")
     scenes = sb.get("scenes", [])
     if not scenes:
         print("Error: storyboard has no scenes.", file=sys.stderr)
@@ -1167,7 +1372,6 @@ def main() -> None:
         sfx_wav = os.path.join(tmpdir, "sfx.wav")
         has_sfx = build_sfx_track(sb, total_dur, sfx_wav)
 
-        # Build FFmpeg command
         cmd = [
             "ffmpeg", "-y", "-loglevel", "error",
             "-f", "rawvideo", "-vcodec", "rawvideo",
@@ -1178,22 +1382,19 @@ def main() -> None:
         audio_inputs: List[str] = []
         filter_parts: List[str] = []
         idx = 1
-
         if args.audio and os.path.exists(args.audio):
             cmd += ["-i", args.audio]
             filter_parts.append(f"[{idx}:a]volume=1.0[a{idx}]")
             audio_inputs.append(f"[a{idx}]")
             idx += 1
-
         if has_sfx:
             cmd += ["-i", sfx_wav]
-            filter_parts.append(f"[{idx}:a]volume=0.85[a{idx}]")
+            filter_parts.append(f"[{idx}:a]volume=0.75[a{idx}]")
             audio_inputs.append(f"[a{idx}]")
             idx += 1
-
         if args.bgm and os.path.exists(args.bgm):
             cmd += ["-stream_loop", "-1", "-i", args.bgm]
-            filter_parts.append(f"[{idx}:a]volume=0.16[a{idx}]")
+            filter_parts.append(f"[{idx}:a]volume=0.14[a{idx}]")
             audio_inputs.append(f"[a{idx}]")
             idx += 1
 
@@ -1205,10 +1406,7 @@ def main() -> None:
         else:
             cmd += ["-map", "0:v"]
 
-        cmd += [
-            "-c:v", "libx264", "-preset", "fast", "-crf", "18",
-            "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-        ]
+        cmd += ["-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
         if audio_inputs:
             cmd += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest"]
         cmd.append(str(out_path))
@@ -1221,23 +1419,23 @@ def main() -> None:
             dur = float(sc.get("duration", 3.0))
             n_frames = max(1, int(round(dur * fps)))
             snap_frame = n_frames // 2
-
             for f in range(n_frames):
-                scene_t = f / fps
-                global_t = global_frame / fps
                 img = render_scene_frame(
                     scene=sc,
-                    scene_t=scene_t,
-                    global_t=global_t,
+                    scene_t=f / fps,
+                    global_t=global_frame / fps,
                     frame_idx=global_frame,
                     w=w,
                     h=h,
                     res_scale=w / base_w,
+                    style=style,
                     theme_name=theme_name,
                     theme=theme,
                     wobble=wobble,
                     vertical=vertical,
                     title_badge=title_badge,
+                    caption_style=caption_style,
+                    base_dir=sb_path.parent,
                 )
                 if snap_dir and f == snap_frame:
                     img.save(snap_dir / f"scene_{s_idx + 1:02d}.png")
@@ -1250,7 +1448,7 @@ def main() -> None:
             print(f"FFmpeg failed with exit code {ret}", file=sys.stderr)
             sys.exit(ret)
 
-    print(f"Rendered: {out_path} ({w}x{h} @ {fps}fps, {total_dur:.2f}s, {len(scenes)} scenes)")
+    print(f"Rendered: {out_path} ({w}x{h} @ {fps}fps, {total_dur:.2f}s, {len(scenes)} scenes, style={style})")
 
 
 if __name__ == "__main__":

@@ -1,57 +1,65 @@
-# Stickman Animation Skill (`stickman-animation`)
+# Stickman & Story Stick-Cartoon Skill (`stickman-animation`)
 
-Generate local 2D stickman animation videos (MP4) from a topic, idea, or script — no paid video API needed.
+Generate local 2D **Story Stick-Cartoon** (Timeless Moments style) and **Classic Stickman** animation videos (MP4) with native Phnom Penh Khmer voiceover (Gemini TTS Studio) or English — zero paid video API needed.
 
-## Features
-- **Articulated Stickman Rig:** 18 built-in poses (`idle`, `walk`, `run`, `jump`, `wave`, `point_right`, `point_left`, `think`, `shrug`, `celebrate`, `facepalm`, `panic`, `sit_desk`, `typing`, `kick`, `punch`, `fall`, `bow`) with breathing, blinking, and talking mouth animation.
-- **Expressive Faces & Accessories:** 12 expressions (`neutral`, `happy`, `smile`, `laugh`, `surprised`, `shocked`, `angry`, `sad`, `confused`, `smug`, `dead`, `sweat`) and accessories (`glasses`, `cap`, `tie`, `crown`, `headband`).
-- **Props & Bubbles:** `desk`, `laptop`, `coffee`, `lightbulb`, `bug`, `exclamation`, `question_mark`, `heart`, `text_card`, `arrow`, `explosion`, `box`, plus speech and thought bubbles.
-- **Themes & Aspect Ratios:** `whiteboard` (default), `dark`, `notebook` — in `9:16` (`1080x1920`) or `16:9` (`1920x1080`).
-- **Audio & Captions:** Built-in comic SFX (`pop`, `whoosh`, `boing`, `ding`, `buzz`, `impact`, `typing`, `click`), optional voiceover (`--audio`) and background music (`--bgm`), plus English/Khmer captions and `.srt` export.
+## Two Built-In Styles
+1. **`story` (Default — Viral Story Stick-Cartoon):**
+   - Big round ivory faces with thick charcoal outlines, expressive cartoon eyes & eyebrows (`angry`, `squint`, `shocked`, `smug`, `laugh`, etc.)
+   - Hair (`bob`, `bun`, `curly`, `spiky`, `short`), colored outfits, accessories (`glasses`, `cap`, `tie`, `krama`, `crown`), and thin stick arms/legs
+   - Illustrated scene backgrounds (`bg_image`) or warm storybook lighting backdrop
+   - Bold white captions with thick black outline + native Phnom Penh Khmer voiceover (`gemini-3.8-flash-tts`, `Charon`)
+2. **`classic` (Whiteboard / Minimal Stickman):**
+   - Clean line-drawn stickman on `whiteboard`, `dark`, or `notebook` paper
 
 ## Requirements
-- Python 3
-- Pillow (`PIL`) and NumPy (`numpy`)
+- Python 3 + Pillow (`PIL`) + NumPy (`numpy`)
 - `ffmpeg` and `ffprobe`
+- Optional: Local Gemini TTS Studio (`http://127.0.0.1:8787/`) for Khmer voiceover
 
 ## Quick Start
 
-### 1. Use with Your AI Agent
-Ask your agent with a prompt like:
-
+### 1. Ask Your AI Agent
+Khmer Story Stick-Cartoon (default):
 ```text
-Use stickman-animation to make a 20-second 9:16 whiteboard stickman video about deploying code on Friday.
+ប្រើ stickman-animation ធ្វើវីដេអូ Story Stick-Cartoon ភាសាខ្មែរ (9:16, 45s, សំឡេង Charon Phnom Penh) អំពី៖ ហេតុអ្វីគេដាក់កង់កៅស៊ូលើរថភ្លើង?
 ```
 
-Or in Khmer:
-
+Classic Whiteboard Stickman:
 ```text
-ប្រើ stickman-animation ធ្វើវីដេអូ stickman 9:16 បែប whiteboard រយៈពេល ២០ វិនាទី អំពីជីវិត Dev ពេលជួប bug ថ្ងៃសុក្រ។
+Use stickman-animation (classic whiteboard style) to make a 20-second 9:16 stickman video about deploying code on Friday.
 ```
 
 ### 2. Run the Renderer Directly (CLI)
-Test with the included demo storyboard:
+Khmer Story Stick-Cartoon demo:
+```bash
+python3 skills/stickman-animation/scripts/render_stickman.py \
+  skills/stickman-animation/examples/demo_story_khmer.json \
+  -o output/demo_story_khmer.mp4 \
+  --write-srt output/demo_story_khmer.srt \
+  --snapshots output/previews
+```
 
+Classic whiteboard demo:
 ```bash
 python3 skills/stickman-animation/scripts/render_stickman.py \
   skills/stickman-animation/examples/demo_bug_fix.json \
   -o output/demo_bug_fix.mp4 \
-  --write-srt output/demo_bug_fix.srt \
-  --snapshots output/previews
+  --snapshots output/previews_classic
 ```
 
-### Useful CLI Flags
+### CLI Flags
 | Flag | Description |
 | --- | --- |
-| `-o, --output` | Output MP4 file path (default: `output/stickman.mp4`) |
-| `--audio` | Optional voiceover audio file (`.wav` / `.mp3`) |
-| `--bgm` | Optional background music file (looped at quiet volume) |
-| `--write-srt` | Export captions to an `.srt` file |
-| `--snapshots` | Save 1 preview `.png` per scene for quick visual checks |
-| `--scale` | Resolution scale (use `0.5` for fast draft preview, `1.0` for full HD) |
+| `-o, --output` | Output MP4 path (default: `output/stickman.mp4`) |
+| `--audio` | Voiceover audio file (`.wav` / `.mp3`, e.g., from Gemini TTS Studio) |
+| `--bgm` | Optional background music file (quietly looped) |
+| `--write-srt` | Export captions to `.srt` |
+| `--snapshots` | Save 1 preview `.png` per scene for visual QA |
+| `--scale` | Resolution scale (`0.5` fast draft, `1.0` full HD) |
 
 ## Files
-- [SKILL.md](SKILL.md) — Agent skill workflow and instructions
-- [scripts/render_stickman.py](scripts/render_stickman.py) — Local stickman animation renderer
-- [references/storyboard-schema.md](references/storyboard-schema.md) — Full storyboard JSON reference
-- [examples/demo_bug_fix.json](examples/demo_bug_fix.json) — 10-second sample storyboard
+- [SKILL.md](SKILL.md) — Agent workflow & Khmer voiceover rules
+- [scripts/render_stickman.py](scripts/render_stickman.py) — Local renderer (`story` + `classic`)
+- [references/storyboard-schema.md](references/storyboard-schema.md) — Full JSON schema
+- [examples/demo_story_khmer.json](examples/demo_story_khmer.json) — Khmer Story Stick-Cartoon demo
+- [examples/demo_bug_fix.json](examples/demo_bug_fix.json) — Classic whiteboard stickman demo
