@@ -14,7 +14,7 @@ End-to-end production system for high-retention Khmer vertical reels (`1080×192
 | [references/engines-and-models.md](references/engines-and-models.md) | Choosing 3D/2D/hybrid engines, AI model recommendations, or BGM/SFX palettes |
 | [references/pixar-keyframes-motion.md](references/pixar-keyframes-motion.md) | **Default 3D style** — Pixar 3D character-locked keyframes + Cocoa motion (`scripts/render_pixar.m`) |
 | [references/2d-story-video.md](references/2d-story-video.md) | **2D Lively Animation Engine** — all 3 routes in one unique Khmer skill: (1) Pure Code-Drawn SVG/Canvas/Remotion 2D, (2) Layered Parallax 2D, (3) 10s End-Frame Chained Khmer What-If Clips — with living animated objects |
-| [references/veo-3d-scene-to-scene.md](references/veo-3d-scene-to-scene.md) | User explicitly selects **3D Gen Lively Video** (Local AI / Veo 3.1 / Gemini Omni) |
+| [references/veo-3d-scene-to-scene.md](references/veo-3d-scene-to-scene.md) | User explicitly selects **3D Gen Lively Video** (Veo 3.1 / Gemini Omni — cloud only) |
 | [references/camera-production.md](references/camera-production.md) | Camera-style videos (short film, tutorial, YouTuber, 3D product) or Blender / SceneKit 3D |
 | [references/khmer-voice-and-script.md](references/khmer-voice-and-script.md) | Writing spoken Khmer scripts (`ភាសានិយាយ`), TTS normalization, and generating `Piseth` voiceovers |
 | [references/visual-production.md](references/visual-production.md) | 2D Visual Kits (Terminal, Bento, Neon, Documentary, Whiteboard) and optional talking avatar |
@@ -50,8 +50,8 @@ Use **Khmer** for the interview with clickable options (recommendation first). *
 
 ### Step A — Choose Type of Topic First (Skip Only If User Already Named It)
 Ask `បងចង់ធ្វើវីដេអូប្រភេទណាថ្ងៃនេះ?`:
-- **Fun Dev / IT 2D Lively Story** (`រឿងកំប្លែង / ជីវិត Dev 2D` — Cel-in-Depth or Layered Parallax)
-- **What-If / Real-Life / Folktale 2D Animation** (`រឿង 2D What-If / ជីវិតពិត / រឿងនិទាន`)
+- **Fun Dev / IT 2D Lively Story** (`រឿងកំប្លែង / ជីវិត Dev 2D` — Cel-in-Depth, Paper Cutout `បែបក្រដាស`, or Code 2D)
+- **What-If / Real-Life / Folktale 2D Animation** (`រឿង 2D What-If / ជីវិតពិត / រឿងនិទាន / បែបក្រដាស`)
 - **3D Animated Story** (`រឿង 3D Pixar`)
 - **Coding / Tech Tutorial** (`បង្រៀនកូដ / បច្ចេកទេស`)
 - **UI/UX / Tool Comparison** (`ប្រៀបធៀប UI/UX / ឧបករណ៍`)

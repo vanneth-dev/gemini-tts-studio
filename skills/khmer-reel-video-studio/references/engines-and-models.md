@@ -31,19 +31,19 @@ Honor explicit user engine choices and approved footage first.
 | --- | --- | --- | --- |
 | **1 (Default)** | **Pixar 3D Character-Locked Keyframes + Cinematic Cocoa Motion** | Default for all 3D stories, comedy dev reels, and character shorts. Exact `thumbnail.png` character across every scene, zero video API key, ~2 min build. | [pixar-keyframes-motion.md](pixar-keyframes-motion.md) · `scripts/render_pixar.m` |
 | **2** | **Code-Driven 3D Motion Graphics** | Precision camera moves, procedural 3D, or developer stories without AI video APIs (Swift SceneKit `Chibi.swift` / `CartoonLead.swift` / `AnimeLead.swift`, Remotion + Three.js, or Blender / 3D-Agent MCP in Claude Code). | [camera-production.md](camera-production.md) · `references/Chibi.swift` |
-| **3** | **3D Gen Lively Video (Local AI / Veo 3.1 / Gemini Omni)** | Real moving AI-generated 3D/cinematic video clips when explicitly selected. Never silently substitute stills/2D when the user chooses this mode. | [veo-3d-scene-to-scene.md](veo-3d-scene-to-scene.md) · `scripts/setup_local_video.py` · `scripts/generate_ai_video.py` |
+| **3** | **3D Gen Lively Video (Veo 3.1 / Gemini Omni)** | Real moving cloud AI-generated 3D/cinematic video clips when explicitly selected (do NOT install or use local AI video servers like Phosphene, WanGP, or ComfyUI). Never silently substitute stills/2D when the user chooses this mode. | [veo-3d-scene-to-scene.md](veo-3d-scene-to-scene.md) · `scripts/generate_ai_video.py` |
 
 ### Guided Mode Khmer Prompt for 3D Customization
 
 Ask `បងចង់បង្កើតវីដេអូ 3D តាមវិធីណា?`:
 1. **`(Default / Recommended)` Pixar 3D Character-Locked Keyframes + Cinematic Motion** — exact `thumbnail.png` Pixar character in every scene, fast local Cocoa render, zero video API key.
 2. **Code-Driven 3D Motion Graphics** — Swift SceneKit, Remotion + Three.js, or Blender locked to `timings.json`.
-3. **3D Gen Lively Video (Local AI Video Model / Veo 3.1 / Gemini Omni)** — full-motion AI video clips (or Hybrid 3D hook + 2D/3D motion).
+3. **3D Gen Lively Video (Veo 3.1 / Gemini Omni)** — full-motion cloud AI video clips (or Hybrid 3D hook + 2D/3D motion).
 
 ### Rules for AI Lively Video (Option 3)
 
 - **Full One-Shot First, Clip-by-Clip Only When Needed:** If the active video model can generate the entire target duration in one pass, generate one full video directly (`assets/raw/full.mp4`). Split into chained clips (`01.mp4 .. NN.mp4`) and merge seamlessly only when duration exceeds the single-shot limit.
-- **Zero-Manual-Shell Execution:** In any agent with shell access, execute every step end-to-end automatically (`setup_local_video.py` → `generate_ai_video.py` → strip AI audio → sync voice + captions → `output/reel.mp4`). Never ask the user to manually run shell scripts unless the host blocks shell/GPU execution.
+- **Zero-Manual-Shell Execution:** In any agent with shell access, execute every step end-to-end automatically (`generate_ai_video.py` → strip AI audio → sync voice + captions → `output/reel.mp4`). Never install or run local AI video servers (Phosphene, WanGP, ComfyUI). Never ask the user to manually run shell scripts unless the host blocks shell execution.
 - **Silent Video Handoff:** Always lock narration first, request silent 9:16 video (no dialogue, music, SFX, or text), strip any returned audio (`ffmpeg -i raw.mp4 -map 0:v:0 -c:v copy -an shot.mp4`), and composite locked voice + captions + SFX once at 1080×1920 @ 30fps.
 - **Character Continuity:** Default Chibi lead (`references/Chibi.swift` — orange hoodie, big expressive eyes, red sneakers) with expressive upper-62% gestures and pose-to-pose continuity. Skip personal avatar questions for default 3D.
 

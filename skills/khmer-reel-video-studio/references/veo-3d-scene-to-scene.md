@@ -1,6 +1,6 @@
-# Veo 3.1 / Local AI Lively Video Scene-to-Scene Workflow
+# Veo 3.1 / Gemini Omni Lively Video Scene-to-Scene Workflow
 
-Use this workflow when the user explicitly selects **3D Gen Lively Video (Local AI / Veo 3.1 / Gemini Omni)** or **Cinematic AI Video** (`1080x1920`, `30 fps`, or `16:9` when requested) with **Gemini TTS** (`Charon`) and **FFmpeg or Remotion** assembly. *(For the default fast 3D workflow with zero video API key, use [pixar-keyframes-motion.md](pixar-keyframes-motion.md).)*
+Use this workflow when the user explicitly selects **3D Gen Lively Video (Veo 3.1 / Gemini Omni)** or **Cinematic AI Video** (`1080x1920`, `30 fps`, or `16:9` when requested) with **Gemini TTS** (`Piseth`) and **FFmpeg or Remotion** assembly. *(For fast zero-video-API-key builds, use [2d-story-video.md](2d-story-video.md) or [pixar-keyframes-motion.md](pixar-keyframes-motion.md). Do NOT install or use local AI video models like Phosphene, WanGP, or ComfyUI.)*
 
 **Core Rule — Real 3D / Cinematic Video, NOT Motion Graphics:** Never fake a 3D or AI video using 2D motion-graphics cards, flat diagram slides, or Ken Burns zoom/pan on still images. Every scene must be **real moving 3D/cinematic video** (generated clip-by-clip with Veo 3.1 and merged into one seamless film, with clean full-bleed visuals and no 2D top header banners cluttering the frame—only the live bottom captions and optional confirmed creator signature).
 
@@ -119,38 +119,15 @@ Give 3D characters lively, natural body language in every shot instead of stiff 
 
 ## 6. Agent-Driven Full Auto Pipeline (Zero Manual Shell Commands for the User)
 
-**Agent Execution Rule:** Whenever the user invokes this skill on macOS or Linux inside any AI agent with shell access, **the agent executes Steps 0A → 0B → A → B → C automatically from start to finish**—never ask the user to manually copy-paste `.sh` or `python3` commands in their terminal (only report commands if the host environment has no shell/GPU access).
+**Agent Execution Rule:** Whenever the user invokes this skill on macOS or Linux inside any AI agent with shell access, **the agent executes Steps 0 → A → B → C automatically from start to finish**—never ask the user to manually copy-paste `.sh` or `python3` commands in their terminal (only report commands if the host environment has no shell access). **Never install or use local AI video servers (Phosphene, WanGP, ComfyUI, LTX/Wan local models).**
 
-### Step 0A: Hardware-Aware Zero-API-Key Local Setup (`scripts/setup_local_video.py`)
-
-When the user wants **$0 offline AI video with NO API key**, **always detect the user's PC specs first** (OS, CPU, RAM, GPU/VRAM, free disk) instead of guessing one fixed tool:
-
-```sh
-# Detect OS (macOS / Linux), RAM, GPU/VRAM, and recommend the best zero-API-key engine
-python3 "$SKILL/scripts/setup_local_video.py"
-
-# Auto-install the recommended engine for this exact PC (creates isolated .venv + matching CUDA/ROCm/MLX deps)
-python3 "$SKILL/scripts/setup_local_video.py" --install
-```
-
-**Automatic Hardware Routing Matrix (Built Into `setup_local_video.py`):**
-- **macOS Apple Silicon (8 GB RAM):** Installs **Phosphene (8 GB MLX mode)** running quantized **LTX-2.5** (`720p`, `4–6s`).
-- **macOS Apple Silicon (16–24 GB RAM):** Installs **Phosphene (MLX High)** running **LTX-2.5 q4** or **Wan 2.2 TI2V-5B** (`720p–1080p`).
-- **macOS Apple Silicon (32 GB+ RAM):** Installs **Phosphene Pro / ComfyUI MLX** running **LTX-2.5 q8** or **Wan 2.2 14B** (`1080p`).
-- **Linux + NVIDIA CUDA (`>= 12 GB VRAM`):** Installs **ComfyUI (CUDA 12.4)** running **LTX-2.5 FP8** or **Wan 2.2 14B/5B**.
-- **Linux + NVIDIA CUDA (`6–10 GB VRAM` + `16 GB RAM`) or AMD ROCm:** Installs **WanGP** (low-VRAM RAM offloading) running **Wan 2.2 TI2V-5B** / **LTX-2.5** without OOM.
-- **Linux CPU-only (`16 GB+ RAM`):** Recommends **WanGP** (quantized Wan 2.2 5B, slow) or **Blender 3D** (fast zero-API-key real 3D).
-
-### Step 0B: Auto-Generate All Missing Clips (`scripts/generate_ai_video.py`)
+### Step 0: Auto-Generate All Missing Clips (`scripts/generate_ai_video.py`)
 
 Do **not** force the user to copy-paste prompts manually. Run `scripts/generate_ai_video.py` directly from the reel directory (or invoke it automatically at the top of `stitch_veo.sh`):
 
 ```sh
-# Auto-detects running local server (ComfyUI / Phosphene / WanGP) first, then Vertex AI, then Gemini API
+# Auto-detects Vertex AI (Veo 3.1) or Gemini API (Gemini Omni)
 python3 "$SKILL/scripts/generate_ai_video.py" --prompts assets/veo_prompts.md
-
-# Force zero-API-key local server (ComfyUI on port 8188 or LOCAL_VIDEO_URL)
-python3 "$SKILL/scripts/generate_ai_video.py" --prompts assets/veo_prompts.md --provider local
 
 # Preview plan & estimated cost without running
 python3 "$SKILL/scripts/generate_ai_video.py" --prompts assets/veo_prompts.md --dry-run
@@ -163,10 +140,9 @@ python3 "$SKILL/scripts/generate_ai_video.py" --prompts assets/veo_prompts.md --
 python3 "$SKILL/scripts/generate_ai_video.py" --prompts assets/veo_prompts.md --only 04,08 --force
 ```
 
-**Supported Backends (Auto-Detected in Priority Order):**
-1. **Local Zero-API-Key Server (`--provider local` / `comfyui`):** Auto-detected first if `LOCAL_VIDEO_URL` (Phosphene / WanGP / local MLX server) or `COMFYUI_URL` (default local port `8188`) is running — **$0, no API key**, with automatic last-frame anchor chaining.
-2. **Vertex AI — Veo 3.1 GA (`veo-3.1-fast-generate-001` / `veo-3.1-generate-001`):** Auto-selected when `GOOGLE_CLOUD_PROJECT` and `gcloud auth application-default print-access-token` (or `VERTEX_ACCESS_TOKEN`) are configured.
-3. **Gemini API — Gemini Omni 1.2 Flash (`gemini-omni-1.2-flash`):** Auto-selected when `GEMINI_API_KEY` (paid tier) is present in `.env` (with automatic failover to `GEMINI_API_KEY_2` on rate limits).
+**Supported Cloud Backends (Auto-Detected in Priority Order):**
+1. **Vertex AI — Veo 3.1 GA (`veo-3.1-fast-generate-001` / `veo-3.1-generate-001`):** Auto-selected when `GOOGLE_CLOUD_PROJECT` and `gcloud auth application-default print-access-token` (or `VERTEX_ACCESS_TOKEN`) are configured.
+2. **Gemini API — Gemini Omni 1.2 Flash (`gemini-omni-1.2-flash`):** Auto-selected when `GEMINI_API_KEY` (paid tier) is present in `.env` (with automatic failover to `GEMINI_API_KEY_2` on rate limits).
 
 ### Step A: Strip Audio and Conform Every Clip to 1080x1920 @ 30 fps
 
