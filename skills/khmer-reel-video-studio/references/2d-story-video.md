@@ -1,84 +1,110 @@
-# 2D Story Video Mode (Fun Dev Skits & Real-Life Stories)
+# 2D Lively Animation Engine (Unique Khmer 2D Stories — Dev Skits, Real-Life, What-If & Folktales)
 
-End-to-end guide for generating **fun, expressive 2D animated story reels** (`1080×1920`, `30 fps`) in Khmer — great for relatable developer comedy, everyday Cambodian real-life stories, and story-driven tutorials. Uses the same locked voiceover, `timings.json`, live Khmer karaoke CC, and 12-SFX mixer as the rest of `khmer-reel-video-studio`.
+Production system for **original, truly lively 2D animated Khmer videos** (`1080×1920`, `30 fps`) — never static slideshows, and never pixel-copying another creator's characters or channel. Combines **end-frame chained 2D lively video clips** OR **local layered parallax 2D animation** with locked Khmer voiceover (`Piseth` default or user choice), live Khmer karaoke captions, and broadcast-level SFX/audio mix.
 
 ---
 
-## 1. Smart 2D Style Selector (Auto-Pick by Topic)
+## 1. Original Visual Styles (Auto-Pick by Story Type — Never Copy External Creators)
 
-Analyze the topic first and automatically pick **one** 2D visual style:
+Pick **one** signature 2D style per video and lock it for every scene/clip in that video:
 
-| Story Type | Best 2D Style | Palette & Vibe | Best BGM & SFX |
+| Style Preset | Best For | Signature Look (Original & Distinct) | Ambient & Motion Language |
 | --- | --- | --- | --- |
-| **Fun Dev / IT Comedy Skit** (bugs, Friday deploy, deadlines, AI jokes, client requests) | **Clean 2D Flat Comic Cartoon** — crisp dark outlines, expressive faces, cozy desk/monitor props | Dark navy `#0D1520` / `#151F2E` or warm studio room + sky `#38BDF8`, mint `#34D399`, amber `#FBBF24` | `Playful Comedy Pluck` + `click`, `glitch`, `boing`, `thud`, `pop` |
-| **Real-Life Relatable Story** (coffee shop, freelance client, commute, family, money, student life) | **Warm 2D Slice-of-Life Editorial** — soft pastel daylight, cozy Cambodian settings, natural poses | Warm cream `#FAF7F2`, soft teal `#1F6E6C`, terracotta `#D97757`, soft dusk/morning light | `Khmer Modern Acoustic` or `Lo-Fi Tech Chill` + `pop`, `whoosh`, `chime`, `ding` |
-| **Story + Concept Lesson** (character gets confused, then learns the concept visually) | **2D Hybrid Story + Explainer Overlays** — expressive character scenes + clean whiteboard/terminal cards | Match topic (Dark Tech for coding, Light Neutral for general life/business) | `Lo-Fi Tech Chill` + `ding`, `whoosh`, `click`, `chime` |
+| **A. Khmer 2D Cel-in-Depth (Hybrid — Khmer What-If Signature)** | **Fun Dev Skits, "What-If" Stories, Viral Twists, Modern City Life** | Expressive **strictly flat 2D illustrated characters** composited into **stylized 3D environments** — uniquely Khmer-styled (warm ivory/cream rounded faces, crisp charcoal outlines, graphic eyebrows/eyes/mouths, flat solid-color modern Cambodian/dev outfits like hoodie, polo, krama scarf, lanyard, iced-coffee cup, slim 2D limbs, zero 3D face shading or volume) inside richly lit 3D Phnom Penh cafes, dev desks, street markets, offices, or surreal what-if worlds with ground contact shadows. | Smooth 3D camera tracks/dollies/push-ins, snappy 2D puppet bounces, joint bends, head tilts, swapped expressions, clean cuts on punchlines. |
+| **B. Khmer Storybook Parallax 2D** | **Real-Life Heartwarming Stories, Wholesome-Spooky Village Folktales, Family/Culture** | Charming **2D vector-cel characters** (soft cel shading, thick dark-brown outlines, expressive large eyes, authentic Cambodian outfits & settings) across **4 separated depth layers** (sky/BG, midground, characters, foreground leaves/props) with dusk-to-night or golden-hour lighting. | Continuous camera pans & slow push-ins (few hard cuts), breathing/blinking, drifting leaves, fireflies, lantern glow, coffee steam. |
+| **C. Hybrid 2D Story + Tech Overlay** | **Story-Driven Coding / Beginner Tutorials** | Style A character reacts to clean dark-navy terminal/UI/diagram cards docked in the upper safe zone. | Voice-synced card pops (`click`/`pop`), red-error → green-fix reveals, subtle punch-ins. |
+
+> **Originality Rule:** Always invent fresh characters, outfits, locations, and color palettes for each new story. Never copy another creator's cast, channel name, or exact scene frames.
 
 ---
 
-## 2. Character & World Consistency Lock
+## 2. Three Lively 2D Production Routes (All Inside One Unified Skill)
 
-Keep the same character looking identical from Scene 1 to the final scene:
+Pick the route that fits the user's goal (or recommend the best one in Step B):
 
-1. **Create `assets/character.md` first** (short 5-line spec):
-   - Name/role (e.g. `Junior Dev Bro`, `Cafe Freelancer`)
-   - Exact hair, glasses/accessories, skin tone, and outfit colors (hex)
-   - Art style line (e.g. `clean 2D flat vector cartoon, smooth cel shading, bold expressive eyes, crisp dark-charcoal outlines`)
-   - Recurring setting (e.g. `small Phnom Penh desk with dual monitor, iced coffee, plant`)
-2. **Anchor on Scene 1:** Generate `assets/images/scene_01.png` first and inspect it (`read_file`) to confirm clean anatomy (5 natural fingers if visible, symmetric eyes, clean proportions) and zero stray text.
-3. **Lock Reference for All Following Scenes:** Pass `scene_01.png` as the visual reference into `image-generator` for `scene_02.png .. scene_NN.png`, changing **only** the pose, facial expression, camera angle, and prop action.
-4. **Zero-Text Rule Inside AI Art:** Prompt every frame with **`NO text, NO letters, NO numbers, NO speech bubble words, NO watermarks`**. Draw all Khmer captions, speech bubbles, code lines, error badges, and stamps in Cocoa / FFmpeg / Remotion using `Kantumruy Pro` / `Noto Sans Khmer` so every Khmer subscript (`ជើងអក្សរ`) stays razor-sharp.
+| Route | How It Works | Best When |
+| --- | --- | --- |
+| **Route 1 — Pure Code-Drawn 2D Animation (SVG / HTML5 Canvas / Remotion — \$0 AI Credits)** | AI writes code to draw original Khmer 2D characters + animated props/objects frame-by-frame synced to `timings.json` (`useCurrentFrame()` / deterministic frame renderer → FFmpeg MP4). Zero warping, 100% character consistency, ultra-sharp `1080×1920` vectors. | Daily viral Reels, fun dev skits, explainer stories, fast local builds with **\$0 image/video API cost**. |
+| **Route 2 — Local Layered Parallax 2D (Art Layers + Animated Objects)** | Separated BG, transparent character (`scripts/remove_bg.swift`), foreground props, and particle/light layers animated via Cocoa (`scripts/render_pixar.m`) or Remotion — smooth parallax pans, comic punch-ins (`1.0→1.14`), micro-shakes, breathing/blinking, and living props. | Rich illustrated **real-life stories**, **wholesome-spooky Khmer folktales**, or cozy dusk/night scenes. |
+| **Route 3 — 10s End-Frame Chained Lively AI Clips (Khmer What-If 5-Stage Engine)** | Silent `9:16` **10-second animated clips** (`totalSeconds / 10` clips) in **Style A (Flat 2D Khmer Characters in Stylized 3D Worlds)**. Capture Clip N's clean final 0.5s frame as Clip N+1's exact starting image, then sync locked Khmer voiceover + SFX + live Khmer CC. | Full fluid **What-If** physical actions (pressing buttons, vanishing worlds, complex character gestures) via AI video tools. |
 
-### Reusable 2D Keyframe Prompt Template
+### Living Objects & Character Animation Rule (Mandatory Across All 3 Routes)
+**Never render frozen dead objects or static slideshows.** Every scene must have **both** active character motion and at least **1–2 living animated objects** synced to `timings.json`:
+- **Characters:** Subtle idle breathing (`1–2%` torso bob), natural eye blinks every `2.5–4s`, graphic eyebrow/mouth swaps on emotion changes, joint-rotated arm/hand gestures, head tilts on questions/punchlines.
+- **Dev / Tech Objects:** Blinking terminal cursor, typing hand taps + `click` SFX, scrolling code lines, pulsing red error badge (`99+`), spinning loading wheel, rising iced-coffee steam, vibrating phone/Slack ping, glowing monitor rim light.
+- **Real-Life / Folktale Objects:** Drifting leaves with motion streaks, floating fireflies, swaying lantern light cone, twinkling 4-point stars, gentle wind swirls, flickering candle, moving clouds/traffic lights.
+- **Beat-Synced Camera & Prop Energy:** Slow push-in (`1.0 → 1.07`) on story beats, comic punch-in (`1.0 → 1.14`, `0.2s` ease-out + `boing`/`boom`) on twists, damped micro-shake (`3–5px`, `0.25s` + `glitch`/`thud`) on crashes or scares.
+
+---
+
+## 3. Character & Continuity Lock (`assets/character.md`)
+
+Before generating Clip 1 or Scene 1, lock a concise **Continuity Bible** in `assets/character.md`:
+1. **Cast (max 2–4 characters):** Unique hair silhouette, exact outfit hex colors, 1 unmistakable accessory (glasses, scarf, lanyard, iced coffee), proportions, and flat-2D linework rule.
+2. **World & Lighting:** Starting location, color palette, light direction, key props, and spatial layout.
+3. **Story Rule:** What triggers each consequence; missing/changed props or vanished items **stay changed** in all following clips unless the plot explicitly restores them.
+
+### Mandatory Rules for Route 3 (10s End-Frame Chained Prompts)
+- **Repeat the full visual style spec verbatim inside EVERY clip prompt** (never write *"same style as before"* — AI video models drift into 3D/photoreal otherwise).
+- **2–4 timed visual beats per 10s clip** using local timing (`0–3s`, `3–6s`, `6–8s`, `8–10s`) while showing overall timeline (`00:10–00:20`) outside the prompt.
+- **Clip 2..N opening line:** *"Use the attached final-frame screenshot from the previous clip as the starting image. Match its exact composition, character positions, outfits, lighting, and prop states, then continue the action before cutting."*
+- **Clean final 0.5s hold:** End every non-final clip on a clear, unblurred, readable full composition (no dissolve, no flash) so the screenshot chains cleanly into the next clip.
+- **100% Silent & Text-Free Clips:** Every clip prompt MUST end with: **`Silent output. No dialogue, lip-sync, narration, music, sound effects, captions, speech bubbles, logos, or text.`** Characters communicate through gestures, eyebrows, eyes, and posture; Khmer voiceover + live Khmer CC are layered after stitching.
+
+### Khmer What-If 5-Stage Flow (When User Wants Copy-Ready 10s Video Prompts + Khmer Narration)
+When the user asks for a **Khmer What-If / Mark-style 2D-in-3D prompt package** (manual generation in Veo/Kling/Runway/Sora/etc., zero credits spent until requested):
+1. **Stage 1 — Duration (10s increments):** Ask `30s (3 clips)`, `60s (6 clips)`, `2m (12 clips)`, `3m (18 clips)`, `5m (30 clips)`, or custom multiple of 10s. Default `9:16` vertical.
+2. **Stage 2 — Viral Khmer What-If Idea:** Ask if they have an idea or generate **10 numbered original Khmer What-If ideas** (short Khmer title + 1-line hook: strange everyday discoveries, dev/AI twists, Cambodian daily-life what-ifs, unexpected rules — never repeating the same cliché). Wait for their pick.
+3. **Stage 3 — Continuity Bible + All 10s Clip Prompts:** Output compact cast/setting/rule continuity guide, then **separately copyable Clip 1..N prompts** (batch 6 clips at a time for long videos with `Type CONTINUE for Clips X–Y`), repeating the full **Style A (Flat 2D Khmer Cel + Stylized 3D World)** spec verbatim in every clip + `end-frame continuity` starting line on Clips `2..N` + `0.5s` clean final-frame hold + silent/no-text lock.
+4. **Stage 4 — Khmer Narrator Script (`ភាសានិយាយ`):** Automatically output voice direction (`Piseth` default or user choice), clip-by-clip 10s alignment table (~20–25 spoken Khmer words per 10s clip), and clean copy-ready narration script.
+5. **Stage 5 — Upload Package:** On `NEXT`, output a matching Style A **thumbnail prompt** (text-free + 2–4 word Khmer hook suggestion), **5 curiosity-driven Khmer titles** (1 recommended), and copy-ready **Facebook/TikTok/YouTube Shorts Khmer description** (`@vannethtak · Full-Stack Developer`, 3 hashtags, short AI-animation disclosure).
+
+### Reusable 10s Lively 2D Clip Prompt Skeleton (Style A — Cel-in-Depth)
 ```text
-Vertical 9:16 2D [flat modern comic cartoon / warm slice-of-life editorial illustration],
-featuring [EXACT CHARACTER FROM character.md] [ACTION & BIG CLEAR FACIAL EXPRESSION],
-in [SETTING WITH 1-2 SIMPLE PROPS], [LIGHTING & PALETTE], clean composition with extra
-breathing room at the bottom 25% for captions, crisp readable shapes, NO text, NO letters,
-NO numbers, NO logos, NO watermarks.
+Create a 10-second vertical 9:16 silent animated clip with 3 connected shots.
+
+MANDATORY VISUAL STYLE:
+Hybrid 2D-in-3D animation: characters are STRICTLY FLAT 2D illustrated cels (clean dark-charcoal
+outlines, flat solid-color hair and clothing, expressive graphic eyebrows/eyes/mouths, readable
+2D hands, zero 3D face shading, zero cylindrical limbs, zero photoreal textures). Characters
+move via lively 2D puppet bounces, joint bends, head tilts, and swapped expressions while casting
+soft contact shadows onto a STYLIZED DIMENSIONAL ENVIRONMENT (rich perspective, warm directional
+lighting, textured everyday props, crisp foreground/background depth).
+
+CAST: [Paste exact character lines from assets/character.md]
+SETTING & PROPS: [Location, light direction, current prop states]
+
+0–3s — [BEAT 1]: [Camera framing, clear physical action, facial expression]
+3–7s — [BEAT 2]: [Cut or dolly move, escalating action, reaction]
+7–10s — [BEAT 3]: [Reveal or visual twist]
+
+FINAL FRAME: [Exact character positions, poses, expressions, and prop states held cleanly for 0.5s]
+
+Silent output. No speech, lip-sync, narration, music, sound effects, captions, speech bubbles, logos, or text.
 ```
 
 ---
 
-## 3. Story Structure (35–60s High-Retention Arc)
+## 4. High-Retention Story Formulas (30s – 3.5 min)
 
-Keep every story tight, funny, and easy to follow in Khmer spoken style (`ភាសានិយាយ`):
+Choose the formula that fits the user's topic:
 
-1. **0–3s Cold-Open Hook:** Immediate funny/relatable pain point + big facial expression (`"កុំ Deploy ថ្ងៃសុក្រ..."` / `"ពេលអតិថិជនថាកែតិចៗ..."`).
-2. **3–12s Setup:** Introduce character & situation in 1–2 crisp visual beats.
-3. **12–30s Escalation (2–3 beats):** Each beat raises tension or humor (e.g., `1 bug → 10 errors → production down` or `tiny favor → full redesign`).
-4. **30–42s Twist / Punchline:** Unexpected relatable truth or smart fix + punch-in zoom + comedic SFX (`boing` / `boom` / `glitch`).
-5. **42–55s Takeaway & Loop/CTA:** 1 short friendly lesson + smiling character + subtle `Save • Comment • Follow`.
-
----
-
-## 4. Smart 2D Motion Language (Never Static Slides)
-
-Drive every motion directly from `timings.json` (`t = frame / fps` vs `word.startSec`):
-
-| Story Beat | 2D Motion | SFX Cue |
-| --- | --- | --- |
-| **Calm narrative / setup** | Gentle Ken Burns push-in (`1.0 → 1.07`) or slow lateral pan | Soft `whoosh` on cut |
-| **Joke / surprise / punchline** | Snappy comic punch-in (`1.0 → 1.14`, `0.2s` ease-out) | `boing` or `boom` |
-| **Bug crash / panic / angry client** | Damped micro camera shake (`3–5px`, `0.25s`) + red vignette pulse | `glitch` or `thud` |
-| **Aha moment / fix works** | Clean zoom-out settle + soft glow + checkmark/sparkle badge | `chime` or `ding` |
-| **Code / chat / notification pop** | Crisp card pop-in (`scale 0.92 → 1.03 → 1.0`) in upper 62% safe zone | `click` or `pop` |
-
-- **Pacing rule:** Aim for a **visual beat or expression change every 3–5 seconds** so the 2D story feels alive without chaotic jitter.
-- **Cut rhythm:** Keep `~85%` clean straight cuts synced to speech pauses/trigger words; reserve quick slides or zooms for time jumps or punchlines.
-- **Safe zones:** Keep faces and prop action in the upper 62% (`top 14%` and `right 12%` clear, `bottom 24%` reserved for live word-by-word Khmer CC).
+1. **Fun Dev / "What-If" Viral Twist (30s–90s, 3–9 clips):**
+   - `0–3s` Cold-open visual hook (relatable dev pain or bizarre what-if discovery)
+   - `3–20s` Curiosity / temptation / first attempt (clear cause & effect)
+   - `20–40s` Escalating unintended consequences (funny or suspenseful)
+   - `40–55s` Unexpected twist / punchline + clean 1-line Khmer takeaway
+2. **Wholesome-Spooky / Real-Life Khmer Story (60s–3.5 min):**
+   - Warm everyday hook → rumor/problem/dare → tense walk or escalation → **false scare / comic twist** → real scare / peak moment → **harmless, funny reveal** → warm laugh → cozy ending + **1 tiny final gag** (with a deliberate `1.0–1.2s` silent pause before the final pop/startle).
 
 ---
 
-## 5. Render Engine Routing
+## 5. Narration, Sound Design & Broadcast QC
 
-| Case | Engine |
-| --- | --- |
-| **Default (fastest, zero extra deps)** | **2D Character-Locked Keyframes + Cocoa Motion** (`scripts/render_pixar.m` works identically on 2D art frames — smooth Ken Burns, punch-ins, shakes, overlays, locked audio & live Khmer CC). |
-| **Rich UI / speech bubbles / animated code overlays** | **Remotion 2D** — layer generated 2D character frames with animated SVG speech bubbles, terminal windows, and spring props driven by `useCurrentFrame()`. |
-| **User explicitly requests full-motion AI video clips** | Route to [veo-3d-scene-to-scene.md](veo-3d-scene-to-scene.md) with a 2D animation style prompt. |
-
-### Pre-Delivery 2D Story QA
-- Inspect peak frames (`read_file`) for every scene (`1..N`) and `output/thumbnail.png`.
-- Confirm consistent character outfit/hair/face across all scenes and zero extra fingers or stray AI text.
-- Confirm Khmer captions stay crisp inside the bottom safe zone, synced 100% by `scripts/verify_sync.py`.
+- **Khmer Voiceover:** Use locked single-take **Khmer spoken narration (`ភាសានិយាយ`)** with the user's chosen voice (`Piseth` default, `Sreymom` for warm stories, or multi-voice `[NARRATOR]` + character tags for folktales). Estimate ~20–25 spoken Khmer words per 10s clip (or ~3.5–4 syllables/sec for dense folktale narration) and always lock visuals to the real measured `timings.json`.
+- **Sound Mix Targets:**
+  - Voice on top (`-14` to `-16 LUFS` integrated, true peak `<= -1.0 dBFS`, `48 kHz` AAC).
+  - Subtle sidechain-ducked BGM or low ambient pad (`~14–24 dB` under voice — drop cleanly on punchlines or before a final startle).
+  - Purposeful SFX (`boing`, `glitch`, `click`, `whoosh`, `pop`, `chime`, or low sub-boom stinger on scares/twists).
+- **Live Khmer Captions:** Render crisp word-by-word Khmer karaoke captions (`Noto Sans Khmer` / `Kantumruy Pro`) safely in the bottom 24% zone — never covering faces or key prop actions.
+- **Visual & Sync QA:** Run `scripts/verify_sync.py` (pre-render + post-render), inspect a contact sheet / peak frames (`read_file`) to confirm zero 3D-character drift, zero extra fingers, zero stray AI text, and clean audio loudness (`ebur128` / `ffprobe`).
