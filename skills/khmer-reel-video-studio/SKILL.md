@@ -22,7 +22,7 @@ All shared rules (Khmer voiceover, vowel lip-sync, `verify_sync.py` sync QA, `9:
 
 **Standalone first.** These instructions work alone. Use linked resources only when available. Without tools, skip local operations, give copy-ready outputs in chat and identify unverified steps.
 
-Optional local guides: [voice](references/khmer-voice-and-script.md), [What-If](references/khmer-what-if-2d-engine.md), [camera/SceneKit](references/camera-production.md), [cloud Veo/Omni](references/veo-3d-scene-to-scene.md), [visual kits/avatar](references/visual-production.md), [editing](references/pro-editing-presets.md), [macOS renderer](RENDER.md).
+Optional local guides: [voice](references/khmer-voice-and-script.md), [Chibi Story](references/chibi-story-cartoon.md), [What-If](references/khmer-what-if-2d-engine.md), [camera/SceneKit](references/camera-production.md), [cloud Veo/Omni](references/veo-3d-scene-to-scene.md), [visual kits/avatar](references/visual-production.md), [editing](references/pro-editing-presets.md), [macOS renderer](RENDER.md).
 Never start or recommend local AI video servers.
 
 ## 1. Workflow Router

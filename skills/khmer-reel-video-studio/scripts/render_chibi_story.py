@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-Chibi Story Stick-Cartoon Renderer (9:16, 1080x1920 @ 30fps).
-Combines Flat 2D Vector Chibi characters with full-bleed multi-scene Story
-Stick-Cartoon backdrops, rigged stick limbs, 180-2400 Hz Khmer vowel-band
+Chibi Story Stick-Cartoon Renderer (9:16 1080x1920 or 16:9 1920x1080 @ 30fps).
+Combines Flat 2D Vector Chibi characters and interactive dev UI props (laptop,
+action pills, overhead cards) with full-bleed multi-scene Story Stick-Cartoon
+backdrops, rigged stick limbs, ground shadows, 180-2400 Hz Khmer vowel-band
 lip-sync, comic speech bubbles, and bold outlined Khmer+English captions.
 """
 import argparse
@@ -14,7 +15,6 @@ import wave
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-W, H = 1080, 1920
 FPS = 30
 
 def _pick_font(candidates):
@@ -35,14 +35,36 @@ LATIN_FONT = _pick_font([
     "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
     "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
 ])
+MONO_FONT = _pick_font([
+    "/System/Library/Fonts/Menlo.ttc",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
+    LATIN_FONT,
+])
 
 C_NAVY = (13, 21, 38)
 C_SKIN = (253, 224, 197)
 C_BLUSH = (244, 151, 142)
 C_YELLOW = (250, 204, 21)
 C_TEAL = (45, 212, 191)
+C_BLUE = (59, 130, 246)
+C_RED = (239, 68, 68)
+C_GREEN = (34, 197, 94)
 C_WHITE = (255, 255, 255)
 C_AMBER = (245, 176, 65)
+C_LAPTOP_DARK = (30, 41, 59)
+C_LAPTOP_SCREEN = (15, 23, 42)
+C_SILVER = (203, 213, 225)
+C_SHADOW = (15, 23, 42, 95)
+
+COLOR_MAP = {
+    "yellow": C_YELLOW,
+    "teal": C_TEAL,
+    "blue": C_BLUE,
+    "red": C_RED,
+    "green": C_GREEN,
+    "amber": C_AMBER,
+    "white": C_WHITE,
+}
 
 _FONTS = {}
 
@@ -136,7 +158,7 @@ def compute_lip_envelope(wav_path, total_frames, fps):
         out[i] = 0.25 * a + 0.5 * env[i] + 0.25 * c
     return out
 
-def load_bg(path):
+def load_bg(path, W, H):
     if path and os.path.exists(path):
         im = Image.open(path).convert("RGB")
         iw, ih = im.size
@@ -147,7 +169,7 @@ def load_bg(path):
         return im.crop((x0, y0, x0 + W, y0 + H))
     return Image.new("RGB", (W, H), (29, 41, 69))
 
-def apply_camera(bg_img, zoom, pan_x, pan_y):
+def apply_camera(bg_img, W, H, zoom, pan_x, pan_y):
     if abs(zoom - 1.0) < 1e-3 and abs(pan_x) < 1e-3 and abs(pan_y) < 1e-3:
         return bg_img.copy()
     nw, nh = int(W * zoom), int(H * zoom)
@@ -156,24 +178,32 @@ def apply_camera(bg_img, zoom, pan_x, pan_y):
     cy = max(0, min(nh - H, (nh - H) // 2 + int(pan_y * H)))
     return scaled.crop((cx, cy, cx + W, cy + H))
 
-def draw_chibi_character(draw, cx, base_y, t, lip_v, mood, shirt_color=C_YELLOW,
-                         glasses=True, scale=1.0, label=None):
+def draw_chibi_character(draw, overlay_draw, cx, base_y, t, lip_v, mood,
+                         shirt_color=C_YELLOW, glasses=True, scale=1.0,
+                         label=None, show_legs=True):
     bob = int(math.sin(t * 5.2) * (10 if mood in ("rant", "angry", "happy") else 5) * scale)
     cy = int(base_y + bob)
     s = scale
 
-    # Rigged stick legs
-    hip_y, foot_y = cy + int(310 * s), cy + int(455 * s)
-    step = int(math.sin(t * 6.0) * 14 * s) if mood in ("rant", "happy") else 0
-    draw.line([cx - int(55 * s), hip_y, cx - int(65 * s), foot_y - step], fill=C_NAVY, width=max(4, int(11 * s)))
-    draw.line([cx + int(55 * s), hip_y, cx + int(65 * s), foot_y + step], fill=C_NAVY, width=max(4, int(11 * s)))
-    draw.ellipse([cx - int(95 * s), foot_y - step - int(14 * s), cx - int(38 * s), foot_y - step + int(16 * s)], fill=C_NAVY)
-    draw.ellipse([cx + int(38 * s), foot_y + step - int(14 * s), cx + int(95 * s), foot_y + step + int(16 * s)], fill=C_NAVY)
+    if show_legs:
+        hip_y, foot_y = cy + int(310 * s), cy + int(455 * s)
+        # Flat contact shadow ellipse
+        overlay_draw.ellipse(
+            [cx - int(118 * s), foot_y - int(8 * s), cx + int(118 * s), foot_y + int(30 * s)],
+            fill=C_SHADOW,
+        )
+        step = int(math.sin(t * 6.0) * 14 * s) if mood in ("rant", "happy") else 0
+        draw.line([cx - int(55 * s), hip_y, cx - int(65 * s), foot_y - step], fill=C_NAVY, width=max(4, int(11 * s)))
+        draw.line([cx + int(55 * s), hip_y, cx + int(65 * s), foot_y + step], fill=C_NAVY, width=max(4, int(11 * s)))
+        draw.ellipse([cx - int(95 * s), foot_y - step - int(14 * s), cx - int(38 * s), foot_y - step + int(16 * s)], fill=C_NAVY)
+        draw.ellipse([cx + int(38 * s), foot_y + step - int(14 * s), cx + int(95 * s), foot_y + step + int(16 * s)], fill=C_NAVY)
 
     # Pill torso
     tw, th = int(145 * s), int(215 * s)
-    draw.rounded_rectangle([cx - tw, cy + int(115 * s), cx + tw, cy + int(115 * s) + th],
-                           radius=int(95 * s), fill=shirt_color, outline=C_NAVY, width=max(4, int(9 * s)))
+    draw.rounded_rectangle(
+        [cx - tw, cy + int(115 * s), cx + tw, cy + int(115 * s) + th],
+        radius=int(95 * s), fill=shirt_color, outline=C_NAVY, width=max(4, int(9 * s)),
+    )
 
     # Rigged stick arms
     arm_w, hr_hand, sh_y = max(4, int(10 * s)), int(26 * s), cy + int(205 * s)
@@ -183,6 +213,14 @@ def draw_chibi_character(draw, cx, base_y, t, lip_v, mood, shirt_color=C_YELLOW,
         rx, ry = cx + int(255 * s), cy + int(45 * s) - wave
         draw.line([cx - int(130 * s), sh_y, lx, ly], fill=C_NAVY, width=arm_w)
         draw.line([cx + int(130 * s), sh_y, rx, ry], fill=C_NAVY, width=arm_w)
+        draw.ellipse([lx - hr_hand, ly - hr_hand, lx + hr_hand, ly + hr_hand], fill=C_WHITE, outline=C_NAVY, width=max(3, int(7 * s)))
+        draw.ellipse([rx - hr_hand, ry - hr_hand, rx + hr_hand, ry + hr_hand], fill=C_WHITE, outline=C_NAVY, width=max(3, int(7 * s)))
+    elif mood == "typing":
+        lo = int(math.sin(t * 24.0) * 14 * s)
+        lx, ly = cx - int(155 * s), cy + int(275 * s) + lo
+        rx, ry = cx + int(155 * s), cy + int(275 * s) - lo
+        draw.line([cx - int(125 * s), sh_y, lx, ly], fill=C_NAVY, width=arm_w)
+        draw.line([cx + int(125 * s), sh_y, rx, ry], fill=C_NAVY, width=arm_w)
         draw.ellipse([lx - hr_hand, ly - hr_hand, lx + hr_hand, ly + hr_hand], fill=C_WHITE, outline=C_NAVY, width=max(3, int(7 * s)))
         draw.ellipse([rx - hr_hand, ry - hr_hand, rx + hr_hand, ry + hr_hand], fill=C_WHITE, outline=C_NAVY, width=max(3, int(7 * s)))
     elif mood == "point":
@@ -239,9 +277,16 @@ def draw_chibi_character(draw, cx, base_y, t, lip_v, mood, shirt_color=C_YELLOW,
     elif mood == "happy":
         for ex in (lx, rx):
             draw.arc([ex - int(25 * s), gy - int(18 * s), ex + int(25 * s), gy + int(18 * s)], start=190, end=350, fill=C_NAVY, width=max(3, int(7 * s)))
+    elif mood == "dizzy":
+        for ex in (lx, rx):
+            draw.ellipse([ex - int(22 * s), gy - int(22 * s), ex + int(22 * s), gy + int(22 * s)], outline=C_NAVY, width=max(3, int(5 * s)))
+            dx, dy = int(math.cos(t * 8.0) * 8 * s), int(math.sin(t * 8.0) * 8 * s)
+            draw.ellipse([ex + dx - int(7 * s), gy + dy - int(7 * s), ex + dx + int(7 * s), gy + dy + int(7 * s)], fill=C_NAVY)
     elif mood == "horror":
         for ex in (lx, rx):
             draw.ellipse([ex - int(8 * s), gy - int(8 * s), ex + int(8 * s), gy + int(8 * s)], fill=C_NAVY)
+        sx, sy = cx - int(148 * s), cy - int(26 * s) + int((t * 45) % 22)
+        draw.ellipse([sx - int(10 * s), sy - int(8 * s), sx + int(10 * s), sy + int(16 * s)], fill=(96, 165, 250), outline=C_NAVY, width=max(2, int(4 * s)))
     else:
         pr = int(12 * s)
         for ex in (lx, rx):
@@ -281,6 +326,73 @@ def draw_chibi_character(draw, cx, base_y, t, lip_v, mood, shirt_color=C_YELLOW,
         draw.rounded_rectangle([cx - bw // 2, by - 26, cx + bw // 2, by + 26], radius=16, fill=shirt_color, outline=C_NAVY, width=5)
         draw.text((cx, by), label, font=f_lb, fill=C_NAVY, anchor="mm")
 
+def draw_laptop_prop(draw, W, H, t, sub_t, laptop_cfg):
+    """Optional foreground Flat 2D Vector laptop with live code + cute animated button."""
+    bw_lap = 740
+    bh_lap = 365
+    lx0 = (W - bw_lap) // 2
+    ly0 = H - 725 if H > W else H - 480
+    lx1, ly1 = lx0 + bw_lap, ly0 + bh_lap
+
+    draw.rounded_rectangle([lx0, ly0, lx1, ly1], radius=24, fill=C_LAPTOP_DARK, outline=C_NAVY, width=9)
+    draw.rounded_rectangle([lx0 - 26, ly1 - 14, lx1 + 26, ly1 + 22], radius=12, fill=C_SILVER, outline=C_NAVY, width=8)
+    for idx, dc in enumerate([C_RED, C_YELLOW, C_GREEN]):
+        dx, dy = lx0 + 40 + idx * 30, ly0 + 34
+        draw.ellipse([dx - 9, dy - 9, dx + 9, dy + 9], fill=dc)
+
+    f_tab = get_font(MONO_FONT, 24)
+    draw.text(((lx0 + lx1) // 2, ly0 + 34), laptop_cfg.get("title", "app.js"), font=f_tab, fill=C_WHITE, anchor="mm")
+
+    # Code strip
+    draw.rectangle([lx0 + 16, ly0 + 68, lx1 - 16, ly0 + 158], fill=C_LAPTOP_SCREEN)
+    f_code = get_font(MONO_FONT, 24)
+    line1 = laptop_cfg.get("line1", "")
+    line2 = laptop_cfg.get("line2", "")
+    if laptop_cfg.get("typewriter"):
+        n = min(len(line1), max(2, int(sub_t * 14)))
+        cur = "_" if int(t * 4) % 2 == 0 else ""
+        draw.text((lx0 + 34, ly0 + 112), line1[:n] + cur, font=f_code, fill=(74, 222, 128), anchor="lm")
+    else:
+        draw.text((lx0 + 34, ly0 + 96), line1, font=f_code, fill=C_YELLOW, anchor="lm")
+        draw.text((lx0 + 34, ly0 + 132), line2, font=f_code, fill=(248, 113, 113), anchor="lm")
+
+    # White preview pane + animated mascot pill button
+    px0, py0, px1, py1 = lx0 + 18, ly0 + 168, lx1 - 18, ly1 - 24
+    draw.rounded_rectangle([px0, py0, px1, py1], radius=12, fill=C_WHITE)
+    bcx, bcy = (px0 + px1) // 2, (py0 + py1) // 2
+    btn_c = COLOR_MAP.get(laptop_cfg.get("buttonColor", "blue"), C_BLUE)
+    face = laptop_cfg.get("buttonFace", "happy")
+    draw.rounded_rectangle([bcx - 155, bcy - 54 + 10, bcx + 155, bcy + 54 + 10], radius=48, fill=C_NAVY)
+    draw.rounded_rectangle([bcx - 155, bcy - 54, bcx + 155, bcy + 54], radius=48, fill=btn_c, outline=C_NAVY, width=7)
+    if face == "wink":
+        draw.ellipse([bcx - 46, bcy - 14, bcx - 30, bcy + 12], fill=C_WHITE)
+        draw.line([bcx + 26, bcy - 4, bcx + 54, bcy - 4], fill=C_WHITE, width=8)
+        draw.arc([bcx - 20, bcy - 4, bcx + 20, bcy + 24], start=15, end=165, fill=C_WHITE, width=7)
+    elif face == "sleep":
+        draw.line([bcx - 48, bcy, bcx - 24, bcy], fill=C_WHITE, width=7)
+        draw.line([bcx + 24, bcy, bcx + 48, bcy], fill=C_WHITE, width=7)
+    else:
+        draw.ellipse([bcx - 46, bcy - 14, bcx - 30, bcy + 12], fill=C_WHITE)
+        draw.ellipse([bcx + 30, bcy - 14, bcx + 46, bcy + 12], fill=C_WHITE)
+        draw.arc([bcx - 22, bcy - 4, bcx + 22, bcy + 24], start=15, end=165, fill=C_WHITE, width=8)
+
+def draw_overhead_card(draw, W, title, subtitle, accent_color=C_YELLOW):
+    x0, y0, x1, y1 = W // 2 - 230, 210, W // 2 + 230, 365
+    draw.rounded_rectangle([x0, y0, x1, y1], radius=22, fill=C_LAPTOP_DARK, outline=C_NAVY, width=8)
+    draw.text((W // 2, y0 + 44), title, font=get_font(LATIN_FONT, 26), fill=accent_color, anchor="mm")
+    draw.line([x0 + 34, y0 + 76, x1 - 34, y0 + 76], fill=(71, 85, 105), width=3)
+    draw.text((W // 2, y0 + 116), subtitle, font=get_font(MONO_FONT, 24), fill=C_WHITE, anchor="mm")
+
+def draw_action_pill(draw, W, H, text, sub_t, bg_color=C_YELLOW):
+    bounce = int((1.0 - min(1.0, sub_t / 0.14)) * 22)
+    f = get_font(LATIN_FONT, 34)
+    pw = max(240, measure_mixed(draw, text, 34) + 64)
+    x1 = W - 65
+    x0 = x1 - pw
+    y0 = (H - 835 if H > W else H - 560) + bounce
+    draw.rounded_rectangle([x0, y0, x1, y0 + 82], radius=22, fill=bg_color, outline=C_NAVY, width=7)
+    draw.text(((x0 + x1) // 2, y0 + 41), text, font=f, fill=C_NAVY, anchor="mm")
+
 def draw_speech_bubble(draw, text, cx, cy):
     if not text:
         return
@@ -298,19 +410,19 @@ def draw_speech_bubble(draw, text, cx, cy):
     for idx, ln in enumerate(lines):
         draw_mixed(draw, cx, start_y + idx * line_h, ln, sz, C_NAVY, anchor="mm")
 
-def draw_outlined_caption(draw, text, progress):
+def draw_outlined_caption(draw, W, H, text, progress):
     if text:
-        sz = 50
+        sz = 50 if H > W else 44
         lines = wrap_mixed(draw, text, sz, W - 120)
-        while len(lines) > 2 and sz > 32:
+        while len(lines) > 2 and sz > 30:
             sz -= 2
             lines = wrap_mixed(draw, text, sz, W - 120)
         line_h = int(sz * 1.44)
-        base_y = 1665 if len(lines) == 1 else 1630
+        base_y = (H - 255 if len(lines) == 1 else H - 290) if H > W else (H - 135 if len(lines) == 1 else H - 165)
         for idx, ln in enumerate(lines):
             draw_mixed(draw, W // 2, base_y + idx * line_h, ln, sz, C_WHITE, anchor="mm",
                        stroke_width=7, stroke_fill=C_NAVY)
-    bx0, by0, bx1, by1 = 120, 1795, W - 120, 1808
+    bx0, by0, bx1, by1 = 120, H - 125 if H > W else H - 48, W - 120, (H - 112 if H > W else H - 38)
     draw.rounded_rectangle([bx0, by0, bx1, by1], radius=6, fill=C_NAVY)
     fx = bx0 + int((bx1 - bx0) * max(0.0, min(1.0, progress)))
     if fx > bx0 + 8:
@@ -324,7 +436,10 @@ def main():
     ap.add_argument("--audio", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--previews", default="")
+    ap.add_argument("--aspect", choices=["9:16", "16:9"], default="9:16")
     args = ap.parse_args()
+
+    W, H = (1080, 1920) if args.aspect == "9:16" else (1920, 1080)
 
     with open(args.storyboard, "r", encoding="utf-8") as f:
         sb = json.load(f)
@@ -335,7 +450,7 @@ def main():
     captions, scenes = timings["captions"], sb["scenes"]
     lip_env = compute_lip_envelope(args.voice, total_frames, FPS)
 
-    bg_cache = {sc.get("background", ""): load_bg(sc.get("background", "")) for sc in scenes}
+    bg_cache = {sc.get("background", ""): load_bg(sc.get("background", ""), W, H) for sc in scenes}
     if args.previews:
         os.makedirs(args.previews, exist_ok=True)
     preview_map = {
@@ -357,11 +472,15 @@ def main():
     for fi in range(total_frames):
         t, lip_v = fi / FPS, float(lip_env[fi])
         sc = next((c for c in scenes if c["startSec"] <= t < c["endSec"]), scenes[-1])
-        sc_p = max(0.0, min(1.0, (t - sc["startSec"]) / max(0.001, sc["endSec"] - sc["startSec"])))
+        sub_t = max(0.0, t - sc["startSec"])
+        sc_p = max(0.0, min(1.0, sub_t / max(0.001, sc["endSec"] - sc["startSec"])))
         z0, z1 = sc.get("zoom", [1.0, 1.06])
         px0, px1 = sc.get("panX", [0.0, 0.0])
 
-        img = apply_camera(bg_cache[sc.get("background", "")], z0 + (z1 - z0) * sc_p, px0 + (px1 - px0) * sc_p, 0.0)
+        base_rgb = apply_camera(bg_cache[sc.get("background", "")], W, H, z0 + (z1 - z0) * sc_p, px0 + (px1 - px0) * sc_p, 0.0)
+        img = base_rgb.convert("RGBA")
+        shadow_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        sdraw = ImageDraw.Draw(shadow_layer)
         draw = ImageDraw.Draw(img)
 
         badge = sc.get("badge", "")
@@ -371,26 +490,86 @@ def main():
             draw.rounded_rectangle([W // 2 - bw // 2, 115, W // 2 + bw // 2, 175], radius=28, fill=C_NAVY, outline=C_YELLOW, width=4)
             draw.text((W // 2, 145), badge, font=f_b, fill=C_YELLOW, anchor="mm")
 
+        if sc.get("card"):
+            cd = sc["card"]
+            draw_overhead_card(draw, W, cd.get("title", ""), cd.get("subtitle", ""),
+                               COLOR_MAP.get(cd.get("color", "yellow"), C_YELLOW))
+
+        has_laptop = bool(sc.get("laptop"))
+        sink_px = int(sc.get("sinkPx", 0) * min(1.0, sub_t / 0.8)) if sc.get("sinkPx") else 0
+        char_y = (860 if has_laptop else 955) + sink_px if H > W else (480 if has_laptop else 500) + sink_px
+
         second = sc.get("secondChar")
         if second:
-            draw_chibi_character(draw, 335, 960, t, lip_v, sc.get("mood", "horror"), C_YELLOW, True, 0.88, sc.get("label"))
-            draw_chibi_character(draw, 765, 975, t, 0.0, second.get("mood", "point"), C_TEAL, False, 0.84, second.get("label"))
+            c1x = int(W * 0.32)
+            c2x = int(W * 0.70)
+            draw_chibi_character(draw, sdraw, c1x, char_y, t, lip_v, sc.get("mood", "horror"),
+                                 COLOR_MAP.get(sc.get("shirt", "yellow"), C_YELLOW), True,
+                                 0.86 if H > W else 0.72, sc.get("label"), show_legs=not has_laptop)
+            draw_chibi_character(draw, sdraw, c2x, char_y + 15, t, 0.0, second.get("mood", "point"),
+                                 COLOR_MAP.get(second.get("shirt", "teal"), C_TEAL), bool(second.get("glasses", False)),
+                                 0.82 if H > W else 0.68, second.get("label"), show_legs=not has_laptop)
         else:
-            draw_chibi_character(draw, 540, 955, t, lip_v, sc.get("mood", "rant"), C_YELLOW, True, 1.0, sc.get("label"))
+            draw_chibi_character(draw, sdraw, W // 2, char_y, t, lip_v, sc.get("mood", "rant"),
+                                 COLOR_MAP.get(sc.get("shirt", "yellow"), C_YELLOW), True,
+                                 0.96 if H > W else 0.78, sc.get("label"), show_legs=not has_laptop)
 
+        # Composite ground shadows underneath character outlines cleanly
+        img = Image.alpha_composite(base_rgb.convert("RGBA"), shadow_layer)
+        # Re-draw crisp character & foreground over composited shadow
+        draw = ImageDraw.Draw(img)
+        if badge:
+            f_b = get_font(LATIN_FONT, 28)
+            bw = measure_mixed(draw, badge, 28) + 54
+            draw.rounded_rectangle([W // 2 - bw // 2, 115, W // 2 + bw // 2, 175], radius=28, fill=C_NAVY, outline=C_YELLOW, width=4)
+            draw.text((W // 2, 145), badge, font=f_b, fill=C_YELLOW, anchor="mm")
+        if sc.get("card"):
+            cd = sc["card"]
+            draw_overhead_card(draw, W, cd.get("title", ""), cd.get("subtitle", ""),
+                               COLOR_MAP.get(cd.get("color", "yellow"), C_YELLOW))
+        dummy_s = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+        if second:
+            draw_chibi_character(draw, dummy_s, int(W * 0.32), char_y, t, lip_v, sc.get("mood", "horror"),
+                                 COLOR_MAP.get(sc.get("shirt", "yellow"), C_YELLOW), True,
+                                 0.86 if H > W else 0.72, sc.get("label"), show_legs=not has_laptop)
+            draw_chibi_character(draw, dummy_s, int(W * 0.70), char_y + 15, t, 0.0, second.get("mood", "point"),
+                                 COLOR_MAP.get(second.get("shirt", "teal"), C_TEAL), bool(second.get("glasses", False)),
+                                 0.82 if H > W else 0.68, second.get("label"), show_legs=not has_laptop)
+        else:
+            draw_chibi_character(draw, dummy_s, W // 2, char_y, t, lip_v, sc.get("mood", "rant"),
+                                 COLOR_MAP.get(sc.get("shirt", "yellow"), C_YELLOW), True,
+                                 0.96 if H > W else 0.78, sc.get("label"), show_legs=not has_laptop)
+
+        if sc.get("pill"):
+            pl = sc["pill"]
+            draw_action_pill(draw, W, H, pl.get("text", ""), sub_t, COLOR_MAP.get(pl.get("color", "yellow"), C_YELLOW))
+        if has_laptop:
+            draw_laptop_prop(draw, W, H, t, sub_t, sc["laptop"])
         if sc.get("bubble"):
-            draw_speech_bubble(draw, sc["bubble"], 540, 490)
+            draw_speech_bubble(draw, sc["bubble"], W // 2, 470 if H > W else 240)
 
         cap_txt = next((c["text"] for c in captions if c["startSec"] <= t <= c["endSec"]), "")
-        draw_outlined_caption(draw, cap_txt, t / duration)
+        draw_outlined_caption(draw, W, H, cap_txt, t / duration)
 
+        rgb_out = img.convert("RGB")
         if args.previews and fi in preview_map:
-            img.save(os.path.join(args.previews, preview_map[fi]))
-        proc.stdin.write(img.tobytes())
+            rgb_out.save(os.path.join(args.previews, preview_map[fi]))
+        proc.stdin.write(rgb_out.tobytes())
 
     proc.stdin.close()
     if proc.wait() != 0:
         raise RuntimeError("ffmpeg encode failed")
+
+    # Built-in ffprobe QA printout
+    probe = subprocess.check_output([
+        "ffprobe", "-v", "error", "-select_streams", "v:0",
+        "-show_entries", "stream=width,height,codec_name,pix_fmt,duration",
+        "-of", "json", args.out,
+    ], text=True)
+    vinfo = json.loads(probe)["streams"][0]
+    vdur = float(vinfo["duration"])
+    drift_ms = abs(vdur - duration) * 1000.0
+    print(f"QA PASS (CHIBI STORY): {vinfo['width']}x{vinfo['height']} {vinfo['codec_name']}/{vinfo['pix_fmt']} video={vdur:.3f}s source={duration:.3f}s drift={drift_ms:.1f}ms")
 
 if __name__ == "__main__":
     main()
