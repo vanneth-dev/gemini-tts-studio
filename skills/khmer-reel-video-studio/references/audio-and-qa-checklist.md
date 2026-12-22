@@ -48,3 +48,20 @@ Before exporting or handing the timeline to the user, verify every item:
 - [ ] **Typography & Safe Zones:** Are captions spelled accurately, synced tightly to speech, high-contrast, free of clipped Khmer/diacritic glyphs, and clear of platform UI overlays?
 - [ ] **Visual Cohesion:** Do all clips fill the frame (no accidental black bars) and share a consistent color feel and motion language?
 - [ ] **Ending Check:** Does the video end cleanly on a deliberate final frame/CTA/loop without trailing silence or an abrupt cut?
+
+---
+
+## 4. AI Viewer-Role Review Rubric (Auto-Improve If Score < 8/10)
+
+Before delivering, put on the hat of a **real Cambodian viewer scrolling on a phone** (seeing this video for the first time) and grade honestly:
+
+1. **What the Viewer Wants (Target):**
+   - **0–3s Hook (2 pts):** Instantly sparks curiosity or shows visual pain — zero boring intro.
+   - **Clarity & Phone Readability (2 pts):** Understandable in 1 second on a small phone screen; crisp Khmer captions (`Kantumruy Pro`, intact subscripts), no tiny walls of code/text.
+   - **Sync & Natural Feel (2 pts):** Voiceover, CC, scene cuts, and cartoon lip-sync feel locked together (`<= 60ms`), smooth spring motion, natural Phnom Penh Khmer voice.
+   - **Visual Coolness & Pacing (2 pts):** Clean modern look, living movement every `2.5–4s` (`9:16`) or `5–8s` (`16:9`), zero visual clutter.
+   - **Payoff & Ending (2 pts):** Clear "Aha!" / twist / practical takeaway that makes the viewer want to Save, Comment, or Share.
+2. **What Feels Bad (Swipe-Away Triggers):**
+   - List every moment where a real viewer would get bored, squint, feel confused, or notice a sync/visual bug.
+3. **How to Improve Immediately (Auto-Fix Pass):**
+   - If score `< 8/10` or any swipe-away trigger exists, pick the **top 1–3 high-impact fixes**, apply them automatically, re-render, and re-verify before delivering.
