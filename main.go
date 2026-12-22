@@ -513,31 +513,8 @@ func (s *Server) resolveKeys(override string) []string {
 }
 
 func edgeTTSProsody(voice, style string) (rateArg, pitchArg, audioFilter string) {
-	lowerStyle := strings.ToLower(style)
-
-	// Always keep pitch at +0Hz: shifting Edge Neural pitch creates robotic/phasey artifacts on Khmer vowels.
-	pitchArg = "+0Hz"
-	rateArg = "+0%"
-
-	isCleanOrTraining := strings.Contains(lowerStyle, "clean") ||
-		strings.Contains(lowerStyle, "training") ||
-		strings.Contains(lowerStyle, "real human") ||
-		strings.Contains(lowerStyle, "natural") ||
-		strings.Contains(lowerStyle, "podcast") ||
-		strings.Contains(lowerStyle, "no laughter")
-
-	if !isCleanOrTraining {
-		if strings.Contains(lowerStyle, "comedian") || strings.Contains(lowerStyle, "high-energy") || strings.Contains(lowerStyle, "extra") {
-			rateArg = "+8%"
-		} else if strings.Contains(lowerStyle, "funny") || strings.Contains(lowerStyle, "comedy") || strings.Contains(lowerStyle, "playful") || strings.Contains(lowerStyle, "reels") {
-			rateArg = "+5%"
-		}
-	}
-
-	// Transparent broadcast mastering: remove low rumble and normalize loudness (-16 LUFS, -1.5 dBTP)
-	// without heavy EQ or compression that makes neural Khmer voices sound muddy or artificial.
-	audioFilter = "highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=11"
-	return rateArg, pitchArg, audioFilter
+	// Pure, untouched native Edge Neural output: no pitch warp, no rate distortion, no EQ/loudnorm pumping.
+	return "+0%", "+0Hz", ""
 }
 
 func callEdgeTTS(ctx context.Context, voice, text, style string) ([]byte, int, string, error) {
@@ -587,13 +564,15 @@ func callEdgeTTS(ctx context.Context, voice, text, style string) ([]byte, int, s
 	srtBytes, _ := os.ReadFile(srtTmpPath)
 
 	const targetRate = 24000
-	ffCmd := exec.CommandContext(ctx, "ffmpeg",
+	ffArgs := []string{
 		"-y", "-hide_banner", "-loglevel", "error",
 		"-i", mp3Path,
-		"-af", audioFilter,
-		"-f", "s16le", "-ar", strconv.Itoa(targetRate), "-ac", "1",
-		"pipe:1",
-	)
+	}
+	if audioFilter != "" {
+		ffArgs = append(ffArgs, "-af", audioFilter)
+	}
+	ffArgs = append(ffArgs, "-f", "s16le", "-ar", strconv.Itoa(targetRate), "-ac", "1", "pipe:1")
+	ffCmd := exec.CommandContext(ctx, "ffmpeg", ffArgs...)
 	var pcmBuf, errBuf bytes.Buffer
 	ffCmd.Stdout = &pcmBuf
 	ffCmd.Stderr = &errBuf
