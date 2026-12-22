@@ -10,7 +10,7 @@ Always follow `style-sheet.md` at the workspace root for every video generation,
 ## 1. Format & Canvas
 - **Resolution:** `1080×1920` (`9:16` vertical), `30 fps`, H.264 `yuv420p` MP4.
 - **Safe Zones:** Top `220 px`, Bottom `360 px`, Left `72 px`, Right `150 px`. Keep all focal elements and text inside `x: 72..930`, `y: 220..1560`.
-- **Folders:** `raw-videos/`, `style-reference/`, `audio/`, `projects/`, `export/`.
+- **Folders:** `studio/raw-videos/`, `studio/style-reference/`, `studio/audio/`, `studio/projects/`, `studio/export/`.
 
 ## 2. Color Palette & Typography
 - **Aesthetic:** Clean, minimal, soft neutrals, subtle shadow, `2–4 px` border radius on UI cards/badges.

@@ -45,7 +45,7 @@ Never start or recommend local AI video servers.
 
 ### Project conventions
 
-- **Paths:** Set `STUDIO` to the studio root (ancestor containing `go.mod` and `skills/khmer-reel-video-studio/`). Set `SKILL=$STUDIO/skills/khmer-reel-video-studio`. Start new local projects in `$STUDIO/reels/<topic-slug>/`. Keep inputs in `assets/`, `timings.json` at project root, and shared learnings in `$STUDIO/.video-template/` (`learnings.json`, `voice_learnings.json`). Never copy personal files into installed skills.
+- **Paths:** Set `STUDIO` to the studio root (ancestor containing `go.mod` and `skills/khmer-reel-video-studio/`). Set `SKILL=$STUDIO/skills/khmer-reel-video-studio`. Start new local projects in `$STUDIO/studio/projects/<topic-slug>/` (export finals to `$STUDIO/studio/export/` or `output/`). Keep inputs in `assets/`, `timings.json` at project root, and shared learnings in `$STUDIO/.video-template/` (`learnings.json`, `voice_learnings.json`). Never copy personal files into installed skills.
 - **Revision Clock Rule:** Keep one locked narration source. Any audio retake, trim, or speed change requires re-running alignment, scene triggers, captions, mix, and export. Visual-only edits keep the locked clock.
 
 ## 2. Guided Mode (2 Choices → Auto-All)
@@ -67,7 +67,7 @@ Ask `បងចង់ធ្វើវីដេអូ Style ណាថ្ងៃន�
 > **Smart Auto-Routing Rule:** If any requested video needs realistic **hands, finger gestures, fluid body acting, or complex physics** that local code cannot animate cleanly, recommend or route those shots to `references/khmer-omni-video.md` (Gemini Omni) and composite Khmer voice + captions locally.
 
 ### Choice 2 — Pick Topic (Then AUTO ALL!)
-Once Choice 1 is picked (and no topic is fixed), compare accessible `reels/` and `slides/` to avoid repeats and offer **5–10** numbered Khmer topic ideas tailored to that style (5 normally, 10 for What-If), starring the best fit with a 1-line reason.
+Once Choice 1 is picked (and no topic is fixed), compare accessible `studio/projects/` and `slides/` to avoid repeats and offer **5–10** numbered Khmer topic ideas tailored to that style (5 normally, 10 for What-If), starring the best fit with a 1-line reason.
 Below the list, show 1 compact default line (no extra questionnaire):
 - **Defaults:** Format `9:16` Shorts/Reels (`45–60s`) **or** `16:9` YouTube (`2–5m+`), Voice `Charon` (`gemini-3.8-flash-tts`), best-fit BGM/SFX, signature `@vannethtak · Full-Stack Developer` (user can reply `លេខ ២` for default, or `លេខ ២ 16:9 3m` / `លេខ ២ YouTube 5m សំឡេង Sreymom` to pick YouTube/long-form).
 

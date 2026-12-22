@@ -11,7 +11,7 @@ Default production spec for all local `9:16` animated Reels created in this work
   - Left margin: `72 px`
   - Right margin: `150 px` (like/comment/share icons)
 - **Active Focal Area:** `x: 72..930`, `y: 220..1560`
-- **Export Target:** `export/<project-slug>.mp4`
+- **Export Target:** `studio/export/<project-slug>.mp4`
 
 ## 2. Color Palette & Typography
 - **Aesthetic:** Clean, minimal, high-contrast on mobile screens; low shadow and tight radius (`2–4 px` for UI cards/badges, `8–12 px` max for hero containers).
@@ -51,7 +51,7 @@ Default production spec for all local `9:16` animated Reels created in this work
 
 ## 5. Audio & SFX
 - **Voiceover:**
-  - Sample rate `48 kHz`, mono/stereo WAV source in `audio/`.
+  - Sample rate `48 kHz`, mono/stereo WAV source in `studio/audio/`.
   - Target integrated loudness: `-16 LUFS` (true peak `<= -1.5 dBTP`).
   - Continuous `1.0×` natural pacing; never chop speech with aggressive silence removal.
 - **Background Music (BGM):**

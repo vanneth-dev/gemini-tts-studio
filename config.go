@@ -53,8 +53,8 @@ func loadConfig() AppConfig {
 	}
 
 	root := studioPath(".", os.Getenv("TTS_STUDIO_ROOT"), ".")
-	outDir := studioPath(root, os.Getenv("TTS_OUTPUT_DIR"), "audio")
-	videoDir := studioPath(root, os.Getenv("TTS_VIDEO_DIR"), "reels")
+	outDir := studioPath(root, os.Getenv("TTS_OUTPUT_DIR"), "studio/audio")
+	videoDir := studioPath(root, os.Getenv("TTS_VIDEO_DIR"), "studio/projects")
 	memPath := studioPath(root, os.Getenv("TTS_MEMORY_PATH"), "memory.json")
 
 	var keys []string

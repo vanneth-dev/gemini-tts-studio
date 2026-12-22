@@ -22,4 +22,9 @@ __pycache__/
 # Reels video engine
 .venv/
 node_modules/
-export/*.mp4
+/studio/audio/
+/studio/raw-videos/
+/studio/style-reference/
+/studio/projects/*
+!/studio/projects/go.mod
+/studio/export/*.mp4

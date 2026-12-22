@@ -1,4 +1,4 @@
 // Keep generated video project sources out of Studio builds and tests.
-module gemini-tts-studio/reels
+module gemini-tts-studio/studio/projects
 
 go 1.24
