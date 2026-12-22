@@ -43,6 +43,7 @@ type StylePreset struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	Prompt string `json:"prompt"`
+	Engine string `json:"engine,omitempty"`
 }
 
 func loadConfig() AppConfig {
@@ -106,11 +107,18 @@ func loadConfig() AppConfig {
 			{ID: "Leda", Label: "Leda (Gemini)", Description: "Youthful, warm female"},
 		},
 		StylePresets: []StylePreset{
-			{ID: "charon-first-take", Name: "Skill Default · Native Phnom Penh Brother (Charon / All Voices)", Prompt: reelStyle},
+			{ID: "charon-first-take", Name: "Skill Default · Native Phnom Penh Brother (Charon)", Prompt: reelStyle, Engine: "gemini"},
+			{
+				ID:     "edge-clean-khmer",
+				Name:   "Edge Native Khmer · Clean Natural Voice (Default)",
+				Prompt: "Pure 100% native Cambodian Khmer neural voice — clean, natural, zero pitch or EQ distortion.",
+				Engine: "edge",
+			},
 			{
 				ID:     "khmer-brother-clean-human",
-				Name:   "Edge Male & Google · Clean Real Human Brother (No Laugh)",
+				Name:   "Gemini · Clean Real Human Brother (No Laugh)",
 				Prompt: "100% real native Cambodian male in his late 20s speaking clean, natural modern Phnom Penh Khmer directly into a close studio mic—warm, calm older brother (\"Bro\") voice with authentic Khmer accent like Google/Gemini TTS, never robotic, never newsreader, no forced laughter. Relaxed natural breathing, subtle micro-pauses between thoughts, warm chest resonance, smooth natural cadence, and crystal-clear same-voice transitions into English terms.",
+				Engine: "gemini",
 			},
 			{ID: "charon-no-laugh", Name: "Charon · Real Human Phnom Penh (no laughter)", Prompt: "Real native Cambodian male in his late 20s speaking modern everyday Phnom Penh Khmer directly into a close podcast mic, like a warm, grounded older brother chatting with a friend across a coffee table—never like a TV newsreader, radio announcer, or AI narrator. Non-tonal authentic Phnom Penh cadence with relaxed natural breathing, subtle micro-pauses between thoughts, natural speed shifts (lighter on setup phrases, slightly slower on key takeaways), and smooth same-voice transitions into English tech terms without breaking accent or chest resonance. Keep a genuine friendly warmth without laughing, never over-act, and never read stage directions aloud."},
 			{ID: "khmer-real-human-story", Name: "Charon · Real Human Storytelling (Intimate Podcast)", Prompt: "Real native Cambodian male speaking natural modern Phnom Penh Khmer into a close studio mic, intimate podcast storytelling vibe—calm, reflective, genuinely human, zero announcer polish. Use soft natural inhales between thoughts, unhurried conversational rhythm, gentle pitch drops on Khmer sentence-final particles, and seamless same-voice blending into English terms. Warm, trustworthy finish with zero theatrical exaggeration."},

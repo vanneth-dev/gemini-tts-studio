@@ -83,6 +83,9 @@
   const videoJobLog = document.getElementById("video-job-log");
 
   let presets = [];
+  let allModels = [];
+  let allVoices = [];
+  let activeEngine = "gemini";
   let activeBaseName = "";
   let activeVideoJobId = "";
   let videoPollTimer = null;
@@ -472,38 +475,10 @@
     keyStatusBadge.textContent = `API Keys: ${data.keyCount} configured`;
 
     presets = data.stylePresets || [];
-    presetSelect.textContent = "";
-    for (const p of presets) {
-      const opt = document.createElement("option");
-      opt.value = p.id;
-      opt.textContent = p.name;
-      presetSelect.appendChild(opt);
-    }
-    if (presets.length > 0) {
-      styleTextarea.value = presets[0].prompt;
-    }
+    allVoices = data.voices || [];
+    allModels = data.models || [];
 
-    voiceSelect.textContent = "";
-    for (const v of data.voices || []) {
-      const opt = document.createElement("option");
-      opt.value = v.id;
-      opt.textContent = v.description
-        ? `${v.label} — ${v.description}`
-        : v.label;
-      voiceSelect.appendChild(opt);
-    }
-
-    modelSelect.textContent = "";
-    for (const m of data.models || []) {
-      const opt = document.createElement("option");
-      opt.value = m.id;
-      opt.textContent = m.description
-        ? `${m.label} (${m.description})`
-        : m.label;
-      modelSelect.appendChild(opt);
-    }
-
-    voiceSelect.value = "Charon";
+    applyEngineFilter("gemini");
     const localAgents = data.localAgents || [];
     localAgentSelect.textContent = "";
     if (localAgents.length === 0) {
@@ -542,7 +517,7 @@
   }
 
   function syncEngineUI() {
-    const isEdge = modelSelect.value === "edge-neural-khmer";
+    const isEdge = activeEngine === "edge";
     if (engineEdgeBtn && engineGeminiBtn) {
       engineEdgeBtn.classList.toggle("is-active", isEdge);
       engineEdgeBtn.setAttribute("aria-pressed", String(isEdge));
@@ -556,26 +531,82 @@
     }
   }
 
-  function selectEdgeTTSMode() {
-    modelSelect.value = "edge-neural-khmer";
-    if (!voiceSelect.value.startsWith("km-KH-")) {
-      voiceSelect.value = "km-KH-PisethNeural";
+  function applyEngineFilter(engine) {
+    const isEdge = engine === "edge";
+    activeEngine = isEdge ? "edge" : "gemini";
+
+    const prevModel = modelSelect.value;
+    const prevVoice = voiceSelect.value;
+    const prevPreset = presetSelect.value;
+
+    const filteredModels = allModels.filter((m) =>
+      isEdge
+        ? m.id === "edge-neural-khmer"
+        : m.id !== "edge-neural-khmer",
+    );
+    modelSelect.textContent = "";
+    for (const m of filteredModels) {
+      const opt = document.createElement("option");
+      opt.value = m.id;
+      opt.textContent = m.description
+        ? `${m.label} (${m.description})`
+        : m.label;
+      modelSelect.appendChild(opt);
     }
-    if (!styleTextarea.value.trim() && presets.length > 0) {
-      presetSelect.value = presets[0].id;
-      styleTextarea.value = presets[0].prompt;
+    if (filteredModels.some((m) => m.id === prevModel)) {
+      modelSelect.value = prevModel;
+    } else if (filteredModels.length > 0) {
+      modelSelect.value = filteredModels[0].id;
     }
+
+    const filteredVoices = allVoices.filter((v) =>
+      isEdge ? v.id.startsWith("km-KH-") : !v.id.startsWith("km-KH-"),
+    );
+    voiceSelect.textContent = "";
+    for (const v of filteredVoices) {
+      const opt = document.createElement("option");
+      opt.value = v.id;
+      opt.textContent = v.description
+        ? `${v.label} — ${v.description}`
+        : v.label;
+      voiceSelect.appendChild(opt);
+    }
+    if (filteredVoices.some((v) => v.id === prevVoice)) {
+      voiceSelect.value = prevVoice;
+    } else if (!isEdge && filteredVoices.some((v) => v.id === "Charon")) {
+      voiceSelect.value = "Charon";
+    } else if (filteredVoices.length > 0) {
+      voiceSelect.value = filteredVoices[0].id;
+    }
+
+    const filteredPresets = presets.filter((p) => {
+      if (p.id === "custom") return true;
+      if (isEdge) return p.engine === "edge";
+      return p.engine !== "edge";
+    });
+    presetSelect.textContent = "";
+    for (const p of filteredPresets) {
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      opt.textContent = p.name;
+      presetSelect.appendChild(opt);
+    }
+    if (filteredPresets.some((p) => p.id === prevPreset)) {
+      presetSelect.value = prevPreset;
+    } else if (filteredPresets.length > 0) {
+      presetSelect.value = filteredPresets[0].id;
+      styleTextarea.value = filteredPresets[0].prompt;
+    }
+
     syncEngineUI();
   }
 
+  function selectEdgeTTSMode() {
+    applyEngineFilter("edge");
+  }
+
   function selectGeminiTTSMode() {
-    if (modelSelect.value === "edge-neural-khmer") {
-      modelSelect.value = "gemini-3.8-flash-tts";
-    }
-    if (voiceSelect.value.startsWith("km-KH-")) {
-      voiceSelect.value = "Charon";
-    }
-    syncEngineUI();
+    applyEngineFilter("gemini");
   }
 
   async function loadMemory() {
@@ -583,7 +614,17 @@
     const data = await res.json();
     renderMemory(data);
     if (data.preferredVoice) {
-      voiceSelect.value = data.preferredVoice;
+      const prefEngine = data.preferredVoice.startsWith("km-KH-")
+        ? "edge"
+        : "gemini";
+      applyEngineFilter(prefEngine);
+      if (
+        Array.from(voiceSelect.options).some(
+          (o) => o.value === data.preferredVoice,
+        )
+      ) {
+        voiceSelect.value = data.preferredVoice;
+      }
     }
     if (
       data.preferredSpeed &&
