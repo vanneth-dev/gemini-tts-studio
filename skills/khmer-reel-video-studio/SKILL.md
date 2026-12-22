@@ -91,6 +91,8 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
 - Default `Charon`. For every synthesized voice use ONLY `gemini-3.8-flash-tts`, dry `speed: 1.0`, `enableSfx: false`, one continuous take, never stitch. Listen from the start and reject any drift from the native Phnom Penh Khmer accent. Mandatory direction:
 *"Read ONLY the exact Khmer script word-for-word. Speak with a 100% native Phnom Penh Khmer accent, chatting warmly into a close podcast mic. STRICTLY 100% non-tonal Phnom Penh Khmer pronunciation and flat-syllable rhythm. Preserve natural Khmer vowel lengths and sentence endings. Use pitch for expression only, never to assign tones to syllables. Same warm Cambodian chest resonance on English tech terms; subtle chuckle (សើចតិចៗ) only after the funniest line."*
 - When using Local Studio, call (`http://127.0.0.1:8787/` via `GET /api/config` → `POST /api/generate`) with the same settings. If neither route supports the required voice, provide copy-ready direction and script.
+- **Free Khmer Option / Fallback (`edge-tts`):** When the user requests Edge TTS (`Piseth` / `Sreymom`) or Gemini TTS is unavailable (tell the user before falling back), synthesize a single continuous take with `.venv/bin/edge-tts` using `km-KH-PisethNeural` (Male) or `km-KH-SreymomNeural` (Female), then convert to 48 kHz WAV:
+  `.venv/bin/edge-tts --voice km-KH-PisethNeural --file assets/script.txt --write-media assets/audio/voice.mp3 --write-subtitles assets/subtitles/edge.vtt && ffmpeg -y -i assets/audio/voice.mp3 -ar 48000 -ac 1 assets/audio/voice.wav`
 - Preserve every successful take; verify file existence and `ffprobe` duration; stage PCM WAV at `assets/audio/voice.wav`.
 
 ### Step 3 — Lock Audio, Word-Level Alignment & Mix
