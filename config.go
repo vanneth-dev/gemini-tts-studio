@@ -12,6 +12,7 @@ import (
 // AppConfig centralizes all endpoints, models, voices, presets, and runtime settings.
 type AppConfig struct {
 	StudioRoot        string
+	Host              string
 	Port              string
 	OutputDir         string
 	VideoOutputDir    string
@@ -47,6 +48,11 @@ type StylePreset struct {
 func loadConfig() AppConfig {
 	loadDotEnv(".env")
 
+	host := strings.TrimSpace(os.Getenv("TTS_HOST"))
+	if host == "" {
+		host = "127.0.0.1"
+	}
+
 	port := strings.TrimSpace(os.Getenv("TTS_PORT"))
 	if port == "" {
 		port = "8787"
@@ -72,6 +78,7 @@ func loadConfig() AppConfig {
 
 	return AppConfig{
 		StudioRoot:        root,
+		Host:              host,
 		Port:              port,
 		OutputDir:         outDir,
 		VideoOutputDir:    videoDir,
@@ -87,7 +94,7 @@ func loadConfig() AppConfig {
 			{ID: "gemini-2.5-pro-preview-tts", Label: "Gemini 2.5 Pro TTS", Description: "Highest quality (paid tier)"},
 		},
 		Voices: []OptionItem{
-			{ID: "km-KH-PisethNeural", Label: "Piseth (Native Khmer Male)", Description: "100% native Cambodian male — clean & clear"},
+			{ID: "km-KH-PisethNeural", Label: "Piseth (Native Khmer Male)", Description: "100% native Cambodian male — clean, warm brother voice"},
 			{ID: "km-KH-SreymomNeural", Label: "Sreymom (Native Khmer Female)", Description: "100% native Cambodian female — clean & clear"},
 			{ID: "Charon", Label: "Charon (Gemini)", Description: "Deep, warm male"},
 			{ID: "Orus", Label: "Orus (Gemini)", Description: "Firm, confident male"},
@@ -99,7 +106,12 @@ func loadConfig() AppConfig {
 			{ID: "Leda", Label: "Leda (Gemini)", Description: "Youthful, warm female"},
 		},
 		StylePresets: []StylePreset{
-			{ID: "charon-first-take", Name: "Charon · Real Human Phnom Penh (soft chuckle)", Prompt: reelStyle},
+			{ID: "charon-first-take", Name: "Skill Default · Native Phnom Penh Brother (Charon / All Voices)", Prompt: reelStyle},
+			{
+				ID:     "khmer-brother-clean-human",
+				Name:   "Edge Male & Google · Clean Real Human Brother (No Laugh)",
+				Prompt: "100% real native Cambodian male in his late 20s speaking clean, natural modern Phnom Penh Khmer directly into a close studio mic—warm, calm older brother (\"Bro\") voice with authentic Khmer accent like Google/Gemini TTS, never robotic, never newsreader, no forced laughter. Relaxed natural breathing, subtle micro-pauses between thoughts, warm chest resonance, smooth natural cadence, and crystal-clear same-voice transitions into English terms.",
+			},
 			{ID: "charon-no-laugh", Name: "Charon · Real Human Phnom Penh (no laughter)", Prompt: "Real native Cambodian male in his late 20s speaking modern everyday Phnom Penh Khmer directly into a close podcast mic, like a warm, grounded older brother chatting with a friend across a coffee table—never like a TV newsreader, radio announcer, or AI narrator. Non-tonal authentic Phnom Penh cadence with relaxed natural breathing, subtle micro-pauses between thoughts, natural speed shifts (lighter on setup phrases, slightly slower on key takeaways), and smooth same-voice transitions into English tech terms without breaking accent or chest resonance. Keep a genuine friendly warmth without laughing, never over-act, and never read stage directions aloud."},
 			{ID: "khmer-real-human-story", Name: "Charon · Real Human Storytelling (Intimate Podcast)", Prompt: "Real native Cambodian male speaking natural modern Phnom Penh Khmer into a close studio mic, intimate podcast storytelling vibe—calm, reflective, genuinely human, zero announcer polish. Use soft natural inhales between thoughts, unhurried conversational rhythm, gentle pitch drops on Khmer sentence-final particles, and seamless same-voice blending into English terms. Warm, trustworthy finish with zero theatrical exaggeration."},
 			{

@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+Khmer:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Kantumruy+Pro:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/styles.css" />
@@ -53,6 +53,39 @@
         </div>
 
         <form id="tts-form" action="/api/generate" method="POST" novalidate>
+          <div class="engine-bar" aria-label="TTS Engine">
+            <div class="engine-switch" role="group" aria-label="Choose TTS engine">
+              <button
+                type="button"
+                class="engine-btn"
+                id="engine-edge-btn"
+                aria-pressed="false"
+              >
+                <span>Edge TTS (Khmer Male)</span>
+                <span class="free-pill">FREE</span>
+              </button>
+              <button
+                type="button"
+                class="engine-btn is-active"
+                id="engine-gemini-btn"
+                aria-pressed="true"
+              >
+                <span>Gemini / Google TTS</span>
+              </button>
+            </div>
+            <div class="engine-bar-right">
+              <span class="hint" id="engine-hint"></span>
+              <button
+                type="button"
+                class="btn btn-subtle btn-sm"
+                id="quick-test-edge-btn"
+                title="Switch to free Edge TTS Male (Piseth) and generate a quick test voiceover"
+              >
+                Quick Test Edge TTS
+              </button>
+            </div>
+          </div>
+
           <div class="form-row two-col">
             <div class="field">
               <label for="filename">Output filename</label>

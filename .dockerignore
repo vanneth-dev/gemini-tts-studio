@@ -1,0 +1,12 @@
+.git
+.venv
+.env
+.spannercg
+.video-template
+audio
+reels
+studio
+gemini-tts-studio
+*.mp3
+*.wav
+*.mp4

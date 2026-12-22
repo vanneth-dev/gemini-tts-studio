@@ -1,0 +1,22 @@
+services:
+  gemini-tts-studio:
+    build: .
+    container_name: gemini-tts-studio
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TTS_HOST: "0.0.0.0"
+      TTS_PORT: "8787"
+      TTS_STUDIO_ROOT: "/app"
+      TTS_OUTPUT_DIR: "/app/audio"
+      TTS_VIDEO_DIR: "/app/studio/projects"
+      TTS_MEMORY_PATH: "/app/memory.json"
+    volumes:
+      - ./audio:/app/audio
+      - ./studio:/app/studio
+      - ./memory.json:/app/memory.json
+      - ./skills:/app/skills:ro

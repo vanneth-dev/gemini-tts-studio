@@ -4,6 +4,10 @@
   const presetSelect = document.getElementById("preset");
   const voiceSelect = document.getElementById("voice");
   const modelSelect = document.getElementById("model");
+  const engineEdgeBtn = document.getElementById("engine-edge-btn");
+  const engineGeminiBtn = document.getElementById("engine-gemini-btn");
+  const engineHint = document.getElementById("engine-hint");
+  const quickTestEdgeBtn = document.getElementById("quick-test-edge-btn");
   const speedInput = document.getElementById("speed");
   const speedValue = document.getElementById("speed-value");
   const enableSfxToggle = document.getElementById("enable-sfx-toggle");
@@ -537,6 +541,43 @@
     }
   }
 
+  function syncEngineUI() {
+    const isEdge = modelSelect.value === "edge-neural-khmer";
+    if (engineEdgeBtn && engineGeminiBtn) {
+      engineEdgeBtn.classList.toggle("is-active", isEdge);
+      engineEdgeBtn.setAttribute("aria-pressed", String(isEdge));
+      engineGeminiBtn.classList.toggle("is-active", !isEdge);
+      engineGeminiBtn.setAttribute("aria-pressed", String(!isEdge));
+    }
+    if (engineHint) {
+      engineHint.textContent = isEdge
+        ? "100% free · No API key needed"
+        : "Uses Gemini API key";
+    }
+  }
+
+  function selectEdgeTTSMode() {
+    modelSelect.value = "edge-neural-khmer";
+    if (!voiceSelect.value.startsWith("km-KH-")) {
+      voiceSelect.value = "km-KH-PisethNeural";
+    }
+    if (!styleTextarea.value.trim() && presets.length > 0) {
+      presetSelect.value = presets[0].id;
+      styleTextarea.value = presets[0].prompt;
+    }
+    syncEngineUI();
+  }
+
+  function selectGeminiTTSMode() {
+    if (modelSelect.value === "edge-neural-khmer") {
+      modelSelect.value = "gemini-3.8-flash-tts";
+    }
+    if (voiceSelect.value.startsWith("km-KH-")) {
+      voiceSelect.value = "Charon";
+    }
+    syncEngineUI();
+  }
+
   async function loadMemory() {
     const res = await fetch("/api/memory");
     const data = await res.json();
@@ -552,6 +593,7 @@
       speedInput.value = Number(data.preferredSpeed).toFixed(2);
       speedValue.textContent = `${Number(data.preferredSpeed).toFixed(2)}x`;
     }
+    syncEngineUI();
   }
 
   async function loadFiles(autoSelectFirst = false) {
@@ -588,6 +630,7 @@
     ) {
       voiceSelect.value = "Charon";
     }
+    syncEngineUI();
   });
 
   voiceSelect.addEventListener("change", () => {
@@ -596,7 +639,40 @@
     } else if (modelSelect.value === "edge-neural-khmer") {
       modelSelect.value = "gemini-3.8-flash-tts";
     }
+    syncEngineUI();
   });
+
+  if (engineEdgeBtn) {
+    engineEdgeBtn.addEventListener("click", () => {
+      selectEdgeTTSMode();
+      setStatus(
+        "Switched to Edge TTS (Free · Native Khmer Male Piseth, Clean Brother style).",
+        "info",
+      );
+    });
+  }
+
+  if (engineGeminiBtn) {
+    engineGeminiBtn.addEventListener("click", () => {
+      selectGeminiTTSMode();
+      setStatus("Switched to Gemini / Google TTS (Charon).", "info");
+    });
+  }
+
+  if (quickTestEdgeBtn) {
+    quickTestEdgeBtn.addEventListener("click", () => {
+      selectEdgeTTSMode();
+      if (!scriptTextarea.value.trim()) {
+        scriptTextarea.value =
+          "សួស្តីប្អូនៗ! ថ្ងៃនេះបងសាកសំឡេង Edge TTS ភាសាខ្មែរឥតគិតថ្លៃ ស្ដាប់មើល៍ តើច្បាស់ ហើយធម្មជាតិដូចមនុស្សពិតទេ?";
+        updateScriptStats();
+      }
+      if (!filenameInput.value.trim()) {
+        filenameInput.value = "edge_tts_test";
+      }
+      form.requestSubmit();
+    });
+  }
 
   localAgentSelect.addEventListener("change", () => {
     localStorage.setItem("tts_local_agent", localAgentSelect.value);

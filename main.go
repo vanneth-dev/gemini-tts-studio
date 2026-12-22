@@ -161,7 +161,7 @@ func main() {
 	mux.HandleFunc("POST /api/video/jobs/{id}/cancel", srv.handleCancelVideoJob)
 	mux.Handle("GET /", http.FileServer(http.FS(webRoot)))
 
-	addr := "127.0.0.1:" + cfg.Port
+	addr := cfg.Host + ":" + cfg.Port
 	var agentNames []string
 	for _, a := range cfg.LocalAgents {
 		agentNames = append(agentNames, a.ID)
@@ -512,6 +512,53 @@ func (s *Server) resolveKeys(override string) []string {
 	return s.cfg.APIKeys
 }
 
+func edgeTTSProsody(voice, style string) (rateArg, pitchArg, audioFilter string) {
+	lowerStyle := strings.ToLower(style)
+	isMale := voice == "km-KH-PisethNeural" || (!strings.Contains(strings.ToLower(voice), "sreymom") && !strings.Contains(strings.ToLower(voice), "female"))
+
+	// Default clean, real-human older-brother delivery (warm, grounded, natural Khmer cadence)
+	rateArg = "+2%"
+	if isMale {
+		pitchArg = "-3Hz"
+	} else {
+		pitchArg = "+0Hz"
+	}
+
+	isCleanHuman := strings.Contains(lowerStyle, "clean") ||
+		strings.Contains(lowerStyle, "real human") ||
+		strings.Contains(lowerStyle, "natural") ||
+		strings.Contains(lowerStyle, "podcast") ||
+		strings.Contains(lowerStyle, "intimate") ||
+		strings.Contains(lowerStyle, "no laughter") ||
+		strings.Contains(lowerStyle, "google")
+
+	if !isCleanHuman {
+		if strings.Contains(lowerStyle, "comedian") || strings.Contains(lowerStyle, "high-energy") || strings.Contains(lowerStyle, "extra") {
+			rateArg = "+9%"
+			if isMale {
+				pitchArg = "+1Hz"
+			} else {
+				pitchArg = "+3Hz"
+			}
+		} else if strings.Contains(lowerStyle, "funny") || strings.Contains(lowerStyle, "comedy") || strings.Contains(lowerStyle, "playful") || strings.Contains(lowerStyle, "reels") {
+			rateArg = "+5%"
+			if isMale {
+				pitchArg = "-1Hz"
+			} else {
+				pitchArg = "+1Hz"
+			}
+		}
+	}
+
+	if isMale {
+		// Studio close-mic vocal chain: warm brother chest tone, de-mud, clear Khmer consonants, tame neural hiss
+		audioFilter = "highpass=f=75,equalizer=f=180:t=q:w=1.0:g=2.2,equalizer=f=420:t=q:w=1.2:g=-1.2,equalizer=f=2800:t=q:w=1.4:g=1.4,equalizer=f=6500:t=q:w=1.5:g=-1.5,acompressor=threshold=-20dB:ratio=2.4:attack=15:release=160:makeup=2,alimiter=limit=0.92:level=false"
+	} else {
+		audioFilter = "highpass=f=85,equalizer=f=220:t=q:w=1.0:g=1.2,equalizer=f=3000:t=q:w=1.4:g=1.4,equalizer=f=6800:t=q:w=1.5:g=-1.2,acompressor=threshold=-20dB:ratio=2.2:attack=15:release=160:makeup=2,alimiter=limit=0.92:level=false"
+	}
+	return rateArg, pitchArg, audioFilter
+}
+
 func callEdgeTTS(ctx context.Context, voice, text, style string) ([]byte, int, string, error) {
 	tmpMP3, err := os.CreateTemp("", "edge-tts-*.mp3")
 	if err != nil {
@@ -542,17 +589,7 @@ func callEdgeTTS(ctx context.Context, voice, text, style string) ([]byte, int, s
 	tmpTxt.Close()
 	defer os.Remove(txtPath)
 
-	// Give native Khmer Edge Neural voices lively Reels/comedy energy when style requests fun/comedy
-	lowerStyle := strings.ToLower(style)
-	rateArg := "+0%"
-	pitchArg := "+0Hz"
-	if strings.Contains(lowerStyle, "comedian") || strings.Contains(lowerStyle, "high-energy") || strings.Contains(lowerStyle, "extra") {
-		rateArg = "+13%"
-		pitchArg = "+6Hz"
-	} else if strings.Contains(lowerStyle, "funny") || strings.Contains(lowerStyle, "comedy") || strings.Contains(lowerStyle, "playful") || strings.Contains(lowerStyle, "bro") || strings.Contains(lowerStyle, "reels") {
-		rateArg = "+9%"
-		pitchArg = "+4Hz"
-	}
+	rateArg, pitchArg, audioFilter := edgeTTSProsody(voice, style)
 
 	cmd := exec.CommandContext(ctx, "python3", "-m", "edge_tts",
 		"--voice", voice,
@@ -572,7 +609,7 @@ func callEdgeTTS(ctx context.Context, voice, text, style string) ([]byte, int, s
 	ffCmd := exec.CommandContext(ctx, "ffmpeg",
 		"-y", "-hide_banner", "-loglevel", "error",
 		"-i", mp3Path,
-		"-af", "highpass=f=75,equalizer=f=3200:t=q:w=1.2:g=2.0,alimiter=limit=0.92:level=false",
+		"-af", audioFilter,
 		"-f", "s16le", "-ar", strconv.Itoa(targetRate), "-ac", "1",
 		"pipe:1",
 	)
