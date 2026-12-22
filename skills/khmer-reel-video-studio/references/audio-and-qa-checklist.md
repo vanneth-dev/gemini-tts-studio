@@ -39,6 +39,8 @@ Keep **all captions, titles, logos, and important faces** strictly inside the sa
 Before exporting or handing the timeline to the user, verify every item:
 
 - [ ] **Fact & Data Accuracy (Zero Fake Data):** Does every spoken stat, version, price, date, and on-screen chart/table value match a live-verified primary source in `assets/research.md` (or user-supplied data) with zero guessed or outdated figures?
+- [ ] **Voice / Video / CC Alignment (`<= 60ms`):** Did post-render `verify_sync.py` pass with zero drift so the voiceover never runs faster or slower than captions or scene cuts?
+- [ ] **Khmer Vowel Lip-Sync:** Do speaking 2D/stickman characters open and close smoothly on spoken Khmer vowels (`lipsync_curve.py` / `render_stickman.py`) and stay closed during pauses/silence?
 - [ ] **Frame 0 / Hook Test:** Does the very first frame (`0:00`) look crisp, well-framed, and interesting with zero black frames or dead silence?
 - [ ] **Cut Point Check:** Are there any accidental 1–2 frame flashes, awkward mid-word chops, or dead gaps between clips?
 - [ ] **Pacing Check:** Does anything drag for more than 4s (short-form) or 8s (long-form) without visual movement or story progression?

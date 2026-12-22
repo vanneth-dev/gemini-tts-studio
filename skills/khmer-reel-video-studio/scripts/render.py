@@ -135,6 +135,8 @@ if timeline and args.scene is None:
 
 if args.reference:
     ref = here.parent / 'references/database-index'
+    if not ref.exists():
+        parser.error('Reference fixture directory references/database-index is not installed.')
     if rows != (ref / 'assets/cues').read_text().splitlines():
         parser.error('Use the original cues for reference mode')
     scene, mix = ref / 'frame.m', ref / 'cmd/mix.go'

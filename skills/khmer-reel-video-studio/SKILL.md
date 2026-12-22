@@ -38,8 +38,8 @@ Never start or recommend local AI video servers.
 | Starting Point | Action | Deliverables |
 | --- | --- | --- |
 | **Existing project / revision** | Inspect affected files. Preserve approved takes, visual style, and unrelated edits. Skip new-project interview. | Regenerate changed outputs + re-verify sync |
-| **Topic or draft script** | Run **2 Choices → Auto-All** below (routes to the matching style skill). | `output/video.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` |
-| **Approved recording** | Route to `khmer-camera-video` (preserve original audio at `assets/audio/voice.wav`, skip Steps 1–2). | Aligned edited MP4 + SRT |
+| **Topic or draft script** | Run **2 Choices → Auto-All** below (loads the 1 matching style reference). | `output/video.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` |
+| **Approved recording** | Use [camera-production.md](references/camera-production.md) & [pro-editing-presets.md](references/pro-editing-presets.md) (preserve original audio at `assets/audio/voice.wav`, skip Steps 1–2). | Aligned edited MP4 + SRT |
 | **Voice only** | Collect script, voice, and delivery choices, then run **Step 2 + alignment**. | Dry WAV, MP3, and aligned SRT |
 
 ### Project conventions
@@ -83,7 +83,7 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
 ### Step 1 — Spoken Khmer Script & Scene Plan
 - Write a 3-second cold-open hook in authentic Phnom Penh spoken Khmer (`ភាសានិយាយ`), never stiff textbook Khmer (`ភាសាសរសេរ`). Use `អ៊ីចឹង`, `តែ`, `ព្រោះ`, `អត់`, `ម៉េច`, `ហ្មង`, `តើ`, `ណា` (never textbook `ដូច្នេះ`/`ប៉ុន្តែ`/`ពីព្រោះ`).
 - Normalize the spoken TTS text (breath-group spaces, expanded acronyms like `API` → `A P I`, numbers, decimals and percentages in Khmer words) while keeping clean formatting for on-screen captions.
-- **Save & Approve (`assets/script.txt`):** Cross-check every number/claim against `assets/research.md` (include sources in the Khmer review summary), then present five hook options, script + scene beats for single-pass approval (unless `AUTO MODE` or pre-approved).
+- **Save Script (`assets/script.txt`):** Cross-check every number/claim against `assets/research.md` and proceed straight to Step 2 automatically (only pause for script review if the user explicitly asked to approve the script first).
 
 ### Step 2 — Continuous Single-Take Dry Voiceover
 - Default `Charon`. For every synthesized voice use ONLY `gemini-3.8-flash-tts`, dry `speed: 1.0`, `enableSfx: false`, one continuous take, never stitch. Listen from the start and reject any drift from the native Phnom Penh Khmer accent. Mandatory direction:
@@ -114,8 +114,8 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
 
 ### Step 5 — Render, Inspect & Deliver
 1. **Visual Preview Gate:** Render and visually inspect (`read_file`) peak frames for **every scene (`1..N`)**, mid-animation frames, and `output/thumbnail.png`. Verify zero text overflow, intact Khmer subscripts, clean face/safe zones ([audio-and-qa-checklist.md](references/audio-and-qa-checklist.md)), crisp contrast, and clean anatomy.
-2. **Post-Render Verification:** Run `verify_sync.py` (post-render), verify dimensions/FPS/audio/duration with `ffprobe`, and complete **Listening Pass 2** on the actual exported `output/reel.mp4`. Repair and re-verify any mismatch—never shift good audio to hide visual delay.
-3. **Deliverables & Social Pack:** Export `output/reel.mp4`, `output/captions.srt`, `output/thumbnail.png`, and `output/post.txt` (and print in chat in Khmer): 3 Hook titles, Facebook Reels post, TikTok post, YouTube Shorts SEO pack, and Pinned First Comment.
+2. **Post-Render Verification:** Run `verify_sync.py` (post-render), verify dimensions/FPS/audio/duration with `ffprobe`, and complete **Listening Pass 2** on the actual exported `output/video.mp4` (or `output/reel.mp4`). Repair and re-verify any mismatch—never shift good audio to hide visual delay.
+3. **Deliverables & Social Pack:** Export `output/video.mp4` (or `output/reel.mp4`), `output/captions.srt`, `output/thumbnail.png`, and `output/post.txt` (and print in chat in Khmer): for `9:16` include 3 Hook titles, Facebook Reels, TikTok, YouTube Shorts SEO & Pinned Comment; for `16:9` include 3 YouTube titles, description, chapter timestamps & tags.
 4. **Handoff, Learning & Optional Khmer Slide Deck:** Report verified paths, models used, checks performed, and any unverified items. Invite brief Khmer feedback, save confirmed reusable rules to `$STUDIO/.video-template/` with a 1-line summary, and offer a 1-click add-on: `បងចង់ឱ្យខ្ញុំបង្កើត Khmer Slide Deck សម្រាប់អ្នកថ្មី ពីប្រធានបទនេះបន្ថែមអត់?` (routes to `khmer-slide-deck` using the same verified facts).
 
 ## 4. Non-Negotiable Guardrails
@@ -124,11 +124,6 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
 - **Tools & Privacy:** Check only tools needed for the chosen engine (`python3`, `numpy`, `go`, `clang`/Cocoa, `ffmpeg`, `ffprobe`, or Node for Remotion). Explain missing tools before installing. Never expose API keys, infer private identity, or upload faces/recordings without permission.
 - **No Silent Substitutions:** Never silently swap user-selected engines, voices, or approved takes, and never claim uninspected outputs are verified.
 
-## 5. Standalone deliverables and special routes
+## 5. Standalone Deliverables (No Local Tools)
 
-For ordinary reels without production tools provide script, voice direction, shot list (time, framing, action, caption, sound), thumbnail prompt and social pack. Label estimated timing until measured. For camera stories specify lens, blocking, light and transitions. For 3D lock the cast and palette, supply keyframe and camera prompts per shot. For voice only return normalized copy and direction.
-
-- **What-If** — 1 Topic Type → 2 grouped idea + duration (60s recommended, 30s/2m/3m/5m/10m or 30–600s divisible by 10, confirm invalid lengths) → 3 cast, setting and cause/effect guide + one copyable 10s prompt per clip (six per batch, CONTINUE for more) → 4 clean Khmer narration + 10s cue table → 5 on NEXT give thumbnail prompt, five Khmer titles and branded description per choice. Offer another story.
-- **Locked Khmer 2D-in-3D Style (repeat verbatim in EVERY clip prompt):** Strictly flat 2D characters (warm ivory/cream rounded faces, crisp dark-charcoal outlines, graphic oval eyes, separate eyebrows, drawn mouths, flat solid-color Cambodian/dev outfits, slim 2D limbs, ZERO 3D face shading/thickness) composited into stylized 3D environments with perspective, directional light, and ground shadows. Clip `2..N` open with: *"Use the attached final-frame screenshot from the previous clip as the starting image. Match pose, screen direction, light, camera and changed props exactly."* Script 2–4 timed actions in a specific Cambodian setting. End every non-final clip on a clean `0.5s` hold; close every prompt with: **`Silent output. No speech, lip-sync, narration, music, sound effects, captions, logos, or text.`**
-- **Khmer Stick Cartoon (តុក្កតាតួដំបង)** — Turn a story into an original vertical short automatically. Draw large round ivory faces, bold brows, tiny mouths, narrow colored costumes and thin hinged limbs over layered illustrated Khmer scenery. Reuse cast and props throughout. Stage a wide setup → escalating action → silent reaction close-up → wide reveal → visual callback. Cut on spoken beats, animate a cause and its visible consequence, keep the joke readable on mute. Offer 30s for a quick gag.
-- **Other 2D Styles:** **Vector Cartoon** (on explicit code request, output runnable single-file HTML5 Canvas/SVG or Remotion component with jointed `CharacterRig`, gaze leading gestures, planted feet and 1–2 reactive props), **Paper Cutout (`បែបក្រដាស`)** (matte cardstock + white die-cut borders + soft drop shadows + `12 fps` stepped hinge motion settling to rest at 30 fps), or **Layered Parallax 2D** (four planes: background, environment, cast, foreground with increasing travel).
+When running without local rendering tools (e.g., web chat), provide: spoken Khmer script, voice direction, shot list (time, framing, action, caption, sound), thumbnail prompt, and social pack, and label estimated timing until measured. For style-specific rules, follow the matching file in `references/`.

@@ -70,16 +70,3 @@ For an approved talking avatar, add `--avatar-pack "$STUDIO/.video-template/avat
 Use `--no-sfx` for no effects and `--no-bgm` to ignore staged music. Use `--draft` to preview `draft.mp4` and `draft.srt`. Only final renders with a reviewed timeline qualify for delivery. Normal renders stage the new video and SRT until validation succeeds and leave the dedicated thumbnail untouched.
 
 Output includes `reel.mp4` and `captions.srt`. For `output/thumbnail.png`, **do NOT use a plain screenshot of Frame 0**—generate a dedicated, high-CTR cover poster (custom focal artwork via `image-generator` + giant 2–4 word Khmer curiosity headline + accent badge) designed to make viewers want to click and watch. Inspect frame zero, midpoint, transitions and ending. Check every cue by ear, then write `output/post.txt` for the new subject. Horizontal layouts and other platforms need a separate renderer.
-
-## Exact Database Index example
-
-Start in an empty folder with SKILL set as above. Supply the 47.59-second second take locally. Audio is intentionally excluded from the repository.
-
-```sh
-mkdir -p assets/audio
-cp "${REFERENCE_WAV:?Set REFERENCE_WAV to the original second take}" assets/audio/voice.wav
-cp "$SKILL/references/database-index/assets/cues" assets/cues
-python3 "$SKILL/scripts/render.py" --reference
-```
-
-The reference uses the fixed 48-second scene and sound timeline. Its script, cues, post text, Cocoa drawing code and Go mixer live in references/database-index. Never use reference mode for a fresh recording.
