@@ -1,90 +1,61 @@
 # Khmer Video & Slide Skills — Easy Guide
 
-All video skills support **Shorts/Reels (`9:16`)**, **YouTube/Long-Form (`16:9`)**, and **Feed (`1:1` / `4:5`)**, with native Phnom Penh Khmer voiceover (`gemini-3.8-flash-tts`, `Charon`), Khmer vowel lip-sync, and **Ask Once → Auto-All**.
+Only **2 skills** to manage — super clean and easy to control:
+
+| Skill | Use For |
+| --- | --- |
+| **`khmer-reel-video-studio`** | **All Khmer Videos** (`9:16` Shorts/Reels, `16:9` YouTube, `1:1`/`4:5` Feed) — Stickman / Story Stick-Cartoon, 2D Bold Vector Dev Cartoon, Paper Cutout `បែបក្រដាស`, 2D-in-3D, 3D Pixar, Coding/Tech/AI News, Camera/Footage Editing, Gemini Omni, and Khmer Voice Only |
+| **`khmer-slide-deck`** | **Beginner Khmer Slides** (`សម្រាប់អ្នកថ្មី`) — HTML, PDF, PPTX, Google Slides, carousels |
 
 ---
 
-## Easiest Way (Just 1 Prompt)
+## Easiest Way (Just 1 Prompt → 2 Choices → Auto-All!)
 Type this in any chat:
 ```text
 khmer-reel-video-studio
 ```
 1. **Choice 1:** Pick your video style (`1–7`).
 2. **Choice 2:** Pick a topic number (or type your own) + format (e.g. `លេខ 2` for 9:16, or `លេខ 2 16:9 5m` for YouTube).
-3. **Auto-All:** Everything runs automatically to the final `MP4` + `SRT` + `thumbnail.png` + `post.txt`.
+3. **Auto-All:** Runs automatically end-to-end (Script → Phnom Penh Khmer Voiceover → Vowel Lip-Sync → Visuals → Render → Mandatory `verify_sync.py` Sync QA `<= 60ms` → Final `MP4` + `SRT` + `thumbnail.png` + `post.txt`).
 
 ---
 
-## Which Skill = Which Style?
+## All 7 Styles Inside `khmer-reel-video-studio`
 
-| Skill | What It Looks Like (Simple) | Best For |
+| # | Style | What It Looks Like (Simple) |
 | --- | --- | --- |
-| **`stickman-animation`** | Big round ivory face, hair, colored outfit, stick arms/legs (*Timeless Moments* style) OR classic whiteboard stickman | History explainers, funny stories, quick skits |
-| **`khmer-2d-story-video`** | **2D Bold Vector Dev Cartoon** (flat character, laptop/coffee, dark-navy room), **Paper Cutout (`បែបក្រដាស`)**, **Layered Parallax 2D**, or **What-If 2D-in-3D** | Dev comedy skits, real-life stories, folktales, What-If |
-| **`khmer-3d-pixar-video`** | Local **3D Pixar** character-locked scenes + Swift SceneKit / Three.js 3D | 3D animated stories (zero AI video cost) |
-| **`khmer-tech-coding-reel`** | Crisp code terminal, bento diagrams, real UI screenshots, verified stats | Coding tutorials, UI/UX comparisons, AI news |
-| **`khmer-camera-video`** | Real camera/presenter video, editing your own footage, short films, product ads | YouTuber videos, editing recordings, promos |
-| **`khmer-omni-video`** | **Cloud AI Video (Gemini Omni / Veo)** — realistic hands, fluid body acting, water/fire/physics | Any shot local code cannot draw smoothly |
-| **`khmer-reel-video-studio`** | **2-Choice Router + Shared Core** (Khmer Voice Only + shared voice/sync tools) | Start here if unsure, or Voice Only + SRT |
-| **`khmer-slide-deck`** | Clean beginner Khmer slides (`សម្រាប់អ្នកថ្មី`) with diagrams | HTML, PDF, PPTX, Google Slides, carousels |
+| **1** | **Story Stick-Cartoon / Stickman** | Big round ivory face, hair, colored outfit, stick arms/legs (*Timeless Moments* style) OR classic whiteboard stickman (`scripts/render_stickman.py`) |
+| **2** | **2D Story / Bold Vector Dev / Paper Cutout** | Flat 2D Bold Vector Dev Cartoon (laptop/coffee, dark-navy room), Paper Cutout (`បែបក្រដាស`), Layered Parallax 2D, or What-If 2D-in-3D |
+| **3** | **3D Pixar Story (Local)** | Character-locked 3D Pixar keyframes + Cocoa motion, or Swift SceneKit / Three.js |
+| **4** | **Coding / UI-UX / AI News** | Crisp code terminal, bento diagrams, real UI screenshots, live-verified stats |
+| **5** | **Camera / YouTuber / Edit Footage** | Presenter video, editing your own recordings (keeps original voice), short films, product ads |
+| **6** | **Gemini Omni Video** | Cloud AI video (`gemini.google.com` or Omni API) for realistic hands, fluid body acting, water/fire/physics |
+| **7** | **Khmer Voice Only** | Dry single-take Phnom Penh Khmer voiceover (`gemini-3.8-flash-tts`, `Charon`) + aligned `.srt` |
 
 ---
 
-## Copy-Paste Prompts
+## Quick Copy-Paste Prompts
 
-### 1. Story Stick-Cartoon (*Timeless Moments* style)
+### Start Guided 2-Choice Mode
 ```text
-ប្រើ stickman-animation ធ្វើវីដេអូ Story Stick-Cartoon ភាសាខ្មែរ (9:16, 45s, សំឡេង Charon) អំពី៖ [ប្រធានបទ]
+khmer-reel-video-studio
 ```
 
-### 2. 2D Bold Vector Dev Cartoon (Flat 2D Dev Skit)
-```text
-ប្រើ khmer-2d-story-video ធ្វើវីដេអូ 2D Bold Vector Dev Cartoon ភាសាខ្មែរ (9:16, 45s, សំឡេង Charon) អំពី៖ [ប្រធានបទ]
-```
-
-### 3. 2D Paper Cutout (`បែបក្រដាស`)
-```text
-ប្រើ khmer-2d-story-video ធ្វើវីដេអូ 2D បែបក្រដាស (Paper Cutout, 9:16, 45s, សំឡេង Charon) អំពី៖ [ប្រធានបទ]
-```
-
-### 4. 3D Pixar Story (Local)
-```text
-ប្រើ khmer-3d-pixar-video ធ្វើវីដេអូ 3D Pixar ភាសាខ្មែរ (9:16, 45s, សំឡេង Charon) អំពី៖ [ប្រធានបទ]
-```
-
-### 5. Coding / UI-UX / AI News (Shorts or YouTube)
-```text
-ប្រើ khmer-tech-coding-reel ធ្វើវីដេអូ YouTube 16:9 (5m, សំឡេង Charon) អំពី៖ [ប្រធានបទ]
-```
-
-### 6. Gemini Omni (Hands, Physics & Fluid Action)
-```text
-ប្រើ khmer-omni-video ធ្វើវីដេអូ Gemini Omni ភាសាខ្មែរ (9:16, 45s, សំឡេង Charon) អំពី៖ [ប្រធានបទ]
-```
-
-### 7. Camera / Edit My Own Video
-```text
-ប្រើ khmer-camera-video កាត់តវីដេអូថតផ្ទាល់ខ្លួនរបស់ខ្ញុំ រក្សាសំឡេងដើម និងដាក់ Khmer Captions។
-```
-
-### 8. Beginner Khmer Slide Deck
-```text
-ប្រើ khmer-slide-deck ធ្វើស្លាយភាសាខ្មែរសម្រាប់អ្នកថ្មី (8–10 slides) អំពី៖ [ប្រធានបទ]
-```
+### Direct Style Prompts (Skip Choice 1)
+- **Story Stick-Cartoon:** `ប្រើ khmer-reel-video-studio (Style 1: Story Stick-Cartoon, 9:16, 45s) អំពី៖ [ប្រធានបទ]`
+- **2D Bold Vector Dev Cartoon:** `ប្រើ khmer-reel-video-studio (Style 2: 2D Bold Vector Dev Cartoon, 9:16, 45s) អំពី៖ [ប្រធានបទ]`
+- **Paper Cutout (`បែបក្រដាស`):** `ប្រើ khmer-reel-video-studio (Style 2: បែបក្រដាស, 9:16, 45s) អំពី៖ [ប្រធានបទ]`
+- **YouTube Coding Tutorial (`16:9`):** `ប្រើ khmer-reel-video-studio (Style 4: Coding Tutorial, 16:9, 5m) អំពី៖ [ប្រធានបទ]`
+- **Gemini Omni (Hands / Physics):** `ប្រើ khmer-reel-video-studio (Style 6: Gemini Omni, 9:16, 45s) អំពី៖ [ប្រធានបទ]`
+- **Beginner Khmer Slides:** `ប្រើ khmer-slide-deck ធ្វើស្លាយភាសាខ្មែរសម្រាប់អ្នកថ្មី (8–10 slides) អំពី៖ [ប្រធានបទ]`
 
 ---
 
-## Quick Modifiers (Add to Any Prompt)
-- **Format:** `9:16` (Shorts/Reels), `16:9` (YouTube), `1:1` or `4:5` (Feed)
-- **Length:** `30s`, `45–60s`, `3m`, `5m`, `10m`
-- **Voice:** `Charon` (default), `Piseth`, `Sreymom`, or your own recording
-- **Signature:** `@vannethtak · Full-Stack Developer` (keep, edit, or skip)
-
-## Install / Update All Skills
+## Install / Update Both Skills
 ```bash
 ./install-skill.sh
 ```
-Copy one skill for Web Chatbots (ChatGPT / Claude / Gemini Web):
+Copy a skill for Web Chatbots (ChatGPT / Claude / Gemini Web):
 ```bash
-./install-skill.sh --clip stickman-animation
+./install-skill.sh --clip khmer-reel-video-studio
 ```

@@ -7,17 +7,17 @@ description: Use when creating, editing, repairing timing on, or auditing Khmer 
 
 End-to-end production system and **shared core** (Khmer voiceover, `verify_sync.py`, audio mixer, QA) for Khmer videos in **any format**: vertical Shorts/Reels (`9:16`, `1080×1920`), horizontal YouTube/long-form (`16:9`, `1920×1080`), or social feed (`1:1` / `4:5`), at `30 fps`.
 
-### Dedicated Style Skills (Route Here First)
-Each major video style now has its own focused skill that reuses this core's scripts and Khmer voice rules:
-| Video Style | Dedicated Skill |
-| --- | --- |
-| **Stickman & Story Stick-Cartoon** (Timeless Moments / Whiteboard) | `stickman-animation` |
-| **2D Story, Paper Cutout (`បែបក្រដាស`), Parallax, What-If 2D** | `khmer-2d-story-video` |
-| **3D Pixar Keyframes & Code 3D** (Swift SceneKit / Three.js) | `khmer-3d-pixar-video` |
-| **Coding Tutorial, UI/UX Comparison, AI News, Diagrams** | `khmer-tech-coding-reel` |
-| **Camera / YouTuber Presenter, Footage Editing, Short Film, Product Ad** | `khmer-camera-video` |
-| **Gemini Omni Video** (hands, fluid acting, physics, cinematic scenes local code cannot do) | `khmer-omni-video` |
-| **Voice Only / General Guided Mode / Mixed Projects** | Stay in `khmer-reel-video-studio` below |
+### Style Modules (Load Only the 1 Chosen Style)
+All shared rules (Khmer voiceover, vowel lip-sync, `verify_sync.py` sync QA, `9:16` / `16:9` export) live here in ONE skill. After Choice 1, read **only** the matching style guide:
+| # | Video Style | Reference Guide to Read |
+| --- | --- | --- |
+| **1** | **Story Stick-Cartoon / Stickman** (*Timeless Moments* or Whiteboard) | [stickman-animation.md](references/stickman-animation.md) (`scripts/render_stickman.py`) |
+| **2** | **2D Story / Bold Vector Dev Cartoon / Paper Cutout (`បែបក្រដាស`) / What-If 2D-in-3D** | [2d-story-video.md](references/2d-story-video.md), [khmer-code-2d-engine.md](references/khmer-code-2d-engine.md), or [khmer-what-if-2d-engine.md](references/khmer-what-if-2d-engine.md) |
+| **3** | **3D Pixar Keyframes & Code 3D** (Local Cocoa / Swift SceneKit / Three.js) | [pixar-keyframes-motion.md](references/pixar-keyframes-motion.md) |
+| **4** | **Coding Tutorial, UI/UX Comparison, AI News & Diagrams** | [visual-production.md](references/visual-production.md) & [engines-and-models.md](references/engines-and-models.md) |
+| **5** | **Camera / YouTuber Presenter, Footage Editing, Short Film, Product Ad** | [camera-production.md](references/camera-production.md) & [pro-editing-presets.md](references/pro-editing-presets.md) |
+| **6** | **Gemini Omni Video** (hands, fluid acting, physics, cinematic scenes local code cannot do) | [khmer-omni-video.md](references/khmer-omni-video.md) |
+| **7** | **Khmer Voice Only + SRT** | Stay in Step 2 + alignment below |
 
 **Standalone first.** These instructions work alone. Use linked resources only when available. Without tools, skip local operations, give copy-ready outputs in chat and identify unverified steps.
 
@@ -54,15 +54,15 @@ Make it effortless: the user only needs to prompt **`khmer-reel-video-studio`**,
 ### Choice 1 — Pick Video Style
 Ask this first and wait (skip if style is already given). Offer clickable/numbered Khmer choices:
 Ask `បងចង់ធ្វើវីដេអូ Style ណាថ្ងៃនេះ?`:
-1. **Story Stick-Cartoon / Stickman** (`តុក្កតាតួដំបង បែប Timeless Moments ឬ Whiteboard`) → loads **`stickman-animation`**
-2. **2D Story / Paper Cutout / What-If** (`រឿង 2D បែបក្រដាស / Layered Parallax / What-If`) → loads **`khmer-2d-story-video`**
-3. **3D Pixar Story** (`រឿង 3D Pixar / Swift SceneKit`) → loads **`khmer-3d-pixar-video`**
-4. **Coding / UI-UX / AI News** (`បង្រៀនកូដ / ប្រៀបធៀប UI-UX / ព័ត៌មាន AI`) → loads **`khmer-tech-coding-reel`**
-5. **Camera / YouTuber / Edit Footage** (`វីដេអូកាមេរ៉ា / កាត់តវីដេអូមានស្រាប់ / ផលិតផល`) → loads **`khmer-camera-video`**
-6. **Gemini Omni Video** (`វីដេអូ AI ចលនាធម្មជាតិ — ដៃ, មនុស្ស, Physics, ឈុតដែល Code គូរមិនស្អាត`) → loads **`khmer-omni-video`**
-7. **Khmer Voice Only** (`បង្កើតតែសំឡេង + SRT`) → stays in **`khmer-reel-video-studio`**
+1. **Story Stick-Cartoon / Stickman** (`តុក្កតាតួដំបង បែប Timeless Moments ឬ Whiteboard`) → read `references/stickman-animation.md`
+2. **2D Story / Bold Vector Dev / Paper Cutout / What-If** (`រឿង 2D Bold Vector / បែបក្រដាស / Parallax / What-If`) → read `references/2d-story-video.md`
+3. **3D Pixar Story** (`រឿង 3D Pixar / Swift SceneKit`) → read `references/pixar-keyframes-motion.md`
+4. **Coding / UI-UX / AI News** (`បង្រៀនកូដ / ប្រៀបធៀប UI-UX / ព័ត៌មាន AI`) → read `references/visual-production.md`
+5. **Camera / YouTuber / Edit Footage** (`វីដេអូកាមេរ៉ា / កាត់តវីដេអូមានស្រាប់ / ផលិតផល`) → read `references/camera-production.md`
+6. **Gemini Omni Video** (`វីដេអូ AI ចលនាធម្មជាតិ — ដៃ, មនុស្ស, Physics, ឈុតដែល Code គូរមិនស្អាត`) → read `references/khmer-omni-video.md`
+7. **Khmer Voice Only** (`បង្កើតតែសំឡេង + SRT`) → run Step 2 + alignment
 
-> **Smart Auto-Routing Rule:** If any requested video needs realistic **hands, finger gestures, fluid body acting, or complex physics** that local code cannot animate cleanly, recommend or route those shots to **`khmer-omni-video`** (Gemini App `gemini.google.com` Omni workflow) and composite Khmer voice + captions locally.
+> **Smart Auto-Routing Rule:** If any requested video needs realistic **hands, finger gestures, fluid body acting, or complex physics** that local code cannot animate cleanly, recommend or route those shots to `references/khmer-omni-video.md` (Gemini Omni) and composite Khmer voice + captions locally.
 
 ### Choice 2 — Pick Topic (Then AUTO ALL!)
 Once Choice 1 is picked (and no topic is fixed), compare accessible `reels/` and `slides/` to avoid repeats and offer **5–10** numbered Khmer topic ideas tailored to that style (5 normally, 10 for What-If), starring the best fit with a 1-line reason.
@@ -70,7 +70,7 @@ Below the list, show 1 compact default line (no extra questionnaire):
 - **Defaults:** Format `9:16` Shorts/Reels (`45–60s`) **or** `16:9` YouTube (`2–5m+`), Voice `Charon` (`gemini-3.8-flash-tts`), best-fit BGM/SFX, signature `@vannethtak · Full-Stack Developer` (user can reply `លេខ ២` for default, or `លេខ ២ 16:9 3m` / `លេខ ២ YouTube 5m សំឡេង Sreymom` to pick YouTube/long-form).
 
 ### Auto-All Execution (Immediately After Choice 2)
-Once the user picks a topic number (or gives their own topic), **immediately load the matching style skill and run the full pipeline automatically from start to finish** (Research → Script → Voiceover → Sync → Visuals → Render → Visual QA → Deliver `output/video.mp4` or `output/reel.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` — with YouTube title/description/chapters for `16:9` or Reels/Shorts/TikTok pack for `9:16`) without stopping for more confirmations (except before paid cloud video API calls or destructive actions).
+Once the user picks a topic number (or gives their own topic), **immediately load the 1 matching style reference and run the full pipeline automatically from start to finish** (Research → Script → Voiceover → Sync → Lip-Sync → Visuals → Render → Mandatory Sync & Visual QA → Deliver `output/video.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` — with YouTube SEO/chapters for `16:9` or Shorts/Reels/TikTok pack for `9:16`) without stopping for more confirmations (except before paid cloud video API calls or destructive actions).
 
 ## 3. Production pipeline
 
@@ -98,7 +98,7 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
 - **Single Clock:** Store one `fps` (`30`), `durationSec`, `totalFrames = ceil(durationSec * fps)`, `scenes[]`, `captions[].words[]`, and `animations[]` (each naming exact `triggerWord` and `startSec`) in `timings.json`. First visible frame = `ceil(startSec * fps)`; exclusive end = `ceil(endSec * fps)`.
 - **Reuse Before Rewriting:** Reuse compatible fonts, SFX, and core code from `$STUDIO/.video-template/`. Mix 12-SFX palette (`scripts/mixer/mix.go`) + voice-ducked BGM (`-24 dB`). Every animated mouse click must trigger a `"click"` SFX on the exact click frame.
 - **Mandatory Sync Gate — ALL Video Types (Run Pre-Render AND Post-Render — Abort on Any Drift):**
-  - **Anti-Drift Rule (Never Let Voiceover Run Faster Than CC or Video):** Never use guessed/fixed scene or caption durations when a voiceover exists. Lock `totalFrames = ceil(audioDur * fps)`, every scene boundary (`startSec..endSec`), and every CC cue (`captions[].startSec..endSec`) strictly to real speech timestamps measured from the decoded `assets/audio/voice.wav`. If `verify_sync.py` reports ANY drift (`> 60ms`) between voiceover, video, or CC on **any** video style (`stickman-animation`, `khmer-2d-story-video`, `khmer-3d-pixar-video`, `khmer-tech-coding-reel`, `khmer-camera-video`, `khmer-omni-video`), re-align `timings.json` and re-render before delivery.
+  - **Anti-Drift Rule (Never Let Voiceover Run Faster Than CC or Video):** Never use guessed/fixed scene or caption durations when a voiceover exists. Lock `totalFrames = ceil(audioDur * fps)`, every scene boundary (`startSec..endSec`), and every CC cue (`captions[].startSec..endSec`) strictly to real speech timestamps measured from the decoded `assets/audio/voice.wav`. If `verify_sync.py` reports ANY drift (`> 60ms`) between voiceover, video, or CC on **any** video style, **stop, re-align `timings.json`, re-render, and re-verify** until it passes before delivery.
   ```sh
   AUDIO=assets/audio/voice.wav
   mkdir -p assets/subtitles output
