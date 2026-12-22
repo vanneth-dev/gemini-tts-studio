@@ -327,13 +327,13 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 			time.Sleep(800 * time.Millisecond)
 			pcmBytes, sampleRate, edgeSRT, err = callEdgeTTS(r.Context(), req.Voice, spokenText, appliedStyle)
 		}
-		if err != nil {
-			// Auto-failover to Gemini TTS (Charon) if API keys are available
+		if err != nil && r.Context().Err() == nil {
+			// Auto-failover to Gemini 3.8 Flash TTS (Charon) if API keys are available
 			keys := s.resolveKeys(req.APIKey)
 			if len(keys) > 0 {
-				log.Printf("edge_tts failed (%v); failing over to Gemini TTS Charon", err)
-				req.Model = "gemini-2.5-flash-preview-tts"
-				req.Voice = "Charon"
+				log.Printf("edge_tts failed (%v); failing over to %s %s", err, reelModel, reelVoice)
+				req.Model = reelModel
+				req.Voice = reelVoice
 				promptText := spokenText
 				if style := strings.TrimSpace(appliedStyle); style != "" {
 					promptText = strings.TrimRight(style, ":") + ":\n\n" + spokenText
@@ -514,48 +514,29 @@ func (s *Server) resolveKeys(override string) []string {
 
 func edgeTTSProsody(voice, style string) (rateArg, pitchArg, audioFilter string) {
 	lowerStyle := strings.ToLower(style)
-	isMale := voice == "km-KH-PisethNeural" || (!strings.Contains(strings.ToLower(voice), "sreymom") && !strings.Contains(strings.ToLower(voice), "female"))
 
-	// Default clean, real-human older-brother delivery (warm, grounded, natural Khmer cadence)
-	rateArg = "+2%"
-	if isMale {
-		pitchArg = "-3Hz"
-	} else {
-		pitchArg = "+0Hz"
-	}
+	// Always keep pitch at +0Hz: shifting Edge Neural pitch creates robotic/phasey artifacts on Khmer vowels.
+	pitchArg = "+0Hz"
+	rateArg = "+0%"
 
-	isCleanHuman := strings.Contains(lowerStyle, "clean") ||
+	isCleanOrTraining := strings.Contains(lowerStyle, "clean") ||
+		strings.Contains(lowerStyle, "training") ||
 		strings.Contains(lowerStyle, "real human") ||
 		strings.Contains(lowerStyle, "natural") ||
 		strings.Contains(lowerStyle, "podcast") ||
-		strings.Contains(lowerStyle, "intimate") ||
-		strings.Contains(lowerStyle, "no laughter") ||
-		strings.Contains(lowerStyle, "google")
+		strings.Contains(lowerStyle, "no laughter")
 
-	if !isCleanHuman {
+	if !isCleanOrTraining {
 		if strings.Contains(lowerStyle, "comedian") || strings.Contains(lowerStyle, "high-energy") || strings.Contains(lowerStyle, "extra") {
-			rateArg = "+9%"
-			if isMale {
-				pitchArg = "+1Hz"
-			} else {
-				pitchArg = "+3Hz"
-			}
+			rateArg = "+8%"
 		} else if strings.Contains(lowerStyle, "funny") || strings.Contains(lowerStyle, "comedy") || strings.Contains(lowerStyle, "playful") || strings.Contains(lowerStyle, "reels") {
 			rateArg = "+5%"
-			if isMale {
-				pitchArg = "-1Hz"
-			} else {
-				pitchArg = "+1Hz"
-			}
 		}
 	}
 
-	if isMale {
-		// Studio close-mic vocal chain: warm brother chest tone, de-mud, clear Khmer consonants, tame neural hiss
-		audioFilter = "highpass=f=75,equalizer=f=180:t=q:w=1.0:g=2.2,equalizer=f=420:t=q:w=1.2:g=-1.2,equalizer=f=2800:t=q:w=1.4:g=1.4,equalizer=f=6500:t=q:w=1.5:g=-1.5,acompressor=threshold=-20dB:ratio=2.4:attack=15:release=160:makeup=2,alimiter=limit=0.92:level=false"
-	} else {
-		audioFilter = "highpass=f=85,equalizer=f=220:t=q:w=1.0:g=1.2,equalizer=f=3000:t=q:w=1.4:g=1.4,equalizer=f=6800:t=q:w=1.5:g=-1.2,acompressor=threshold=-20dB:ratio=2.2:attack=15:release=160:makeup=2,alimiter=limit=0.92:level=false"
-	}
+	// Transparent broadcast mastering: remove low rumble and normalize loudness (-16 LUFS, -1.5 dBTP)
+	// without heavy EQ or compression that makes neural Khmer voices sound muddy or artificial.
+	audioFilter = "highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=11"
 	return rateArg, pitchArg, audioFilter
 }
 
