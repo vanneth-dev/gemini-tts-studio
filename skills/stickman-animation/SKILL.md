@@ -41,24 +41,30 @@ Read [references/storyboard-schema.md](references/storyboard-schema.md) for all 
 - **Lock Timing to Voiceover:** Split the story into lively `2.5–4.5s` scenes whose total `duration` matches `assets/audio/voice.wav`. Use camera push-ins (`zoom: 1.0 -> 1.08`), reaction holds, and `shake` on dramatic beats.
 - **Cast & Props:** Differentiate characters by `hair`, `hair_color`, `outfit` color, and `accessory` (`glasses`, `cap`, `tie`, `krama`, `crown`). Keep captions short (`1–2` lines) and pair key beats with `sfx`.
 
-### 5. Render MP4 + Preview Frames + SRT
-Locate `SKILL_DIR` (the directory containing this `SKILL.md`) and run:
+### 5. Render MP4 + Preview Frames + SRT (Locked to `timings.json`)
+Before rendering, build `timings.json` from the real decoded `assets/audio/voice.wav` and run the **pre-render sync gate**:
+```bash
+python3 "$CORE/scripts/verify_sync.py" --audio assets/audio/voice.wav --timings timings.json --write-srt assets/subtitles/captions.srt
+```
+Locate `SKILL_DIR` (the directory containing this `SKILL.md`) and render with `--timings timings.json` so **every video scene cut and every CC caption locks millisecond-for-millisecond to the voiceover** (never let voiceover run faster than CC or video):
 
 ```bash
 python3 "$SKILL_DIR/scripts/render_stickman.py" \
   storyboard.json \
-  -o output/stickman.mp4 \
+  -o output/video.mp4 \
   --audio assets/audio/voice.wav \
+  --timings timings.json \
   --write-srt output/captions.srt \
   --snapshots output/previews
 ```
 
-Optional flags: `--bgm assets/bgm.mp3` (quiet looped BGM), `--scale 0.5` (fast draft preview). Omit `--audio` for SFX-only renders.
+Optional flags: `--bgm assets/bgm.mp3` (quiet looped BGM), `--scale 0.5` (fast draft preview). Omit `--audio` and `--timings` only for SFX-only renders.
 
-### 6. Visual QA & Verification
-1. Inspect `output/previews/scene_01.png` .. `scene_N.png` via `read_file` to check framing, faces, hair/outfit alignment, intact Khmer subscripts, and zero text overlap.
-2. Verify final MP4 metadata:
+### 6. Mandatory Sync & Visual QA (Never Skip)
+1. Run the **post-render sync gate** to verify voiceover, video, and CC match within `<= 60ms`:
    ```bash
-   ffprobe -v error -show_entries format=duration:stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 output/stickman.mp4
+   python3 "$CORE/scripts/verify_sync.py" --audio assets/audio/voice.wav --timings timings.json --video output/video.mp4 --srt output/captions.srt
    ```
-3. Fix any framing or timing issue in `storyboard.json` and re-render before delivering `output/stickman.mp4`, `output/captions.srt`, and `storyboard.json`.
+   If `verify_sync.py` reports any drift (voiceover faster/slower than CC or video), fix `timings.json` and re-render before delivering.
+2. Inspect `output/previews/scene_01.png` .. `scene_N.png` via `read_file` to check framing, faces, hair/outfit alignment, intact Khmer subscripts, and zero text overlap.
+3. Verify final MP4 metadata with `ffprobe` and deliver `output/video.mp4`, `output/captions.srt`, and `storyboard.json`.

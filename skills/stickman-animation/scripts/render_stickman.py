@@ -1193,6 +1193,8 @@ def render_scene_frame(
     base_dir: Path,
     voice_level: Optional[float] = None,
     voice_wide: float = 0.5,
+    caption_override: Optional[str] = None,
+    use_caption_override: bool = False,
 ) -> Image.Image:
     dur = max(0.1, float(scene.get("duration", 3.0)))
     prog = clamp(scene_t / dur, 0.0, 1.0)
@@ -1310,7 +1312,7 @@ def render_scene_frame(
                     hdr_draw.text(((w - tw) / 2, cy), ln, fill=theme["ink"], font=hf)
                 cy += int(hfsize * 1.38)
 
-    caption = scene.get("caption")
+    caption = caption_override if use_caption_override else scene.get("caption")
     if caption:
         draw_caption(img, caption, theme, vertical=vertical, caption_style=caption_style)
 
@@ -1411,11 +1413,45 @@ def extract_mouth_envelope(audio_path: str, total_frames: int, fps: int) -> Opti
     return (smooth_open, smooth_wide)
 
 
+def probe_audio_duration(audio_path: str) -> Optional[float]:
+    """Return exact decoded audio duration in seconds using ffprobe."""
+    res = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", audio_path],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        check=False,
+    )
+    if res.returncode == 0 and res.stdout.strip():
+        try:
+            return float(res.stdout.strip())
+        except ValueError:
+            return None
+    return None
+
+
+def write_srt_from_captions(captions: List[Dict[str, Any]], srt_path: str) -> None:
+    out_lines: List[str] = []
+    for idx, cue in enumerate(captions, 1):
+        txt = (cue.get("text") or "").strip()
+        if txt:
+            out_lines.append(f"{idx}\n{fmt_srt_time(float(cue['startSec']))} --> {fmt_srt_time(float(cue['endSec']))}\n{txt}\n")
+    Path(srt_path).write_text("\n".join(out_lines), encoding="utf-8")
+
+
+def active_caption_at(captions: List[Dict[str, Any]], t: float) -> Optional[str]:
+    for cue in captions:
+        if float(cue["startSec"]) <= t < float(cue["endSec"]):
+            return str(cue.get("text") or "").strip() or None
+    return None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Render stickman animation MP4 from storyboard JSON.")
     parser.add_argument("storyboard", help="Path to storyboard JSON file")
     parser.add_argument("-o", "--output", default="output/stickman.mp4", help="Output MP4 path")
     parser.add_argument("--audio", help="Optional voiceover audio file (wav/mp3)")
+    parser.add_argument("--timings", help="Optional timings.json to lock exact video scenes & CC to voiceover")
     parser.add_argument("--bgm", help="Optional background music file (wav/mp3)")
     parser.add_argument("--write-srt", help="Optional output SRT caption path")
     parser.add_argument("--snapshots", help="Optional directory to save 1 preview PNG per scene")
@@ -1442,13 +1478,62 @@ def main() -> None:
         print("Error: storyboard has no scenes.", file=sys.stderr)
         sys.exit(1)
 
-    total_dur = sum(float(s.get("duration", 3.0)) for s in scenes)
+    timings_data = json.loads(Path(args.timings).read_text(encoding="utf-8")) if (args.timings and os.path.exists(args.timings)) else None
+    timings_captions: Optional[List[Dict[str, Any]]] = None
+
+    if timings_data:
+        fps = int(timings_data.get("fps", fps))
+        total_dur = float(timings_data["durationSec"])
+        total_frames = int(timings_data.get("totalFrames", math.ceil(total_dur * fps)))
+        timings_captions = timings_data.get("captions") or None
+        t_scenes = timings_data.get("scenes") or []
+        if len(t_scenes) == len(scenes):
+            for sc, ts in zip(scenes, t_scenes):
+                sc["duration"] = max(0.05, float(ts["endSec"]) - float(ts["startSec"]))
+        else:
+            raw_dur = sum(float(s.get("duration", 3.0)) for s in scenes)
+            if raw_dur > 0:
+                ratio = total_dur / raw_dur
+                for sc in scenes:
+                    sc["duration"] = float(sc.get("duration", 3.0)) * ratio
+                    for ev in sc.get("sfx", []) if isinstance(sc.get("sfx"), list) else []:
+                        if isinstance(ev, dict) and "at" in ev:
+                            ev["at"] = float(ev["at"]) * ratio
+    else:
+        raw_dur = sum(float(s.get("duration", 3.0)) for s in scenes)
+        audio_dur = probe_audio_duration(args.audio) if (args.audio and os.path.exists(args.audio)) else None
+        if audio_dur and raw_dur > 0 and abs(raw_dur - audio_dur) > 0.05:
+            # Lock storyboard scenes & CC to real voiceover duration so voice never races ahead
+            ratio = audio_dur / raw_dur
+            for sc in scenes:
+                sc["duration"] = float(sc.get("duration", 3.0)) * ratio
+                for ev in sc.get("sfx", []) if isinstance(sc.get("sfx"), list) else []:
+                    if isinstance(ev, dict) and "at" in ev:
+                        ev["at"] = float(ev["at"]) * ratio
+            total_dur = audio_dur
+        else:
+            total_dur = raw_dur
+        total_frames = max(1, int(math.ceil(total_dur * fps)))
+
+    # Compute exact cumulative frame ranges [start_frame, end_frame) matching ceil(t * fps)
+    scene_ranges: List[Tuple[int, int, Dict[str, Any]]] = []
+    acc_sec = 0.0
+    for i, sc in enumerate(scenes):
+        f0 = int(math.ceil(acc_sec * fps))
+        acc_sec += float(sc.get("duration", 3.0))
+        f1 = total_frames if i == len(scenes) - 1 else min(total_frames, int(math.ceil(acc_sec * fps)))
+        if f1 > f0:
+            scene_ranges.append((f0, f1, sc))
+
     out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     if args.write_srt:
         Path(args.write_srt).parent.mkdir(parents=True, exist_ok=True)
-        write_srt(sb, args.write_srt)
+        if timings_captions is not None:
+            write_srt_from_captions(timings_captions, args.write_srt)
+        else:
+            write_srt(sb, args.write_srt)
 
     snap_dir = Path(args.snapshots) if args.snapshots else None
     if snap_dir:
@@ -1500,7 +1585,6 @@ def main() -> None:
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
         assert proc.stdin is not None
 
-        total_frames = sum(max(1, int(round(float(s.get("duration", 3.0)) * fps))) for s in scenes)
         mouth_data = (
             extract_mouth_envelope(args.audio, total_frames, fps)
             if (args.audio and os.path.exists(args.audio))
@@ -1509,18 +1593,18 @@ def main() -> None:
         mouth_env = mouth_data[0] if mouth_data is not None else None
         mouth_wide_env = mouth_data[1] if mouth_data is not None else None
 
-        global_frame = 0
-        for s_idx, sc in enumerate(scenes):
-            dur = float(sc.get("duration", 3.0))
-            n_frames = max(1, int(round(dur * fps)))
-            snap_frame = n_frames // 2
-            for f in range(n_frames):
+        for s_idx, (f0, f1, sc) in enumerate(scene_ranges):
+            n_frames = f1 - f0
+            snap_frame = f0 + n_frames // 2
+            for global_frame in range(f0, f1):
+                global_t = global_frame / fps
                 v_lvl = float(mouth_env[global_frame]) if (mouth_env is not None and global_frame < len(mouth_env)) else None
                 v_wide = float(mouth_wide_env[global_frame]) if (mouth_wide_env is not None and global_frame < len(mouth_wide_env)) else 0.5
+                cc_override = active_caption_at(timings_captions, global_t) if timings_captions is not None else None
                 img = render_scene_frame(
                     scene=sc,
-                    scene_t=f / fps,
-                    global_t=global_frame / fps,
+                    scene_t=(global_frame - f0) / fps,
+                    global_t=global_t,
                     frame_idx=global_frame,
                     w=w,
                     h=h,
@@ -1535,11 +1619,12 @@ def main() -> None:
                     base_dir=sb_path.parent,
                     voice_level=v_lvl,
                     voice_wide=v_wide,
+                    caption_override=cc_override,
+                    use_caption_override=(timings_captions is not None),
                 )
-                if snap_dir and f == snap_frame:
+                if snap_dir and global_frame == snap_frame:
                     img.save(snap_dir / f"scene_{s_idx + 1:02d}.png")
                 proc.stdin.write(img.tobytes())
-                global_frame += 1
 
         proc.stdin.close()
         ret = proc.wait()

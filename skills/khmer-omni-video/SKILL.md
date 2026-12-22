@@ -28,7 +28,7 @@ Once the user answers Step 1, **run every step below automatically from start to
    - Strip all AI audio (`-an`), match each clip duration to the locked voice clock in `timings.json`, and stitch smoothly.
    - Mix locked Khmer voice (`-16 LUFS`) + subtle SFX (`$CORE/scripts/mixer/mix.go`) + voice-ducked BGM (`-24 dB`).
    - Burn crisp outlined Khmer captions (`Kantumruy Pro`, intact subscripts, safe zone) and generate dedicated high-CTR `output/thumbnail.png`.
-6. **Auto-QA & Deliver:**
+6. **Auto-QA & Deliver (Required Before Delivery):**
+   - **Agentic Sync Verification:** Run post-render `python3 "$CORE/scripts/verify_sync.py" --audio assets/audio/voice.wav --timings timings.json --video output/video.mp4 --srt output/captions.srt` + `ffprobe` on `output/video.mp4` (`1080×1920` for `9:16` or `1920×1080` for `16:9`, `30 fps`, `h264`, `yuv420p`, `+faststart`) to confirm voiceover, video, and CC align within `<= 60ms`. If voiceover runs faster or slower than CC or video, **stop, fix `timings.json`, re-render, and re-verify** until it passes.
    - Visually inspect (`read_file`) peak frames + `output/thumbnail.png`.
-   - Run post-render `verify_sync.py` + `ffprobe` on `output/video.mp4` (`1080×1920` for `9:16` or `1920×1080` for `16:9`, `30 fps`, `h264`, `yuv420p`, `+faststart`).
    - Deliver `output/video.mp4`, `output/captions.srt`, `output/thumbnail.png`, and `output/post.txt`.

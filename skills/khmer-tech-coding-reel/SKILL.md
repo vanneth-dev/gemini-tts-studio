@@ -31,7 +31,8 @@ Ask only missing choices in one short Khmer message:
 1. **Spoken Khmer Script (`assets/script.txt`):** 3-second hook + practical takeaway in natural Phnom Penh `ភាសានិយាយ`. Expand spoken acronyms (`API` → `A P I`) in TTS copy while keeping clean code/labels on screen. Cross-check every number against `assets/research.md`.
 2. **Dry Single-Take Voiceover (`assets/audio/voice.wav`):** Generate via local Gemini TTS Studio (`http://127.0.0.1:8787/`, `gemini-3.8-flash-tts`, `Charon`, `speed: 1.0`, `enableSfx: false`, mandatory direction in `$CORE/references/khmer-voice-and-script.md`). Never chop audio.
 3. **Word-Level Sync & Mix:** Build `timings.json` (`fps: 30`, exact `triggerWord` for every click/highlight/card reveal), run pre-render `verify_sync.py`, and mix `-16 LUFS` voice + click/whoosh/pop SFX (`$CORE/scripts/mixer/mix.go`) + ducked BGM (`-24 dB`).
-4. **Render, QA & Deliver:**
-   - Render `output/reel.mp4` (`1080×1920`, `30 fps`), `output/captions.srt`, dedicated high-CTR `output/thumbnail.png`, and `output/post.txt`.
-   - Visually inspect (`read_file`) peak frames for every scene + `thumbnail.png` (zero code overflow, intact Khmer subscripts), and run post-render `verify_sync.py` + `ffprobe`.
+4. **Render, Mandatory Sync QA & Deliver:**
+   - Render `output/video.mp4` (`1080×1920` for `9:16` or `1920×1080` for `16:9`, `30 fps`), `output/captions.srt`, dedicated high-CTR `output/thumbnail.png`, and `output/post.txt`.
+   - **Agentic Sync Verification (Required Before Delivery):** Run post-render `python3 "$CORE/scripts/verify_sync.py" --audio assets/audio/voice.wav --timings timings.json --video output/video.mp4 --srt output/captions.srt` + `ffprobe` to verify voiceover, video scenes, and CC align within `<= 60ms`. If voiceover runs faster or slower than CC or video, **stop, fix `timings.json`, re-render, and re-verify** until it passes.
+   - Visually inspect (`read_file`) peak frames for every scene + `thumbnail.png` (zero code overflow, intact Khmer subscripts).
    - Offer the 1-click Khmer Slide Deck add-on (`khmer-slide-deck`) from the same verified facts.

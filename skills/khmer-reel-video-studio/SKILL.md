@@ -97,14 +97,15 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
 - **Khmer Cluster Safety:** Never split mid-cluster (keep base consonants bound to `្` subscripts, vowels, and diacritics).
 - **Single Clock:** Store one `fps` (`30`), `durationSec`, `totalFrames = ceil(durationSec * fps)`, `scenes[]`, `captions[].words[]`, and `animations[]` (each naming exact `triggerWord` and `startSec`) in `timings.json`. First visible frame = `ceil(startSec * fps)`; exclusive end = `ceil(endSec * fps)`.
 - **Reuse Before Rewriting:** Reuse compatible fonts, SFX, and core code from `$STUDIO/.video-template/`. Mix 12-SFX palette (`scripts/mixer/mix.go`) + voice-ducked BGM (`-24 dB`). Every animated mouse click must trigger a `"click"` SFX on the exact click frame.
-- **Mandatory Sync Gate (Run Pre-Render AND Post-Render — Abort on Any Failure):**
+- **Mandatory Sync Gate — ALL Video Types (Run Pre-Render AND Post-Render — Abort on Any Drift):**
+  - **Anti-Drift Rule (Never Let Voiceover Run Faster Than CC or Video):** Never use guessed/fixed scene or caption durations when a voiceover exists. Lock `totalFrames = ceil(audioDur * fps)`, every scene boundary (`startSec..endSec`), and every CC cue (`captions[].startSec..endSec`) strictly to real speech timestamps measured from the decoded `assets/audio/voice.wav`. If `verify_sync.py` reports ANY drift (`> 60ms`) between voiceover, video, or CC on **any** video style (`stickman-animation`, `khmer-2d-story-video`, `khmer-3d-pixar-video`, `khmer-tech-coding-reel`, `khmer-camera-video`, `khmer-omni-video`), re-align `timings.json` and re-render before delivery.
   ```sh
   AUDIO=assets/audio/voice.wav
   mkdir -p assets/subtitles output
   # 1) Pre-render gate
   python3 "$SKILL/scripts/verify_sync.py" --audio "$AUDIO" --timings timings.json --write-srt assets/subtitles/captions.srt
-  # 2) Post-render gate (after rendering output/reel.mp4 and staging output/captions.srt)
-  python3 "$SKILL/scripts/verify_sync.py" --audio "$AUDIO" --timings timings.json --video output/reel.mp4 --srt output/captions.srt
+  # 2) Post-render gate (after rendering output/video.mp4 and staging output/captions.srt)
+  python3 "$SKILL/scripts/verify_sync.py" --audio "$AUDIO" --timings timings.json --video output/video.mp4 --srt output/captions.srt
   ```
 
 ### Step 4 — Scene Design, Live Captions & Cover Poster

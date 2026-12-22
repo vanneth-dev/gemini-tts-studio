@@ -34,6 +34,7 @@ Ask only missing choices in one short Khmer message (with recommendation):
    ```
    Mix voice (`-16 LUFS`) + 12-SFX palette (`$CORE/scripts/mixer/mix.go`) + ducked BGM (`-24 dB`).
 4. **Living 2D Visuals:** Lock character sheet (`assets/character.md`), generate clean scene art (`NO text, NO letters, NO watermarks`), cut layers via `swift "$CORE/scripts/remove_bg.swift"` when needed, and animate both character AND `1–2` living props per scene synced to `timings.json`.
-5. **Render, QA & Deliver:**
+5. **Render, Mandatory Sync QA & Deliver:**
    - Render `output/video.mp4` (`1080×1920` for `9:16` or `1920×1080` for `16:9`, `30 fps`), `output/captions.srt`, dedicated `output/thumbnail.png`, and `output/post.txt`.
-   - Visually inspect (`read_file`) peak frames for every scene + `thumbnail.png`, and run post-render `verify_sync.py` + `ffprobe`.
+   - **Agentic Sync Verification (Required Before Delivery):** Run post-render `python3 "$CORE/scripts/verify_sync.py" --audio assets/audio/voice.wav --timings timings.json --video output/video.mp4 --srt output/captions.srt` + `ffprobe` to verify voiceover, video scenes, and CC align within `<= 60ms`. If voiceover runs faster or slower than CC or video, **stop, fix `timings.json`, re-render, and re-verify** until it passes.
+   - Visually inspect (`read_file`) peak frames for every scene + `thumbnail.png`.

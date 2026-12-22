@@ -30,6 +30,7 @@ Ask only missing choices in one short Khmer message:
 4. **3D Visuals & Continuity:**
    - **Pixar Keyframes:** Lock cast & palette in Scene 1 (`NO text, NO letters, NO watermarks`), carry character reference across scenes `01..NN`, and render smooth cinematic camera motion via `$CORE/scripts/render_pixar.m`.
    - **Code-Driven 3D:** Animate Swift SceneKit or Three.js locked directly to `timings.json`.
-5. **Render, QA & Deliver:**
-   - Export `output/reel.mp4`, `output/captions.srt`, high-CTR `output/thumbnail.png`, and `output/post.txt`.
-   - Visually inspect (`read_file`) peak frames for every scene + `thumbnail.png`, and verify with post-render `verify_sync.py` + `ffprobe`.
+5. **Render, Mandatory Sync QA & Deliver:**
+   - Export `output/video.mp4`, `output/captions.srt`, high-CTR `output/thumbnail.png`, and `output/post.txt`.
+   - **Agentic Sync Verification (Required Before Delivery):** Run post-render `python3 "$CORE/scripts/verify_sync.py" --audio assets/audio/voice.wav --timings timings.json --video output/video.mp4 --srt output/captions.srt` + `ffprobe` to verify voiceover, video scenes, and CC align within `<= 60ms`. If voiceover runs faster or slower than CC or video, **stop, fix `timings.json`, re-render, and re-verify** until it passes.
+   - Visually inspect (`read_file`) peak frames for every scene + `thumbnail.png`.

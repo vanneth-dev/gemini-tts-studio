@@ -31,6 +31,6 @@ Focused production and editing workflow for camera-style videos, presenter foota
    - Apply pro pacing from `$CORE/references/pro-editing-presets.md` (clean straight cuts `~85%`, subtle zoom punch-ins on key points, subtle SFX + voice-ducked BGM `-24 dB` or no BGM for raw vlog).
    - Render crisp Khmer captions (`Kantumruy Pro`, intact subscripts, bottom safe zone).
    - Never expose private footage or upload user faces/recordings without explicit permission.
-4. **Verify & Deliver:**
-   - Visually inspect (`read_file`) peak frames + dedicated `output/thumbnail.png`.
-   - Run post-render `verify_sync.py` + `ffprobe` on `output/reel.mp4` and deliver `output/reel.mp4`, `output/captions.srt`, `output/thumbnail.png`, and `output/post.txt`.
+4. **Mandatory Sync QA & Deliver:**
+   - **Agentic Sync Verification (Required Before Delivery):** Run post-render `python3 "$CORE/scripts/verify_sync.py" --audio assets/audio/voice.wav --timings timings.json --video output/video.mp4 --srt output/captions.srt` + `ffprobe` to verify voiceover/original audio, video, and CC align within `<= 60ms`. If audio runs faster or slower than CC or video, **stop, fix `timings.json`, re-render, and re-verify** until it passes.
+   - Visually inspect (`read_file`) peak frames + dedicated `output/thumbnail.png` and deliver `output/video.mp4`, `output/captions.srt`, `output/thumbnail.png`, and `output/post.txt`.
