@@ -17,7 +17,7 @@ All shared rules (Khmer voiceover, vowel lip-sync, `verify_sync.py` sync QA, `9:
 | **4** | **Clean Viral Coding Tutorial, UI/UX Comparison, AI News & Diagrams** (Linear/Fireship spotlight code + live diagrams) | [visual-production.md](references/visual-production.md) & [engines-and-models.md](references/engines-and-models.md) |
 | **5** | **Camera / YouTuber Presenter, Footage Editing, Short Film, Product Ad** | [camera-production.md](references/camera-production.md) & [pro-editing-presets.md](references/pro-editing-presets.md) |
 | **6** | **Gemini Omni Video** (hands, fluid acting, physics, cinematic scenes local code cannot do) | [khmer-omni-video.md](references/khmer-omni-video.md) |
-| **7** | **Chibi Story Stick-Cartoon** (Flat 2D Vector Chibi dev + full-bleed Story Stick-Cartoon animation) | [chibi-story-cartoon.md](references/chibi-story-cartoon.md) (`scripts/render_chibi_story.py`) |
+| **7** | **Dev Story Stick-Cartoon** (Sleek `reel-2` rigged Story Stick-Cartoon with Dev glasses/spiky-hair preset) | [chibi-story-cartoon.md](references/chibi-story-cartoon.md) (`scripts/render_stickman.py`) |
 | **8** | **Khmer Voice Only + SRT** | Stay in Step 2 + alignment below |
 
 **Standalone first.** These instructions work alone. Use linked resources only when available. Without tools, skip local operations, give copy-ready outputs in chat and identify unverified steps.
