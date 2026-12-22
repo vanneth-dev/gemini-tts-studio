@@ -18,3 +18,8 @@ __pycache__/
 /output/
 /.vscode/
 .DS_Store
+
+# Reels video engine
+.venv/
+node_modules/
+export/*.mp4
