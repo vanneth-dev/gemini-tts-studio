@@ -21,6 +21,7 @@ Always follow `style-sheet.md` at the workspace root for every video generation,
 ## 3. Motion & Transitions
 - **Easing:** Enter `cubic-bezier(0.22, 1, 0.36, 1)`, Exit `cubic-bezier(0.4, 0, 1, 1)`, Pop `cubic-bezier(0.34, 1.56, 0.64, 1)`.
 - **Pacing:** Hook in `0–3 s` (never black Frame 0), visual beat shift every `2.0–3.5 s`, scene boundaries locked to measured voiceover timestamps.
+- **Minimal Voice-to-Object Focus ("Say A → Animate A"):** When voiceover names an on-screen object (`A`, `B`, `C`, icon, card, step, code line), subtly highlight it on its `triggerWord` (`1.0 → 1.03–1.05×` scale, thin accent border/tint, or soft dim on siblings `0.55–0.65` — no heavy glow/bounce/clutter); settle `A` when voice moves to `B`.
 - **Transitions:** Hard cuts on speech beats or fast `180–260 ms` slide/fade transitions.
 
 ## 4. Captions & Overlays

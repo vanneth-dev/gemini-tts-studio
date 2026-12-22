@@ -149,7 +149,7 @@ with tempfile.TemporaryDirectory(dir=output) as temp:
     if timeline:
         sp.run(verify + ["--write-srt", str(srt)], check=True)
     exe = str(staging / 'frames')
-    sp.run(['clang', '-O2', '-fobjc-arc', '-framework', 'Cocoa', str(scene), '-o', exe], check=True)
+    sp.run(['clang', '-O2', '-fobjc-arc', '-framework', 'Cocoa', '-framework', 'CoreText', str(scene), '-o', exe], check=True)
     mix_args = ['go', 'run', str(mix), str(frames)]
     if not args.reference:
         mix_args.append("--timed" if timeline else str(srt))

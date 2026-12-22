@@ -139,6 +139,9 @@ def main() -> int:
         errors.append("Scenes must cover the entire narration")
 
     # 3. CC & Live Active CC words[] + Real Audio Waveform Check
+    align_engine = str(timings.get("alignmentEngine", "")).strip().lower()
+    if align_engine in ("guessed", "char-count", "manual-guess", "energy-only"):
+        errors.append(f"Forbidden alignmentEngine '{align_engine}': use real audio alignment (align_captions.py)")
     captions = timings.get("captions", [])
     if not captions:
         errors.append("timings.json has no captions[]")
@@ -189,7 +192,10 @@ def main() -> int:
             previous = cs
             for wi, word in enumerate(words):
                 ws, we = word["startSec"], word["endSec"]
+                wtext = word["text"]
                 label = f"Caption {ci} word {wi} [{ws}, {we}]"
+                if wtext and (ord(wtext[0]) == 0x17D2 or 0x17B6 <= ord(wtext[0]) <= 0x17D3 or ord(wtext[0]) == 0x17DD or wtext[-1] == "\u17d2"):
+                    errors.append(f"{label} splits Khmer cluster mid-syllable ({wtext!r})")
                 if not previous <= ws < we <= ce or math.ceil(ws * fps) >= math.ceil(we * fps):
                     errors.append(f"{label} overlaps, exceeds cue or occupies no frame")
                     continue

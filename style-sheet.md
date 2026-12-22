@@ -38,6 +38,9 @@ Default production spec for all local `9:16` animated Reels created in this work
   - Cold-open hook within first `0.0–3.0 s` (immediate visual motion on Frame 0; never black Frame 0).
   - Visual change or beat shift every `2.0–3.5 s` to hold retention.
   - Lock scene boundaries to measured voiceover timestamps (never guessed fixed durations).
+- **Minimal Voice-to-Object Focus ("Say A → Animate A"):**
+  - When voiceover names an on-screen object (`A`, `B`, `C`, icon, card, step, code line), subtly highlight that exact object on its `triggerWord` timestamp (`word.startSec .. word.endSec`) so viewers easily follow the voice.
+  - Keep it clean and minimal (pick 1–2): gentle scale (`1.0 → 1.03–1.05×`), thin `1–2 px` accent border/tint, or soft dim on siblings (`opacity: 0.55–0.65`). No heavy glow, big bounce, or clutter; settle `A` smoothly when voice moves to `B`.
 - **Transitions:**
   - Prefer clean hard cuts on speech beats (`0 ms`) or fast directional slides / opacity fades (`180–260 ms`).
   - Avoid slow or repetitive spin/zoom transitions.

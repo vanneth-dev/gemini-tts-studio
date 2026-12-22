@@ -97,12 +97,25 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
 
 ### Step 3 — Lock Audio, Word-Level Alignment & Mix
 - **Never Chop Voice:** Keep continuous `1.0x` audio; **never** run `silenceremove`. Apply smooth loudness leveling (`-16 LUFS` voice before mix, `48 kHz`).
-- **Word-Level Timestamps (`timings.json`):** Align real speech timestamps using Gemini TTS Studio (`subtitles.go`) / Gemini audio alignment + `ffprobe` duration, then do **Listening Pass 1** on the dry narration to verify every word, pause, and repeated token.
-- **Khmer Cluster Safety:** Never split mid-cluster (keep base consonants bound to `្` subscripts, vowels, and diacritics).
-- **Single Clock:** Store one `fps` (`30`), `durationSec`, `totalFrames = ceil(durationSec * fps)`, `scenes[]`, `captions[].words[]`, and `animations[]` (each naming exact `triggerWord` and `startSec`) in `timings.json`. First visible frame = `ceil(startSec * fps)`; exclusive end = `ceil(endSec * fps)`.
+- **Real Speech-to-Text Word Alignment (`align_captions.py` → `timings.json`):** ALWAYS generate `captions[].words[]` from **real spoken audio timestamps** using `$SKILL/scripts/align_captions.py` (Priority: **Gemini audio alignment** chunked `<= 45s` at silence gaps for zero cumulative drift → local `.venv/bin/whisper --word_timestamps True` fallback → `edge-tts` `.vtt` fallback):
+  ```sh
+  python3 "$SKILL/scripts/align_captions.py" \
+    --audio assets/audio/voice.wav \
+    --script assets/script.txt \
+    --engine auto \
+    --out-timings timings.json \
+    --write-srt assets/subtitles/captions.srt
+  ```
+- **Banned CC Anti-Patterns (Why Voiceover Runs Faster Than CC — NEVER DO THESE):**
+  1. **NEVER hand-guess timestamps** (`0.0, 2.0, 5.0...`) or snap guessed phrases onto audio loudness/energy islands (`get_islands`). Loudness does not know which word is spoken, so faster speech jumps ahead of CC.
+  2. **NEVER split live CC words by character/rune count** (e.g., `subtitles.go` or `len(token)` proportional weighting). Khmer characters (subscripts/vowels) do not match spoken syllable speed.
+  3. **NEVER rewrite `assets/script.txt` into shorter CC symbols before alignment** (e.g., audio says `C plus plus` / `ស្មើ ម្ភៃ` while CC says `C++` / `= 20`). Always align against the **real spoken audio** first; only format display labels inside already-locked word spans.
+  4. **NEVER rely on `verify_sync.py` alone to prove word accuracy:** `verify_sync.py` checks audio energy, Khmer cluster safety, and A/V clock — only `align_captions.py` (ASR) guarantees the spoken word matches the highlighted live CC word.
+- **Khmer Cluster Safety:** Never split mid-cluster (keep base consonants bound to `្` subscripts, vowels, and diacritics; enforced automatically by `align_captions.py` and `verify_sync.py`).
+- **Single Clock:** Store one `fps` (`30`), `durationSec`, `totalFrames = ceil(durationSec * fps)`, `alignmentEngine`, `scenes[]`, `captions[].words[]`, and `animations[]` (each naming exact `triggerWord` and `startSec`) in `timings.json`. First visible frame = `ceil(startSec * fps)`; exclusive end = `ceil(endSec * fps)`.
 - **Reuse Before Rewriting:** Reuse compatible fonts, SFX, and core code from `$STUDIO/.video-template/`. Mix 12-SFX palette (`scripts/mixer/mix.go`) + voice-ducked BGM (`-24 dB`). Every animated mouse click must trigger a `"click"` SFX on the exact click frame.
 - **Mandatory Sync Gate — ALL Video Types (Run Pre-Render AND Post-Render — Abort on Any Drift):**
-  - **Anti-Drift Rule (Never Let Voiceover Run Faster Than CC or Video):** Never use guessed/fixed scene or caption durations when a voiceover exists. Lock `totalFrames = ceil(audioDur * fps)`, every scene boundary (`startSec..endSec`), and every CC cue (`captions[].startSec..endSec`) strictly to real speech timestamps measured from the decoded `assets/audio/voice.wav`. If `verify_sync.py` reports ANY drift (`> 60ms`) between voiceover, video, or CC on **any** video style, **stop, re-align `timings.json`, re-render, and re-verify** until it passes before delivery.
+  - **Anti-Drift Rule (Never Let Voiceover Run Faster Than CC or Video):** Lock `totalFrames = ceil(audioDur * fps)`, every scene boundary (`startSec..endSec`), and every CC cue (`captions[].startSec..endSec`) strictly to real ASR-aligned speech timestamps from `assets/audio/voice.wav`. If `verify_sync.py` reports ANY drift (`> 60ms`), broken Khmer cluster, or missing speech coverage on **any** video style, **stop, re-run `align_captions.py`, re-render, and re-verify** until it passes before delivery.
   ```sh
   AUDIO=assets/audio/voice.wav
   mkdir -p assets/subtitles output
@@ -112,7 +125,10 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
   python3 "$SKILL/scripts/verify_sync.py" --audio "$AUDIO" --timings timings.json --video output/video.mp4 --srt output/captions.srt
   ```
 
-### Step 4 — Scene Design, Live Captions & Cover Poster
+### Step 4 — Scene Design, Voice-to-Object Animation, Live Captions & Cover Poster
+- **Minimal Voice-to-Object Focus ("Say A → Animate A" — MANDATORY):** When voiceover names an on-screen object (`A`, `B`, `C`, icon, card, step, code line), subtly highlight that exact object on its spoken `triggerWord` (`word.startSec .. word.endSec` in `timings.json` `animations[]`) so viewers instantly see what the voice means:
+  - **Keep It Minimal:** Pick 1–2 clean cues only — gentle scale (`1.0 → 1.03–1.05×`), thin accent border/tint (`#3B82F6` or `#FACC15`), or soft dim on other items (`opacity: 0.55–0.65`). Avoid heavy glow, big bounce, clutter, or SFX on every word (soft `click`/`pop` on key beats only).
+  - **Sequential Focus:** When voice moves `A → B → C`, smoothly settle `A` and focus `B` on `B`'s spoken word. Never leave multi-object scenes completely static while explaining each item.
 - Drive active-word highlights directly from `t = frame / timings.fps` against `word.startSec <= t < word.endSec`; clear highlights during pauses. Shape the full Khmer line together (never negative stroke width on Khmer text).
 - Generate a dedicated high-CTR `output/thumbnail.png` poster (one focal subject + bold 2–4 word Khmer hook). Never insert the thumbnail into Frame 0 or screenshot Frame 0 as the cover.
 
@@ -122,7 +138,7 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
    python3 "$SKILL/scripts/qa_video.py" --video output/video.mp4 --audio assets/audio/voice.wav --timings timings.json --srt output/captions.srt
    ```
    This checks H.264/`yuv420p`, A/V duration match, black Frame 0, frozen scenes, audio loudness/clipping/dead tails, AND strict `verify_sync.py` (`<= 60ms` voice/video/CC alignment).
-2. **Visual Quality Inspection:** Visually inspect (`read_file`) peak frames for **every scene (`1..N`)**, mid-animation frames, and `output/thumbnail.png` — check text overflow, intact Khmer subscripts, safe zones ([audio-and-qa-checklist.md](references/audio-and-qa-checklist.md)), crisp contrast, clean faces/hands, and lip-sync closure during pauses.
+2. **Visual Quality Inspection:** Visually inspect (`read_file`) peak frames for **every scene (`1..N`)**, mid-animation frames (verifying "Say A → Animate A" object highlights trigger on the exact spoken object), and `output/thumbnail.png` — check text overflow, intact Khmer subscripts, safe zones ([audio-and-qa-checklist.md](references/audio-and-qa-checklist.md)), crisp contrast, clean faces/hands, and lip-sync closure during pauses.
 3. **AI Viewer-Role Review (Watch as a Real Viewer):** Switch role to a **real Cambodian phone viewer** seeing the video for the first time and judge 3 things (see [audio-and-qa-checklist.md](references/audio-and-qa-checklist.md) §4):
    - **What the viewer wants:** Instant 3s hook, easy-to-follow story/lesson, clear Khmer captions, satisfying payoff.
    - **What feels bad / swipe-away risk:** Boring intro, tiny/crowded text, weak contrast, off-sync voice/CC/mouth, flat visuals, or weak ending.

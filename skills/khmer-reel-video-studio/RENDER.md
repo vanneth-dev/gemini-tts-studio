@@ -8,7 +8,7 @@ For cinematic 3D stories, movies, tutorials, presenter videos and 3D shots, see 
 
 Requires Python 3 with NumPy, Go, FFmpeg with libx264, ffprobe, Apple clang and Cocoa. Work in a fresh Reel project folder under `reels/<slug>/` (or `reel/<slug>/`). Set STUDIO to the studio project root and SKILL to its skill directory. Keep source recordings separate. Place the chosen WAV at assets/audio/voice.wav.
 
-For final renders, save `timings.json` beside `assets/`. Use the locked WAV and reviewed word boundaries (see SKILL.md). Example for exactly one second at the bundled renderer’s 30 fps:
+For final renders, generate `timings.json` beside `assets/` using real speech-to-text alignment (`python3 "$SKILL/scripts/align_captions.py" --audio assets/audio/voice.wav --script assets/script.txt --engine auto --out-timings timings.json --write-srt assets/subtitles/captions.srt`) — **never** hand-guess timestamps or split words by character count. Example for exactly one second at the bundled renderer’s 30 fps:
 
 ```json
 {
