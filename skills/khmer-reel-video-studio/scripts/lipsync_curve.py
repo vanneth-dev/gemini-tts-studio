@@ -62,27 +62,35 @@ def generate_lipsync(audio_path: str, fps: int = 30) -> dict:
     hann = np.hanning(win).astype(np.float32)
     freqs = np.fft.rfftfreq(win, d=1.0 / sr)
     vowel_mask = (freqs >= 180.0) & (freqs <= 2400.0)
+    round_mask = (freqs >= 180.0) & (freqs <= 850.0)
+    wide_mask = (freqs > 850.0) & (freqs <= 2400.0)
 
     samples = np.pad(samples, (win // 2, win))
     raw_rms = np.zeros(n_frames, dtype=np.float32)
+    raw_wide = np.full(n_frames, 0.5, dtype=np.float32)
     for i in range(n_frames):
         start = round(i * hop) + lead_samples
         chunk = samples[start:start + win]
         mag = np.abs(np.fft.rfft(chunk * hann))
         v_mag = mag[vowel_mask]
         raw_rms[i] = float(np.sqrt(np.mean(v_mag * v_mag) + 1e-12))
+        e_round = float(np.sum(mag[round_mask] ** 2)) + 1e-9
+        e_wide = float(np.sum(mag[wide_mask] ** 2)) + 1e-9
+        raw_wide[i] = float(max(0.0, min(1.0, e_wide / (e_round + e_wide))))
 
     # Normalize voiced frames only, so long pauses cannot inflate quiet breaths.
-    active = raw_rms[raw_rms > max(0.01, float(raw_rms.max()) * 0.035)]
+    active = raw_rms[raw_rms > max(0.01, float(raw_rms.max()) * 0.04)]
     if len(active):
         peak = float(np.percentile(active, 92))
-        floor = max(0.01, min(float(np.percentile(raw_rms, 12)), peak * 0.07))
+        floor = max(0.01, min(float(np.percentile(raw_rms, 12)), peak * 0.08))
         level = np.clip((raw_rms - floor) / max(peak - floor, 0.01), 0, 1)
-        # One centered filter preserves consonant closures without a delayed jaw spring.
-        smooth_open = gaussian_smooth_zero_phase(level ** 0.64, sigma_frames=0.023 * fps)
-        smooth_open[smooth_open < 0.055] = 0
+        # Zero-phase smoothing kills rapid flapping while preserving Khmer syllable closures.
+        smooth_open = gaussian_smooth_zero_phase(level ** 0.68, sigma_frames=0.032 * fps)
+        smooth_open[smooth_open < 0.08] = 0
+        smooth_wide = gaussian_smooth_zero_phase(raw_wide, sigma_frames=0.040 * fps)
     else:
         smooth_open = np.zeros_like(raw_rms)
+        smooth_wide = raw_wide
 
     # Smooth natural eye blinks (140ms raised-cosine every 3.5-4.5s)
     blink = np.zeros(n_frames, dtype=np.float32)
@@ -114,6 +122,7 @@ def generate_lipsync(audio_path: str, fps: int = 30) -> dict:
             "toSprite": to_sprite,
             "blendAlpha": blend_alpha,
             "openness": round(op, 4),
+            "wideness": round(float(smooth_wide[i]), 4),
             "blink": round(float(blink[i]), 4),
             "jawStretch": 1.0,
             "headTiltDeg": round(sway_deg + op * 0.25, 3),

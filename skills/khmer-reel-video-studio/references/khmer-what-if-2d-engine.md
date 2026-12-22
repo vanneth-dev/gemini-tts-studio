@@ -15,6 +15,7 @@ Change the story, cast, clothes, locations, and palette between videos — **nev
 - **Strict exclusions on characters:** NO visible thickness, sculpted cheeks, spherical skulls, cylindrical limbs, volumetric clothing, fabric folds, skin texture, gradients, highlights, or ambient shading.
 - Characters may cast soft contact shadows onto the 3D ground, but their faces and clothes remain 100% flat and unshaded.
 - Show turns through **redrawn 2D poses** (never rotate a 3D model or show cardboard edges). Animate through simple joint rotations, small body bounces, deliberate head tilts, and clear swaps of eyebrows, eyes, and mouths.
+- **Voice-Synced Mouth When Composited Locally:** Whenever a 2D-in-3D character speaks on screen during local rendering/compositing, drive mouth open/close strictly from `scripts/lipsync_curve.py` (`assets/audio/voice.wav` → `lipsync.json` `openness` & `wideness`) so the mouth matches Khmer vowel cadence and stays closed during pauses/silence (never fast-flapping). Keep raw AI-generated clips silent with closed/expressive mouths unless locally lip-synced.
 
 ### 2. Environments & Props Are Stylized 3D
 - Fully dimensional scenery with clear perspective, material textures, gentle ambient shading, directional light, and ground contact shadows.

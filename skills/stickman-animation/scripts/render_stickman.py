@@ -772,26 +772,23 @@ def draw_character(
         draw.line([(fx - eye_dx - 5 * face_scale, ey - by_off), (fx - eye_dx + 5 * face_scale, ey - by_off)], fill=outline, width=brow_w)
         draw.line([(fx + eye_dx - 5 * face_scale, ey - by_off), (fx + eye_dx + 5 * face_scale, ey - by_off)], fill=outline, width=brow_w)
 
-    # Mouth (Khmer vowel-synced lip-sync: closed on silence/consonants, soft/open/round-vs-wide on vowels)
+    # Mouth (strict voice-synced lip-sync: opens/closes on active speech, strictly closed when silent/not talking)
     my = hy + 11.5 * face_scale
     mw = max(2, int(round((3.8 if is_story else 3.2) * s)))
-    if mouth_open >= 0.08 and expression not in ("dead",):
-        m_lvl = clamp((mouth_open - 0.08) / 0.92, 0.0, 1.0)
+    if mouth_open >= 0.14 and expression not in ("dead",):
+        m_lvl = clamp((mouth_open - 0.14) / 0.86, 0.0, 1.0)
         # mouth_wide: 0.0 = rounder back vowel (ូ/ោ/ុ), 1.0 = wider front vowel (ា/ែ/េ/ី)
         w_factor = 0.78 + 0.44 * clamp(mouth_wide, 0.0, 1.0)
-        rx = (4.2 + 3.4 * m_lvl) * w_factor * face_scale
-        ry = (1.6 + 5.2 * m_lvl) * (1.12 - 0.20 * clamp(mouth_wide, 0.0, 1.0)) * face_scale
+        rx = (4.6 + 4.0 * m_lvl) * w_factor * face_scale
+        ry = (2.0 + 6.0 * m_lvl) * (1.12 - 0.20 * clamp(mouth_wide, 0.0, 1.0)) * face_scale
         draw.ellipse((fx - rx, my - ry * 0.72, fx + rx, my + ry * 1.15), fill=(120, 30, 40) if is_story else None, outline=outline, width=mw)
         # Subtle inner tongue hint on wide open Khmer vowels in story style
-        if is_story and m_lvl > 0.45:
+        if is_story and m_lvl > 0.42:
             draw.arc((fx - rx * 0.55, my + ry * 0.15, fx + rx * 0.55, my + ry * 1.05), 195, 345, fill=(224, 112, 120), width=max(2, int(2.4 * s)))
     elif expression in ("happy", "smile", "laugh"):
-        if expression == "laugh":
-            draw.chord((fx - 10 * face_scale, my - 6 * face_scale, fx + 10 * face_scale, my + 10 * face_scale), 0, 180, fill=(140, 36, 46) if is_story else outline, outline=outline, width=mw)
-        else:
-            draw.arc((fx - 9 * face_scale, my - 7 * face_scale, fx + 9 * face_scale, my + 7 * face_scale), 15, 165, fill=outline, width=mw)
+        draw.arc((fx - 9 * face_scale, my - 7 * face_scale, fx + 9 * face_scale, my + 7 * face_scale), 15, 165, fill=outline, width=mw)
     elif expression in ("shocked", "surprised"):
-        draw.ellipse((fx - 6 * face_scale, my - 5 * face_scale, fx + 6 * face_scale, my + 8 * face_scale), fill=(90, 26, 36) if is_story else None, outline=outline, width=mw)
+        draw.arc((fx - 6 * face_scale, my, fx + 6 * face_scale, my + 8 * face_scale), 200, 340, fill=outline, width=mw)
     elif expression in ("sad", "angry", "sweat", "squint"):
         draw.arc((fx - 8 * face_scale, my - 1 * face_scale, fx + 8 * face_scale, my + 11 * face_scale), 195, 345, fill=outline, width=mw)
     elif expression == "confused":
@@ -1403,12 +1400,13 @@ def extract_mouth_envelope(audio_path: str, total_frames: int, fps: int) -> Opti
     if len(active) == 0:
         return (np.zeros(total_frames, dtype=np.float32), raw_wide)
 
-    peak = float(np.percentile(active, 92))
-    floor = max(0.01, min(float(np.percentile(raw_rms, 12)), peak * 0.08))
+    peak = float(np.percentile(active, 90))
+    floor = max(0.015, peak * 0.12)
     level = np.clip((raw_rms - floor) / max(peak - floor, 0.01), 0.0, 1.0)
-    # Slightly gentler smoothing (sigma ~ 0.032s) removes rapid flapping while preserving Khmer syllable closures
-    smooth_open = gaussian_smooth_zero_phase(level ** 0.68, sigma_frames=0.032 * fps)
-    smooth_open[smooth_open < 0.08] = 0.0
+    # Crisp syllable open/close dynamics with strict silence gating
+    smooth_open = gaussian_smooth_zero_phase(level ** 1.05, sigma_frames=0.020 * fps)
+    smooth_open[raw_rms < floor] = 0.0
+    smooth_open[smooth_open < 0.14] = 0.0
     smooth_wide = gaussian_smooth_zero_phase(raw_wide, sigma_frames=0.040 * fps)
     return (smooth_open, smooth_wide)
 

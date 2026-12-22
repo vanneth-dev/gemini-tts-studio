@@ -32,6 +32,7 @@ Shared visual styles, living-object rules, and **Layered Parallax 2D** workflow 
 
 **Never render static slides or frozen background props.** Outside deliberate holds, every 2D scene must animate both the character AND `1–2` living objects synced to `timings.json`:
 - **Characters:** Subtle breathing torso bob, eye blinks every `2.5–4s`, graphic eyebrow/mouth swaps on mood changes, hinged arm/hand gestures, head tilts on punchlines.
+- **Voice-Synced Lip-Sync (2D & 2D-in-3D Mandatory):** Never animate a talking mouth with a fixed fast loop timer (`sin`/`modulo`). Always drive mouth open/close from `scripts/lipsync_curve.py` (`assets/audio/voice.wav` → `lipsync.json` `openness` & `wideness`): mouth opens smoothly on Khmer vowels (`180–2400 Hz`, round on back vowels `ូ/ោ/ុ`, wider on front vowels `ា/េ/ែ/ី`) and stays **closed** during pauses, breaths, and silence.
 - **Dev / Tech Props:** Blinking terminal cursor, typing hand taps (`click` SFX), scrolling code, pulsing `99+` error badge, spinning loader, rising iced-coffee steam, vibrating phone ping.
 - **Real-Life / Folktale Props:** Drifting leaves with motion streaks, fireflies, swaying lantern light cone, twinkling 4-point stars, wind swirls, flickering candle.
 - **Cause and response:** Assign each prop a trigger, pivot, contact and ending pose. A bumped table rocks the straw first, ice follows, then ripples fade. Offset ambient loops and reduce their amplitude during the punchline.

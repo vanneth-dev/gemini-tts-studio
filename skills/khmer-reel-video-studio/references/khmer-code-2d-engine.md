@@ -33,6 +33,7 @@ Build the entire `1080×1920 @ 30fps` visual timeline in **deterministic code** 
 Define a clean parametric character component in code (`CharacterRig`) driven by `(t, mood, pose, scale)`:
 - **Idle Life:** Smooth breathing torso bob (`sin(t * 2.6) * 2.5px`) + automatic eye blinks (`0.12s` blink every `2.8–4.0s`).
 - **Mood Presets (`mood`):** `happy`, `curious`, `shocked`, `panic`, `smug`, `facepalm`, `proud` — swaps graphic eyebrows, pupil size, mouth shape, and sweat-drop/sparkle accents instantaneously on trigger words.
+- **Khmer Voice-Synced Lip-Sync (Mandatory):** Generate `lipsync.json` from `assets/audio/voice.wav` via `python3 "$SKILL/scripts/lipsync_curve.py" assets/audio/voice.wav lipsync.json --fps 30` and drive the speaking character's mouth strictly from `frame.openness` (`< 0.08` = closed resting expression) and `frame.wideness` (round vs wide Khmer vowels). Never use a fixed timer loop that flaps the mouth during silence.
 - **Limb & Head Motion (`pose`):** Hinged SVG arm/hand rotations (`typing`, `pointing`, `hands_up`, `holding_coffee`, `shrug`) + subtle head tilt (`±6°`) on questions and punchlines.
 
 - Parent hips → chest → neck → head → facial features. Attach shoulder → elbow → wrist → grip in local coordinates. Draw back arm behind torso and front fingers over the held object. Pin feet while breathing.
