@@ -14,7 +14,7 @@ All shared rules (Khmer voiceover, vowel lip-sync, `verify_sync.py` sync QA, `9:
 | **1** | **Story Stick-Cartoon / Stickman** (*Timeless Moments* or Whiteboard) | [stickman-animation.md](references/stickman-animation.md) (`scripts/render_stickman.py`) |
 | **2** | **2D Story / Bold Vector Dev Cartoon / Paper Cutout (`បែបក្រដាស`) / What-If 2D-in-3D** | [2d-story-video.md](references/2d-story-video.md), [khmer-code-2d-engine.md](references/khmer-code-2d-engine.md), or [khmer-what-if-2d-engine.md](references/khmer-what-if-2d-engine.md) |
 | **3** | **3D Pixar Keyframes & Code 3D** (Local Cocoa / Swift SceneKit / Three.js) | [pixar-keyframes-motion.md](references/pixar-keyframes-motion.md) |
-| **4** | **Coding Tutorial, UI/UX Comparison, AI News & Diagrams** | [visual-production.md](references/visual-production.md) & [engines-and-models.md](references/engines-and-models.md) |
+| **4** | **Clean Viral Coding Tutorial, UI/UX Comparison, AI News & Diagrams** (Linear/Fireship spotlight code + live diagrams) | [visual-production.md](references/visual-production.md) & [engines-and-models.md](references/engines-and-models.md) |
 | **5** | **Camera / YouTuber Presenter, Footage Editing, Short Film, Product Ad** | [camera-production.md](references/camera-production.md) & [pro-editing-presets.md](references/pro-editing-presets.md) |
 | **6** | **Gemini Omni Video** (hands, fluid acting, physics, cinematic scenes local code cannot do) | [khmer-omni-video.md](references/khmer-omni-video.md) |
 | **7** | **Khmer Voice Only + SRT** | Stay in Step 2 + alignment below |

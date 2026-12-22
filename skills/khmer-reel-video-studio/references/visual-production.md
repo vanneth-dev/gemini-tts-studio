@@ -2,6 +2,28 @@
 
 Choose the kit that best explains the subject. Reuse an approved brand or series layout. Otherwise vary composition and motion where useful.
 
+## Viral Clean Tech & Coding Tutorial Blueprint (Default for Style 4 — Linear / Vercel / Fireship Style)
+
+Use this blueprint for **Coding Tutorials, System Design, Bug Fixes, UI/UX, and AI/Tech Explainers** (`9:16` Shorts/Reels & `16:9` YouTube) so every frame looks **clean, cool, and viral** — zero cluttered slides:
+
+1. **0–3s Visual Pain Hook (Never Slow Intros!):**
+   - Never open with *"សួស្តីអ្នកទាំងអស់គ្នា ថ្ងៃនេះខ្ញុំនឹងបង្រៀន..."*.
+   - Open on Frame 0 with an instant **visual contrast** (e.g., red lagging `1,240ms` spinner vs snapping green `4ms` badge, or a red ❌ bug line morphing into a clean ✅ 1-line fix) + a punchy 1-line Khmer hook (*"កូដ ៣ បន្ទាត់នេះ កំពុងធ្វើឱ្យ App អ្នកដើរយឺត ១០ ដង!"*).
+2. **Cool Minimal Aesthetic (Zero Visual Noise):**
+   - **Palette:** Clean dark slate `#0B0F17` (default for coding) or crisp Apple light `#F8FAFC`, `1px` hairline borders (`rgba(255,255,255,0.10)`), subtle ambient glow behind **only** the active focal card (never noisy rainbow gradients or cheesy glows).
+   - **Max 1 Focal Element Per Beat:** Keep `>= 30%` clean breathing space. Use real downloaded Devicon / Simple Icons tech logos (`assets/images/icons/`) instead of plain boxes.
+3. **Spotlight Code Windows (Max 4–7 Lines — Never Walls of Tiny Code!):**
+   - Render inside a sleek macOS code window (`● ● ● api.ts`) using crisp `JetBrains Mono` (`32–40px` on `9:16`, readable on a phone without squinting).
+   - **Dim inactive lines to `30%` opacity** and spotlight only the **1–2 active lines** being explained with a crisp accent left-bar + smooth red `-` / green `+` diff morph synced to `timings.json`.
+   - Follow code with an instant **live terminal result** (`✓ 200 OK · 4ms`) or **real UI preview**.
+4. **ByteByteGo-Style Visual Mental Model:**
+   - Explain the "why" in 1 second using **3–4 clean nodes** (`Client → Redis → DB`) with **moving packet dots** and live verified numbers (from `assets/research.md`).
+5. **Viral Pacing & Tactile Audio:**
+   - Trigger a clean visual change every `2.5–4.0s` (`9:16`) or `5–8s` (`16:9`) strictly on spoken trigger words (`timings.json`): **Pain Hook (`0–3s`) → Visual Why (`3–12s`) → 5-Line Spotlight Fix (`12–32s`) → Animated Before/After Proof (`32–45s`) → 1-Line Takeaway + `Save ទុកប្រើ!` (`45–55s`)**.
+   - Pair every highlighted code line / button press with a crisp subtle `click` SFX, card swaps with a soft `whoosh`, and the final benchmark reveal with a clean `pop` / `ding`.
+
+---
+
 | Visual Kit                         | Background & Texture                                  | Header Architecture                                       | Caption (CC) Design                                         | Motion & Transition Language                                    |
 | ---------------------------------- | ----------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------- |
 | **1. Tech Terminal Dark**          | Deep Navy `#0F172A` + subtle scrolling grid           | macOS Terminal window bar (`● ● ● ~/topic`)               | Monospace terminal command bar with cyan cursor             | Live typing cursor, crisp 1px SVG circuit draw, slide-left cuts |
@@ -12,7 +34,7 @@ Choose the kit that best explains the subject. Reuse an approved brand or series
 
 - **100% Text, Font, Background, Card & Animation Fit (ZERO Overflow & High-Quality Standard — MANDATORY):**
   - **ZERO Text Outside Cards/Boxes:** Every card, pill, badge, diagram node, and caption container MUST fit its text **100% inside** with generous inner padding (`>= 24–36px`) and clean wrapping. Measure real rendered text width/height (CoreText / HarfBuzz / DOM bounds) and automatically **shrink font size or expand the card height** whenever text approaches the border — NEVER allow Khmer or English text to spill outside a background box/card or collide with another element.
-  - **Khmer Typography & Diacritic Safety:** Pair `Noto Sans Khmer` (Bold/SemiBold) with crisp Latin/mono fonts (`Inter` / `JetBrains Mono`), enforce `lineHeight >= 1.35–1.55×`, and add extra top/bottom padding so Khmer coeng subscripts (`្`) and upper vowels/diacritics are never clipped by card edges or clip paths.
+  - **Khmer Typography & Diacritic Safety:** Pair `Kantumruy Pro` (Bold/SemiBold, fallback `Noto Sans Khmer`) with crisp Latin/mono fonts (`Inter` / `JetBrains Mono`), enforce `lineHeight >= 1.35–1.55×`, and add extra top/bottom padding so Khmer coeng subscripts (`្`) and upper vowels/diacritics are never clipped by card edges or clip paths.
   - **100% Font + BG + Animation Cohesion:** Unify font hierarchy, high-contrast color tokens (WCAG `>= 7:1` for headlines/CC, `>= 4.5:1` for body — never dark text on dark BG or washed-out light text on light BG), subtle card borders/shadows, and smooth eased motion. Keep every animated element — even at peak spring overshoot (`1.03–1.08×` scale) or spotlight zoom — strictly inside safe margins (`>= 60px` horizontal; Top 14%, Right 12%, Bottom 24% Reels/TikTok safe zones) so nothing clips off-screen or overlaps headers/live CC.
   - **High-Quality (Broadcast-Grade) Visual Floor:** Render at full `1080×1920` (9:16) or `1920×1080` (16:9) with crisp retina/2× vector graphics, sharp fonts, and high-DPI screenshots (never blurry/upscaled images or low-res text), encoded at high bitrate (`-crf 16` `libx264` or `-b:v 10M` `h264_videotoolbox`, `yuv420p`, `48kHz 192kbps AAC`) with zero banding or jagged edges.
 
@@ -38,7 +60,7 @@ Choose the kit that best explains the subject. Reuse an approved brand or series
     - _Clean Multi-Layer Animated Background (`Background មានចលនាជាប់រហូត`):_ Keep a tasteful, kit-matched animated background (subtle drifting aurora orbs, smooth parallax grid/circuit pulses, daylight light-sheen, or soft paper grain) that adapts subtly to scene mood and stays cleanly subdued (`<= 20%` contrast behind cards/CC) so text and UI stay 100% crisp.
     - _Crisp Easing & Stagger:_ Use clean spring/cubic-bezier easing (subtle overshoot `0.94 → 1.03 → 1.0`, never flat linear) and tidy `60–100ms` element staggers so every entrance and scene cut feels polished and effortless.
   - **Pro Human-Editor Craft & Anti-AI-Slop Rules (Read [`references/pro-editing-presets.md`](pro-editing-presets.md) & [`references/audio-and-qa-checklist.md`](audio-and-qa-checklist.md)):**
-    - _Beat Sheet (EDL) First:_ Before touching the timeline (especially in **invideo**, Remotion, or clip-based edits), map every beat's timecode, shot scale change (`wide → medium → 108–112% punch-in`), B-roll/graphic layer, audio/SFX cue, and caption power word.
+    - _Beat Sheet (EDL) First:_ Before touching the timeline (especially in Remotion or clip-based edits), map every beat's timecode, shot scale change (`wide → medium → 108–112% punch-in`), B-roll/graphic layer, audio/SFX cue, and caption power word.
     - _Human Cutting Rhythm:_ Keep narration and captions fixed. For secondary audio only, use **J-cuts & L-cuts** (`0.2–0.4s` audio lead/trail across scene cuts) so cuts feel invisible and natural; cut on physical movement or musical downbeats; keep **~85% clean straight cuts** and reserve dissolves, zooms, or whip-pans strictly for real topic shifts.
     - _Style Presets:_ Match the edit to one of the 5 presets in [`references/pro-editing-presets.md`](pro-editing-presets.md) (**Retention Short-Form**, **Clean Tech/Educational**, **Cinematic/Documentary**, **Product/Promo Ad**, or **Bilingual Khmer + English**).
     - _Audio Hierarchy & Safe Zones:_ Follow [`references/audio-and-qa-checklist.md`](audio-and-qa-checklist.md) — voice `-14` to `-16 LUFS`, music ducked `-22` to `-26 dB` under speech (dropping cleanly on punchlines), purposeful SFX `-14` to `-18 dB`, true peak `-1.0 dBTP`, and strict platform UI safe zones.
