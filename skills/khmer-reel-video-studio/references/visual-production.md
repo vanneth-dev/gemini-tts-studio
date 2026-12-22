@@ -21,6 +21,10 @@ Use this blueprint for **Coding Tutorials, System Design, Bug Fixes, UI/UX, and 
 5. **Viral Pacing & Tactile Audio:**
    - Trigger a clean visual change every `2.5–4.0s` (`9:16`) or `5–8s` (`16:9`) strictly on spoken trigger words (`timings.json`): **Pain Hook (`0–3s`) → Visual Why (`3–12s`) → 5-Line Spotlight Fix (`12–32s`) → Animated Before/After Proof (`32–45s`) → 1-Line Takeaway + `Save ទុកប្រើ!` (`45–55s`)**.
    - Pair every highlighted code line / button press with a crisp subtle `click` SFX, card swaps with a soft `whoosh`, and the final benchmark reveal with a clean `pop` / `ding`.
+6. **Pro Motion Choreography (Smooth, Alive, Zero Robotic Cuts):**
+   - **Spring Physics:** Use snappy damped springs (`damping: 18–22, stiffness: 220–280`, `0.22–0.32s` settle with `2–3%` overshoot) — never flat linear movement or hard pop-ins.
+   - **Anticipation + Stagger:** Lead every UI action by `3–4` frames (cursor glides in → button compresses `0.94×` + expanding click ripple + `click` SFX → result card enters with `60–80ms` element stagger).
+   - **Living Code & Data Morphs:** Glide the spotlight bar smoothly from line `N` to `N+1` as each line is spoken, animate rolling number counters (`1,240ms → 4ms`), and keep glowing data packet dots flowing continuously along diagram arrows (`stroke-dashoffset`).
 
 ---
 

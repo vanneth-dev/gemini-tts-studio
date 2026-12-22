@@ -574,22 +574,28 @@ def draw_character(
 ) -> Tuple[float, float]:
     """Draw a stickman ('classic') or dressed story stick-cartoon ('story'). Returns (head_cx, head_top_y)."""
     dir_sign = 1.0 if facing != "left" else -1.0
-    ang = get_pose_angles(pose, t)
+    ang = dict(get_pose_angles(pose, t))
+    # Natural speaking head nod & subtle torso emphasis (stops cleanly on silence)
+    if mouth_open >= 0.14 and expression not in ("dead",):
+        ang["head"] += mouth_open * 3.4 * math.sin(t * 7.2)
+        ang["torso"] += mouth_open * 1.1 * math.sin(t * 3.6)
+    # Subtle Disney-style squash-and-stretch on vertical bounce poses
+    stretch = 1.0 + clamp(-ang["hip_dy"] / 320.0, -0.05, 0.08)
     s = scale
     is_story = style == "story"
 
     # Proportions: Story style has larger round head (~1/3 total height) & dressed torso
     if is_story:
-        leg_upper, leg_lower = 46.0 * s, 46.0 * s
-        torso_len = 86.0 * s
+        leg_upper, leg_lower = 46.0 * s * stretch, 46.0 * s * stretch
+        torso_len = 86.0 * s * stretch
         arm_upper, arm_lower = 44.0 * s, 42.0 * s
         head_r = 52.0 * s
         stroke = max(3, int(round(6.5 * s)))
         outline = (24, 24, 28)
         limb_col = (24, 24, 28)
     else:
-        leg_upper, leg_lower = 54.0 * s, 54.0 * s
-        torso_len = 76.0 * s
+        leg_upper, leg_lower = 54.0 * s * stretch, 54.0 * s * stretch
+        torso_len = 76.0 * s * stretch
         arm_upper, arm_lower = 44.0 * s, 42.0 * s
         head_r = 28.0 * s
         stroke = max(3, int(round(6.5 * s)))
@@ -961,20 +967,23 @@ def draw_speech_bubble(
     w: int,
     theme: Dict[str, Any],
     thought: bool = False,
+    pop_prog: float = 1.0,
 ) -> None:
-    if not text:
+    if not text or pop_prog <= 0.05:
         return
-    fnt = get_font(max(24, int(w * 0.028)), text)
+    pop = clamp(ease_val(pop_prog, "ease_out_back"), 0.2, 1.08)
+    fnt = get_font(max(20, int(w * 0.028 * min(1.0, pop))), text)
     lines = wrap_text(draw, text, fnt, int(w * 0.46))
     if not lines:
         return
     line_h = int(fnt.size * 1.48)
-    pad_x, pad_y = 24, 16
+    pad_x, pad_y = int(24 * min(1.0, pop)), int(16 * min(1.0, pop))
     text_w = max(draw.textbbox((0, 0), ln, font=fnt)[2] for ln in lines)
     bw, bh = text_w + pad_x * 2, len(lines) * line_h + pad_y * 2
     ax, ay = anchor
     bx = clamp(ax - bw / 2, 24, w - bw - 24)
-    by = max(24, ay - bh - 34)
+    rise = (1.0 - min(1.0, pop)) * 22.0
+    by = max(24, ay - bh - 34 + rise)
 
     draw.rounded_rectangle((bx, by, bx + bw, by + bh), radius=20, fill=theme["bubble_bg"], outline=theme["bubble_border"], width=4)
     if thought:
@@ -1213,9 +1222,14 @@ def render_scene_frame(
             img = Image.fromarray(arr, mode="RGB")
         draw = ImageDraw.Draw(img)
 
+    # Spring pop-in progress for props & bubbles on scene entry (snappy 0.24s)
+    prop_pop = lerp(0.76, 1.0, ease_val(clamp(scene_t / 0.24, 0.0, 1.0), "ease_out_back"))
+    char_pop = lerp(0.92, 1.0, ease_val(clamp(scene_t / 0.20, 0.0, 1.0), "ease_out_back"))
+    bubble_pop = clamp(scene_t / 0.18, 0.0, 1.0)
+
     for prop in scene.get("props", []):
         if prop.get("layer", "back") == "back":
-            draw_prop(draw, dict(prop, scale=float(prop.get("scale", 1.0)) * res_scale), w, h, ground_y, global_t, theme)
+            draw_prop(draw, dict(prop, scale=float(prop.get("scale", 1.0)) * res_scale * prop_pop), w, h, ground_y, global_t, theme)
 
     bubbles_to_draw: List[Tuple[Tuple[float, float], str, bool]] = []
     for ch in scene.get("characters", []):
@@ -1227,7 +1241,7 @@ def render_scene_frame(
         base_sc = float(ch.get("scale", 1.25 if (style == "story" and vertical) else 1.15))
         sc0 = base_sc * res_scale
         sc1 = float(ch.get("scale_end", base_sc)) * res_scale
-        sc = lerp(sc0, sc1, ease_val(prog, ease_mode))
+        sc = lerp(sc0, sc1, ease_val(prog, ease_mode)) * (1.0 if abs(x1 - x0) > 0.01 else char_pop)
 
         ch_gy = h * float(ch.get("ground_y", scene.get("ground_y", 0.70 if vertical else 0.75)))
         speech = ch.get("speech") or ""
@@ -1268,10 +1282,10 @@ def render_scene_frame(
 
     for prop in scene.get("props", []):
         if prop.get("layer", "back") == "front":
-            draw_prop(draw, dict(prop, scale=float(prop.get("scale", 1.0)) * res_scale), w, h, ground_y, global_t, theme)
+            draw_prop(draw, dict(prop, scale=float(prop.get("scale", 1.0)) * res_scale * prop_pop), w, h, ground_y, global_t, theme)
 
     for anchor, txt, is_thought in bubbles_to_draw:
-        draw_speech_bubble(draw, anchor, txt, w, theme, thought=is_thought)
+        draw_speech_bubble(draw, anchor, txt, w, theme, thought=is_thought, pop_prog=bubble_pop)
 
     cam = scene.get("camera", {})
     zoom0 = float(cam.get("zoom", 1.0))
