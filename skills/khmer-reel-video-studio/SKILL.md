@@ -112,11 +112,16 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
 - Drive active-word highlights directly from `t = frame / timings.fps` against `word.startSec <= t < word.endSec`; clear highlights during pauses. Shape the full Khmer line together (never negative stroke width on Khmer text).
 - Generate a dedicated high-CTR `output/thumbnail.png` poster (one focal subject + bold 2–4 word Khmer hook). Never insert the thumbnail into Frame 0 or screenshot Frame 0 as the cover.
 
-### Step 5 — Render, Inspect & Deliver
-1. **Visual Preview Gate:** Render and visually inspect (`read_file`) peak frames for **every scene (`1..N`)**, mid-animation frames, and `output/thumbnail.png`. Verify zero text overflow, intact Khmer subscripts, clean face/safe zones ([audio-and-qa-checklist.md](references/audio-and-qa-checklist.md)), crisp contrast, and clean anatomy.
-2. **Post-Render Verification:** Run `verify_sync.py` (post-render), verify dimensions/FPS/audio/duration with `ffprobe`, and complete **Listening Pass 2** on the actual exported `output/video.mp4` (or `output/reel.mp4`). Repair and re-verify any mismatch—never shift good audio to hide visual delay.
-3. **Deliverables & Social Pack:** Export `output/video.mp4` (or `output/reel.mp4`), `output/captions.srt`, `output/thumbnail.png`, and `output/post.txt` (and print in chat in Khmer): for `9:16` include 3 Hook titles, Facebook Reels, TikTok, YouTube Shorts SEO & Pinned Comment; for `16:9` include 3 YouTube titles, description, chapter timestamps & tags.
-4. **Handoff, Learning & Optional Khmer Slide Deck:** Report verified paths, models used, checks performed, and any unverified items. Invite brief Khmer feedback, save confirmed reusable rules to `$STUDIO/.video-template/` with a 1-line summary, and offer a 1-click add-on: `បងចង់ឱ្យខ្ញុំបង្កើត Khmer Slide Deck សម្រាប់អ្នកថ្មី ពីប្រធានបទនេះបន្ថែមអត់?` (routes to `khmer-slide-deck` using the same verified facts).
+### Step 5 — Render, Auto-QA & Self-Improve Loop, Deliver
+1. **Automated Bug & Quality Audit (`qa_video.py`):** Immediately after rendering `output/video.mp4`, run:
+   ```sh
+   python3 "$SKILL/scripts/qa_video.py" --video output/video.mp4 --audio assets/audio/voice.wav --timings timings.json --srt output/captions.srt
+   ```
+   This checks H.264/`yuv420p`, A/V duration match, black Frame 0, frozen scenes, audio loudness/clipping/dead tails, AND strict `verify_sync.py` (`<= 60ms` voice/video/CC alignment).
+2. **Visual Quality Inspection:** Visually inspect (`read_file`) peak frames for **every scene (`1..N`)**, mid-animation frames, and `output/thumbnail.png` — check text overflow, intact Khmer subscripts, safe zones ([audio-and-qa-checklist.md](references/audio-and-qa-checklist.md)), crisp contrast, clean faces/hands, and lip-sync closure during pauses.
+3. **Auto-Improve Loop (Up to 2 Automatic Repair Passes — Never Deliver Buggy Video):** If `qa_video.py` OR visual inspection finds ANY bug or low-quality issue (sync drift, black frame, frozen scene, text overflow, broken Khmer glyphs, weak contrast, clipped audio, awkward pacing), **automatically fix the root cause, re-render, and re-run Steps 5.1–5.2** (up to 2 passes) before delivering. Never shift good audio to hide visual delay.
+4. **Deliverables & Social Pack:** Export `output/video.mp4` (or `output/reel.mp4`), `output/captions.srt`, `output/thumbnail.png`, and `output/post.txt` (and print in chat in Khmer): for `9:16` include 3 Hook titles, Facebook Reels, TikTok, YouTube Shorts SEO & Pinned Comment; for `16:9` include 3 YouTube titles, description, chapter timestamps & tags.
+5. **Handoff, Learning & Optional Khmer Slide Deck:** Report verified paths, models used, QA checks passed (and any auto-fixes applied), and any unverified items. Invite brief Khmer feedback, save confirmed reusable rules to `$STUDIO/.video-template/` with a 1-line summary, and offer a 1-click add-on: `បងចង់ឱ្យខ្ញុំបង្កើត Khmer Slide Deck សម្រាប់អ្នកថ្មី ពីប្រធានបទនេះបន្ថែមអត់?` (routes to `khmer-slide-deck` using the same verified facts).
 
 ## 4. Non-Negotiable Guardrails
 
