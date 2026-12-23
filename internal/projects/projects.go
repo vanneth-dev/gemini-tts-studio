@@ -1,9 +1,12 @@
 package projects
 
 import (
+	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -15,6 +18,9 @@ type Summary struct {
 	Slug          string `json:"slug"`
 	Name          string `json:"name"`
 	Series        string `json:"series"`
+	StyleID       string `json:"styleId,omitempty"`
+	FolderPath    string `json:"folderPath"`
+	VideoPath     string `json:"videoPath,omitempty"`
 	HasVideo      bool   `json:"hasVideo"`
 	VideoURL      string `json:"videoUrl,omitempty"`
 	HasThumbnail  bool   `json:"hasThumbnail"`
@@ -22,7 +28,9 @@ type Summary struct {
 	HasStoryboard bool   `json:"hasStoryboard"`
 	HasTimings    bool   `json:"hasTimings"`
 	HasCaptions   bool   `json:"hasCaptions"`
+	HasPost       bool   `json:"hasPost"`
 	SizeBytes     int64  `json:"sizeBytes"`
+	CreatedAt     string `json:"createdAt"`
 	UpdatedAt     string `json:"updatedAt"`
 }
 
@@ -41,6 +49,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/projects", h.HandleList)
 	mux.HandleFunc("GET /api/projects/media/{kind}/{slug...}", h.HandleServeMedia)
 	mux.HandleFunc("GET /api/projects/{rest...}", h.handleLegacyMedia)
+	mux.HandleFunc("POST /api/projects/open-folder/{slug...}", h.HandleOpenFolder)
 }
 
 func (h *Handler) handleLegacyMedia(w http.ResponseWriter, r *http.Request) {
@@ -151,6 +160,19 @@ func findProjectCaptions(dir string) (string, os.FileInfo, bool) {
 	return "", nil, false
 }
 
+func findProjectPost(dir string) (string, os.FileInfo, bool) {
+	for _, candidate := range []string{
+		filepath.Join(dir, "output", "post.txt"),
+		filepath.Join(dir, "post.txt"),
+		filepath.Join(dir, "assets", "post.txt"),
+	} {
+		if info, ok := fileExists(candidate); ok {
+			return candidate, info, true
+		}
+	}
+	return "", nil, false
+}
+
 func isProjectDir(dir string) bool {
 	if _, _, ok := findProjectVideo(dir); ok {
 		return true
@@ -164,50 +186,133 @@ func isProjectDir(dir string) bool {
 	return dirExists(filepath.Join(dir, "assets"))
 }
 
+func detectProjectStyle(dir, slug string) string {
+	storyboardPath := filepath.Join(dir, "storyboard.json")
+	if _, ok := fileExists(storyboardPath); ok {
+		f, err := os.Open(storyboardPath)
+		if err == nil {
+			defer f.Close()
+			buf, _ := io.ReadAll(io.LimitReader(f, 4096))
+			content := string(buf)
+			if strings.Contains(content, "clearing") || strings.Contains(content, "village") || strings.Contains(content, "alpine") {
+				return "moderngl-3d"
+			}
+		}
+		return "cartoon-3d-world"
+	}
+	if _, ok := fileExists(filepath.Join(dir, "render_pixar.m")); ok {
+		return "pixar-3d"
+	}
+	if _, ok := fileExists(filepath.Join(dir, "render3d.m")); ok {
+		return "pixar-3d"
+	}
+	if strings.HasSuffix(slug, "-3d") {
+		return "pixar-3d"
+	}
+	if _, ok := fileExists(filepath.Join(dir, "render_2d.m")); ok {
+		return "2d-story"
+	}
+	if strings.HasSuffix(slug, "-2d") {
+		return "2d-story"
+	}
+	if _, ok := fileExists(filepath.Join(dir, "scene.m")); ok {
+		return "coding-tutorial"
+	}
+	if _, ok := fileExists(filepath.Join(dir, "build_timeline.py")); ok {
+		return "coding-tutorial"
+	}
+	if _, ok := fileExists(filepath.Join(dir, "assets", "shots", "veo_stitched.mp4")); ok {
+		return "gemini-omni"
+	}
+	return ""
+}
+
+func hostPath(relPath string) string {
+	hostRoot := strings.TrimRight(strings.TrimSpace(os.Getenv("TTS_HOST_ROOT")), "/")
+	if hostRoot != "" {
+		return hostRoot + "/" + strings.TrimLeft(filepath.ToSlash(relPath), "/")
+	}
+	if abs, err := filepath.Abs(relPath); err == nil {
+		return abs
+	}
+	return filepath.ToSlash(relPath)
+}
+
+func resolveFolderPath(dir, slug string) string {
+	if strings.TrimSpace(os.Getenv("TTS_HOST_ROOT")) != "" {
+		return hostPath(filepath.Join("studio", "projects", filepath.FromSlash(slug)))
+	}
+	return hostPath(dir)
+}
+
 func buildSummary(dir, slug, name, series string, entry os.DirEntry) Summary {
 	item := Summary{
-		Slug:   slug,
-		Name:   name,
-		Series: series,
+		Slug:       slug,
+		Name:       name,
+		Series:     series,
+		StyleID:    detectProjectStyle(dir, slug),
+		FolderPath: resolveFolderPath(dir, slug),
 	}
-	var newest time.Time
+	var earliest, newest time.Time
+	trackTime := func(t time.Time) {
+		if t.IsZero() {
+			return
+		}
+		if earliest.IsZero() || t.Before(earliest) {
+			earliest = t
+		}
+		if newest.IsZero() || t.After(newest) {
+			newest = t
+		}
+	}
 
-	if _, info, ok := findProjectVideo(dir); ok {
+	if vp, info, ok := findProjectVideo(dir); ok {
 		item.HasVideo = true
 		item.VideoURL = "/api/projects/media/video/" + slug
+		if relVideo, err := filepath.Rel(dir, vp); err == nil {
+			item.VideoPath = strings.TrimRight(item.FolderPath, "/") + "/" + filepath.ToSlash(relVideo)
+		} else {
+			item.VideoPath = filepath.ToSlash(vp)
+		}
 		item.SizeBytes = info.Size()
-		newest = info.ModTime()
+		trackTime(info.ModTime())
 	}
 	if _, info, ok := findProjectThumbnail(dir); ok {
 		item.HasThumbnail = true
 		item.ThumbnailURL = "/api/projects/media/thumbnail/" + slug
-		if info.ModTime().After(newest) {
-			newest = info.ModTime()
-		}
+		trackTime(info.ModTime())
 	}
 	if info, ok := fileExists(filepath.Join(dir, "storyboard.json")); ok {
 		item.HasStoryboard = true
-		if info.ModTime().After(newest) {
-			newest = info.ModTime()
-		}
+		trackTime(info.ModTime())
 	}
 	if info, ok := fileExists(filepath.Join(dir, "timings.json")); ok {
 		item.HasTimings = true
-		if info.ModTime().After(newest) {
-			newest = info.ModTime()
-		}
+		trackTime(info.ModTime())
 	}
 	if _, info, ok := findProjectCaptions(dir); ok {
 		item.HasCaptions = true
-		if info.ModTime().After(newest) {
-			newest = info.ModTime()
+		trackTime(info.ModTime())
+	}
+	if _, info, ok := findProjectPost(dir); ok {
+		item.HasPost = true
+		trackTime(info.ModTime())
+	}
+	for _, scriptRel := range []string{filepath.Join("assets", "script.txt"), "script.txt"} {
+		if info, ok := fileExists(filepath.Join(dir, scriptRel)); ok {
+			trackTime(info.ModTime())
 		}
 	}
-	if newest.IsZero() {
-		if info, err := entry.Info(); err == nil {
-			newest = info.ModTime()
+	if earliest.IsZero() || newest.IsZero() {
+		if info, err := os.Stat(dir); err == nil {
+			trackTime(info.ModTime())
+		} else if entry != nil {
+			if info, err := entry.Info(); err == nil {
+				trackTime(info.ModTime())
+			}
 		}
 	}
+	item.CreatedAt = earliest.Format(time.RFC3339)
 	item.UpdatedAt = newest.Format(time.RFC3339)
 	return item
 }
@@ -253,6 +358,9 @@ func (h *Handler) HandleList(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sort.Slice(items, func(i, j int) bool {
+		if items[i].CreatedAt != items[j].CreatedAt {
+			return items[i].CreatedAt > items[j].CreatedAt
+		}
 		if items[i].UpdatedAt != items[j].UpdatedAt {
 			return items[i].UpdatedAt > items[j].UpdatedAt
 		}
@@ -281,6 +389,8 @@ func (h *Handler) HandleServeMedia(w http.ResponseWriter, r *http.Request) {
 		target, _, ok = findProjectThumbnail(dir)
 	case "captions":
 		target, _, ok = findProjectCaptions(dir)
+	case "post":
+		target, _, ok = findProjectPost(dir)
 	case "storyboard":
 		target = filepath.Join(dir, "storyboard.json")
 		_, ok = fileExists(target)
@@ -294,4 +404,75 @@ func (h *Handler) HandleServeMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.ServeFile(w, r, target)
+}
+
+func buildOpenCommand(folderPath string) string {
+	shellPath := folderPath
+	if strings.HasPrefix(shellPath, "~/") {
+		shellPath = "$HOME/" + strings.TrimPrefix(shellPath, "~/")
+	}
+	return `open "` + shellPath + `"`
+}
+
+func (h *Handler) HandleOpenFolder(w http.ResponseWriter, r *http.Request) {
+	slug := r.PathValue("slug")
+	if !isValidSlug(slug) {
+		httpjson.Error(w, http.StatusBadRequest, "invalid project slug")
+		return
+	}
+
+	parts := strings.Split(slug, "/")
+	dir := filepath.Join(append([]string{h.RootDir}, parts...)...)
+	if !dirExists(dir) {
+		httpjson.Error(w, http.StatusNotFound, "project not found")
+		return
+	}
+
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		absDir = dir
+	}
+	folderPath := resolveFolderPath(dir, slug)
+
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.Command("open", absDir)
+	case "windows":
+		cmd = exec.Command("explorer", absDir)
+	case "linux":
+		xdgPath, lookErr := exec.LookPath("xdg-open")
+		hasDisplay := os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != ""
+		if lookErr != nil || !hasDisplay {
+			httpjson.Write(w, http.StatusNotImplemented, map[string]any{
+				"ok":          false,
+				"error":       "Running inside Docker: cannot launch host Finder/File Manager directly.",
+				"openCommand": buildOpenCommand(folderPath),
+				"folderPath":  folderPath,
+			})
+			return
+		}
+		cmd = exec.Command(xdgPath, absDir)
+	default:
+		httpjson.Write(w, http.StatusNotImplemented, map[string]any{
+			"ok":          false,
+			"error":       "Unsupported operating system for launching file manager.",
+			"openCommand": buildOpenCommand(folderPath),
+			"folderPath":  folderPath,
+		})
+		return
+	}
+
+	if err := cmd.Start(); err != nil {
+		httpjson.Error(w, http.StatusInternalServerError, "failed to open folder")
+		return
+	}
+	go func() {
+		_ = cmd.Wait()
+	}()
+
+	httpjson.Write(w, http.StatusOK, map[string]any{
+		"ok":         true,
+		"folderPath": folderPath,
+	})
 }

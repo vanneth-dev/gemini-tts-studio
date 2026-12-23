@@ -96,7 +96,11 @@ export const App: React.FC = () => {
         <Route
           path="/video"
           element={
-            <VideoStudioPage config={config} onJobDone={refreshProjects} />
+            <VideoStudioPage
+              config={config}
+              projects={projects}
+              onJobDone={refreshProjects}
+            />
           }
         />
         <Route path="/projects" element={<ProjectsPage projects={projects} />} />

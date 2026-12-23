@@ -295,3 +295,377 @@ func TestAlternativeVideoThumbnailAndCaptionsFilenames(t *testing.T) {
 		}
 	}
 }
+
+func TestCreatedAtAndDefaultSortOrder(t *testing.T) {
+	tmp := t.TempDir()
+
+	// Project A: created earliest (Jan 1 via assets/script.txt), updated latest (May 10 via video.mp4).
+	projA := filepath.Join(tmp, "proj-a")
+	if err := os.MkdirAll(filepath.Join(projA, "assets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(projA, "output"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	scriptA := filepath.Join(projA, "assets", "script.txt")
+	videoA := filepath.Join(projA, "output", "video.mp4")
+	if err := os.WriteFile(scriptA, []byte("script a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(videoA, []byte("mp4 a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tJan1 := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+	tMay10 := time.Date(2026, 5, 10, 10, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(scriptA, tJan1, tJan1); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(videoA, tMay10, tMay10); err != nil {
+		t.Fatal(err)
+	}
+
+	// Project B: created newest (Apr 1 via script.txt), updated Apr 2 via storyboard.json.
+	projB := filepath.Join(tmp, "proj-b")
+	if err := os.MkdirAll(projB, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	scriptB := filepath.Join(projB, "script.txt")
+	storyB := filepath.Join(projB, "storyboard.json")
+	if err := os.WriteFile(scriptB, []byte("script b"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(storyB, []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tApr1 := time.Date(2026, 4, 1, 10, 0, 0, 0, time.UTC)
+	tApr2 := time.Date(2026, 4, 2, 10, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(scriptB, tApr1, tApr1); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(storyB, tApr2, tApr2); err != nil {
+		t.Fatal(err)
+	}
+
+	mux := http.NewServeMux()
+	NewHandler(tmp).Register(mux)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/projects", nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	var payload struct {
+		Projects []Summary `json:"projects"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Projects) != 2 {
+		t.Fatalf("expected 2 projects, got %d", len(payload.Projects))
+	}
+
+	// proj-b was created Apr 1 > proj-a created Jan 1, even though proj-a was updated May 10.
+	if payload.Projects[0].Slug != "proj-b" || payload.Projects[1].Slug != "proj-a" {
+		t.Fatalf("expected CreatedAt DESC order [proj-b, proj-a], got [%s, %s]", payload.Projects[0].Slug, payload.Projects[1].Slug)
+	}
+	if payload.Projects[0].CreatedAt == "" || payload.Projects[0].UpdatedAt == "" {
+		t.Fatalf("expected non-empty CreatedAt and UpdatedAt for proj-b: %+v", payload.Projects[0])
+	}
+	gotCreatedA, err := time.Parse(time.RFC3339, payload.Projects[1].CreatedAt)
+	if err != nil || !gotCreatedA.Equal(tJan1) {
+		t.Fatalf("expected proj-a CreatedAt=%s, got %q (err=%v)", tJan1.Format(time.RFC3339), payload.Projects[1].CreatedAt, err)
+	}
+	gotUpdatedA, err := time.Parse(time.RFC3339, payload.Projects[1].UpdatedAt)
+	if err != nil || !gotUpdatedA.Equal(tMay10) {
+		t.Fatalf("expected proj-a UpdatedAt=%s, got %q (err=%v)", tMay10.Format(time.RFC3339), payload.Projects[1].UpdatedAt, err)
+	}
+}
+
+func TestDetectProjectStyle(t *testing.T) {
+	tmp := t.TempDir()
+
+	// 1. coding-tutorial via scene.m
+	codingDir := filepath.Join(tmp, "cpp-intro")
+	if err := os.MkdirAll(filepath.Join(codingDir, "output"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(codingDir, "output", "video.mp4"), []byte("mp4"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(codingDir, "scene.m"), []byte("// objc"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// 2. cartoon-3d-world via storyboard.json with "office"
+	cartoonDir := filepath.Join(tmp, "office-story")
+	if err := os.MkdirAll(cartoonDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cartoonDir, "storyboard.json"), []byte(`{"env":"office"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// 3. moderngl-3d via storyboard.json with "clearing"
+	modernDir := filepath.Join(tmp, "forest-story")
+	if err := os.MkdirAll(modernDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(modernDir, "storyboard.json"), []byte(`{"env":"clearing"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	mux := http.NewServeMux()
+	NewHandler(tmp).Register(mux)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/projects", nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	var payload struct {
+		Projects []Summary `json:"projects"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+
+	gotStyles := map[string]string{}
+	for _, p := range payload.Projects {
+		gotStyles[p.Slug] = p.StyleID
+	}
+
+	wantStyles := map[string]string{
+		"cpp-intro":    "coding-tutorial",
+		"office-story": "cartoon-3d-world",
+		"forest-story": "moderngl-3d",
+	}
+	for slug, want := range wantStyles {
+		if gotStyles[slug] != want {
+			t.Errorf("slug %q: got styleId %q, want %q", slug, gotStyles[slug], want)
+		}
+	}
+}
+
+func TestFolderAndVideoPath(t *testing.T) {
+	tmp := t.TempDir()
+	projDir := filepath.Join(tmp, "demo-reel")
+	if err := os.MkdirAll(filepath.Join(projDir, "output"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(projDir, "output", "video.mp4"), []byte("mp4bytes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("TTS_HOST_ROOT", "/host/studio")
+
+	mux := http.NewServeMux()
+	NewHandler(tmp).Register(mux)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/projects", nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	var payload struct {
+		Projects []Summary `json:"projects"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Projects) != 1 {
+		t.Fatalf("expected 1 project, got %d", len(payload.Projects))
+	}
+	p := payload.Projects[0]
+	if p.FolderPath != "/host/studio/studio/projects/demo-reel" {
+		t.Errorf("got folderPath %q, want %q", p.FolderPath, "/host/studio/studio/projects/demo-reel")
+	}
+	if p.VideoPath != "/host/studio/studio/projects/demo-reel/output/video.mp4" {
+		t.Errorf("got videoPath %q, want %q", p.VideoPath, "/host/studio/studio/projects/demo-reel/output/video.mp4")
+	}
+}
+
+func TestHandleOpenFolderValidationAndNotFound(t *testing.T) {
+	tmp := t.TempDir()
+	h := NewHandler(tmp)
+	mux := http.NewServeMux()
+	h.Register(mux)
+
+	badSlugs := []string{
+		"",
+		"../secret",
+		"cpp/../secret",
+		"a/b/c",
+	}
+	for _, slug := range badSlugs {
+		req := httptest.NewRequest(http.MethodPost, "/api/projects/open-folder/placeholder", nil)
+		req.SetPathValue("slug", slug)
+		rec := httptest.NewRecorder()
+		h.HandleOpenFolder(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("slug %q: expected 400, got %d", slug, rec.Code)
+		}
+	}
+
+	// Encoded traversal via mux must also return 400.
+	traversalReq := httptest.NewRequest(http.MethodPost, "/api/projects/open-folder/%2e%2e/secret", nil)
+	traversalRec := httptest.NewRecorder()
+	mux.ServeHTTP(traversalRec, traversalReq)
+	if traversalRec.Code != http.StatusBadRequest {
+		t.Errorf("encoded traversal: expected 400, got %d", traversalRec.Code)
+	}
+
+	// Missing projects must return 404.
+	missingURLs := []string{
+		"/api/projects/open-folder/does-not-exist",
+		"/api/projects/open-folder/cpp/does-not-exist",
+	}
+	for _, urlPath := range missingURLs {
+		req := httptest.NewRequest(http.MethodPost, urlPath, nil)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("POST %s: expected 404, got %d", urlPath, rec.Code)
+		}
+	}
+}
+
+func TestProjectPostDetectionAndServing(t *testing.T) {
+	tmp := t.TempDir()
+
+	// Project with output/post.txt
+	projOut := filepath.Join(tmp, "post-output")
+	if err := os.MkdirAll(filepath.Join(projOut, "output"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(projOut, "output", "video.mp4"), []byte("mp4"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(projOut, "output", "post.txt"), []byte("Caption from output"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Project with assets/post.txt fallback
+	projAssets := filepath.Join(tmp, "post-assets")
+	if err := os.MkdirAll(filepath.Join(projAssets, "assets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(projAssets, "assets", "post.txt"), []byte("Caption from assets"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Project without post.txt
+	projNone := filepath.Join(tmp, "no-post")
+	if err := os.MkdirAll(projNone, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(projNone, "storyboard.json"), []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	mux := http.NewServeMux()
+	NewHandler(tmp).Register(mux)
+
+	listReq := httptest.NewRequest(http.MethodGet, "/api/projects", nil)
+	listRec := httptest.NewRecorder()
+	mux.ServeHTTP(listRec, listReq)
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", listRec.Code)
+	}
+	var payload struct {
+		Projects []Summary `json:"projects"`
+	}
+	if err := json.Unmarshal(listRec.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	bySlug := map[string]Summary{}
+	for _, p := range payload.Projects {
+		bySlug[p.Slug] = p
+	}
+	if !bySlug["post-output"].HasPost {
+		t.Errorf("expected HasPost=true for post-output")
+	}
+	if !bySlug["post-assets"].HasPost {
+		t.Errorf("expected HasPost=true for post-assets")
+	}
+	if bySlug["no-post"].HasPost {
+		t.Errorf("expected HasPost=false for no-post")
+	}
+
+	// Serve output/post.txt
+	req1 := httptest.NewRequest(http.MethodGet, "/api/projects/media/post/post-output", nil)
+	rec1 := httptest.NewRecorder()
+	mux.ServeHTTP(rec1, req1)
+	if rec1.Code != http.StatusOK || rec1.Body.String() != "Caption from output" {
+		t.Fatalf("GET post-output: got %d %q", rec1.Code, rec1.Body.String())
+	}
+
+	// Serve assets/post.txt
+	req2 := httptest.NewRequest(http.MethodGet, "/api/projects/media/post/post-assets", nil)
+	rec2 := httptest.NewRecorder()
+	mux.ServeHTTP(rec2, req2)
+	if rec2.Code != http.StatusOK || rec2.Body.String() != "Caption from assets" {
+		t.Fatalf("GET post-assets: got %d %q", rec2.Code, rec2.Body.String())
+	}
+
+	// 404 when missing
+	req3 := httptest.NewRequest(http.MethodGet, "/api/projects/media/post/no-post", nil)
+	rec3 := httptest.NewRecorder()
+	mux.ServeHTTP(rec3, req3)
+	if rec3.Code != http.StatusNotFound {
+		t.Fatalf("GET no-post: expected 404, got %d", rec3.Code)
+	}
+}
+
+func TestPortableHomeHostRootAndOpenCommand(t *testing.T) {
+	tmp := t.TempDir()
+	projDir := filepath.Join(tmp, "demo-reel")
+	if err := os.MkdirAll(filepath.Join(projDir, "output"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(projDir, "output", "video.mp4"), []byte("mp4"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("TTS_HOST_ROOT", "~/Development/gemini-tts-studio")
+
+	mux := http.NewServeMux()
+	NewHandler(tmp).Register(mux)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/projects", nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	var payload struct {
+		Projects []Summary `json:"projects"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Projects) != 1 {
+		t.Fatalf("expected 1 project, got %d", len(payload.Projects))
+	}
+
+	p := payload.Projects[0]
+	wantFolder := "~/Development/gemini-tts-studio/studio/projects/demo-reel"
+	wantVideo := "~/Development/gemini-tts-studio/studio/projects/demo-reel/output/video.mp4"
+	if p.FolderPath != wantFolder {
+		t.Errorf("got folderPath %q, want %q", p.FolderPath, wantFolder)
+	}
+	if p.VideoPath != wantVideo {
+		t.Errorf("got videoPath %q, want %q", p.VideoPath, wantVideo)
+	}
+
+	gotCmd := buildOpenCommand(p.FolderPath)
+	wantCmd := `open "$HOME/Development/gemini-tts-studio/studio/projects/demo-reel"`
+	if gotCmd != wantCmd {
+		t.Errorf("got openCommand %q, want %q", gotCmd, wantCmd)
+	}
+	if gotAbs := buildOpenCommand("/abs/path"); gotAbs != `open "/abs/path"` {
+		t.Errorf("got abs openCommand %q, want %q", gotAbs, `open "/abs/path"`)
+	}
+}

@@ -1,1 +1,25 @@
-{"root":["./src/app.tsx","./src/main.tsx","./src/features/memory/index.ts","./src/features/memory/components/memorypage.tsx","./src/features/memory/services/memoryservice.ts","./src/features/overview/index.ts","./src/features/overview/components/overviewpage.tsx","./src/features/projects/index.ts","./src/features/projects/components/projectspage.tsx","./src/features/projects/services/projectsservice.ts","./src/features/video/index.ts","./src/features/video/components/videostudiopage.tsx","./src/features/video/services/videoservice.ts","./src/features/voice/index.ts","./src/features/voice/components/voicestudiopage.tsx","./src/features/voice/services/voiceservice.ts","./src/shared/components/dashboardshell.tsx","./src/shared/lib/api/clients.ts","./src/shared/types/studio.ts"],"version":"5.9.3"}
+{
+  "root": [
+    "./src/app.tsx",
+    "./src/main.tsx",
+    "./src/features/memory/index.ts",
+    "./src/features/memory/components/memorypage.tsx",
+    "./src/features/memory/services/memoryservice.ts",
+    "./src/features/overview/index.ts",
+    "./src/features/overview/components/overviewpage.tsx",
+    "./src/features/projects/index.ts",
+    "./src/features/projects/components/projectspage.tsx",
+    "./src/features/projects/services/projectsservice.ts",
+    "./src/features/video/index.ts",
+    "./src/features/video/components/videostudiopage.tsx",
+    "./src/features/video/services/videoservice.ts",
+    "./src/features/voice/index.ts",
+    "./src/features/voice/components/voicestudiopage.tsx",
+    "./src/features/voice/services/voiceservice.ts",
+    "./src/shared/components/dashboardshell.tsx",
+    "./src/shared/components/searchableselect.tsx",
+    "./src/shared/lib/api/clients.ts",
+    "./src/shared/types/studio.ts"
+  ],
+  "version": "5.9.3"
+}

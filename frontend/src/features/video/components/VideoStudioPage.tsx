@@ -1,22 +1,43 @@
-import React, { useEffect, useState } from "react";
-import { Check, Copy, Play, Square } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ArrowRight, Check, Copy, Film, Play, Sparkles, Square } from "lucide-react";
 import {
   VIDEO_STYLES,
   extractErrorMessage,
   type StudioConfig,
+  type StudioProject,
   type VideoJob,
 } from "../../../shared/types/studio";
+import {
+  SearchableSelect,
+  type SelectOption,
+} from "../../../shared/components/SearchableSelect";
 import { cancelVideoJob, getVideoJob, startVideoJob } from "../services/videoService";
+
+const FORMAT_OPTIONS: SelectOption[] = [
+  { value: "9:16", label: "9:16 Shorts / Reels" },
+  { value: "16:9", label: "16:9 YouTube" },
+];
+
+const DURATION_OPTIONS: SelectOption[] = [
+  { value: "15-20s", label: "15–20s Fast Test" },
+  { value: "45-60s", label: "45–60s Standard Reel" },
+  { value: "75-90s", label: "75–90s Deep Story" },
+  { value: "2-3min", label: "2–3 min YouTube" },
+];
 
 interface VideoStudioPageProps {
   config: StudioConfig | null;
+  projects: StudioProject[];
   onJobDone: () => Promise<void>;
 }
 
 export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
   config,
+  projects,
   onJobDone,
 }) => {
+  const navigate = useNavigate();
   const [selectedStyleId, setSelectedStyleId] = useState("cartoon-3d-world");
   const [topic, setTopic] = useState("");
   const [projectName, setProjectName] = useState("");
@@ -28,16 +49,79 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
   const [job, setJob] = useState<VideoJob | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedAuto, setCopiedAuto] = useState(false);
+  const [copiedGuided, setCopiedGuided] = useState(false);
 
   const selectedStyle =
     VIDEO_STYLES.find((s) => s.id === selectedStyleId) ?? VIDEO_STYLES[8];
 
   const hasLocalAgents = (config?.localAgents?.length ?? 0) > 0;
 
-  const autoPrompt = `Use khmer-reel-video-studio in AUTO MODE, Style ${selectedStyle.number} (${selectedStyle.name}). Topic: ${
-    topic.trim() || "your Khmer topic here"
-  } (${duration}, ${format}, Voice ${voice}).`;
+  const voiceOptions = useMemo<SelectOption[]>(() => {
+    return (config?.voices ?? []).map((v) => ({
+      value: v.id,
+      label: v.label,
+      description: v.description,
+    }));
+  }, [config?.voices]);
+
+  const modelOptions = useMemo<SelectOption[]>(() => {
+    return (config?.models ?? []).map((m) => ({
+      value: m.id,
+      label: m.label,
+      description: m.description,
+    }));
+  }, [config?.models]);
+
+  const exampleProjects = useMemo<StudioProject[]>(() => {
+    const matched: StudioProject[] = [];
+    const seen = new Set<string>();
+
+    for (const proj of projects) {
+      if (proj.hasVideo && proj.styleId === selectedStyle.id && !seen.has(proj.slug)) {
+        seen.add(proj.slug);
+        matched.push(proj);
+        if (matched.length >= 6) {
+          return matched;
+        }
+      }
+    }
+
+    const bySlug = new Map<string, StudioProject>();
+    for (const proj of projects) {
+      if (proj.hasVideo) {
+        bySlug.set(proj.slug, proj);
+      }
+    }
+
+    for (const slug of selectedStyle.exampleProjectSlugs) {
+      if (seen.has(slug)) {
+        continue;
+      }
+      const found = bySlug.get(slug);
+      if (found) {
+        seen.add(slug);
+        matched.push(found);
+        if (matched.length >= 6) {
+          return matched;
+        }
+      }
+    }
+
+    return matched;
+  }, [projects, selectedStyle.exampleProjectSlugs, selectedStyle.id]);
+
+  const effectiveTopic =
+    topic.trim().length > 0
+      ? topic.trim()
+      : selectedStyle.exampleTopics[0] ?? "your Khmer topic here";
+
+  let autoPrompt = `Use khmer-reel-video-studio in AUTO MODE, Style ${selectedStyle.number} (${selectedStyle.name}). Topic: ${effectiveTopic} (${duration}, ${format}, Voice ${voice}).`;
+  if (script.trim().length > 0) {
+    autoPrompt = `${autoPrompt} Script: ${script.trim()}`;
+  }
+
+  const guidedPrompt = `Use khmer-reel-video-studio, Style ${selectedStyle.number} (${selectedStyle.name}).`;
 
   useEffect(() => {
     if (!job || job.status !== "running") {
@@ -102,11 +186,21 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
     }
   };
 
-  const handleCopyPrompt = async () => {
+  const handleCopyAuto = async () => {
     try {
       await navigator.clipboard.writeText(autoPrompt);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      setCopiedAuto(true);
+      window.setTimeout(() => setCopiedAuto(false), 1800);
+    } catch {
+      setError("Clipboard copy blocked by browser.");
+    }
+  };
+
+  const handleCopyGuided = async () => {
+    try {
+      await navigator.clipboard.writeText(guidedPrompt);
+      setCopiedGuided(true);
+      window.setTimeout(() => setCopiedGuided(false), 1800);
     } catch {
       setError("Clipboard copy blocked by browser.");
     }
@@ -117,7 +211,7 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
       <div>
         <h2 className="text-xl font-semibold tracking-tight">Video Studio (10 Styles)</h2>
         <p className="text-sm text-[#6B7280] mt-0.5">
-          Pick any style (including Style 9 Three.js + Remotion and Style 10 ModernGL 3D) and launch auto production.
+          Pick any style, inspect real example videos, click an example topic, and copy or run a ready-made prompt.
         </p>
       </div>
 
@@ -155,6 +249,84 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
         </div>
       </div>
 
+      <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#E5E7EB]">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2 py-0.5 text-[11px] font-semibold rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]">
+                Style #{selectedStyle.number}
+              </span>
+              <h3 className="text-base font-semibold text-[#14171F]">{selectedStyle.name}</h3>
+              <span className="text-xs text-[#6B7280]">{selectedStyle.khmerLabel}</span>
+            </div>
+            <p className="text-sm text-[#374151] mt-1.5">{selectedStyle.summary}</p>
+            <p className="text-xs text-[#6B7280] mt-1">
+              <span className="font-medium text-[#374151]">Best for:</span> {selectedStyle.bestFor}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="px-2 py-0.5 text-[11px] font-medium rounded-[3px] bg-[#F3F4F6] text-[#374151] border border-[#E5E7EB]">
+              {selectedStyle.engine}
+            </span>
+            <span className="px-2 py-0.5 text-[11px] font-medium rounded-[3px] bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]">
+              {selectedStyle.speedHint}
+            </span>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#374151]">
+            <Sparkles className="h-3.5 w-3.5 text-[#3B82F6]" />
+            <span>Example Topics (Click to Fill)</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {selectedStyle.exampleTopics.map((exampleTopic) => {
+              const isSelectedTopic = topic.trim() === exampleTopic;
+              return (
+                <button
+                  key={exampleTopic}
+                  type="button"
+                  onClick={() => setTopic(exampleTopic)}
+                  className={`px-2.5 py-1.5 text-xs rounded-[4px] border text-left transition-colors ${
+                    isSelectedTopic
+                      ? "bg-[#EFF6FF] border-[#3B82F6] text-[#1D4ED8] font-medium"
+                      : "bg-[#F9FAFB] border-[#E5E7EB] text-[#374151] hover:bg-[#F3F4F6]"
+                  }`}
+                >
+                  {exampleTopic}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <div className="text-xs font-semibold text-[#374151]">Real Example Videos</div>
+          {exampleProjects.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {exampleProjects.map((proj) => (
+                <button
+                  key={proj.slug}
+                  type="button"
+                  onClick={() => navigate(`/projects/${proj.slug}`)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[4px] border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE] transition-colors"
+                >
+                  <Film className="h-3.5 w-3.5 shrink-0" />
+                  <span>{proj.slug}</span>
+                  <span className="inline-flex items-center gap-0.5 text-[11px] text-[#2563EB] ml-1">
+                    Watch Example <ArrowRight className="h-3 w-3" />
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-[#6B7280] bg-[#F9FAFB] border border-[#E5E7EB] rounded-[4px] px-3 py-2">
+              No rendered example yet — copy the prompt below to create your first one.
+            </p>
+          )}
+        </div>
+      </div>
+
       <form
         onSubmit={handleStart}
         className="bg-white border border-[#E5E7EB] rounded-[4px] p-5 space-y-4"
@@ -171,31 +343,21 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
             />
           </label>
 
-          <label className="block">
-            <span className="text-xs font-medium text-[#374151]">Format</span>
-            <select
-              value={format}
-              onChange={(e) => setFormat(e.target.value as "9:16" | "16:9")}
-              className="mt-1 w-full px-3 py-2 text-sm rounded-[4px] border border-[#D1D5DB] bg-white"
-            >
-              <option value="9:16">9:16 Shorts / Reels</option>
-              <option value="16:9">16:9 YouTube</option>
-            </select>
-          </label>
+          <SearchableSelect
+            label="Format"
+            options={FORMAT_OPTIONS}
+            value={format}
+            onChange={(val) => setFormat(val as "9:16" | "16:9")}
+            searchPlaceholder="Search format..."
+          />
 
-          <label className="block">
-            <span className="text-xs font-medium text-[#374151]">Duration</span>
-            <select
-              value={duration}
-              onChange={(e) => setDuration(e.target.value)}
-              className="mt-1 w-full px-3 py-2 text-sm rounded-[4px] border border-[#D1D5DB] bg-white"
-            >
-              <option value="15-20s">15–20s Fast Test</option>
-              <option value="45-60s">45–60s Standard Reel</option>
-              <option value="75-90s">75–90s Deep Story</option>
-              <option value="2-3min">2–3 min YouTube</option>
-            </select>
-          </label>
+          <SearchableSelect
+            label="Duration"
+            options={DURATION_OPTIONS}
+            value={duration}
+            onChange={setDuration}
+            searchPlaceholder="Search duration..."
+          />
 
           <label className="block">
             <span className="text-xs font-medium text-[#374151]">Project Slug (optional)</span>
@@ -208,35 +370,22 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
             />
           </label>
 
-          <label className="block">
-            <span className="text-xs font-medium text-[#374151]">Voice</span>
-            <select
-              value={voice}
-              onChange={(e) => setVoice(e.target.value)}
-              className="mt-1 w-full px-3 py-2 text-sm rounded-[4px] border border-[#D1D5DB] bg-white"
-            >
-              {(config?.voices ?? []).map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SearchableSelect
+            label="Voice"
+            options={voiceOptions}
+            value={voice}
+            onChange={setVoice}
+            searchPlaceholder="Search voices..."
+          />
 
-          <label className="block sm:col-span-2">
-            <span className="text-xs font-medium text-[#374151]">TTS Model</span>
-            <select
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              className="mt-1 w-full px-3 py-2 text-sm rounded-[4px] border border-[#D1D5DB] bg-white"
-            >
-              {(config?.models ?? []).map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SearchableSelect
+            label="TTS Model"
+            options={modelOptions}
+            value={model}
+            onChange={setModel}
+            searchPlaceholder="Search models..."
+            className="sm:col-span-2"
+          />
         </div>
 
         <label className="block">
@@ -250,40 +399,81 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
           />
         </label>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <button
-            type="button"
-            onClick={handleCopyPrompt}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB]"
-          >
-            {copied ? <Check className="h-3.5 w-3.5 text-[#16A34A]" /> : <Copy className="h-3.5 w-3.5" />}
-            {copied ? "Copied AUTO Prompt" : "Copy AUTO MODE Prompt"}
-          </button>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 pt-1">
+          <div className="p-3.5 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] flex flex-col justify-between gap-2.5">
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="text-xs font-semibold text-[#14171F]">
+                  AUTO MODE Prompt (Zero Manual Steps)
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyAuto}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] shrink-0"
+                >
+                  {copiedAuto ? (
+                    <Check className="h-3.5 w-3.5 text-[#16A34A]" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  {copiedAuto ? "Copied" : "Copy"}
+                </button>
+              </div>
+              <div className="p-2.5 rounded-[4px] bg-white border border-[#E5E7EB] text-xs font-mono text-[#374151] break-words">
+                {autoPrompt}
+              </div>
+            </div>
+          </div>
 
-          <div className="flex items-center gap-2">
-            {job?.status === "running" && (
-              <button
-                type="button"
-                onClick={handleCancel}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-[4px] border border-[#FCA5A5] text-[#DC2626] bg-[#FEF2F2]"
-              >
-                <Square className="h-3.5 w-3.5" /> Cancel Job
-              </button>
-            )}
-            <button
-              type="submit"
-              disabled={busy || !hasLocalAgents}
-              title={hasLocalAgents ? "Run via local studio agent" : "No local agent registered on :8787 — copy AUTO MODE prompt instead"}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-[4px] bg-[#3B82F6] text-white hover:bg-[#2563EB] disabled:opacity-50"
-            >
-              <Play className="h-3.5 w-3.5" />
-              {busy ? "Starting..." : "Run Auto Video Job"}
-            </button>
+          <div className="p-3.5 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] flex flex-col justify-between gap-2.5">
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="text-xs font-semibold text-[#14171F]">
+                  Guided Mode Prompt (Let AI Suggest Topics First)
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyGuided}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] shrink-0"
+                >
+                  {copiedGuided ? (
+                    <Check className="h-3.5 w-3.5 text-[#16A34A]" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  {copiedGuided ? "Copied" : "Copy"}
+                </button>
+              </div>
+              <div className="p-2.5 rounded-[4px] bg-white border border-[#E5E7EB] text-xs font-mono text-[#374151] break-words">
+                {guidedPrompt}
+              </div>
+            </div>
           </div>
         </div>
 
-        <div className="p-3 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] text-xs font-mono text-[#374151] break-words">
-          {autoPrompt}
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+          {job?.status === "running" && (
+            <button
+              type="button"
+              onClick={handleCancel}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-[4px] border border-[#FCA5A5] text-[#DC2626] bg-[#FEF2F2]"
+            >
+              <Square className="h-3.5 w-3.5" /> Cancel Job
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={busy || !hasLocalAgents}
+            title={
+              hasLocalAgents
+                ? "Run via local studio agent"
+                : "No local agent registered on :8787 — copy AUTO MODE prompt instead"
+            }
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-[4px] bg-[#3B82F6] text-white hover:bg-[#2563EB] disabled:opacity-50"
+          >
+            <Play className="h-3.5 w-3.5" />
+            {busy ? "Starting..." : "Run Auto Video Job"}
+          </button>
         </div>
       </form>
 

@@ -12,11 +12,11 @@ services:
       TTS_HOST: "0.0.0.0"
       TTS_PORT: "8787"
       TTS_STUDIO_ROOT: "/app"
-      TTS_OUTPUT_DIR: "/app/audio"
+      TTS_HOST_ROOT: "${TTS_HOST_ROOT:-~/Development/gemini-tts-studio}"
+      TTS_OUTPUT_DIR: "/app/studio/audio"
       TTS_VIDEO_DIR: "/app/studio/projects"
       TTS_MEMORY_PATH: "/app/memory.json"
     volumes:
-      - ./audio:/app/audio
       - ./studio:/app/studio
       - ./memory.json:/app/memory.json
       - ./skills:/app/skills:ro

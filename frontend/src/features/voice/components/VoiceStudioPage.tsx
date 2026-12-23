@@ -1,10 +1,14 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Download, Play, Trash2, Volume2 } from "lucide-react";
 import {
   extractErrorMessage,
   type AudioFileItem,
   type StudioConfig,
 } from "../../../shared/types/studio";
+import {
+  SearchableSelect,
+  type SelectOption,
+} from "../../../shared/components/SearchableSelect";
 import {
   deleteAudioFile,
   generateVoice,
@@ -37,6 +41,30 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<GenerateVoiceResult | null>(null);
   const [playingFile, setPlayingFile] = useState<string | null>(null);
+
+  const modelOptions = useMemo<SelectOption[]>(() => {
+    return (config?.models ?? []).map((m) => ({
+      value: m.id,
+      label: m.label,
+      description: m.description,
+    }));
+  }, [config?.models]);
+
+  const voiceOptions = useMemo<SelectOption[]>(() => {
+    return (config?.voices ?? []).map((v) => ({
+      value: v.id,
+      label: v.label,
+      description: v.description,
+    }));
+  }, [config?.voices]);
+
+  const presetOptions = useMemo<SelectOption[]>(() => {
+    return (config?.stylePresets ?? []).map((p) => ({
+      value: p.id,
+      label: p.name,
+      description: p.engine,
+    }));
+  }, [config?.stylePresets]);
 
   const handlePresetChange = (nextId: string) => {
     setPresetId(nextId);
@@ -122,35 +150,21 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
               />
             </label>
 
-            <label className="block">
-              <span className="text-xs font-medium text-[#374151]">TTS Model</span>
-              <select
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
-                className="mt-1 w-full px-3 py-2 text-sm rounded-[4px] border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#3B82F6]"
-              >
-                {(config?.models ?? []).map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SearchableSelect
+              label="TTS Model"
+              options={modelOptions}
+              value={model}
+              onChange={setModel}
+              searchPlaceholder="Search models..."
+            />
 
-            <label className="block">
-              <span className="text-xs font-medium text-[#374151]">Voice</span>
-              <select
-                value={voice}
-                onChange={(e) => setVoice(e.target.value)}
-                className="mt-1 w-full px-3 py-2 text-sm rounded-[4px] border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#3B82F6]"
-              >
-                {(config?.voices ?? []).map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SearchableSelect
+              label="Voice"
+              options={voiceOptions}
+              value={voice}
+              onChange={setVoice}
+              searchPlaceholder="Search voices..."
+            />
 
             <label className="block">
               <span className="text-xs font-medium text-[#374151]">Speed ({speed.toFixed(2)}x)</span>
@@ -166,20 +180,13 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
             </label>
           </div>
 
-          <label className="block">
-            <span className="text-xs font-medium text-[#374151]">Style Preset</span>
-            <select
-              value={presetId}
-              onChange={(e) => handlePresetChange(e.target.value)}
-              className="mt-1 w-full px-3 py-2 text-sm rounded-[4px] border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#3B82F6]"
-            >
-              {(config?.stylePresets ?? []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SearchableSelect
+            label="Style Preset"
+            options={presetOptions}
+            value={presetId}
+            onChange={handlePresetChange}
+            searchPlaceholder="Search style presets..."
+          />
 
           <label className="block">
             <span className="text-xs font-medium text-[#374151]">

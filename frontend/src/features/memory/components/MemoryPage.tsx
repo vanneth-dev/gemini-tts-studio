@@ -6,10 +6,21 @@ import {
   type StudioMemory,
 } from "../../../shared/types/studio";
 import {
+  SearchableSelect,
+  type SelectOption,
+} from "../../../shared/components/SearchableSelect";
+import {
   deleteMemoryRule,
   setAutoApply,
   upsertMemoryRule,
 } from "../services/memoryService";
+
+const CATEGORY_OPTIONS: SelectOption[] = [
+  { value: "style", label: "style" },
+  { value: "pacing", label: "pacing" },
+  { value: "pronunciation", label: "pronunciation" },
+  { value: "visual", label: "visual" },
+];
 
 interface MemoryPageProps {
   memory: StudioMemory | null;
@@ -118,16 +129,13 @@ export const MemoryPage: React.FC<MemoryPageProps> = ({
         onSubmit={handleAddRule}
         className="bg-white border border-[#E5E7EB] rounded-[4px] p-4 flex flex-col sm:flex-row gap-2.5"
       >
-        <select
+        <SearchableSelect
+          options={CATEGORY_OPTIONS}
           value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          className="px-3 py-2 text-sm rounded-[4px] border border-[#D1D5DB] bg-white sm:w-40"
-        >
-          <option value="style">style</option>
-          <option value="pacing">pacing</option>
-          <option value="pronunciation">pronunciation</option>
-          <option value="visual">visual</option>
-        </select>
+          onChange={setCategory}
+          searchPlaceholder="Search category..."
+          className="sm:w-44"
+        />
         <input
           type="text"
           value={ruleText}
