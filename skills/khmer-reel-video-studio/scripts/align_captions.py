@@ -32,7 +32,8 @@ SR = 16000
 HOP_MS = 20
 HOP_SAMPLES = SR * HOP_MS // 1000  # 320 samples (20 ms)
 KHMER_COENG = "\u17d2"
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3-flash-preview"
+GEMINI_FALLBACK_MODELS = ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-flash-latest")
 
 
 def is_khmer_combining(ch: str) -> bool:
@@ -229,27 +230,32 @@ def call_gemini_chunk(
     }
     body = json.dumps(payload).encode("utf-8")
     last_err: Exception | None = None
-    for key in keys:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
-        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
-        try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            text = data["candidates"][0]["content"]["parts"][0]["text"]
-            parsed = json.loads(text)
-            raw_words = parsed.get("words", parsed if isinstance(parsed, list) else [])
-            out = []
-            for w in raw_words:
-                t = str(w.get("text", "")).strip()
-                if not t:
-                    continue
-                s = max(0.0, min(chunk_dur, float(w["startSec"])))
-                e = max(s + 0.04, min(chunk_dur, float(w["endSec"])))
-                out.append({"text": t, "startSec": s, "endSec": e})
-            return merge_broken_khmer_words(out)
-        except Exception as exc:
-            last_err = exc
-    raise RuntimeError(f"Gemini audio alignment failed: {last_err}")
+    models_to_try = [model] + [m for m in GEMINI_FALLBACK_MODELS if m != model]
+    for try_model in models_to_try:
+        for key in keys:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{try_model}:generateContent?key={key}"
+            req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                text = data["candidates"][0]["content"]["parts"][0]["text"]
+                parsed = json.loads(text)
+                raw_words = parsed if isinstance(parsed, list) else (parsed.get("words", []) if isinstance(parsed, dict) else [])
+                out = []
+                for w in raw_words:
+                    if not isinstance(w, dict):
+                        continue
+                    t = str(w.get("text", "")).strip()
+                    if not t:
+                        continue
+                    s = max(0.0, min(chunk_dur, float(w["startSec"])))
+                    e = max(s + 0.04, min(chunk_dur, float(w["endSec"])))
+                    out.append({"text": t, "startSec": s, "endSec": e})
+                if out:
+                    return merge_broken_khmer_words(out)
+            except Exception as exc:
+                last_err = exc
+    raise RuntimeError(f"Gemini audio alignment failed across {models_to_try}: {last_err}")
 
 
 def align_with_gemini(
