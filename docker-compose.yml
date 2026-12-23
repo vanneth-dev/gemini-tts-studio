@@ -20,3 +20,12 @@ services:
       - ./studio:/app/studio
       - ./memory.json:/app/memory.json
       - ./skills:/app/skills:ro
+
+  gemini-tts-dashboard:
+    build: ./frontend
+    container_name: gemini-tts-dashboard
+    restart: unless-stopped
+    depends_on:
+      - gemini-tts-studio
+    ports:
+      - "127.0.0.1:8788:80"

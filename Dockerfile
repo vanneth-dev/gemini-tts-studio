@@ -1,7 +1,8 @@
 FROM golang:1.24-bookworm AS builder
 WORKDIR /src
 COPY go.mod ./
-COPY *.go ./
+COPY main.go ./
+COPY internal ./internal
 COPY web ./web
 RUN CGO_ENABLED=0 GOOS=linux go build -o /out/gemini-tts-studio .
 

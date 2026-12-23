@@ -1,0 +1,134 @@
+import React from "react";
+import {
+  Brain,
+  Clapperboard,
+  FolderKanban,
+  LayoutDashboard,
+  Mic,
+  RefreshCw,
+} from "lucide-react";
+import type { DashboardSection } from "../types/studio";
+
+interface DashboardShellProps {
+  active: DashboardSection;
+  onSelect: (section: DashboardSection) => void;
+  onRefresh: () => void;
+  refreshing: boolean;
+  serverHealthy: boolean;
+  projectCount: number;
+  audioCount: number;
+  ruleCount: number;
+  children: React.ReactNode;
+}
+
+const NAV_ITEMS: Array<{
+  id: DashboardSection;
+  label: string;
+  khmer: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: "overview", label: "Overview", khmer: "ទិដ្ឋភាពទូទៅ", icon: LayoutDashboard },
+  { id: "voice", label: "Voice Studio", khmer: "សំឡេង Khmer TTS", icon: Mic },
+  { id: "video", label: "Video Studio", khmer: "បង្កើតវីដេអូ 10 Styles", icon: Clapperboard },
+  { id: "projects", label: "Projects", khmer: "គម្រោង & MP4", icon: FolderKanban },
+  { id: "memory", label: "Memory Rules", khmer: "ច្បាប់ស្វ័យប្រវត្តិ", icon: Brain },
+];
+
+export const DashboardShell: React.FC<DashboardShellProps> = ({
+  active,
+  onSelect,
+  onRefresh,
+  refreshing,
+  serverHealthy,
+  projectCount,
+  audioCount,
+  ruleCount,
+  children,
+}) => {
+  const getBadge = (id: DashboardSection): number | null => {
+    if (id === "projects") {
+      return projectCount;
+    }
+    if (id === "voice") {
+      return audioCount;
+    }
+    if (id === "memory") {
+      return ruleCount;
+    }
+    return null;
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col md:flex-row bg-[#F7F7F5] text-[#14171F]">
+      <aside className="w-full md:w-64 shrink-0 bg-white border-b md:border-b-0 md:border-r border-[#E5E7EB] flex flex-col">
+        <div className="px-5 py-4 border-b border-[#E5E7EB] flex items-center justify-between">
+          <div>
+            <h1 className="text-sm font-semibold tracking-tight text-[#14171F]">
+              Khmer Video Studio
+            </h1>
+            <p className="text-xs text-[#6B7280] mt-0.5">
+              TTS & 10-Style Renderer
+            </p>
+          </div>
+          <span
+            title={serverHealthy ? "Backend online (:8787)" : "Backend offline"}
+            className={`h-2.5 w-2.5 rounded-full ${
+              serverHealthy ? "bg-[#22C55E]" : "bg-[#EF4444]"
+            }`}
+          />
+        </div>
+
+        <nav className="p-3 flex md:flex-col gap-1 overflow-x-auto">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = active === item.id;
+            const badge = getBadge(item.id);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelect(item.id)}
+                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-[4px] text-left text-sm transition-colors whitespace-nowrap ${
+                  isActive
+                    ? "bg-[#EFF6FF] text-[#1D4ED8] font-medium border border-[#BFDBFE]"
+                    : "text-[#374151] hover:bg-[#F3F4F6] border border-transparent"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>
+                    <span className="block leading-tight">{item.label}</span>
+                    <span className="block text-[11px] text-[#6B7280] font-normal">
+                      {item.khmer}
+                    </span>
+                  </span>
+                </span>
+                {badge !== null && (
+                  <span className="text-[11px] px-1.5 py-0.5 rounded-[3px] bg-[#F3F4F6] text-[#4B5563]">
+                    {badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="mt-auto hidden md:block p-4 border-t border-[#E5E7EB]">
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={refreshing}
+            className="w-full flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[#374151] disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+            Sync Studio Data
+          </button>
+        </div>
+      </aside>
+
+      <main className="flex-1 min-w-0 p-5 md:p-7 max-w-6xl w-full mx-auto">
+        {children}
+      </main>
+    </div>
+  );
+};

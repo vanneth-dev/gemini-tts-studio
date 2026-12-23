@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: "Inter", "Kantumruy Pro", system-ui, -apple-system, sans-serif;
+    background-color: #f7f7f5;
+    color: #14171f;
+  }
+
+  code,
+  pre {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+  }
+}
