@@ -44,6 +44,7 @@ export const ProjectVideoPicker: React.FC<ProjectVideoPickerProps> = ({
         value: p.slug,
         label: p.slug,
         description: metaParts.join(" · "),
+        thumbnailUrl: p.hasThumbnail ? p.thumbnailUrl : undefined,
       };
     });
   }, [projects]);

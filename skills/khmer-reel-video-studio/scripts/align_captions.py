@@ -385,6 +385,14 @@ def align_clause_words(
                         we = round(min(dur, ws + (bb - ba + 1) * 0.02), 3)
                         if math.ceil(ws * fps) >= math.ceil(we * fps):
                             we = round(min(dur, ws + 0.04), 3)
+            if words and not word_has_valid_energy(samples, thresh, ws, we):
+                # Merge tiny/unvoiced token into previous word inside the SAME sub-island (never cross silence)
+                cand_e = max(words[-1]["endSec"], we)
+                if word_has_valid_energy(samples, thresh, words[-1]["startSec"], cand_e):
+                    words[-1]["text"] = words[-1]["text"] + tjoin + tok
+                    words[-1]["endSec"] = cand_e
+                    pos = nxt
+                    continue
             words.append({"text": tok, "startSec": ws, "endSec": we, "_join": tjoin})
             pos = nxt
     return words
@@ -492,7 +500,8 @@ def map_script_to_acoustic_segments(
     if not script_text.strip():
         return segments
     seg_lines = "\n".join(
-        f"{i}: [{s['startSec']:.2f}-{s['endSec']:.2f}s] {s['text']}" for i, s in enumerate(segments)
+        f"{i}: [{s['startSec']:.2f}-{s['endSec']:.2f}s, dur={s['endSec']-s['startSec']:.2f}s] {s['text']}"
+        for i, s in enumerate(segments)
     )
     prompt = (
         "You are aligning an official Khmer+English narration script onto exact pre-measured acoustic audio segments.\n"
@@ -502,7 +511,8 @@ def map_script_to_acoustic_segments(
         f"1. Return JSON: {{\"clauses\": [{{\"idx\": 0, \"text\": \"...\"}}, ...]}} with EXACTLY {len(segments)} items in order 0..{len(segments)-1}.\n"
         "2. Preserve exact spelling, Khmer numerals, and English code tokens from the Official Script.\n"
         "3. Every segment MUST be non-empty and match what is heard in that segment's rough transcript.\n"
-        "4. NEVER duplicate or skip sentences. Strictly monotonic order.\n\n"
+        "4. NEVER duplicate or skip sentences. Strictly monotonic order.\n"
+        "5. STRICT DURATION MATCH: A short segment (e.g. dur=0.30s) can ONLY hold 1-2 short words matching its rough ASR text — NEVER cram a full sentence into a short segment.\n\n"
         f"=== OFFICIAL SCRIPT ===\n{script_text}\n\n"
         f"=== ACOUSTIC SEGMENTS (exact timestamps + rough ASR) ===\n{seg_lines}\n"
     )
@@ -562,7 +572,14 @@ def align_with_gemini_clauses(
         segments = map_script_to_acoustic_segments(segments, script_text, model, keys)
 
     # Drop any truly empty non-speech noise blip segments
-    segments = [s for s in segments if s["text"].strip()]
+    # Never drop a real voiced segment (>= 100ms); keep non-empty or attach to adjacent clause
+    cleaned_segs = []
+    for s in segments:
+        if s["text"].strip():
+            cleaned_segs.append(s)
+        elif (s["endSec"] - s["startSec"]) >= 0.10 and cleaned_segs:
+            cleaned_segs[-1]["endSec"] = max(cleaned_segs[-1]["endSec"], s["endSec"])
+    segments = cleaned_segs
     if not segments:
         raise RuntimeError("Gemini returned empty transcripts for all acoustic segments")
 

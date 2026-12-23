@@ -19,6 +19,7 @@ type ytScheduleVideoJSONRequest struct {
 	ProjectSlug   string   `json:"projectSlug"`
 	Title         string   `json:"title"`
 	Description   string   `json:"description"`
+	FirstComment  string   `json:"firstComment,omitempty"`
 	Tags          []string `json:"tags,omitempty"`
 	CategoryID    string   `json:"categoryId,omitempty"`
 	PublishAt     string   `json:"publishAt,omitempty"` // RFC3339 timestamp for scheduled publish
@@ -112,6 +113,44 @@ func (s *Server) uploadYouTubeThumbnail(ctx context.Context, videoID, token, fil
 		return fmt.Errorf("%s", parseYouTubeError(body, resp.StatusCode))
 	}
 	return nil
+}
+
+func (s *Server) postYouTubeComment(ctx context.Context, videoID, token, text string) (string, error) {
+	payload, err := json.Marshal(map[string]any{
+		"snippet": map[string]any{
+			"videoId": videoID,
+			"topLevelComment": map[string]any{
+				"snippet": map[string]any{
+					"textOriginal": text,
+				},
+			},
+		},
+	})
+	if err != nil {
+		return "", err
+	}
+	endpoint := s.ytAPIBase() + "/youtube/v3/commentThreads?part=snippet"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json; charset=UTF-8")
+
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("%s", parseYouTubeError(body, resp.StatusCode))
+	}
+	var decoded map[string]any
+	_ = json.Unmarshal(body, &decoded)
+	id, _ := decoded["id"].(string)
+	return id, nil
 }
 
 // resolveYouTubeAccessToken uses an explicit Bearer token override if provided,
@@ -312,6 +351,7 @@ func (s *Server) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Reque
 		projectSlug   string
 		title         string
 		description   string
+		firstComment  string
 		tags          []string
 		categoryID    string
 		publishAt     string
@@ -336,6 +376,7 @@ func (s *Server) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Reque
 		projectSlug = strings.TrimSpace(r.FormValue("projectSlug"))
 		title = strings.TrimSpace(r.FormValue("title"))
 		description = strings.TrimSpace(r.FormValue("description"))
+		firstComment = strings.TrimSpace(r.FormValue("firstComment"))
 		categoryID = strings.TrimSpace(r.FormValue("categoryId"))
 		publishAt = strings.TrimSpace(r.FormValue("publishAt"))
 		publishNow = strings.EqualFold(strings.TrimSpace(r.FormValue("publishNow")), "true")
@@ -424,6 +465,7 @@ func (s *Server) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Reque
 
 		title = strings.TrimSpace(req.Title)
 		description = strings.TrimSpace(req.Description)
+		firstComment = strings.TrimSpace(req.FirstComment)
 		tags = req.Tags
 		categoryID = strings.TrimSpace(req.CategoryID)
 		publishAt = strings.TrimSpace(req.PublishAt)
@@ -575,6 +617,19 @@ func (s *Server) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Reque
 		}
 	}
 
+	// Step 4 (optional): Post first comment via commentThreads.insert (YouTube API does not support auto-pin)
+	firstCommentID := ""
+	firstCommentWarning := ""
+	if firstComment != "" && videoID != "" {
+		if !publishNow || statusObj["privacyStatus"] == "private" {
+			firstCommentWarning = "YouTube blocks comments on private/scheduled videos until published; post & pin manually once live."
+		} else if cid, cErr := s.postYouTubeComment(r.Context(), videoID, token, firstComment); cErr != nil {
+			firstCommentWarning = cErr.Error()
+		} else {
+			firstCommentID = cid
+		}
+	}
+
 	respObj := map[string]any{
 		"ok":                true,
 		"videoId":           videoID,
@@ -587,6 +642,12 @@ func (s *Server) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Reque
 	}
 	if thumbnailWarning != "" {
 		respObj["thumbnailWarning"] = thumbnailWarning
+	}
+	if firstCommentID != "" {
+		respObj["firstCommentId"] = firstCommentID
+	}
+	if firstCommentWarning != "" {
+		respObj["firstCommentWarning"] = firstCommentWarning
 	}
 	writeJSON(w, http.StatusOK, respObj)
 }

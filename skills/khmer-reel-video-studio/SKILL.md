@@ -156,12 +156,18 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
    - **How to improve now:** Pick the top 1–3 concrete fixes.
 4. **Auto-Improve Loop (Up to 2 Automatic Repair Passes — Never Deliver Buggy or Weak Video):** If `qa_video.py` fails, visual inspection catches a defect, OR the Viewer-Role Review scores `< 8/10` / spots a swipe-away flaw, **automatically apply the fixes, re-render, and re-run Steps 5.1–5.3** (up to 2 passes) before delivering. Never shift good audio to hide visual delay.
 5. **Deliverables & Social Pack:** Export `output/video.mp4` (or `output/reel.mp4`), `output/captions.srt`, `output/thumbnail.png`, and `output/post.txt`.
-   - **STRICT 1-Option `output/post.txt` Rule (Auto-Post Ready):** Write **ONLY 1 final, ready-to-publish version** inside `output/post.txt` — **NO** multiple A/B/C options, **NO** platform-split sections, and **NO** extra commentary so `/publish` can auto-fill Title, Tags, and Caption in 1 click. Use this exact clean format:
+   - **STRICT 1-Option, 100% Human-Writer `output/post.txt` Rule (Auto-Post Ready):** Write **ONLY 1 final, ready-to-publish version** inside `output/post.txt` — **NO** multiple A/B/C options, **NO** platform-split sections, and **NO** extra commentary so `/publish` can auto-fill Title, Tags, Caption, and First Comment in 1 click.
+   - **Human-Writer Grammar & Clean Style (MANDATORY):** Write like a **100% real Cambodian human creator**, never like a messy AI template:
+     - Use clean, natural, easy-to-read Phnom Penh spoken Khmer + simple English tech terms — zero stiff textbook translations, zero robotic filler (*"ក្នុងវីដេអូនេះយើងនឹងស្វែងយល់..."*), and zero confusing grammar.
+     - Keep every sentence short, clear, and conversational (2–3 tight lines max) with clean spacing — no messy walls of text, no emoji spam (max 1–2 subtle emojis or none), no `===`/`---` dividers, and only 3–5 relevant hashtags on the last line.
+     - Include an optional `FIRST_COMMENT:` line only when a short pinned-style question, code link, or next-part CTA adds real value.
+   - Use this exact clean format:
      ```text
-     TITLE: <1 final high-CTR Khmer/English title, <= 90 chars>
+     TITLE: <1 final clear, natural Khmer/English title, <= 90 chars>
      TAGS: khmertech, coding, programming, shorts
+     FIRST_COMMENT: <optional 1 short natural comment to post/pin under the video, or leave blank>
      CAPTION:
-     <1 final punchy Khmer/English caption (2–4 lines + hashtags), ready to publish directly to Facebook Reels, YouTube Shorts, and TikTok>
+     <1 final clean, human-written Khmer/English caption (2–3 short lines + 3–5 hashtags)>
      ```
 6. **Handoff, Learning & Optional Khmer Slide Deck:** Report verified paths, models used, `qa_video.py` + Viewer-Role score (and what was auto-improved), and any unverified items. Invite brief Khmer feedback, save confirmed reusable rules to `$STUDIO/.video-template/` with a 1-line summary, and offer a 1-click add-on: `បងចង់ឱ្យខ្ញុំបង្កើត Khmer Slide Deck សម្រាប់អ្នកថ្មី ពីប្រធានបទនេះបន្ថែមអត់?` (routes to `khmer-slide-deck` using the same verified facts).
 

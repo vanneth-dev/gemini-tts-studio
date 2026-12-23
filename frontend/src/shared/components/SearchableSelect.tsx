@@ -5,6 +5,7 @@ export interface SelectOption {
   value: string;
   label: string;
   description?: string;
+  thumbnailUrl?: string;
 }
 
 export interface SearchableSelectProps {
@@ -127,9 +128,18 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
         onClick={handleToggle}
         aria-expanded={open}
         aria-haspopup="listbox"
-        className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm rounded-[4px] border bg-white text-left transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${triggerBorderClass}`}
+        className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 min-h-[38px] text-sm rounded-[4px] border bg-white text-left transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${triggerBorderClass}`}
       >
-        <span className={`truncate ${triggerTextClass}`}>{triggerLabel}</span>
+        <span className="flex items-center gap-2 min-w-0">
+          {selectedOption?.thumbnailUrl && (
+            <img
+              src={selectedOption.thumbnailUrl}
+              alt={selectedOption.label}
+              className="h-7 w-5 object-cover rounded-[2px] bg-[#0F1115] border border-[#E5E7EB] shrink-0"
+            />
+          )}
+          <span className={`truncate ${triggerTextClass}`}>{triggerLabel}</span>
+        </span>
         <ChevronDown
           className={`h-4 w-4 text-[#6B7280] shrink-0 transition-transform ${
             open ? "rotate-180" : ""
@@ -168,22 +178,32 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                     role="option"
                     aria-selected={isSelected}
                     onClick={() => handleSelect(opt.value)}
-                    className={`w-full flex items-start justify-between gap-2 px-3 py-2 text-left text-xs transition-colors ${
+                    className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left text-xs transition-colors ${
                       isSelected
                         ? "bg-[#EFF6FF] text-[#1D4ED8]"
                         : "text-[#14171F] hover:bg-[#F9FAFB]"
                     }`}
                   >
-                    <span className="min-w-0">
-                      <span className="block font-medium truncate">{opt.label}</span>
-                      {opt.description && (
-                        <span className="block text-[11px] text-[#6B7280] truncate mt-0.5">
-                          {opt.description}
-                        </span>
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      {opt.thumbnailUrl && (
+                        <img
+                          src={opt.thumbnailUrl}
+                          alt={opt.label}
+                          loading="lazy"
+                          className="h-10 w-6 object-cover rounded-[3px] bg-[#0F1115] border border-[#E5E7EB] shrink-0"
+                        />
                       )}
+                      <span className="min-w-0">
+                        <span className="block font-medium truncate">{opt.label}</span>
+                        {opt.description && (
+                          <span className="block text-[11px] text-[#6B7280] truncate mt-0.5">
+                            {opt.description}
+                          </span>
+                        )}
+                      </span>
                     </span>
                     {isSelected && (
-                      <Check className="h-3.5 w-3.5 text-[#2563EB] shrink-0 mt-0.5" />
+                      <Check className="h-3.5 w-3.5 text-[#2563EB] shrink-0" />
                     )}
                   </button>
                 );

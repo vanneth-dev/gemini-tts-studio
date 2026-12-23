@@ -30,6 +30,7 @@ export interface ScheduleYouTubeProjectPayload {
   projectSlug: string;
   title: string;
   description: string;
+  firstComment?: string;
   tags?: string[];
   categoryId?: string;
   publishAt?: string; // RFC3339
@@ -50,6 +51,8 @@ export interface ScheduleYouTubeResponse {
   publishAt?: string;
   thumbnailUploaded?: boolean;
   thumbnailWarning?: string;
+  firstCommentId?: string;
+  firstCommentWarning?: string;
 }
 
 function buildHeaders(accessToken?: string): Record<string, string> {
@@ -82,6 +85,7 @@ export async function scheduleYouTubeVideoFromProject(
     form.append("projectSlug", payload.projectSlug);
     form.append("title", payload.title);
     form.append("description", payload.description);
+    if (payload.firstComment?.trim()) form.append("firstComment", payload.firstComment.trim());
     form.append("publishNow", payload.publishNow ? "true" : "false");
     form.append("madeForKids", payload.madeForKids ? "true" : "false");
     form.append("useThumbnail", payload.useThumbnail === false ? "false" : "true");
@@ -118,6 +122,7 @@ export async function scheduleYouTubeVideoFromProject(
       projectSlug: payload.projectSlug,
       title: payload.title,
       description: payload.description,
+      firstComment: payload.firstComment?.trim() || undefined,
       tags: payload.tags,
       categoryId: payload.categoryId,
       publishAt: payload.publishAt,
@@ -139,6 +144,7 @@ export async function scheduleYouTubeVideoUpload(params: {
   file: File;
   title: string;
   description: string;
+  firstComment?: string;
   tags?: string[];
   categoryId?: string;
   publishAt?: string;
@@ -153,6 +159,7 @@ export async function scheduleYouTubeVideoUpload(params: {
   form.append("video", params.file);
   form.append("title", params.title);
   form.append("description", params.description);
+  if (params.firstComment?.trim()) form.append("firstComment", params.firstComment.trim());
   form.append("publishNow", params.publishNow ? "true" : "false");
   form.append("madeForKids", params.madeForKids ? "true" : "false");
   form.append("useThumbnail", params.useThumbnail === false ? "false" : "true");

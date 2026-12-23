@@ -27,6 +27,7 @@ const (
 type fbScheduleFeedRequest struct {
 	Message              string `json:"message"`
 	Link                 string `json:"link,omitempty"`
+	FirstComment         string `json:"firstComment,omitempty"`
 	ScheduledPublishTime int64  `json:"scheduledPublishTime,omitempty"`
 	PublishNow           bool   `json:"publishNow,omitempty"`
 	PageID               string `json:"pageId,omitempty"`
@@ -36,6 +37,7 @@ type fbScheduleFeedRequest struct {
 type fbScheduleReelJSONRequest struct {
 	ProjectSlug          string `json:"projectSlug"`
 	Description          string `json:"description"`
+	FirstComment         string `json:"firstComment,omitempty"`
 	ScheduledPublishTime int64  `json:"scheduledPublishTime,omitempty"`
 	PublishNow           bool   `json:"publishNow,omitempty"`
 	UseThumbnail         *bool  `json:"useThumbnail,omitempty"`
@@ -194,6 +196,19 @@ func (s *Server) uploadFacebookVideoThumbnail(ctx context.Context, videoID, toke
 	return nil
 }
 
+func (s *Server) postFacebookComment(ctx context.Context, objectID, token, message string) (string, error) {
+	endpoint := fmt.Sprintf("%s/%s/comments", s.fbGraphRoot(), url.PathEscape(objectID))
+	data, _, err := s.fbDoJSON(ctx, http.MethodPost, endpoint, map[string]any{
+		"message":      message,
+		"access_token": token,
+	})
+	if err != nil {
+		return "", err
+	}
+	commentID, _ := data["id"].(string)
+	return commentID, nil
+}
+
 func (s *Server) handleFacebookConfig(w http.ResponseWriter, r *http.Request) {
 	root := s.fbGraphRoot()
 	pageID := s.cfg.Facebook.PageID
@@ -293,20 +308,42 @@ func (s *Server) handleFacebookSchedulePost(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
+	postID, _ := result["id"].(string)
+	firstComment := strings.TrimSpace(req.FirstComment)
+	firstCommentID := ""
+	firstCommentWarning := ""
+	if firstComment != "" && postID != "" {
+		if !req.PublishNow {
+			firstCommentWarning = "Facebook blocks API comments on unpublished scheduled posts; post & pin manually once live."
+		} else if cid, cErr := s.postFacebookComment(r.Context(), postID, token, firstComment); cErr != nil {
+			firstCommentWarning = cErr.Error()
+		} else {
+			firstCommentID = cid
+		}
+	}
+
+	respObj := map[string]any{
 		"ok":                   true,
 		"postId":               result["id"],
 		"pageId":               pageID,
 		"published":            req.PublishNow,
 		"scheduledPublishTime": req.ScheduledPublishTime,
 		"raw":                  result,
-	})
+	}
+	if firstCommentID != "" {
+		respObj["firstCommentId"] = firstCommentID
+	}
+	if firstCommentWarning != "" {
+		respObj["firstCommentWarning"] = firstCommentWarning
+	}
+	writeJSON(w, http.StatusOK, respObj)
 }
 
 func (s *Server) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Request) {
 	var (
 		projectSlug          string
 		description          string
+		firstComment         string
 		scheduledPublishTime int64
 		publishNow           bool
 		useThumbnail         = true
@@ -327,6 +364,7 @@ func (s *Server) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Reque
 		}
 		projectSlug = strings.TrimSpace(r.FormValue("projectSlug"))
 		description = strings.TrimSpace(r.FormValue("description"))
+		firstComment = strings.TrimSpace(r.FormValue("firstComment"))
 		publishNow = strings.EqualFold(strings.TrimSpace(r.FormValue("publishNow")), "true")
 		if rawUse := strings.TrimSpace(r.FormValue("useThumbnail")); rawUse != "" {
 			useThumbnail = !strings.EqualFold(rawUse, "false")
@@ -411,6 +449,7 @@ func (s *Server) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Reque
 		videoSize = info.Size()
 		cleanup = func() { _ = f.Close() }
 		description = strings.TrimSpace(req.Description)
+		firstComment = strings.TrimSpace(req.FirstComment)
 		scheduledPublishTime = req.ScheduledPublishTime
 		publishNow = req.PublishNow
 		if req.UseThumbnail != nil {
@@ -522,6 +561,19 @@ func (s *Server) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Reque
 		}
 	}
 
+	// Step 5 (optional): Post first comment on published Reel (Facebook Graph API does not support auto-pin)
+	firstCommentID := ""
+	firstCommentWarning := ""
+	if firstComment != "" && videoID != "" {
+		if !publishNow {
+			firstCommentWarning = "Facebook blocks API comments on unpublished scheduled Reels; post & pin manually once live."
+		} else if cid, cErr := s.postFacebookComment(r.Context(), videoID, token, firstComment); cErr != nil {
+			firstCommentWarning = cErr.Error()
+		} else {
+			firstCommentID = cid
+		}
+	}
+
 	respObj := map[string]any{
 		"ok":                   true,
 		"videoId":              videoID,
@@ -533,6 +585,12 @@ func (s *Server) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Reque
 	}
 	if thumbnailWarning != "" {
 		respObj["thumbnailWarning"] = thumbnailWarning
+	}
+	if firstCommentID != "" {
+		respObj["firstCommentId"] = firstCommentID
+	}
+	if firstCommentWarning != "" {
+		respObj["firstCommentWarning"] = firstCommentWarning
 	}
 	writeJSON(w, http.StatusOK, respObj)
 }

@@ -90,9 +90,9 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
                   const base =
                     "flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[4px] text-left text-xs transition-colors whitespace-nowrap";
                   if (isActive) {
-                    return `${base} bg-[#EFF6FF] text-[#1D4ED8] font-medium border border-[#BFDBFE]`;
+                    return `${base} bg-[#EFF6FF] text-[#1D4ED8] font-medium`;
                   } else {
-                    return `${base} text-[#374151] hover:bg-[#F3F4F6] border border-transparent`;
+                    return `${base} text-[#374151] hover:bg-[#F3F4F6]`;
                   }
                 }}
               >

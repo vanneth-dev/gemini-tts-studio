@@ -32,6 +32,7 @@ export interface FacebookScheduledPost {
 export interface ScheduleFeedPostPayload extends FacebookCredentialOverride {
   message: string;
   link?: string;
+  firstComment?: string;
   scheduledPublishTime?: number;
   publishNow?: boolean;
 }
@@ -42,11 +43,14 @@ export interface ScheduleFeedPostResponse {
   pageId: string;
   published: boolean;
   scheduledPublishTime?: number;
+  firstCommentId?: string;
+  firstCommentWarning?: string;
 }
 
 export interface ScheduleReelProjectPayload extends FacebookCredentialOverride {
   projectSlug: string;
   description: string;
+  firstComment?: string;
   scheduledPublishTime?: number;
   publishNow?: boolean;
   useThumbnail?: boolean;
@@ -61,6 +65,8 @@ export interface ScheduleReelResponse {
   scheduledPublishTime?: number;
   thumbnailUploaded?: boolean;
   thumbnailWarning?: string;
+  firstCommentId?: string;
+  firstCommentWarning?: string;
 }
 
 export interface ReelStatusResponse {
@@ -114,6 +120,7 @@ export async function scheduleFacebookReelFromProject(
     const form = new FormData();
     form.append("projectSlug", payload.projectSlug);
     form.append("description", payload.description);
+    if (payload.firstComment?.trim()) form.append("firstComment", payload.firstComment.trim());
     form.append("publishNow", payload.publishNow ? "true" : "false");
     form.append("useThumbnail", payload.useThumbnail === false ? "false" : "true");
     form.append("thumbnail", payload.thumbnailFile);
@@ -142,6 +149,7 @@ export async function scheduleFacebookReelFromProject(
     {
       projectSlug: payload.projectSlug,
       description: payload.description,
+      firstComment: payload.firstComment?.trim() || undefined,
       scheduledPublishTime: payload.scheduledPublishTime,
       publishNow: payload.publishNow,
       useThumbnail: payload.useThumbnail ?? true,
@@ -159,6 +167,7 @@ export async function scheduleFacebookReelFromProject(
 export async function scheduleFacebookReelUpload(params: {
   file: File;
   description: string;
+  firstComment?: string;
   scheduledPublishTime?: number;
   publishNow?: boolean;
   useThumbnail?: boolean;
@@ -168,6 +177,7 @@ export async function scheduleFacebookReelUpload(params: {
   const form = new FormData();
   form.append("video", params.file);
   form.append("description", params.description);
+  if (params.firstComment?.trim()) form.append("firstComment", params.firstComment.trim());
   form.append("publishNow", params.publishNow ? "true" : "false");
   form.append("useThumbnail", params.useThumbnail === false ? "false" : "true");
   if (params.thumbnailFile) {

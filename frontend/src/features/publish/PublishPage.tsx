@@ -14,6 +14,7 @@ import {
   Hash,
   Image as ImageIcon,
   ListTodo,
+  MessageSquare,
   RefreshCw,
   Send,
   Settings2,
@@ -159,6 +160,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
 
   const [title, setTitle] = useState<string>("");
   const [caption, setCaption] = useState<string>("");
+  const [firstComment, setFirstComment] = useState<string>("");
   const [feedLink, setFeedLink] = useState<string>("");
 
   // YouTube extra options (collapsed by default)
@@ -209,6 +211,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
         value: p.slug,
         label: p.slug,
         description: meta.join(" · "),
+        thumbnailUrl: p.hasThumbnail ? p.thumbnailUrl : undefined,
       };
     });
   }, [videoProjects]);
@@ -270,6 +273,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
         const parsed = parsePostTxt(text, proj.name);
         setTitle(parsed.title);
         setTagsInput(parsed.tags);
+        setFirstComment(parsed.firstComment);
         if (parsed.caption) setCaption(parsed.caption);
       })
       .catch(() => {});
@@ -348,14 +352,20 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
           const res = await scheduleFacebookFeedPost({
             message: caption.trim(),
             link: feedLink.trim() || undefined,
+            firstComment: firstComment.trim() || undefined,
             scheduledPublishTime: unixTime,
             publishNow,
             ...fbOverride,
           });
+          const commentNote = res.firstCommentId
+            ? " · First comment posted ✓"
+            : res.firstCommentWarning
+              ? ` · Comment note: ${res.firstCommentWarning}`
+              : "";
           setSuccessMsg(
             res.published
-              ? `Published on Facebook Page (Post ID: ${res.postId}).`
-              : `Scheduled on Facebook for ${formatUnixTime(res.scheduledPublishTime)} (Post ID: ${res.postId}).`,
+              ? `Published on Facebook Page (Post ID: ${res.postId})${commentNote}`
+              : `Scheduled on Facebook for ${formatUnixTime(res.scheduledPublishTime)} (Post ID: ${res.postId})${commentNote}`,
           );
         } else {
           const res =
@@ -363,6 +373,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
               ? await scheduleFacebookReelFromProject({
                   projectSlug: selectedSlug,
                   description: caption.trim(),
+                  firstComment: firstComment.trim() || undefined,
                   scheduledPublishTime: unixTime,
                   publishNow,
                   useThumbnail,
@@ -374,6 +385,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                   return scheduleFacebookReelUpload({
                     file: uploadFile,
                     description: caption.trim(),
+                    firstComment: firstComment.trim() || undefined,
                     scheduledPublishTime: unixTime,
                     publishNow,
                     useThumbnail,
@@ -387,10 +399,15 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
             : res.thumbnailWarning
               ? ` · Thumbnail note: ${res.thumbnailWarning}`
               : "";
+          const commentNote = res.firstCommentId
+            ? " · First comment posted ✓"
+            : res.firstCommentWarning
+              ? ` · Comment note: ${res.firstCommentWarning}`
+              : "";
           setSuccessMsg(
             res.videoState === "PUBLISHED"
-              ? `Reel uploaded & publishing now on Facebook (Video ID: ${res.videoId})${thumbNote}`
-              : `Reel scheduled on Facebook for ${formatUnixTime(res.scheduledPublishTime)} (Video ID: ${res.videoId})${thumbNote}`,
+              ? `Reel uploaded & publishing now on Facebook (Video ID: ${res.videoId})${thumbNote}${commentNote}`
+              : `Reel scheduled on Facebook for ${formatUnixTime(res.scheduledPublishTime)} (Video ID: ${res.videoId})${thumbNote}${commentNote}`,
           );
         }
       } else {
@@ -405,6 +422,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                 projectSlug: selectedSlug,
                 title: title.trim(),
                 description: caption.trim(),
+                firstComment: firstComment.trim() || undefined,
                 tags,
                 categoryId,
                 publishAt: isoTime,
@@ -421,6 +439,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                   file: uploadFile,
                   title: title.trim(),
                   description: caption.trim(),
+                  firstComment: firstComment.trim() || undefined,
                   tags,
                   categoryId,
                   publishAt: isoTime,
@@ -439,10 +458,15 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
           : res.thumbnailWarning
             ? ` · Thumbnail note: ${res.thumbnailWarning}`
             : "";
+        const commentNote = res.firstCommentId
+          ? " · First comment posted ✓"
+          : res.firstCommentWarning
+            ? ` · Comment note: ${res.firstCommentWarning}`
+            : "";
         setSuccessMsg(
           publishNow
-            ? `Uploaded to YouTube (${res.privacyStatus}, ID: ${res.videoId})${thumbNote}`
-            : `Scheduled on YouTube for ${formatIsoTime(res.publishAt)} (ID: ${res.videoId})${thumbNote}`,
+            ? `Uploaded to YouTube (${res.privacyStatus}, ID: ${res.videoId})${thumbNote}${commentNote}`
+            : `Scheduled on YouTube for ${formatIsoTime(res.publishAt)} (ID: ${res.videoId})${thumbNote}${commentNote}`,
         );
       }
 
@@ -991,6 +1015,29 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                     </button>
                   ))}
                 </div>
+
+                {/* Optional First Comment (auto-posts on Publish Now; manual 1-click pin) */}
+                <label className="block pt-1 border-t border-[#F3F4F6]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#374151]">
+                      <MessageSquare className="h-3.5 w-3.5 text-[#3B82F6]" />
+                      First Comment
+                      <span className="font-normal text-[#6B7280]">· ខមិនដំបូង (optional)</span>
+                    </span>
+                    <span className="text-[10px] text-[#6B7280]">
+                      {publishNow
+                        ? "Auto-posts after publish · Pin 1-click in Studio"
+                        : "Works on Post Now (APIs block comments on scheduled)"}
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    value={firstComment}
+                    onChange={(e) => setFirstComment(e.target.value)}
+                    placeholder="e.g. កូដពេញនៅក្នុង GitHub bio ឬបងប្អូនចង់ឱ្យធ្វើវគ្គ ២ អត់?"
+                    className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
+                  />
+                </label>
 
                 {activePlatform === "facebook" && fbMode === "feed" && (
                   <label className="block pt-1">
