@@ -10,6 +10,10 @@ import {
   type SelectOption,
 } from "../../../shared/components/SearchableSelect";
 import {
+  SafeDeleteModal,
+  type SafeDeleteTarget,
+} from "../../../shared/components/SafeDeleteModal";
+import {
   deleteAudioFile,
   generateVoice,
   type GenerateVoiceResult,
@@ -41,6 +45,7 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<GenerateVoiceResult | null>(null);
   const [playingFile, setPlayingFile] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SafeDeleteTarget | null>(null);
 
   const modelOptions = useMemo<SelectOption[]>(() => {
     return (config?.models ?? []).map((m) => ({
@@ -102,20 +107,26 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
     }
   };
 
-  const handleDelete = async (baseName: string) => {
-    const confirmed = window.confirm(`Delete audio take "${baseName}"?`);
-    if (!confirmed) {
-      return;
-    }
-    try {
-      await deleteAudioFile(baseName);
-      if (playingFile && playingFile.startsWith(baseName)) {
-        setPlayingFile(null);
-      }
-      await onFilesChanged();
-    } catch (err) {
-      setError(extractErrorMessage(err));
-    }
+  const handleDelete = (baseName: string) => {
+    setDeleteTarget({
+      scope: "local_video",
+      title: `Permanently delete local audio take "${baseName}"?`,
+      itemName: `${baseName} (.mp3 / .wav / .srt / .vtt)`,
+      consequences: [
+        "Permanently deletes this local audio file and its aligned subtitle files from disk.",
+        "Deleted local files cannot be undone from the studio UI.",
+      ],
+      safeNotes: [
+        "Already-published social media posts are NOT affected.",
+      ],
+      onConfirm: async () => {
+        await deleteAudioFile(baseName);
+        if (playingFile && playingFile.startsWith(baseName)) {
+          setPlayingFile(null);
+        }
+        await onFilesChanged();
+      },
+    });
   };
 
   return (
@@ -307,6 +318,7 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
           )}
         </div>
       </div>
+      <SafeDeleteModal target={deleteTarget} onClose={() => setDeleteTarget(null)} />
     </div>
   );
 };

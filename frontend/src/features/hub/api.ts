@@ -371,3 +371,194 @@ export async function syncAnalyticsFromAPIs(): Promise<{
   }>("/analytics/sync");
   return data;
 }
+
+// --- Audit Logs (SQLite) ---
+export interface AuditLogEntry {
+  id: number;
+  platform: string;
+  action: string;
+  projectSlug: string;
+  destinationId?: string;
+  destinationName?: string;
+  remoteId: string;
+  title: string;
+  status: string;
+  detail: string;
+  errorMessage?: string;
+  createdAt: string;
+}
+
+export async function searchAuditLogs(params: {
+  q?: string;
+  platform?: string;
+  action?: string;
+  status?: string;
+  limit?: number;
+}): Promise<{ logs: AuditLogEntry[]; dbPath: string }> {
+  const { data } = await publicApi.get<{ logs: AuditLogEntry[]; dbPath: string }>(
+    "/audit-logs",
+    {
+      params: {
+        q: params.q || undefined,
+        platform: params.platform && params.platform !== "all" ? params.platform : undefined,
+        action: params.action && params.action !== "all" ? params.action : undefined,
+        status: params.status && params.status !== "all" ? params.status : undefined,
+        limit: params.limit ?? 200,
+      },
+    },
+  );
+  return { logs: data.logs ?? [], dbPath: data.dbPath ?? "studio/studio.db" };
+}
+
+// --- Official Platform API Capabilities & Post Management ---
+export interface JobCapabilities {
+  canEditRemote: boolean;
+  canDeleteRemote: boolean;
+  canRefresh: boolean;
+  reason?: string;
+}
+
+/**
+ * Strictly reflects verified official platform API support.
+ * Unsupported actions MUST NEVER be shown as available.
+ */
+export function getJobCapabilities(job: CampaignJob): JobCapabilities {
+  const isRemote =
+    (job.status === "published" || job.status === "scheduled_remote") &&
+    Boolean(job.remotePostId);
+
+  if (!isRemote) {
+    return {
+      canEditRemote: false,
+      canDeleteRemote: true,
+      canRefresh: false,
+      reason: "Scheduled locally (not yet sent to platform)",
+    };
+  }
+
+  switch (job.platform) {
+    case "youtube":
+      return {
+        canEditRemote: true,
+        canDeleteRemote: true,
+        canRefresh: true,
+      };
+    case "telegram":
+      return {
+        canEditRemote: true,
+        canDeleteRemote: true,
+        canRefresh: false,
+        reason: "Telegram Bot API supports caption edit & delete; no status polling endpoint.",
+      };
+    case "facebook": {
+      const isFeedPost = job.remotePostId.includes("_");
+      return {
+        canEditRemote: isFeedPost,
+        canDeleteRemote: isFeedPost,
+        canRefresh: true,
+        reason: isFeedPost
+          ? undefined
+          : "Meta Graph API does not allow editing or deleting Facebook Reels after upload (manage in Meta Business Suite).",
+      };
+    }
+    case "instagram":
+      return {
+        canEditRemote: false,
+        canDeleteRemote: false,
+        canRefresh: true,
+        reason: "Instagram Graph API does not support editing or deleting published Reels (manage in Instagram app).",
+      };
+    case "tiktok":
+      return {
+        canEditRemote: false,
+        canDeleteRemote: false,
+        canRefresh: true,
+        reason: "TikTok Content Posting API v2 does not support editing or deleting published videos (manage in TikTok app).",
+      };
+    default:
+      return {
+        canEditRemote: false,
+        canDeleteRemote: false,
+        canRefresh: false,
+      };
+  }
+}
+
+export async function editCampaign(
+  id: string,
+  payload: {
+    title?: string;
+    baseCaption?: string;
+    firstComment?: string;
+    scheduledAt?: string;
+  },
+): Promise<PublishCampaign> {
+  const { data } = await publicApi.put<{ campaign: PublishCampaign }>(
+    `/campaigns/${encodeURIComponent(id)}`,
+    payload,
+  );
+  return data.campaign;
+}
+
+export async function deleteCampaign(id: string): Promise<void> {
+  await publicApi.delete(`/campaigns/${encodeURIComponent(id)}`);
+}
+
+export async function editCampaignJob(
+  campaignId: string,
+  jobId: string,
+  payload: { title?: string; caption?: string; privacyStatus?: string },
+): Promise<{ ok: boolean; detail?: string }> {
+  const { data } = await publicApi.put<{ ok: boolean; detail?: string }>(
+    `/campaigns/${encodeURIComponent(campaignId)}/jobs/${encodeURIComponent(jobId)}`,
+    payload,
+  );
+  return data;
+}
+
+export async function deleteCampaignJob(
+  campaignId: string,
+  jobId: string,
+): Promise<{ ok: boolean; detail?: string }> {
+  const { data } = await publicApi.delete<{ ok: boolean; detail?: string }>(
+    `/campaigns/${encodeURIComponent(campaignId)}/jobs/${encodeURIComponent(jobId)}`,
+  );
+  return data;
+}
+
+export async function refreshCampaignJobStatus(
+  campaignId: string,
+  jobId: string,
+): Promise<{ ok: boolean; status: string; remoteUrl?: string; detail?: string }> {
+  const { data } = await publicApi.post<{
+    ok: boolean;
+    status: string;
+    remoteUrl?: string;
+    detail?: string;
+  }>(
+    `/campaigns/${encodeURIComponent(campaignId)}/jobs/${encodeURIComponent(jobId)}/refresh`,
+  );
+  return data;
+}
+
+export async function editFacebookPost(
+  postId: string,
+  message: string,
+): Promise<{ ok: boolean }> {
+  const { data } = await publicApi.put<{ ok: boolean }>(
+    `/facebook/posts/${encodeURIComponent(postId)}`,
+    { message },
+  );
+  return data;
+}
+
+export async function editYouTubeVideo(
+  videoId: string,
+  payload: { title: string; description: string; privacyStatus?: string },
+): Promise<{ ok: boolean }> {
+  const { data } = await publicApi.put<{ ok: boolean }>(
+    `/youtube/videos/${encodeURIComponent(videoId)}`,
+    payload,
+  );
+  return data;
+}

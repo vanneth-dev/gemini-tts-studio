@@ -8,6 +8,7 @@ export type DashboardSection =
   | "calendar"
   | "automation"
   | "analytics"
+  | "logs"
   | "memory";
 
 export interface ModelOption {

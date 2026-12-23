@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Mic,
   RefreshCw,
+  ScrollText,
   Share2,
   Users,
 } from "lucide-react";
@@ -38,6 +39,7 @@ const NAV_ITEMS: Array<{
   { id: "calendar", to: "/calendar", label: "Calendar", khmer: "ប្រតិទិនផុស", icon: CalendarDays },
   { id: "automation", to: "/automation", label: "Automation", khmer: "ស្វ័យប្រវត្តិ & AI", icon: Bot },
   { id: "analytics", to: "/analytics", label: "Analytics", khmer: "ស្ថិតិ & លទ្ធផល", icon: BarChart3 },
+  { id: "logs", to: "/logs", label: "Audit Logs", khmer: "កំណត់ត្រា SQLite", icon: ScrollText },
   { id: "video", to: "/video", label: "Video Studio", khmer: "បង្កើតវីដេអូ 10 Styles", icon: Clapperboard },
   { id: "voice", to: "/voice", label: "Voice Studio", khmer: "សំឡេង Khmer TTS", icon: Mic },
   { id: "projects", to: "/projects", label: "Projects", khmer: "គម្រោង & MP4", icon: FolderKanban },

@@ -29,14 +29,17 @@ func (s *Server) registerRoutes(mux *http.ServeMux, webRoot fs.FS) {
 	mux.HandleFunc("POST /api/facebook/posts/schedule", s.handleFacebookSchedulePost)
 	mux.HandleFunc("POST /api/facebook/reels/schedule", s.handleFacebookScheduleReel)
 	mux.HandleFunc("GET /api/facebook/reels/status/{videoId}", s.handleFacebookReelStatus)
+	mux.HandleFunc("PUT /api/facebook/posts/{postId}", s.handleFacebookEditPost)
 	mux.HandleFunc("DELETE /api/facebook/posts/{postId}", s.handleFacebookDeletePost)
 
 	mux.HandleFunc("GET /api/youtube/config", s.handleYouTubeConfig)
 	mux.HandleFunc("GET /api/youtube/scheduled-videos", s.handleYouTubeListScheduled)
 	mux.HandleFunc("POST /api/youtube/videos/schedule", s.handleYouTubeScheduleVideo)
+	mux.HandleFunc("PUT /api/youtube/videos/{videoId}", s.handleYouTubeEditVideo)
 	mux.HandleFunc("DELETE /api/youtube/videos/{videoId}", s.handleYouTubeDeleteVideo)
 
 	mux.HandleFunc("GET /api/publish/logs", s.handleListPublishLogs)
+	mux.HandleFunc("GET /api/audit-logs", s.handleListPublishLogs)
 
 	// Multi-Platform, Multi-Account Hub & Automation APIs
 	mux.HandleFunc("GET /api/destinations", s.handleListDestinations)
@@ -52,10 +55,15 @@ func (s *Server) registerRoutes(mux *http.ServeMux, webRoot fs.FS) {
 
 	mux.HandleFunc("GET /api/campaigns", s.handleListCampaigns)
 	mux.HandleFunc("POST /api/campaigns", s.handleCreateCampaign)
+	mux.HandleFunc("PUT /api/campaigns/{id}", s.handleEditCampaign)
+	mux.HandleFunc("DELETE /api/campaigns/{id}", s.handleDeleteCampaign)
 	mux.HandleFunc("POST /api/campaigns/{id}/approve", s.handleApproveCampaign)
 	mux.HandleFunc("POST /api/campaigns/{id}/cancel", s.handleCancelCampaign)
 	mux.HandleFunc("POST /api/campaigns/{id}/retry-failed", s.handleRetryCampaignFailed)
 	mux.HandleFunc("POST /api/campaigns/{id}/jobs/{jobId}/retry", s.handleRetryCampaignFailed)
+	mux.HandleFunc("PUT /api/campaigns/{id}/jobs/{jobId}", s.handleEditCampaignJob)
+	mux.HandleFunc("DELETE /api/campaigns/{id}/jobs/{jobId}", s.handleDeleteCampaignJob)
+	mux.HandleFunc("POST /api/campaigns/{id}/jobs/{jobId}/refresh", s.handleRefreshCampaignJobStatus)
 
 	mux.HandleFunc("GET /api/automation/config", s.handleGetAutomationConfig)
 	mux.HandleFunc("PUT /api/automation/config", s.handleSaveAutomationConfig)

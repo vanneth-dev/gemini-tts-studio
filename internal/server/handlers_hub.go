@@ -91,6 +91,14 @@ func (s *Server) handleCreateDestination(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	_ = s.socialDB.InsertLog(PublishLogEntry{
+		Platform:        dest.Platform,
+		DestinationID:   dest.ID,
+		DestinationName: dest.Name,
+		Action:          "account_create",
+		Status:          "ok",
+		Detail:          fmt.Sprintf("Connected %s destination (%s)", dest.Platform, dest.Name),
+	})
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":          true,
@@ -158,6 +166,14 @@ func (s *Server) handleUpdateDestination(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	_ = s.socialDB.InsertLog(PublishLogEntry{
+		Platform:        existing.Platform,
+		DestinationID:   existing.ID,
+		DestinationName: existing.Name,
+		Action:          "account_update",
+		Status:          "ok",
+		Detail:          fmt.Sprintf("Updated destination %s (enabled=%v)", existing.Name, existing.Enabled),
+	})
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":          true,
 		"destination": existing,
@@ -166,10 +182,23 @@ func (s *Server) handleUpdateDestination(w http.ResponseWriter, r *http.Request)
 
 func (s *Server) handleDeleteDestination(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.PathValue("id"))
+	existing, _ := s.socialDB.GetDestination(id)
 	if err := s.socialDB.DeleteDestination(id); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	plat, name := "system", id
+	if existing != nil {
+		plat, name = existing.Platform, existing.Name
+	}
+	_ = s.socialDB.InsertLog(PublishLogEntry{
+		Platform:        plat,
+		DestinationID:   id,
+		DestinationName: name,
+		Action:          "account_delete",
+		Status:          "ok",
+		Detail:          fmt.Sprintf("Removed destination %s from studio", name),
+	})
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id})
 }
 
@@ -192,6 +221,20 @@ func (s *Server) handleCheckDestination(w http.ResponseWriter, r *http.Request) 
 	dest.LastError = res.ErrorMessage
 	dest.LastCheckedAt = time.Now().UTC().Format(time.RFC3339)
 	_ = s.socialDB.UpsertDestination(*dest)
+
+	logStatus := "ok"
+	if res.Status != "connected" {
+		logStatus = "error"
+	}
+	_ = s.socialDB.InsertLog(PublishLogEntry{
+		Platform:        dest.Platform,
+		DestinationID:   dest.ID,
+		DestinationName: dest.Name,
+		Action:          "account_verify",
+		Status:          logStatus,
+		ErrorMessage:    res.ErrorMessage,
+		Detail:          res.PermissionsSummary,
+	})
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":          res.Status == "connected",
@@ -234,12 +277,27 @@ func (s *Server) handleSaveDestinationGroup(w http.ResponseWriter, r *http.Reque
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	_ = s.socialDB.InsertLog(PublishLogEntry{
+		Platform:        "system",
+		DestinationID:   req.ID,
+		DestinationName: req.Name,
+		Action:          "group_save",
+		Status:          "ok",
+		Detail:          fmt.Sprintf("Saved destination group %q (%d destinations)", req.Name, len(req.DestinationIDs)),
+	})
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "group": req})
 }
 
 func (s *Server) handleDeleteDestinationGroup(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.PathValue("id"))
 	_ = s.socialDB.DeleteDestinationGroup(id)
+	_ = s.socialDB.InsertLog(PublishLogEntry{
+		Platform:      "system",
+		DestinationID: id,
+		Action:        "group_delete",
+		Status:        "ok",
+		Detail:        "Deleted destination group " + id,
+	})
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id})
 }
 
@@ -373,6 +431,17 @@ func (s *Server) handleCreateCampaign(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	_ = s.socialDB.InsertLog(PublishLogEntry{
+		Platform:    "multi",
+		Action:      "campaign_create",
+		ProjectSlug: campaign.ProjectSlug,
+		RemoteID:    campaign.ID,
+		Title:       campaign.Title,
+		Caption:     campaign.BaseCaption,
+		ScheduledAt: campaign.ScheduledAt,
+		Status:      "ok",
+		Detail:      fmt.Sprintf("Queued campaign across %d destination(s) (approval=%s)", len(jobs), approvalStatus),
+	})
 
 	// Dispatch immediately in background if approved & PublishNow (or scheduled for Facebook/YouTube native remote scheduling!)
 	if approvalStatus == "approved" && (req.PublishNow || schedAt == "") {
@@ -751,6 +820,13 @@ func (s *Server) handleSyncAnalytics(w http.ResponseWriter, r *http.Request) {
 		RunType: "analytics_sync",
 		Topic:   fmt.Sprintf("Synced %d posts across connected accounts", syncedTotal),
 		Status:  "ok",
+	})
+	_ = s.socialDB.InsertLog(PublishLogEntry{
+		Platform:     "multi",
+		Action:       "analytics_sync",
+		Status:       "ok",
+		ErrorMessage: strings.Join(warnings, "; "),
+		Detail:       fmt.Sprintf("Synced %d post analytics snapshot(s) into studio/studio.db", syncedTotal),
 	})
 	snaps, _ := s.socialDB.ListAnalyticsSnapshots("")
 	writeJSON(w, http.StatusOK, map[string]any{

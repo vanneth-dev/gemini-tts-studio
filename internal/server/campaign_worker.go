@@ -222,13 +222,16 @@ func (s *Server) executeSingleJob(c PublishCampaign, j CampaignJob, videoPath, t
 		}
 		_ = s.socialDB.UpdateJob(j)
 		_ = s.socialDB.InsertLog(PublishLogEntry{
-			Platform:    dest.Platform,
-			Action:      "campaign_publish",
-			ProjectSlug: c.ProjectSlug,
-			Title:       title,
-			Caption:     caption,
-			Status:      "error",
-			Detail:      fmt.Sprintf("[%s] %s", dest.Name, pubErr.Error()),
+			Platform:        dest.Platform,
+			DestinationID:   dest.ID,
+			DestinationName: dest.Name,
+			Action:          "campaign_publish",
+			ProjectSlug:     c.ProjectSlug,
+			Title:           title,
+			Caption:         caption,
+			Status:          "error",
+			ErrorMessage:    pubErr.Error(),
+			Detail:          fmt.Sprintf("[%s] %s", dest.Name, pubErr.Error()),
 		})
 		return
 	}
@@ -243,6 +246,8 @@ func (s *Server) executeSingleJob(c PublishCampaign, j CampaignJob, videoPath, t
 
 	_ = s.socialDB.InsertLog(PublishLogEntry{
 		Platform:          dest.Platform,
+		DestinationID:     dest.ID,
+		DestinationName:   dest.Name,
 		Action:            "campaign_" + res.Status,
 		ProjectSlug:       c.ProjectSlug,
 		RemoteID:          res.RemoteID,
@@ -252,6 +257,7 @@ func (s *Server) executeSingleJob(c PublishCampaign, j CampaignJob, videoPath, t
 		Status:            "ok",
 		ThumbnailUploaded: res.ThumbnailUploaded,
 		FirstCommentID:    res.FirstCommentID,
+		ErrorMessage:      res.Warning,
 		Detail:            fmt.Sprintf("[%s] %s", dest.Name, strings.TrimSpace(res.RemoteURL+" "+res.Warning)),
 	})
 }

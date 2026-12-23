@@ -33,6 +33,8 @@ type CachedSocialItem struct {
 type PublishLogEntry struct {
 	ID                int64  `json:"id"`
 	Platform          string `json:"platform"`
+	DestinationID     string `json:"destinationId"`
+	DestinationName   string `json:"destinationName"`
 	Action            string `json:"action"`
 	ProjectSlug       string `json:"projectSlug"`
 	RemoteID          string `json:"remoteId"`
@@ -42,6 +44,7 @@ type PublishLogEntry struct {
 	Status            string `json:"status"`
 	ThumbnailUploaded bool   `json:"thumbnailUploaded"`
 	FirstCommentID    string `json:"firstCommentId"`
+	ErrorMessage      string `json:"errorMessage"`
 	Detail            string `json:"detail"`
 	CreatedAt         string `json:"createdAt"`
 }
@@ -104,6 +107,8 @@ CREATE TABLE IF NOT EXISTS social_sync_meta (
 CREATE TABLE IF NOT EXISTS publish_logs (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	platform TEXT NOT NULL,
+	destination_id TEXT NOT NULL DEFAULT '',
+	destination_name TEXT NOT NULL DEFAULT '',
 	action TEXT NOT NULL,
 	project_slug TEXT NOT NULL DEFAULT '',
 	remote_id TEXT NOT NULL DEFAULT '',
@@ -113,6 +118,7 @@ CREATE TABLE IF NOT EXISTS publish_logs (
 	status TEXT NOT NULL DEFAULT 'ok',
 	thumbnail_uploaded INTEGER NOT NULL DEFAULT 0,
 	first_comment_id TEXT NOT NULL DEFAULT '',
+	error_message TEXT NOT NULL DEFAULT '',
 	detail TEXT NOT NULL DEFAULT '',
 	created_at TEXT NOT NULL
 );
@@ -123,6 +129,14 @@ CREATE INDEX IF NOT EXISTS idx_publish_logs_platform_created
 	if err := db.execSQL(schema); err != nil {
 		log.Printf("WARN: failed to initialize SQLite schema at %s: %v", dbPath, err)
 		return db
+	}
+	// Safe migrations for existing studio/studio.db files created before audit columns were added
+	for _, alter := range []string{
+		"ALTER TABLE publish_logs ADD COLUMN destination_id TEXT NOT NULL DEFAULT '';",
+		"ALTER TABLE publish_logs ADD COLUMN destination_name TEXT NOT NULL DEFAULT '';",
+		"ALTER TABLE publish_logs ADD COLUMN error_message TEXT NOT NULL DEFAULT '';",
+	} {
+		_ = db.execSQL(alter)
 	}
 	db.ready = true
 	log.Printf("SQLite store ready: %s", dbPath)
@@ -315,7 +329,7 @@ func (db *SocialDB) ListCachedItems(platform string) ([]CachedSocialItem, string
 
 func (db *SocialDB) InsertLog(entry PublishLogEntry) error {
 	if db == nil || !db.ready {
-		return nil
+		return fmt.Errorf("sqlite audit log unavailable")
 	}
 	db.mu.Lock()
 	defer db.mu.Unlock()
@@ -332,12 +346,17 @@ func (db *SocialDB) InsertLog(entry PublishLogEntry) error {
 	if status == "" {
 		status = "ok"
 	}
+	if entry.Platform == "" {
+		entry.Platform = "system"
+	}
 
 	q := fmt.Sprintf(
 		`INSERT INTO publish_logs
-		(platform, action, project_slug, remote_id, title, caption, scheduled_at, status, thumbnail_uploaded, first_comment_id, detail, created_at)
-		VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %d, %s, %s, %s);`,
+		(platform, destination_id, destination_name, action, project_slug, remote_id, title, caption, scheduled_at, status, thumbnail_uploaded, first_comment_id, error_message, detail, created_at)
+		VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %d, %s, %s, %s, %s);`,
 		sqlQuote(entry.Platform),
+		sqlQuote(entry.DestinationID),
+		sqlQuote(entry.DestinationName),
 		sqlQuote(entry.Action),
 		sqlQuote(entry.ProjectSlug),
 		sqlQuote(entry.RemoteID),
@@ -347,32 +366,59 @@ func (db *SocialDB) InsertLog(entry PublishLogEntry) error {
 		sqlQuote(status),
 		thumbInt,
 		sqlQuote(entry.FirstCommentID),
+		sqlQuote(entry.ErrorMessage),
 		sqlQuote(entry.Detail),
 		sqlQuote(createdAt),
 	)
-	return db.execSQL(q)
+	if err := db.execSQL(q); err != nil {
+		log.Printf("WARN: failed to insert SQLite audit log (%s/%s): %v", entry.Platform, entry.Action, err)
+		return err
+	}
+	return nil
 }
 
 func (db *SocialDB) ListLogs(platform string, limit int) ([]PublishLogEntry, error) {
+	return db.SearchLogs("", platform, "", "", limit)
+}
+
+func (db *SocialDB) SearchLogs(query, platform, action, status string, limit int) ([]PublishLogEntry, error) {
 	if db == nil || !db.ready {
 		return []PublishLogEntry{}, nil
 	}
 	db.mu.Lock()
 	defer db.mu.Unlock()
 
-	if limit <= 0 || limit > 200 {
-		limit = 50
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	var clauses []string
+	if p := strings.TrimSpace(platform); p != "" && p != "all" {
+		clauses = append(clauses, fmt.Sprintf("platform = %s", sqlQuote(p)))
+	}
+	if a := strings.TrimSpace(action); a != "" && a != "all" {
+		clauses = append(clauses, fmt.Sprintf("action LIKE %s", sqlQuote("%"+a+"%")))
+	}
+	if st := strings.TrimSpace(status); st != "" && st != "all" {
+		clauses = append(clauses, fmt.Sprintf("status = %s", sqlQuote(st)))
+	}
+	if qStr := strings.TrimSpace(query); qStr != "" {
+		like := sqlQuote("%" + qStr + "%")
+		clauses = append(clauses, fmt.Sprintf(
+			"(action LIKE %s OR destination_name LIKE %s OR project_slug LIKE %s OR title LIKE %s OR caption LIKE %s OR remote_id LIKE %s OR error_message LIKE %s OR detail LIKE %s)",
+			like, like, like, like, like, like, like, like,
+		))
 	}
 	where := ""
-	if strings.TrimSpace(platform) != "" && platform != "all" {
-		where = fmt.Sprintf("WHERE platform = %s", sqlQuote(platform))
+	if len(clauses) > 0 {
+		where = "WHERE " + strings.Join(clauses, " AND ")
 	}
 
 	q := fmt.Sprintf(
-		`SELECT id, platform, action, project_slug AS projectSlug, remote_id AS remoteId,
+		`SELECT id, platform, destination_id AS destinationId, destination_name AS destinationName,
+		        action, project_slug AS projectSlug, remote_id AS remoteId,
 		        title, caption, scheduled_at AS scheduledAt, status,
 		        thumbnail_uploaded AS thumbnailUploadedInt, first_comment_id AS firstCommentId,
-		        detail, created_at AS createdAt
+		        error_message AS errorMessage, detail, created_at AS createdAt
 		 FROM publish_logs
 		 %s
 		 ORDER BY id DESC
@@ -388,6 +434,8 @@ func (db *SocialDB) ListLogs(platform string, limit int) ([]PublishLogEntry, err
 	var rows []struct {
 		ID                   int64  `json:"id"`
 		Platform             string `json:"platform"`
+		DestinationID        string `json:"destinationId"`
+		DestinationName      string `json:"destinationName"`
 		Action               string `json:"action"`
 		ProjectSlug          string `json:"projectSlug"`
 		RemoteID             string `json:"remoteId"`
@@ -397,6 +445,7 @@ func (db *SocialDB) ListLogs(platform string, limit int) ([]PublishLogEntry, err
 		Status               string `json:"status"`
 		ThumbnailUploadedInt int    `json:"thumbnailUploadedInt"`
 		FirstCommentID       string `json:"firstCommentId"`
+		ErrorMessage         string `json:"errorMessage"`
 		Detail               string `json:"detail"`
 		CreatedAt            string `json:"createdAt"`
 	}
@@ -409,6 +458,8 @@ func (db *SocialDB) ListLogs(platform string, limit int) ([]PublishLogEntry, err
 		out = append(out, PublishLogEntry{
 			ID:                r.ID,
 			Platform:          r.Platform,
+			DestinationID:     r.DestinationID,
+			DestinationName:   r.DestinationName,
 			Action:            r.Action,
 			ProjectSlug:       r.ProjectSlug,
 			RemoteID:          r.RemoteID,
@@ -418,6 +469,7 @@ func (db *SocialDB) ListLogs(platform string, limit int) ([]PublishLogEntry, err
 			Status:            r.Status,
 			ThumbnailUploaded: r.ThumbnailUploadedInt != 0,
 			FirstCommentID:    r.FirstCommentID,
+			ErrorMessage:      r.ErrorMessage,
 			Detail:            r.Detail,
 			CreatedAt:         r.CreatedAt,
 		})
@@ -427,13 +479,16 @@ func (db *SocialDB) ListLogs(platform string, limit int) ([]PublishLogEntry, err
 
 func (s *Server) handleListPublishLogs(w http.ResponseWriter, r *http.Request) {
 	platform := strings.TrimSpace(r.URL.Query().Get("platform"))
-	limit := 50
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	action := strings.TrimSpace(r.URL.Query().Get("action"))
+	status := strings.TrimSpace(r.URL.Query().Get("status"))
+	limit := 100
 	if rawLim := strings.TrimSpace(r.URL.Query().Get("limit")); rawLim != "" {
 		if parsed, err := strconv.Atoi(rawLim); err == nil && parsed > 0 {
 			limit = parsed
 		}
 	}
-	logs, err := s.socialDB.ListLogs(platform, limit)
+	logs, err := s.socialDB.SearchLogs(query, platform, action, status, limit)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -441,6 +496,7 @@ func (s *Server) handleListPublishLogs(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":     true,
 		"dbPath": s.cfg.DBPath,
+		"count":  len(logs),
 		"logs":   logs,
 	})
 }

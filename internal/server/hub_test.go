@@ -107,4 +107,52 @@ func TestHubCipherAndSQLite(t *testing.T) {
 	if camps[0].Status != "partial_failed" {
 		t.Fatalf("expected partial_failed when 1 published & 1 failed, got %s", camps[0].Status)
 	}
+
+	// 3. Verify SQLite audit logs (InsertLog + SearchLogs filtering)
+	db.InsertLog(PublishLogEntry{
+		Platform:        "facebook",
+		Action:          "publish_reel",
+		ProjectSlug:     "redis-caching-kh",
+		DestinationID:   destA.ID,
+		DestinationName: destA.Name,
+		RemoteID:        "fb_999",
+		Title:           "Redis Caching",
+		Status:          "ok",
+		Detail:          "Published successfully",
+	})
+	db.InsertLog(PublishLogEntry{
+		Platform:        "telegram",
+		Action:          "publish_video",
+		ProjectSlug:     "redis-caching-kh",
+		DestinationID:   destB.ID,
+		DestinationName: destB.Name,
+		Title:           "Redis Caching",
+		Status:          "error",
+		ErrorMessage:    "timeout waiting for Telegram API",
+	})
+
+	allLogs, err := db.SearchLogs("", "", "", "", 50)
+	if err != nil || len(allLogs) != 2 {
+		t.Fatalf("expected 2 audit logs, got %d (err=%v)", len(allLogs), err)
+	}
+	errLogs, err := db.SearchLogs("timeout", "telegram", "publish", "error", 50)
+	if err != nil || len(errLogs) != 1 || errLogs[0].DestinationName != destB.Name {
+		t.Fatalf("expected 1 filtered error log, got %+v (err=%v)", errLogs, err)
+	}
+
+	// 4. Verify scheduled campaign edit & delete
+	if err := db.UpdateCampaignContent(camp.ID, "Updated Title", "Updated Caption", "", "2026-12-30T12:30:00Z"); err != nil {
+		t.Fatalf("UpdateCampaignContent: %v", err)
+	}
+	afterUpdate, err := db.ListCampaigns(10)
+	if err != nil || len(afterUpdate) != 1 || afterUpdate[0].Title != "Updated Title" || afterUpdate[0].BaseCaption != "Updated Caption" {
+		t.Fatalf("campaign update did not persist: %+v (err=%v)", afterUpdate, err)
+	}
+	if err := db.DeleteCampaign(camp.ID); err != nil {
+		t.Fatalf("DeleteCampaign: %v", err)
+	}
+	afterDel, err := db.ListCampaigns(10)
+	if err != nil || len(afterDel) != 0 {
+		t.Fatalf("expected 0 campaigns after delete, got %d (err=%v)", len(afterDel), err)
+	}
 }

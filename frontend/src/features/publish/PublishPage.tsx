@@ -16,6 +16,7 @@ import {
   Image as ImageIcon,
   ListTodo,
   MessageSquare,
+  Pencil,
   RefreshCw,
   Send,
   Settings2,
@@ -30,6 +31,11 @@ import {
   SearchableSelect,
   type SelectOption,
 } from "../../shared/components/SearchableSelect";
+import {
+  SafeDeleteModal,
+  type SafeDeleteTarget,
+} from "../../shared/components/SafeDeleteModal";
+import { editFacebookPost, editYouTubeVideo } from "../hub/api";
 import {
   extractErrorMessage,
   formatBytes,
@@ -194,6 +200,13 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
   const [fbReelStatusJson, setFbReelStatusJson] = useState<string | null>(null);
   const [checkingFbStatus, setCheckingFbStatus] = useState(false);
   const [lastYtLink, setLastYtLink] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SafeDeleteTarget | null>(null);
+  const [editingFbPost, setEditingFbPost] = useState<FacebookScheduledPost | null>(null);
+  const [editFbMessage, setEditFbMessage] = useState("");
+  const [editingYtVideo, setEditingYtVideo] = useState<YouTubeVideoItem | null>(null);
+  const [editYtTitle, setEditYtTitle] = useState("");
+  const [editYtDesc, setEditYtDesc] = useState("");
+  const [savingPostEdit, setSavingPostEdit] = useState(false);
 
   const fbOverride = useMemo<FacebookCredentialOverride | undefined>(() => {
     const pageId = overrideFbPageId.trim();
@@ -525,23 +538,102 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
     }
   };
 
-  const handleDeleteFb = async (postId: string) => {
+  const requestDeleteFb = (post: FacebookScheduledPost) => {
+    const isScheduled = Boolean(post.scheduled_publish_time);
+    setDeleteTarget({
+      scope: isScheduled ? "scheduled_post" : "social_post",
+      title: isScheduled
+        ? "Delete scheduled Facebook post?"
+        : "Permanently delete live Facebook post?",
+      itemName: `${post.message ? post.message.slice(0, 70) : post.id} (${post.id})`,
+      platformLabel: "Facebook Page",
+      consequences: isScheduled
+        ? [
+            "Calls Facebook Graph API to delete this scheduled post before it publishes.",
+            "Action is logged in studio/studio.db.",
+          ]
+        : [
+            "Calls Facebook Graph API to permanently delete this post from your Facebook Page.",
+            "Action is logged in studio/studio.db.",
+          ],
+      safeNotes: ["Your local studio MP4 video file is NOT deleted."],
+      onConfirm: async () => {
+        await deleteFacebookScheduledPost(post.id, fbOverride);
+        setFbPosts((prev) => prev.filter((p) => p.id !== post.id));
+        setSuccessMsg(`Deleted Facebook post ${post.id} (logged in SQLite).`);
+        void loadLogs();
+      },
+    });
+  };
+
+  const requestDeleteYt = (v: YouTubeVideoItem) => {
+    const isScheduled = Boolean(v.publishAt);
+    setDeleteTarget({
+      scope: isScheduled ? "scheduled_post" : "social_post",
+      title: isScheduled
+        ? `Delete scheduled YouTube video "${v.title}"?`
+        : `Permanently delete live YouTube video "${v.title}"?`,
+      itemName: `${v.title} (Video ID: ${v.id})`,
+      platformLabel: "YouTube Channel",
+      consequences: [
+        "Calls YouTube Data API v3 (DELETE /videos) to permanently remove this video from your channel.",
+        "Video URL, views, and comments on YouTube cannot be recovered.",
+        "Deletion is logged in studio/studio.db.",
+      ],
+      safeNotes: ["Your local studio MP4 video file is NOT deleted."],
+      onConfirm: async () => {
+        await deleteYouTubeVideo(v.id, ytTokenOverride);
+        setYtVideos((prev) => prev.filter((item) => item.id !== v.id));
+        setSuccessMsg(`Deleted YouTube video ${v.id} (logged in SQLite).`);
+        void loadLogs();
+      },
+    });
+  };
+
+  const handleSaveFbEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingFbPost) return;
+    setSavingPostEdit(true);
+    setErrorMsg(null);
     try {
-      await deleteFacebookScheduledPost(postId, fbOverride);
-      setFbPosts((prev) => prev.filter((p) => p.id !== postId));
-      setSuccessMsg(`Deleted scheduled post ${postId}.`);
+      await editFacebookPost(editingFbPost.id, editFbMessage.trim());
+      setFbPosts((prev) =>
+        prev.map((p) =>
+          p.id === editingFbPost.id ? { ...p, message: editFbMessage.trim() } : p,
+        ),
+      );
+      setEditingFbPost(null);
+      setSuccessMsg(`Updated Facebook post ${editingFbPost.id} (logged in SQLite).`);
+      void loadLogs();
     } catch (err) {
       setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setSavingPostEdit(false);
     }
   };
 
-  const handleDeleteYt = async (videoId: string) => {
+  const handleSaveYtEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingYtVideo) return;
+    setSavingPostEdit(true);
+    setErrorMsg(null);
     try {
-      await deleteYouTubeVideo(videoId, ytTokenOverride);
-      setYtVideos((prev) => prev.filter((v) => v.id !== videoId));
-      setSuccessMsg(`Deleted YouTube video ${videoId}.`);
+      await editYouTubeVideo(editingYtVideo.id, {
+        title: editYtTitle.trim(),
+        description: editYtDesc.trim(),
+      });
+      setYtVideos((prev) =>
+        prev.map((v) =>
+          v.id === editingYtVideo.id ? { ...v, title: editYtTitle.trim() } : v,
+        ),
+      );
+      setEditingYtVideo(null);
+      setSuccessMsg(`Updated YouTube video ${editingYtVideo.id} (logged in SQLite).`);
+      void loadLogs();
     } catch (err) {
       setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setSavingPostEdit(false);
     }
   };
 
@@ -1460,14 +1552,29 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                             <Clock className="h-3 w-3" />
                             {formatUnixTime(post.scheduled_publish_time)}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => void handleDeleteFb(post.id)}
-                            className="text-[#9CA3AF] hover:text-[#DC2626] p-0.5"
-                            title="Delete scheduled post"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1">
+                            {post.id.includes("_") && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingFbPost(post);
+                                  setEditFbMessage(post.message || "");
+                                }}
+                                className="text-[#6B7280] hover:text-[#1D4ED8] p-0.5"
+                                title="Edit Facebook Page post caption"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => requestDeleteFb(post)}
+                              className="text-[#9CA3AF] hover:text-[#DC2626] p-0.5"
+                              title="Delete scheduled post (2-step confirmation)"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
                         <p className="text-xs text-[#14171F] line-clamp-3 whitespace-pre-wrap">
                           {post.message || "(No text caption)"}
@@ -1515,9 +1622,21 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                           </a>
                           <button
                             type="button"
-                            onClick={() => void handleDeleteYt(v.id)}
+                            onClick={() => {
+                              setEditingYtVideo(v);
+                              setEditYtTitle(v.title || "");
+                              setEditYtDesc("");
+                            }}
+                            className="text-[#6B7280] hover:text-[#1D4ED8] p-0.5"
+                            title="Edit YouTube title & description"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => requestDeleteYt(v)}
                             className="text-[#9CA3AF] hover:text-[#DC2626] p-0.5"
-                            title="Delete video"
+                            title="Delete YouTube video (2-step confirmation)"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1534,6 +1653,118 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
           </div>
         </>
       )}
+
+      {/* Edit Facebook Post Modal */}
+      {editingFbPost && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={(e) => void handleSaveFbEdit(e)}
+            className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-[4px] shadow-xl overflow-hidden"
+          >
+            <div className="px-4 py-2.5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F9FAFB]">
+              <span className="text-xs font-semibold text-[#14171F]">
+                Edit Facebook Page Post
+              </span>
+              <button
+                type="button"
+                onClick={() => setEditingFbPost(null)}
+                className="text-[#6B7280] hover:text-[#14171F]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-2 text-xs">
+              <textarea
+                rows={4}
+                value={editFbMessage}
+                onChange={(e) => setEditFbMessage(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs"
+              />
+            </div>
+            <div className="px-4 py-2.5 border-t border-[#E5E7EB] bg-[#F9FAFB] flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingFbPost(null)}
+                className="px-3 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingPostEdit}
+                className="px-3.5 py-1.5 rounded-[4px] bg-[#3B82F6] text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {savingPostEdit ? "Updating..." : "Save to Facebook"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit YouTube Video Modal */}
+      {editingYtVideo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={(e) => void handleSaveYtEdit(e)}
+            className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-[4px] shadow-xl overflow-hidden"
+          >
+            <div className="px-4 py-2.5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F9FAFB]">
+              <span className="text-xs font-semibold text-[#14171F]">
+                Edit YouTube Video ({editingYtVideo.id})
+              </span>
+              <button
+                type="button"
+                onClick={() => setEditingYtVideo(null)}
+                className="text-[#6B7280] hover:text-[#14171F]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 text-xs">
+              <label className="block">
+                <span className="text-[11px] font-medium text-[#374151]">Title</span>
+                <input
+                  type="text"
+                  maxLength={100}
+                  required
+                  value={editYtTitle}
+                  onChange={(e) => setEditYtTitle(e.target.value)}
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] font-medium text-[#374151]">
+                  Description (optional)
+                </span>
+                <textarea
+                  rows={4}
+                  value={editYtDesc}
+                  onChange={(e) => setEditYtDesc(e.target.value)}
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs"
+                />
+              </label>
+            </div>
+            <div className="px-4 py-2.5 border-t border-[#E5E7EB] bg-[#F9FAFB] flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingYtVideo(null)}
+                className="px-3 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingPostEdit}
+                className="px-3.5 py-1.5 rounded-[4px] bg-[#DC2626] text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {savingPostEdit ? "Updating..." : "Save to YouTube"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <SafeDeleteModal target={deleteTarget} onClose={() => setDeleteTarget(null)} />
     </div>
   );
 };

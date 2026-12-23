@@ -4,11 +4,14 @@ import {
   Clock,
   ExternalLink,
   Layers,
+  Pencil,
   RefreshCw,
   RotateCcw,
   Send,
   ShieldAlert,
   Star,
+  Trash2,
+  X,
   XCircle,
 } from "lucide-react";
 import { APP_CONFIG } from "../../shared/config/configuration";
@@ -17,6 +20,10 @@ import {
   type SelectOption,
 } from "../../shared/components/SearchableSelect";
 import {
+  SafeDeleteModal,
+  type SafeDeleteTarget,
+} from "../../shared/components/SafeDeleteModal";
+import {
   extractErrorMessage,
   formatBytes,
   type StudioProject,
@@ -24,13 +31,19 @@ import {
 import { parsePostTxt } from "../publish/parsePostTxt";
 import {
   approveCampaign,
-  cancelCampaign,
   createCampaign,
+  deleteCampaign,
+  deleteCampaignJob,
+  editCampaign,
+  editCampaignJob,
+  getJobCapabilities,
   listCampaigns,
   listDestinationGroups,
   listDestinations,
   PLATFORM_META,
+  refreshCampaignJobStatus,
   retryCampaignFailed,
+  type CampaignJob,
   type DestinationGroup,
   type PlatformOverride,
   type PublishCampaign,
@@ -72,6 +85,18 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({ projects }
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SafeDeleteTarget | null>(null);
+  const [refreshingJobId, setRefreshingJobId] = useState<string | null>(null);
+
+  const [editingCampaign, setEditingCampaign] = useState<PublishCampaign | null>(null);
+  const [editCampTitle, setEditCampTitle] = useState("");
+  const [editCampCaption, setEditCampCaption] = useState("");
+  const [editCampSchedule, setEditCampSchedule] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [editingJob, setEditingJob] = useState<{ campaign: PublishCampaign; job: CampaignJob } | null>(null);
+  const [editJobTitle, setEditJobTitle] = useState("");
+  const [editJobCaption, setEditJobCaption] = useState("");
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -235,6 +260,155 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({ projects }
     } catch (err) {
       setErrorMsg(extractErrorMessage(err));
     }
+  };
+
+  const openEditCampaign = (c: PublishCampaign) => {
+    setEditingCampaign(c);
+    setEditCampTitle(c.title || "");
+    setEditCampCaption(c.baseCaption || "");
+    if (c.scheduledAt) {
+      const d = new Date(c.scheduledAt);
+      if (!Number.isNaN(d.getTime())) {
+        const pad = (n: number) => String(n).padStart(2, "0");
+        setEditCampSchedule(
+          `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`,
+        );
+      }
+    } else {
+      setEditCampSchedule("");
+    }
+  };
+
+  const handleSaveCampaignEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCampaign) return;
+    setSavingEdit(true);
+    setErrorMsg(null);
+    try {
+      let scheduledAt: string | undefined;
+      if (editCampSchedule) {
+        const parsed = new Date(editCampSchedule);
+        if (!Number.isNaN(parsed.getTime())) scheduledAt = parsed.toISOString();
+      }
+      await editCampaign(editingCampaign.id, {
+        title: editCampTitle.trim(),
+        baseCaption: editCampCaption.trim(),
+        scheduledAt,
+      });
+      setEditingCampaign(null);
+      setSuccessMsg("Updated scheduled campaign and logged to SQLite.");
+      await loadData();
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const openEditJob = (campaign: PublishCampaign, job: CampaignJob) => {
+    setEditingJob({ campaign, job });
+    setEditJobTitle(campaign.title || "");
+    setEditJobCaption(campaign.baseCaption || "");
+  };
+
+  const handleSaveJobEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingJob) return;
+    setSavingEdit(true);
+    setErrorMsg(null);
+    try {
+      await editCampaignJob(editingJob.campaign.id, editingJob.job.id, {
+        title: editJobTitle.trim(),
+        caption: editJobCaption.trim(),
+      });
+      setEditingJob(null);
+      setSuccessMsg(
+        `Updated live post on ${editingJob.job.destinationName} and logged to SQLite.`,
+      );
+      await loadData();
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleRefreshJobStatus = async (campaignId: string, job: CampaignJob) => {
+    setRefreshingJobId(job.id);
+    setErrorMsg(null);
+    try {
+      const res = await refreshCampaignJobStatus(campaignId, job.id);
+      setSuccessMsg(
+        `Refreshed ${job.destinationName} from API → ${res.status}${res.detail ? ` (${res.detail})` : ""}`,
+      );
+      await loadData();
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setRefreshingJobId(null);
+    }
+  };
+
+  const requestDeleteCampaign = (c: PublishCampaign) => {
+    const hasPublished = c.jobs.some((j) => j.status === "published");
+    setDeleteTarget({
+      scope: "scheduled_post",
+      title: `Delete scheduled campaign "${c.title || c.projectSlug}"?`,
+      itemName: `${c.projectSlug} · ${c.jobs.length} destination(s)`,
+      consequences: [
+        "Deletes this scheduled campaign record from studio.db so pending jobs will not publish.",
+        "Action is recorded in SQLite audit logs.",
+      ],
+      safeNotes: [
+        "Your local studio MP4 video file is NOT deleted.",
+        ...(hasPublished
+          ? ["Already-published posts on social platforms are NOT deleted by this action."]
+          : []),
+      ],
+      onConfirm: async () => {
+        await deleteCampaign(c.id);
+        setSuccessMsg(`Deleted scheduled campaign "${c.title || c.projectSlug}".`);
+        await loadData();
+      },
+    });
+  };
+
+  const requestDeleteJob = (c: PublishCampaign, j: CampaignJob) => {
+    const isLive =
+      (j.status === "published" || j.status === "scheduled_remote") &&
+      Boolean(j.remotePostId);
+    const meta = PLATFORM_META[j.platform] ?? PLATFORM_META.facebook;
+    setDeleteTarget({
+      scope: isLive ? "social_post" : "scheduled_post",
+      title: isLive
+        ? `Permanently delete live post from ${j.destinationName}?`
+        : `Delete scheduled job for ${j.destinationName}?`,
+      itemName: `${meta.label} · ${j.destinationName}${j.remotePostId ? ` (Remote ID: ${j.remotePostId})` : ""}`,
+      platformLabel: meta.label,
+      consequences: isLive
+        ? [
+            `Calls the official ${meta.label} API to permanently delete this post from ${j.destinationName}.`,
+            "Comments, likes, and views on this social post will be permanently lost.",
+            "Deletion is logged in studio/studio.db.",
+          ]
+        : [
+            `Cancels and removes this queued job for ${j.destinationName} before publication.`,
+            "Deletion is logged in studio/studio.db.",
+          ],
+      safeNotes: [
+        "Your local studio MP4 video file is NOT deleted.",
+        "Other destinations in this campaign are NOT affected.",
+      ],
+      onConfirm: async () => {
+        await deleteCampaignJob(c.id, j.id);
+        setSuccessMsg(
+          isLive
+            ? `Deleted live post from ${j.destinationName} (logged in SQLite).`
+            : `Deleted scheduled job for ${j.destinationName}.`,
+        );
+        await loadData();
+      },
+    });
   };
 
   return (
@@ -559,10 +733,11 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({ projects }
                     </span>
                   </div>
 
-                  {/* Independent Job Rows */}
+                  {/* Independent Job Rows with API-Gated Edit / Delete / Refresh */}
                   <div className="space-y-1">
                     {c.jobs.map((j) => {
                       const meta = PLATFORM_META[j.platform] ?? PLATFORM_META.facebook;
+                      const caps = getJobCapabilities(j);
                       return (
                         <div
                           key={j.id}
@@ -580,7 +755,10 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({ projects }
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
                             {j.status === "published" || j.status === "scheduled_remote" ? (
-                              <span className="inline-flex items-center gap-0.5 text-[#15803D] font-medium">
+                              <span
+                                title={caps.reason || `Remote ID: ${j.remotePostId}`}
+                                className="inline-flex items-center gap-0.5 text-[#15803D] font-medium"
+                              >
                                 <CheckCircle2 className="h-3 w-3" />
                                 {j.status === "scheduled_remote" ? "Scheduled" : "Published"}
                               </span>
@@ -603,10 +781,48 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({ projects }
                                 href={j.remoteUrl}
                                 target="_blank"
                                 rel="noreferrer"
+                                title="Open on platform"
                                 className="text-[#3B82F6] hover:underline"
                               >
                                 <ExternalLink className="h-3 w-3" />
                               </a>
+                            )}
+                            {caps.canRefresh && (
+                              <button
+                                type="button"
+                                disabled={refreshingJobId === j.id}
+                                onClick={() => void handleRefreshJobStatus(c.id, j)}
+                                title="Refresh live status from platform API"
+                                className="text-[#525866] hover:text-[#1D4ED8] disabled:opacity-40"
+                              >
+                                <RefreshCw
+                                  className={`h-3 w-3 ${refreshingJobId === j.id ? "animate-spin" : ""}`}
+                                />
+                              </button>
+                            )}
+                            {caps.canEditRemote && (
+                              <button
+                                type="button"
+                                onClick={() => openEditJob(c, j)}
+                                title={`Edit published ${meta.label} post via official API`}
+                                className="text-[#525866] hover:text-[#1D4ED8]"
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </button>
+                            )}
+                            {caps.canDeleteRemote && j.status !== "canceled" && (
+                              <button
+                                type="button"
+                                onClick={() => requestDeleteJob(c, j)}
+                                title={
+                                  j.status === "published" || j.status === "scheduled_remote"
+                                    ? `Delete live post from ${meta.label} (2-step confirmation)`
+                                    : "Delete scheduled job (2-step confirmation)"
+                                }
+                                className="text-[#9CA3AF] hover:text-[#DC2626]"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
                             )}
                             {j.status === "failed" && (
                               <button
@@ -624,7 +840,7 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({ projects }
                     })}
                   </div>
 
-                  {/* Action bar for approval / retry failed / cancel */}
+                  {/* Action bar for approval / edit scheduled / retry failed / safe delete */}
                   <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1">
                     {c.approvalStatus === "pending_approval" && (
                       <button
@@ -634,6 +850,16 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({ projects }
                       >
                         <ShieldAlert className="h-3 w-3" />
                         Approve & Release
+                      </button>
+                    )}
+                    {c.status === "pending" && (
+                      <button
+                        type="button"
+                        onClick={() => openEditCampaign(c)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[11px] text-[#374151]"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        Edit Scheduled
                       </button>
                     )}
                     {failedCount > 0 && (
@@ -646,13 +872,14 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({ projects }
                         Retry {failedCount} Failed Only
                       </button>
                     )}
-                    {c.status !== "completed" && c.status !== "canceled" && (
+                    {c.status !== "completed" && (
                       <button
                         type="button"
-                        onClick={() => void cancelCampaign(c.id).then(loadData)}
-                        className="px-2 py-1 rounded-[3px] text-[11px] text-[#6B7280] hover:text-[#DC2626]"
+                        onClick={() => requestDeleteCampaign(c)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] text-[11px] text-[#6B7280] hover:text-[#DC2626]"
                       >
-                        Cancel
+                        <Trash2 className="h-3 w-3" />
+                        Delete
                       </button>
                     )}
                   </div>
@@ -662,6 +889,146 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({ projects }
           </div>
         )}
       </div>
+
+      {/* Edit Scheduled Campaign Modal */}
+      {editingCampaign && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={(e) => void handleSaveCampaignEdit(e)}
+            className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-[4px] shadow-xl overflow-hidden"
+          >
+            <div className="px-4 py-2.5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F9FAFB]">
+              <span className="text-xs font-semibold text-[#14171F]">
+                Edit Scheduled Campaign
+              </span>
+              <button
+                type="button"
+                onClick={() => setEditingCampaign(null)}
+                className="text-[#6B7280] hover:text-[#14171F]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 text-xs">
+              <label className="block">
+                <span className="text-[11px] font-medium text-[#374151]">Title</span>
+                <input
+                  type="text"
+                  value={editCampTitle}
+                  onChange={(e) => setEditCampTitle(e.target.value)}
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] font-medium text-[#374151]">Caption</span>
+                <textarea
+                  rows={4}
+                  value={editCampCaption}
+                  onChange={(e) => setEditCampCaption(e.target.value)}
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] font-medium text-[#374151]">
+                  Scheduled Time (Asia/Phnom_Penh)
+                </span>
+                <input
+                  type="datetime-local"
+                  value={editCampSchedule}
+                  onChange={(e) => setEditCampSchedule(e.target.value)}
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs"
+                />
+              </label>
+            </div>
+            <div className="px-4 py-2.5 border-t border-[#E5E7EB] bg-[#F9FAFB] flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingCampaign(null)}
+                className="px-3 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="px-3.5 py-1.5 rounded-[4px] bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {savingEdit ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Live / Remote-Scheduled Post Modal (Official API Only) */}
+      {editingJob && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={(e) => void handleSaveJobEdit(e)}
+            className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-[4px] shadow-xl overflow-hidden"
+          >
+            <div className="px-4 py-2.5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F9FAFB]">
+              <span className="text-xs font-semibold text-[#14171F]">
+                Edit Live Post · {editingJob.job.destinationName}
+              </span>
+              <button
+                type="button"
+                onClick={() => setEditingJob(null)}
+                className="text-[#6B7280] hover:text-[#14171F]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 text-xs">
+              {editingJob.job.platform === "youtube" && (
+                <label className="block">
+                  <span className="text-[11px] font-medium text-[#374151]">
+                    YouTube Title
+                  </span>
+                  <input
+                    type="text"
+                    maxLength={100}
+                    value={editJobTitle}
+                    onChange={(e) => setEditJobTitle(e.target.value)}
+                    className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs"
+                  />
+                </label>
+              )}
+              <label className="block">
+                <span className="text-[11px] font-medium text-[#374151]">
+                  {editingJob.job.platform === "youtube"
+                    ? "Description"
+                    : "Caption / Message"}
+                </span>
+                <textarea
+                  rows={4}
+                  value={editJobCaption}
+                  onChange={(e) => setEditJobCaption(e.target.value)}
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs"
+                />
+              </label>
+            </div>
+            <div className="px-4 py-2.5 border-t border-[#E5E7EB] bg-[#F9FAFB] flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingJob(null)}
+                className="px-3 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="px-3.5 py-1.5 rounded-[4px] bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {savingEdit ? "Updating API..." : "Update on Platform"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <SafeDeleteModal target={deleteTarget} onClose={() => setDeleteTarget(null)} />
     </div>
   );
 };

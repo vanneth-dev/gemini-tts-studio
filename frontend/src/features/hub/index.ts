@@ -3,4 +3,5 @@ export { MultiPublishPanel } from "./MultiPublishPanel";
 export { CalendarPage } from "./CalendarPage";
 export { AutomationPage } from "./AutomationPage";
 export { AnalyticsPage } from "./AnalyticsPage";
+export { AuditLogsPage } from "./AuditLogsPage";
 export * from "./api";

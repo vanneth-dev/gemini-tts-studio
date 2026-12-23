@@ -13,6 +13,10 @@ import {
 } from "lucide-react";
 import { extractErrorMessage } from "../../shared/types/studio";
 import {
+  SafeDeleteModal,
+  type SafeDeleteTarget,
+} from "../../shared/components/SafeDeleteModal";
+import {
   checkDestination,
   createDestination,
   deleteDestination,
@@ -70,6 +74,7 @@ export const AccountsPage: React.FC = () => {
   const [filterPlatform, setFilterPlatform] = useState<SocialPlatform | "all">("all");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SafeDeleteTarget | null>(null);
 
   // Add Account Modal / Form
   const [showAddForm, setShowAddForm] = useState(false);
@@ -180,14 +185,26 @@ export const AccountsPage: React.FC = () => {
     }
   };
 
-  const handleRemove = async (d: SocialDestination) => {
-    try {
-      await deleteDestination(d.id);
-      setDestinations((prev) => prev.filter((item) => item.id !== d.id));
-      setSuccessMsg(`Removed destination "${d.name}".`);
-    } catch (err) {
-      setErrorMsg(extractErrorMessage(err));
-    }
+  const requestRemoveDest = (d: SocialDestination) => {
+    setDeleteTarget({
+      scope: "account",
+      title: `Disconnect "${d.name}"?`,
+      itemName: `${PLATFORM_META[d.platform].label} · ${d.handle || d.accountIdentifier || d.id}`,
+      platformLabel: PLATFORM_META[d.platform].label,
+      consequences: [
+        "Deletes this destination and its encrypted credentials from local studio.db.",
+        "Future scheduled jobs targeting this destination will no longer publish to it.",
+      ],
+      safeNotes: [
+        "Already-published posts on the social platform are NOT deleted.",
+        "Your local studio MP4 files are NOT affected.",
+      ],
+      onConfirm: async () => {
+        await deleteDestination(d.id);
+        setDestinations((prev) => prev.filter((item) => item.id !== d.id));
+        setSuccessMsg(`Removed destination "${d.name}".`);
+      },
+    });
   };
 
   const handleCreateGroup = async (e: React.FormEvent) => {
@@ -217,9 +234,23 @@ export const AccountsPage: React.FC = () => {
     }
   };
 
-  const handleDeleteGroup = async (id: string) => {
-    await deleteDestinationGroup(id);
-    setGroups((prev) => prev.filter((g) => g.id !== id));
+  const requestDeleteGroup = (g: DestinationGroup) => {
+    setDeleteTarget({
+      scope: "account",
+      title: `Delete publishing group "${g.name}"?`,
+      itemName: `${g.name} (${g.destinationIds.length} destinations)`,
+      consequences: [
+        "Removes this saved destination group preset from studio.db.",
+      ],
+      safeNotes: [
+        "Individual connected accounts and pages inside this group remain connected.",
+      ],
+      onConfirm: async () => {
+        await deleteDestinationGroup(g.id);
+        setGroups((prev) => prev.filter((item) => item.id !== g.id));
+        setSuccessMsg(`Deleted publishing group "${g.name}".`);
+      },
+    });
   };
 
   const filtered =
@@ -541,9 +572,9 @@ export const AccountsPage: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => void handleRemove(d)}
+                    onClick={() => requestRemoveDest(d)}
                     className="p-1 text-[#9CA3AF] hover:text-[#DC2626]"
-                    title="Remove destination"
+                    title="Remove destination (2-step confirmation)"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -654,8 +685,9 @@ export const AccountsPage: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => void handleDeleteGroup(g.id)}
+                  onClick={() => requestDeleteGroup(g)}
                   className="text-[#9CA3AF] hover:text-[#DC2626] p-0.5"
+                  title="Delete group (2-step confirmation)"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -664,6 +696,7 @@ export const AccountsPage: React.FC = () => {
           </div>
         )}
       </div>
+      <SafeDeleteModal target={deleteTarget} onClose={() => setDeleteTarget(null)} />
     </div>
   );
 };

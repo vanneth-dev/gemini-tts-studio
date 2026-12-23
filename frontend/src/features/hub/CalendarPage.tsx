@@ -9,8 +9,12 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  SafeDeleteModal,
+  type SafeDeleteTarget,
+} from "../../shared/components/SafeDeleteModal";
+import {
   approveCampaign,
-  cancelCampaign,
+  deleteCampaign,
   listCampaigns,
   PLATFORM_META,
   retryCampaignFailed,
@@ -38,6 +42,7 @@ export const CalendarPage: React.FC = () => {
   const [campaigns, setCampaigns] = useState<PublishCampaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"weekly" | "all">("weekly");
+  const [deleteTarget, setDeleteTarget] = useState<SafeDeleteTarget | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -221,10 +226,27 @@ export const CalendarPage: React.FC = () => {
                             {c.status !== "completed" && c.status !== "canceled" && (
                               <button
                                 type="button"
-                                onClick={() => void cancelCampaign(c.id).then(load)}
+                                onClick={() =>
+                                  setDeleteTarget({
+                                    scope: "scheduled_post",
+                                    title: `Delete scheduled campaign "${c.title || c.projectSlug}"?`,
+                                    itemName: `${c.projectSlug} · ${c.jobs.length} destination(s)`,
+                                    consequences: [
+                                      "Deletes this scheduled campaign before publication so it will not post.",
+                                      "Deletion is logged in studio/studio.db.",
+                                    ],
+                                    safeNotes: [
+                                      "Your local studio MP4 video file is NOT deleted.",
+                                    ],
+                                    onConfirm: async () => {
+                                      await deleteCampaign(c.id);
+                                      await load();
+                                    },
+                                  })
+                                }
                                 className="text-[10px] text-[#6B7280] hover:text-[#DC2626] ml-auto"
                               >
-                                Cancel
+                                Delete
                               </button>
                             )}
                           </div>
@@ -270,6 +292,7 @@ export const CalendarPage: React.FC = () => {
           )}
         </div>
       )}
+      <SafeDeleteModal target={deleteTarget} onClose={() => setDeleteTarget(null)} />
     </div>
   );
 };

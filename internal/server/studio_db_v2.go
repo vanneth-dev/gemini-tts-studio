@@ -710,6 +710,38 @@ func (db *SocialDB) UpdateCampaignStatus(id, approvalStatus, status string) erro
 	return db.execSQL(fmt.Sprintf("UPDATE publish_campaigns SET %s WHERE id = %s;", strings.Join(sets, ", "), sqlQuote(id)))
 }
 
+func (db *SocialDB) UpdateCampaignContent(id, title, baseCaption, firstComment, scheduledAt string) error {
+	if db == nil || !db.ready {
+		return fmt.Errorf("database unavailable")
+	}
+	db.mu.Lock()
+	defer db.mu.Unlock()
+
+	now := time.Now().UTC().Format(time.RFC3339)
+	q := fmt.Sprintf(`
+UPDATE publish_campaigns
+SET title = %s, base_caption = %s, first_comment = %s, scheduled_at = %s, updated_at = %s
+WHERE id = %s;
+`, sqlQuote(title), sqlQuote(baseCaption), sqlQuote(firstComment), sqlQuote(scheduledAt), sqlQuote(now), sqlQuote(id))
+	return db.execSQL(q)
+}
+
+func (db *SocialDB) DeleteCampaign(id string) error {
+	if db == nil || !db.ready {
+		return fmt.Errorf("database unavailable")
+	}
+	db.mu.Lock()
+	defer db.mu.Unlock()
+
+	q := fmt.Sprintf(`
+BEGIN IMMEDIATE;
+DELETE FROM campaign_jobs WHERE campaign_id = %s;
+DELETE FROM publish_campaigns WHERE id = %s;
+COMMIT;
+`, sqlQuote(id), sqlQuote(id))
+	return db.execSQL(q)
+}
+
 func (db *SocialDB) RecomputeCampaignStatus(campaignID string) error {
 	campaigns, err := db.ListCampaigns(100)
 	if err != nil {
