@@ -57,25 +57,25 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-[#F7F7F5] text-[#14171F]">
-      <aside className="w-full md:w-64 shrink-0 bg-white border-b md:border-b-0 md:border-r border-[#E5E7EB] flex flex-col">
-        <div className="px-5 py-4 border-b border-[#E5E7EB] flex items-center justify-between">
+      <aside className="w-full md:w-52 shrink-0 bg-white border-b md:border-b-0 md:border-r border-[#E5E7EB] flex flex-col">
+        <div className="px-3.5 py-2.5 border-b border-[#E5E7EB] flex items-center justify-between">
           <div>
-            <h1 className="text-sm font-semibold tracking-tight text-[#14171F]">
+            <h1 className="text-xs font-semibold tracking-tight text-[#14171F]">
               Khmer Video Studio
             </h1>
-            <p className="text-xs text-[#6B7280] mt-0.5">
+            <p className="text-[11px] text-[#6B7280] mt-0.5">
               TTS & 10-Style Renderer
             </p>
           </div>
           <span
             title={serverHealthy ? "Backend online (:8787)" : "Backend offline"}
-            className={`h-2.5 w-2.5 rounded-full ${
+            className={`h-2 w-2 rounded-full ${
               serverHealthy ? "bg-[#22C55E]" : "bg-[#EF4444]"
             }`}
           />
         </div>
 
-        <nav className="p-3 flex md:flex-col gap-1 overflow-x-auto">
+        <nav className="p-2 flex md:flex-col gap-0.5 overflow-x-auto">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const badge = getBadge(item.id);
@@ -86,7 +86,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
                 end={item.to === "/"}
                 className={({ isActive }) => {
                   const base =
-                    "flex items-center justify-between gap-2 px-3 py-2 rounded-[4px] text-left text-sm transition-colors whitespace-nowrap";
+                    "flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[4px] text-left text-xs transition-colors whitespace-nowrap";
                   if (isActive) {
                     return `${base} bg-[#EFF6FF] text-[#1D4ED8] font-medium border border-[#BFDBFE]`;
                   } else {
@@ -94,17 +94,17 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
                   }
                 }}
               >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="h-4 w-4 shrink-0" />
+                <span className="flex items-center gap-2">
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
                   <span>
                     <span className="block leading-tight">{item.label}</span>
-                    <span className="block text-[11px] text-[#6B7280] font-normal">
+                    <span className="block text-[10px] text-[#6B7280] font-normal">
                       {item.khmer}
                     </span>
                   </span>
                 </span>
                 {badge !== null && (
-                  <span className="text-[11px] px-1.5 py-0.5 rounded-[3px] bg-[#F3F4F6] text-[#4B5563]">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-[3px] bg-[#F3F4F6] text-[#4B5563]">
                     {badge}
                   </span>
                 )}
@@ -113,12 +113,12 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           })}
         </nav>
 
-        <div className="mt-auto hidden md:block p-4 border-t border-[#E5E7EB]">
+        <div className="mt-auto hidden md:block p-2.5 border-t border-[#E5E7EB]">
           <button
             type="button"
             onClick={onRefresh}
             disabled={refreshing}
-            className="w-full flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[#374151] disabled:opacity-60"
+            className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[#374151] disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
             Sync Studio Data
@@ -126,7 +126,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
         </div>
       </aside>
 
-      <main className="flex-1 min-w-0 p-5 md:p-7 max-w-6xl w-full mx-auto">
+      <main className="flex-1 min-w-0 w-full p-3 md:p-4">
         {children}
       </main>
     </div>

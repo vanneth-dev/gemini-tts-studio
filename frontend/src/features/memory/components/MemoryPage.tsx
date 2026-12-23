@@ -97,11 +97,11 @@ export const MemoryPage: React.FC<MemoryPageProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight">Studio Memory Rules</h2>
-          <p className="text-sm text-[#6B7280] mt-0.5">
+          <h2 className="text-base font-semibold tracking-tight">Studio Memory Rules</h2>
+          <p className="text-xs text-[#6B7280] mt-0.5">
             Persistent voice and production preferences applied automatically across runs.
           </p>
         </div>
@@ -109,7 +109,7 @@ export const MemoryPage: React.FC<MemoryPageProps> = ({
         <button
           type="button"
           onClick={handleToggleAuto}
-          className={`px-3.5 py-2 text-xs font-medium rounded-[4px] border ${
+          className={`px-3 py-1.5 text-xs font-medium rounded-[4px] border ${
             memory?.autoApply
               ? "bg-[#F0FDF4] border-[#86EFAC] text-[#166534]"
               : "bg-white border-[#D1D5DB] text-[#374151]"
@@ -120,14 +120,14 @@ export const MemoryPage: React.FC<MemoryPageProps> = ({
       </div>
 
       {error && (
-        <div className="p-3 rounded-[4px] bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
+        <div className="p-2.5 rounded-[4px] bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
           {error}
         </div>
       )}
 
       <form
         onSubmit={handleAddRule}
-        className="bg-white border border-[#E5E7EB] rounded-[4px] p-4 flex flex-col sm:flex-row gap-2.5"
+        className="bg-white border border-[#E5E7EB] rounded-[4px] p-3 flex flex-col sm:flex-row gap-2"
       >
         <SearchableSelect
           options={CATEGORY_OPTIONS}
@@ -141,50 +141,50 @@ export const MemoryPage: React.FC<MemoryPageProps> = ({
           value={ruleText}
           onChange={(e) => setRuleText(e.target.value)}
           placeholder="Add a standing studio rule..."
-          className="flex-1 px-3 py-2 text-sm rounded-[4px] border border-[#D1D5DB] focus:outline-none focus:border-[#3B82F6]"
+          className="flex-1 px-2.5 py-1.5 text-xs rounded-[4px] border border-[#D1D5DB] focus:outline-none focus:border-[#3B82F6]"
         />
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium rounded-[4px] bg-[#3B82F6] text-white hover:bg-[#2563EB] disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-[4px] bg-[#3B82F6] text-white hover:bg-[#2563EB] disabled:opacity-60"
         >
-          <Plus className="h-4 w-4" /> Add Rule
+          <Plus className="h-3.5 w-3.5" /> Add Rule
         </button>
       </form>
 
       <div className="bg-white border border-[#E5E7EB] rounded-[4px] divide-y divide-[#F3F4F6]">
         {rules.length === 0 ? (
-          <p className="text-sm text-[#6B7280] py-10 text-center">No learned rules yet.</p>
+          <p className="text-xs text-[#6B7280] py-6 text-center">No learned rules yet.</p>
         ) : (
           rules.map((item) => (
-            <div key={item.id} className="p-4 flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-[3px] bg-[#F3F4F6] text-[#374151]">
+            <div key={item.id} className="p-2.5 flex items-start justify-between gap-2.5">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-[3px] bg-[#F3F4F6] text-[#374151]">
                     {item.category}
                   </span>
-                  <span className="text-[11px] text-[#9CA3AF]">{item.createdAt}</span>
+                  <span className="text-[10px] text-[#9CA3AF]">{item.createdAt}</span>
                 </div>
                 <p
-                  className={`text-sm ${
+                  className={`text-xs ${
                     item.enabled ? "text-[#14171F]" : "text-[#9CA3AF] line-through"
                   }`}
                 >
                   {item.rule}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={() => handleToggleRule(item)}
-                  className="px-2.5 py-1 text-xs rounded-[4px] border border-[#D1D5DB] hover:bg-[#F9FAFB]"
+                  className="px-2 py-1 text-xs rounded-[4px] border border-[#D1D5DB] hover:bg-[#F9FAFB]"
                 >
                   {item.enabled ? "Disable" : "Enable"}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleDeleteRule(item.id)}
-                  className="p-1.5 rounded-[4px] border border-[#E5E7EB] text-[#DC2626] hover:bg-[#FEF2F2]"
+                  className="p-1 rounded-[4px] border border-[#E5E7EB] text-[#DC2626] hover:bg-[#FEF2F2]"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

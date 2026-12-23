@@ -368,8 +368,8 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
       }
 
       return (
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB]">
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB]">
             <span className="text-xs font-medium text-[#374151]">{fileLabel}</span>
             <button
               type="button"
@@ -385,11 +385,11 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
             </button>
           </div>
           {tab === "post" ? (
-            <div className="p-4 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] text-[#14171F] text-sm whitespace-pre-wrap leading-relaxed max-h-[500px] overflow-auto">
+            <div className="p-3 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] text-[#14171F] text-sm whitespace-pre-wrap leading-relaxed max-h-[calc(100vh-260px)] overflow-auto">
               {assetText}
             </div>
           ) : (
-            <pre className="p-4 rounded-[4px] bg-[#0F1115] text-[#F5F7FA] text-xs overflow-auto max-h-[480px] leading-relaxed">
+            <pre className="p-3 rounded-[4px] bg-[#0F1115] text-[#F5F7FA] text-xs overflow-auto max-h-[calc(100vh-260px)] leading-relaxed">
               {assetText}
             </pre>
           )}
@@ -398,35 +398,35 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
     }
     if (selectedVideoUrl.length > 0) {
       return (
-        <div className="flex justify-center bg-[#0F1115] rounded-[4px] p-4">
+        <div className="flex justify-center bg-[#0F1115] rounded-[4px] p-2.5">
           <video
             key={selectedVideoUrl}
             controls
             src={selectedVideoUrl}
-            className="max-h-[500px] rounded-[2px]"
+            className="max-h-[calc(100vh-260px)] rounded-[2px]"
           />
         </div>
       );
     }
     return (
-      <div className="py-16 text-center text-sm text-[#6B7280] bg-[#F9FAFB] rounded-[4px] border border-[#E5E7EB]">
+      <div className="py-12 text-center text-xs text-[#6B7280] bg-[#F9FAFB] rounded-[4px] border border-[#E5E7EB]">
         No rendered output/video.mp4 found for this project.
       </div>
     );
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <div>
-        <h2 className="text-xl font-semibold tracking-tight">Projects & MP4 Player</h2>
-        <p className="text-sm text-[#6B7280] mt-0.5">
-          Browse studio/projects/, preview rendered MP4s, inspect storyboard.json and Khmer SRT.
+        <h2 className="text-base font-semibold tracking-tight">Projects & MP4 Player</h2>
+        <p className="text-xs text-[#6B7280] mt-0.5">
+          Browse studio/projects/, preview rendered MP4s, inspect post.txt, storyboard.json and Khmer SRT.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-4 flex flex-col">
-          <div className="flex flex-wrap gap-1.5 mb-3">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
+        <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3 flex flex-col">
+          <div className="flex flex-wrap gap-1 mb-2">
             {seriesPills.map((pill) => {
               const isActive = seriesFilter === pill.id;
               return (
@@ -434,7 +434,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                   key={pill.id}
                   type="button"
                   onClick={() => setSeriesFilter(pill.id)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-[4px] border transition-colors ${
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-[4px] border transition-colors ${
                     isActive
                       ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]"
                       : "bg-white border-[#E5E7EB] text-[#4B5563] hover:bg-[#F9FAFB]"
@@ -442,7 +442,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                 >
                   <span>{pill.label}</span>
                   <span
-                    className={`text-[10px] px-1 py-0.2 rounded-[2px] ${
+                    className={`text-[10px] px-1 rounded-[2px] ${
                       isActive
                         ? "bg-[#DBEAFE] text-[#1E40AF]"
                         : "bg-[#F3F4F6] text-[#6B7280]"
@@ -455,18 +455,18 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
             })}
           </div>
 
-          <div className="relative mb-2.5">
-            <Search className="h-4 w-4 text-[#9CA3AF] absolute left-2.5 top-2.5" />
+          <div className="relative mb-2">
+            <Search className="h-3.5 w-3.5 text-[#9CA3AF] absolute left-2.5 top-2" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter projects..."
-              className="w-full pl-8 pr-3 py-1.5 text-sm rounded-[4px] border border-[#D1D5DB] focus:outline-none focus:border-[#3B82F6]"
+              className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-[4px] border border-[#D1D5DB] focus:outline-none focus:border-[#3B82F6]"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2 mb-2.5">
+          <div className="grid grid-cols-2 gap-1.5 mb-2">
             <SearchableSelect
               options={STATUS_OPTIONS}
               value={statusFilter}
@@ -481,7 +481,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
             />
           </div>
 
-          <div className="flex items-center justify-between text-[11px] text-[#6B7280] pb-2 border-b border-[#F3F4F6]">
+          <div className="flex items-center justify-between text-[11px] text-[#6B7280] pb-1.5 border-b border-[#F3F4F6]">
             <span>
               {filtered.length} of {projects.length} projects
             </span>
@@ -496,7 +496,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
             )}
           </div>
 
-          <div className="divide-y divide-[#F3F4F6] overflow-y-auto max-h-[540px]">
+          <div className="divide-y divide-[#F3F4F6] overflow-y-auto max-h-[calc(100vh-180px)]">
             {filtered.map((project) => {
               const isSelected = selected?.slug === project.slug;
               const dateLabel = formatShortDate(project.createdAt || project.updatedAt);
@@ -505,7 +505,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                   key={project.slug}
                   type="button"
                   onClick={() => handleSelectProject(project)}
-                  className={`w-full text-left py-2.5 px-2 rounded-[4px] transition-colors ${
+                  className={`w-full text-left py-1.5 px-2 rounded-[4px] transition-colors ${
                     isSelected ? "bg-[#EFF6FF]" : "hover:bg-[#F9FAFB]"
                   }`}
                 >
@@ -520,7 +520,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                     </span>
                   </div>
                   <div className="text-[11px] text-[#6B7280] mt-0.5 flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 min-w-0">
+                    <span className="flex items-center gap-1 min-w-0">
                       <span>{project.hasVideo ? formatBytes(project.sizeBytes) : "No MP4"}</span>
                       {project.hasPost && (
                         <span className="px-1 rounded-[2px] bg-[#ECFDF5] text-[#065F46]">
@@ -546,32 +546,32 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
               );
             })}
             {filtered.length === 0 && (
-              <p className="text-xs text-[#6B7280] py-8 text-center">No matching projects.</p>
+              <p className="text-xs text-[#6B7280] py-6 text-center">No matching projects.</p>
             )}
           </div>
         </div>
 
-        <div className="lg:col-span-2 bg-white border border-[#E5E7EB] rounded-[4px] p-5">
+        <div className="lg:col-span-2 bg-white border border-[#E5E7EB] rounded-[4px] p-3">
           {!selected ? (
-            <p className="text-sm text-[#6B7280] py-12 text-center">
+            <p className="text-xs text-[#6B7280] py-10 text-center">
               Select a project on the left to inspect it.
             </p>
           ) : (
-            <div className="space-y-4">
-              <div className="space-y-2.5 pb-3 border-b border-[#E5E7EB]">
+            <div className="space-y-2.5">
+              <div className="space-y-2 pb-2.5 border-b border-[#E5E7EB]">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       {selected.series.length > 0 && (
-                        <span className="px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]">
+                        <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]">
                           {selected.series}
                         </span>
                       )}
-                      <h3 className="text-base font-semibold truncate">
+                      <h3 className="text-sm font-semibold truncate">
                         {selected.name || selected.slug}
                       </h3>
                     </div>
-                    <p className="text-xs text-[#6B7280] mt-0.5">
+                    <p className="text-[11px] text-[#6B7280] mt-0.5">
                       studio/projects/{selected.slug}/
                       {selectedDateLabel.length > 0 ? ` · ${selectedDateLabel}` : ""}
                     </p>
@@ -581,7 +581,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                       <button
                         type="button"
                         onClick={() => void handleCopyText(selectedVideoPath, "mp4")}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[#374151]"
+                        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[#374151]"
                       >
                         {copiedKey === "mp4" ? (
                           <Check className="h-3.5 w-3.5 text-[#16A34A]" />
@@ -594,7 +594,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                     <button
                       type="button"
                       onClick={() => handleOpenFolder(selected.slug)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[#374151]"
+                      className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[#374151]"
                     >
                       <FolderOpen className="h-3.5 w-3.5" /> Open Folder
                     </button>
@@ -602,7 +602,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                       <a
                         href={selectedVideoUrl}
                         download={`${downloadBaseName}.mp4`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[4px] bg-[#3B82F6] text-white hover:bg-[#2563EB]"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-[4px] bg-[#3B82F6] text-white hover:bg-[#2563EB]"
                       >
                         <Download className="h-3.5 w-3.5" /> MP4
                       </a>
@@ -611,7 +611,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                       <a
                         href={selectedCaptionsUrl}
                         download={`${downloadBaseName}.srt`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[4px] border border-[#D1D5DB] hover:bg-[#F9FAFB]"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-[4px] border border-[#D1D5DB] hover:bg-[#F9FAFB]"
                       >
                         <Download className="h-3.5 w-3.5" /> SRT
                       </a>
@@ -620,13 +620,13 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                 </div>
 
                 {folderError && (
-                  <div className="px-2.5 py-2 rounded-[4px] bg-[#FFFBEB] border border-[#FDE68A] text-xs text-[#92400E] flex flex-wrap items-center justify-between gap-2">
+                  <div className="px-2 py-1.5 rounded-[4px] bg-[#FFFBEB] border border-[#FDE68A] text-xs text-[#92400E] flex flex-wrap items-center justify-between gap-2">
                     <span>{folderError}</span>
                     {folderCommand && (
                       <button
                         type="button"
                         onClick={() => void handleCopyText(folderCommand, "cmd")}
-                        className="inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-mono rounded-[4px] border border-[#F59E0B] bg-white hover:bg-[#FEF3C7] text-[#92400E]"
+                        className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-mono rounded-[4px] border border-[#F59E0B] bg-white hover:bg-[#FEF3C7] text-[#92400E]"
                       >
                         {copiedKey === "cmd" ? (
                           <Check className="h-3 w-3 text-[#16A34A]" />
@@ -644,7 +644,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                     type="button"
                     onClick={() => void handleCopyText(selectedVideoPath, "mp4")}
                     title="Click to copy MP4 path"
-                    className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] hover:bg-[#F3F4F6] text-left transition-colors"
+                    className="w-full flex items-center justify-between gap-2 px-2 py-1 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] hover:bg-[#F3F4F6] text-left transition-colors"
                   >
                     <span className="text-[11px] font-mono text-[#374151] truncate">
                       <span className="text-[#6B7280] mr-1.5">MP4:</span>
@@ -661,7 +661,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                 <button
                   type="button"
                   onClick={() => setTab("video")}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[4px] border ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-[4px] border ${
                     tab === "video"
                       ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]"
                       : "bg-white border-[#E5E7EB] text-[#4B5563]"
@@ -672,7 +672,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                 <button
                   type="button"
                   onClick={() => setTab("post")}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[4px] border ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-[4px] border ${
                     tab === "post"
                       ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]"
                       : "bg-white border-[#E5E7EB] text-[#4B5563]"
@@ -683,7 +683,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                 <button
                   type="button"
                   onClick={() => setTab("storyboard")}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[4px] border ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-[4px] border ${
                     tab === "storyboard"
                       ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]"
                       : "bg-white border-[#E5E7EB] text-[#4B5563]"
@@ -694,7 +694,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                 <button
                   type="button"
                   onClick={() => setTab("captions")}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[4px] border ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-[4px] border ${
                     tab === "captions"
                       ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]"
                       : "bg-white border-[#E5E7EB] text-[#4B5563]"

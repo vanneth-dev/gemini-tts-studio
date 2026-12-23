@@ -207,23 +207,23 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <div>
-        <h2 className="text-xl font-semibold tracking-tight">Video Studio (10 Styles)</h2>
-        <p className="text-sm text-[#6B7280] mt-0.5">
+        <h2 className="text-base font-semibold tracking-tight">Video Studio (10 Styles)</h2>
+        <p className="text-xs text-[#6B7280] mt-0.5">
           Pick any style, inspect real example videos, click an example topic, and copy or run a ready-made prompt.
         </p>
       </div>
 
       {error && (
-        <div className="p-3 rounded-[4px] bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
+        <div className="p-2.5 rounded-[4px] bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
           {error}
         </div>
       )}
 
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-4">
-        <div className="text-xs font-semibold text-[#374151] mb-3">1. Choose Video Style</div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+      <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3">
+        <div className="text-xs font-semibold text-[#374151] mb-2">1. Choose Video Style</div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
           {VIDEO_STYLES.map((style) => {
             const active = style.id === selectedStyleId;
             return (
@@ -231,55 +231,57 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
                 key={style.id}
                 type="button"
                 onClick={() => setSelectedStyleId(style.id)}
-                className={`p-3 rounded-[4px] border text-left transition-colors ${
+                className={`p-2 rounded-[4px] border text-left transition-colors ${
                   active
                     ? "bg-[#EFF6FF] border-[#3B82F6]"
                     : "bg-white border-[#E5E7EB] hover:bg-[#F9FAFB]"
                 }`}
               >
-                <div className="flex items-center justify-between text-[11px] text-[#6B7280]">
+                <div className="flex items-center justify-between text-[10px] text-[#6B7280]">
                   <span>Style {style.number}</span>
                   <span className="truncate max-w-[110px]">{style.engine}</span>
                 </div>
-                <div className="text-xs font-semibold text-[#14171F] mt-1">{style.name}</div>
-                <div className="text-[11px] text-[#6B7280] mt-0.5">{style.khmerLabel}</div>
+                <div className="text-xs font-semibold text-[#14171F] mt-0.5 truncate">
+                  {style.name}
+                </div>
+                <div className="text-[11px] text-[#6B7280] truncate">{style.khmerLabel}</div>
               </button>
             );
           })}
         </div>
       </div>
 
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#E5E7EB]">
+      <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3 space-y-2.5">
+        <div className="flex flex-wrap items-start justify-between gap-2 pb-2 border-b border-[#E5E7EB]">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2 py-0.5 text-[11px] font-semibold rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]">
                 Style #{selectedStyle.number}
               </span>
-              <h3 className="text-base font-semibold text-[#14171F]">{selectedStyle.name}</h3>
+              <h3 className="text-sm font-semibold text-[#14171F]">{selectedStyle.name}</h3>
               <span className="text-xs text-[#6B7280]">{selectedStyle.khmerLabel}</span>
             </div>
-            <p className="text-sm text-[#374151] mt-1.5">{selectedStyle.summary}</p>
-            <p className="text-xs text-[#6B7280] mt-1">
+            <p className="text-xs text-[#374151] mt-1">{selectedStyle.summary}</p>
+            <p className="text-[11px] text-[#6B7280] mt-0.5">
               <span className="font-medium text-[#374151]">Best for:</span> {selectedStyle.bestFor}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="px-2 py-0.5 text-[11px] font-medium rounded-[3px] bg-[#F3F4F6] text-[#374151] border border-[#E5E7EB]">
+            <span className="px-1.5 py-0.5 text-[10px] font-medium rounded-[3px] bg-[#F3F4F6] text-[#374151] border border-[#E5E7EB]">
               {selectedStyle.engine}
             </span>
-            <span className="px-2 py-0.5 text-[11px] font-medium rounded-[3px] bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]">
+            <span className="px-1.5 py-0.5 text-[10px] font-medium rounded-[3px] bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]">
               {selectedStyle.speedHint}
             </span>
           </div>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-[#374151]">
             <Sparkles className="h-3.5 w-3.5 text-[#3B82F6]" />
             <span>Example Topics (Click to Fill)</span>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {selectedStyle.exampleTopics.map((exampleTopic) => {
               const isSelectedTopic = topic.trim() === exampleTopic;
               return (
@@ -287,7 +289,7 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
                   key={exampleTopic}
                   type="button"
                   onClick={() => setTopic(exampleTopic)}
-                  className={`px-2.5 py-1.5 text-xs rounded-[4px] border text-left transition-colors ${
+                  className={`px-2 py-1 text-xs rounded-[4px] border text-left transition-colors ${
                     isSelectedTopic
                       ? "bg-[#EFF6FF] border-[#3B82F6] text-[#1D4ED8] font-medium"
                       : "bg-[#F9FAFB] border-[#E5E7EB] text-[#374151] hover:bg-[#F3F4F6]"
@@ -300,27 +302,27 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
           </div>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <div className="text-xs font-semibold text-[#374151]">Real Example Videos</div>
           {exampleProjects.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               {exampleProjects.map((proj) => (
                 <button
                   key={proj.slug}
                   type="button"
                   onClick={() => navigate(`/projects/${proj.slug}`)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[4px] border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-[4px] border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE] transition-colors"
                 >
                   <Film className="h-3.5 w-3.5 shrink-0" />
                   <span>{proj.slug}</span>
-                  <span className="inline-flex items-center gap-0.5 text-[11px] text-[#2563EB] ml-1">
+                  <span className="inline-flex items-center gap-0.5 text-[11px] text-[#2563EB] ml-0.5">
                     Watch Example <ArrowRight className="h-3 w-3" />
                   </span>
                 </button>
               ))}
             </div>
           ) : (
-            <p className="text-xs text-[#6B7280] bg-[#F9FAFB] border border-[#E5E7EB] rounded-[4px] px-3 py-2">
+            <p className="text-xs text-[#6B7280] bg-[#F9FAFB] border border-[#E5E7EB] rounded-[4px] px-2.5 py-1.5">
               No rendered example yet — copy the prompt below to create your first one.
             </p>
           )}
@@ -329,9 +331,9 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
 
       <form
         onSubmit={handleStart}
-        className="bg-white border border-[#E5E7EB] rounded-[4px] p-5 space-y-4"
+        className="bg-white border border-[#E5E7EB] rounded-[4px] p-3 space-y-2.5"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           <label className="block sm:col-span-2">
             <span className="text-xs font-medium text-[#374151]">Topic (Khmer or English)</span>
             <input
@@ -339,7 +341,7 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               placeholder="ឧ. កែតែ ១ បន្ទាត់ទេ តែ Server ដាច់ទាំងអស់"
-              className="mt-1 w-full px-3 py-2 text-sm rounded-[4px] border border-[#D1D5DB] focus:outline-none focus:border-[#3B82F6]"
+              className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-[4px] border border-[#D1D5DB] focus:outline-none focus:border-[#3B82F6]"
             />
           </label>
 
@@ -366,7 +368,7 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
               placeholder="my-video-slug"
-              className="mt-1 w-full px-3 py-2 text-sm rounded-[4px] border border-[#D1D5DB]"
+              className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-[4px] border border-[#D1D5DB]"
             />
           </label>
 
@@ -391,25 +393,25 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
         <label className="block">
           <span className="text-xs font-medium text-[#374151]">Optional Draft Script</span>
           <textarea
-            rows={3}
+            rows={2}
             value={script}
             onChange={(e) => setScript(e.target.value)}
             placeholder="Leave empty to let the skill write the spoken Khmer script automatically..."
-            className="mt-1 w-full px-3 py-2 text-sm rounded-[4px] border border-[#D1D5DB]"
+            className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-[4px] border border-[#D1D5DB]"
           />
         </label>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 pt-1">
-          <div className="p-3.5 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] flex flex-col justify-between gap-2.5">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+          <div className="p-2.5 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] flex flex-col justify-between gap-2">
             <div>
-              <div className="flex items-center justify-between gap-2 mb-1.5">
+              <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="text-xs font-semibold text-[#14171F]">
                   AUTO MODE Prompt (Zero Manual Steps)
                 </span>
                 <button
                   type="button"
                   onClick={handleCopyAuto}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] shrink-0"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] shrink-0"
                 >
                   {copiedAuto ? (
                     <Check className="h-3.5 w-3.5 text-[#16A34A]" />
@@ -419,22 +421,22 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
                   {copiedAuto ? "Copied" : "Copy"}
                 </button>
               </div>
-              <div className="p-2.5 rounded-[4px] bg-white border border-[#E5E7EB] text-xs font-mono text-[#374151] break-words">
+              <div className="p-2 rounded-[4px] bg-white border border-[#E5E7EB] text-[11px] font-mono text-[#374151] break-words">
                 {autoPrompt}
               </div>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] flex flex-col justify-between gap-2.5">
+          <div className="p-2.5 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] flex flex-col justify-between gap-2">
             <div>
-              <div className="flex items-center justify-between gap-2 mb-1.5">
+              <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="text-xs font-semibold text-[#14171F]">
                   Guided Mode Prompt (Let AI Suggest Topics First)
                 </span>
                 <button
                   type="button"
                   onClick={handleCopyGuided}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] shrink-0"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] shrink-0"
                 >
                   {copiedGuided ? (
                     <Check className="h-3.5 w-3.5 text-[#16A34A]" />
@@ -444,19 +446,19 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
                   {copiedGuided ? "Copied" : "Copy"}
                 </button>
               </div>
-              <div className="p-2.5 rounded-[4px] bg-white border border-[#E5E7EB] text-xs font-mono text-[#374151] break-words">
+              <div className="p-2 rounded-[4px] bg-white border border-[#E5E7EB] text-[11px] font-mono text-[#374151] break-words">
                 {guidedPrompt}
               </div>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {job?.status === "running" && (
             <button
               type="button"
               onClick={handleCancel}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-[4px] border border-[#FCA5A5] text-[#DC2626] bg-[#FEF2F2]"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[4px] border border-[#FCA5A5] text-[#DC2626] bg-[#FEF2F2]"
             >
               <Square className="h-3.5 w-3.5" /> Cancel Job
             </button>
@@ -469,7 +471,7 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
                 ? "Run via local studio agent"
                 : "No local agent registered on :8787 — copy AUTO MODE prompt instead"
             }
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-[4px] bg-[#3B82F6] text-white hover:bg-[#2563EB] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-[4px] bg-[#3B82F6] text-white hover:bg-[#2563EB] disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" />
             {busy ? "Starting..." : "Run Auto Video Job"}
@@ -478,7 +480,7 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
       </form>
 
       {job && (
-        <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-4 space-y-2">
+        <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3 space-y-1.5">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold">
               Job #{job.id} · {job.status.toUpperCase()}
@@ -488,7 +490,7 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
           {job.error && (
             <div className="text-xs text-[#DC2626]">{job.error}</div>
           )}
-          <pre className="p-3 rounded-[4px] bg-[#0F1115] text-[#E5E7EB] text-xs overflow-auto max-h-64">
+          <pre className="p-2.5 rounded-[4px] bg-[#0F1115] text-[#E5E7EB] text-xs overflow-auto max-h-60">
             {job.log || "Waiting for output..."}
           </pre>
         </div>

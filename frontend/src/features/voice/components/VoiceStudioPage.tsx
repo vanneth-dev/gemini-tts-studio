@@ -119,33 +119,33 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <div>
-        <h2 className="text-xl font-semibold tracking-tight">Voice Studio (Khmer TTS)</h2>
-        <p className="text-sm text-[#6B7280] mt-0.5">
+        <h2 className="text-base font-semibold tracking-tight">Voice Studio (Khmer TTS)</h2>
+        <p className="text-xs text-[#6B7280] mt-0.5">
           Generate single-take dry Khmer narration and manage audio files.
         </p>
       </div>
 
       {error && (
-        <div className="p-3 rounded-[4px] bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
+        <div className="p-2.5 rounded-[4px] bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
           {error}
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
         <form
           onSubmit={handleGenerate}
-          className="lg:col-span-2 bg-white border border-[#E5E7EB] rounded-[4px] p-5 space-y-4"
+          className="lg:col-span-2 bg-white border border-[#E5E7EB] rounded-[4px] p-3 space-y-2.5"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <label className="block">
               <span className="text-xs font-medium text-[#374151]">File Name</span>
               <input
                 type="text"
                 value={filename}
                 onChange={(e) => setFilename(e.target.value)}
-                className="mt-1 w-full px-3 py-2 text-sm rounded-[4px] border border-[#D1D5DB] focus:outline-none focus:border-[#3B82F6]"
+                className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-[4px] border border-[#D1D5DB] focus:outline-none focus:border-[#3B82F6]"
                 placeholder="my_khmer_take"
               />
             </label>
@@ -175,7 +175,7 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
                 step={0.05}
                 value={speed}
                 onChange={(e) => setSpeed(Number(e.target.value))}
-                className="mt-3 w-full accent-[#3B82F6]"
+                className="mt-2.5 w-full accent-[#3B82F6]"
               />
             </label>
           </div>
@@ -197,46 +197,46 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="សរសេរអត្ថបទខ្មែរនៅទីនេះ..."
-              className="mt-1 w-full px-3 py-2 text-sm rounded-[4px] border border-[#D1D5DB] focus:outline-none focus:border-[#3B82F6]"
+              className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-[4px] border border-[#D1D5DB] focus:outline-none focus:border-[#3B82F6]"
             />
           </label>
 
-          <div className="flex items-center justify-between pt-1">
-            <span className="text-xs text-[#6B7280]">
+          <div className="flex items-center justify-between pt-0.5">
+            <span className="text-[11px] text-[#6B7280]">
               {text.trim().length} chars · Dry 1.0x single take recommended
             </span>
             <button
               type="submit"
               disabled={busy}
-              className="px-4 py-2 text-sm font-medium rounded-[4px] bg-[#3B82F6] text-white hover:bg-[#2563EB] disabled:opacity-60"
+              className="px-3.5 py-1.5 text-xs font-medium rounded-[4px] bg-[#3B82F6] text-white hover:bg-[#2563EB] disabled:opacity-60"
             >
               {busy ? "Generating..." : "Generate Voiceover"}
             </button>
           </div>
 
           {lastResult && (
-            <div className="p-3 rounded-[4px] bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#166534] space-y-2">
+            <div className="p-2.5 rounded-[4px] bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#166534] space-y-1.5">
               <div className="font-medium">
                 Generated {lastResult.baseName} ({lastResult.durationSec.toFixed(2)}s · {lastResult.voice})
               </div>
               <audio
                 controls
                 src={`/api/audio/${encodeURIComponent(lastResult.mp3File || lastResult.wavFile)}`}
-                className="w-full h-9"
+                className="w-full h-8"
               />
             </div>
           )}
         </form>
 
-        <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-4 flex flex-col">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-semibold">Audio Library</h3>
-            <span className="text-xs text-[#6B7280]">{files.length} takes</span>
+        <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3 flex flex-col">
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-xs font-semibold">Audio Library</h3>
+            <span className="text-[11px] text-[#6B7280]">{files.length} takes</span>
           </div>
 
           {playingFile && (
-            <div className="mb-3 p-2.5 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB]">
-              <div className="text-xs font-medium truncate mb-1.5 flex items-center gap-1.5">
+            <div className="mb-2 p-2 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB]">
+              <div className="text-xs font-medium truncate mb-1 flex items-center gap-1.5">
                 <Volume2 className="h-3.5 w-3.5 text-[#3B82F6]" />
                 {playingFile}
               </div>
@@ -250,17 +250,17 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
           )}
 
           {files.length === 0 ? (
-            <p className="text-xs text-[#6B7280] py-8 text-center">
+            <p className="text-xs text-[#6B7280] py-6 text-center">
               No saved audio takes yet.
             </p>
           ) : (
-            <div className="divide-y divide-[#F3F4F6] overflow-y-auto max-h-[420px]">
+            <div className="divide-y divide-[#F3F4F6] overflow-y-auto max-h-[calc(100vh-200px)]">
               {files.map((item) => {
                 const audioName = item.mp3File ?? item.wavFile ?? "";
                 return (
                   <div
                     key={item.baseName}
-                    className="py-2.5 flex items-center justify-between gap-2"
+                    className="py-1.5 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
                       <div className="text-xs font-medium truncate">{item.baseName}</div>
@@ -277,7 +277,7 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
                             type="button"
                             onClick={() => setPlayingFile(audioName)}
                             title="Play"
-                            className="p-1.5 rounded-[4px] border border-[#E5E7EB] hover:bg-[#F3F4F6]"
+                            className="p-1 rounded-[4px] border border-[#E5E7EB] hover:bg-[#F3F4F6]"
                           >
                             <Play className="h-3.5 w-3.5" />
                           </button>
@@ -285,7 +285,7 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
                             href={`/api/audio/${encodeURIComponent(audioName)}`}
                             download
                             title="Download"
-                            className="p-1.5 rounded-[4px] border border-[#E5E7EB] hover:bg-[#F3F4F6]"
+                            className="p-1 rounded-[4px] border border-[#E5E7EB] hover:bg-[#F3F4F6]"
                           >
                             <Download className="h-3.5 w-3.5" />
                           </a>
@@ -295,7 +295,7 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
                         type="button"
                         onClick={() => handleDelete(item.baseName)}
                         title="Delete"
-                        className="p-1.5 rounded-[4px] border border-[#E5E7EB] text-[#DC2626] hover:bg-[#FEF2F2]"
+                        className="p-1 rounded-[4px] border border-[#E5E7EB] text-[#DC2626] hover:bg-[#FEF2F2]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
