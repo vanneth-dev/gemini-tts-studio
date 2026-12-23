@@ -3,6 +3,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
+  ExternalLink,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
@@ -13,6 +14,14 @@ import {
   type SafeDeleteTarget,
 } from "../../shared/components/SafeDeleteModal";
 import {
+  listFacebookScheduledPostsWithMeta,
+  type FacebookScheduledPost,
+} from "../facebook/api";
+import {
+  listYouTubeScheduledVideosWithMeta,
+  type YouTubeVideoItem,
+} from "../youtube/api";
+import {
   approveCampaign,
   deleteCampaign,
   listCampaigns,
@@ -20,6 +29,31 @@ import {
   retryCampaignFailed,
   type PublishCampaign,
 } from "./api";
+
+type CalendarEntry =
+  | {
+      kind: "campaign";
+      id: string;
+      isoTime: string;
+      sortMs: number;
+      campaign: PublishCampaign;
+    }
+  | {
+      kind: "youtube";
+      id: string;
+      isoTime: string;
+      sortMs: number;
+      isScheduled: boolean;
+      video: YouTubeVideoItem;
+    }
+  | {
+      kind: "facebook";
+      id: string;
+      isoTime: string;
+      sortMs: number;
+      isScheduled: boolean;
+      post: FacebookScheduledPost;
+    };
 
 function getPhnomPenhDayKey(iso?: string): string {
   const d = iso ? new Date(iso) : new Date();
@@ -38,8 +72,16 @@ function formatPhnomPenhTime(iso?: string): string {
   });
 }
 
+function toTimestampMs(iso?: string): number {
+  if (!iso) return 0;
+  const ms = new Date(iso).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
 export const CalendarPage: React.FC = () => {
   const [campaigns, setCampaigns] = useState<PublishCampaign[]>([]);
+  const [ytVideos, setYtVideos] = useState<YouTubeVideoItem[]>([]);
+  const [fbPosts, setFbPosts] = useState<FacebookScheduledPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"weekly" | "all">("weekly");
   const [deleteTarget, setDeleteTarget] = useState<SafeDeleteTarget | null>(null);
@@ -47,8 +89,18 @@ export const CalendarPage: React.FC = () => {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const list = await listCampaigns();
-      setCampaigns(list);
+      const [campaignList, ytRes, fbRes] = await Promise.all([
+        listCampaigns().catch(() => [] as PublishCampaign[]),
+        listYouTubeScheduledVideosWithMeta(undefined, false).catch(() => ({
+          videos: [] as YouTubeVideoItem[],
+        })),
+        listFacebookScheduledPostsWithMeta(undefined, false).catch(() => ({
+          posts: [] as FacebookScheduledPost[],
+        })),
+      ]);
+      setCampaigns(campaignList);
+      setYtVideos(ytRes.videos ?? []);
+      setFbPosts(fbRes.posts ?? []);
     } finally {
       setLoading(false);
     }
@@ -57,6 +109,60 @@ export const CalendarPage: React.FC = () => {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Unified timeline: Multi-Platform Hub campaigns + SQLite YouTube videos + SQLite Facebook scheduled posts
+  const allEntries = useMemo<CalendarEntry[]>(() => {
+    const entries: CalendarEntry[] = [];
+    const seenRemoteIds = new Set<string>();
+
+    for (const c of campaigns) {
+      const iso = c.scheduledAt || c.createdAt;
+      entries.push({
+        kind: "campaign",
+        id: `cmp:${c.id}`,
+        isoTime: iso,
+        sortMs: toTimestampMs(iso),
+        campaign: c,
+      });
+      for (const j of c.jobs) {
+        if (j.remotePostId) {
+          seenRemoteIds.add(`${j.platform}:${j.remotePostId}`);
+        }
+      }
+    }
+
+    for (const v of ytVideos) {
+      if (seenRemoteIds.has(`youtube:${v.id}`)) continue;
+      const iso = v.publishAt || v.publishedAt || "";
+      if (!iso) continue;
+      entries.push({
+        kind: "youtube",
+        id: `yt:${v.id}`,
+        isoTime: iso,
+        sortMs: toTimestampMs(iso),
+        isScheduled: Boolean(v.publishAt),
+        video: v,
+      });
+    }
+
+    for (const p of fbPosts) {
+      if (seenRemoteIds.has(`facebook:${p.id}`)) continue;
+      const iso = p.scheduled_publish_time
+        ? new Date(p.scheduled_publish_time * 1000).toISOString()
+        : p.created_time || "";
+      if (!iso) continue;
+      entries.push({
+        kind: "facebook",
+        id: `fb:${p.id}`,
+        isoTime: iso,
+        sortMs: toTimestampMs(iso),
+        isScheduled: Boolean(p.scheduled_publish_time),
+        post: p,
+      });
+    }
+
+    return entries.sort((a, b) => b.sortMs - a.sortMs);
+  }, [campaigns, ytVideos, fbPosts]);
 
   // Build 7-day rolling window in Asia/Phnom_Penh
   const weekDays = useMemo(() => {
@@ -77,14 +183,17 @@ export const CalendarPage: React.FC = () => {
   }, []);
 
   const groupedByDay = useMemo(() => {
-    const map: Record<string, PublishCampaign[]> = {};
-    for (const c of campaigns) {
-      const key = getPhnomPenhDayKey(c.scheduledAt || c.createdAt);
+    const map: Record<string, CalendarEntry[]> = {};
+    for (const entry of allEntries) {
+      const key = getPhnomPenhDayKey(entry.isoTime);
       if (!map[key]) map[key] = [];
-      map[key].push(c);
+      map[key].push(entry);
+    }
+    for (const key of Object.keys(map)) {
+      map[key].sort((a, b) => a.sortMs - b.sortMs);
     }
     return map;
-  }, [campaigns]);
+  }, [allEntries]);
 
   return (
     <div className="space-y-4">
@@ -99,7 +208,7 @@ export const CalendarPage: React.FC = () => {
               </span>
             </h1>
             <p className="text-[11px] text-[#6B7280]">
-              Monitor daily & weekly multi-platform posts, approve pending campaigns, or retry failed destinations.
+              Shows scheduled &amp; published posts from Multi-Platform Hub, YouTube, and Facebook (local SQLite DB).
             </p>
           </div>
         </div>
@@ -122,7 +231,7 @@ export const CalendarPage: React.FC = () => {
                 viewMode === "all" ? "bg-white text-[#14171F]" : "text-[#525866]"
               }`}
             >
-              All History ({campaigns.length})
+              All History ({allEntries.length})
             </button>
           </div>
           <button
@@ -161,11 +270,114 @@ export const CalendarPage: React.FC = () => {
                   </p>
                 ) : (
                   <div className="space-y-2">
-                    {items.map((c) => {
+                    {items.map((entry) => {
+                      if (entry.kind === "youtube") {
+                        const v = entry.video;
+                        const meta = PLATFORM_META.youtube;
+                        return (
+                          <div
+                            key={entry.id}
+                            className="p-2 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-1 text-[10px] text-[#525866]">
+                              <span className="inline-flex items-center gap-1 font-mono">
+                                <Clock className="h-3 w-3" />
+                                {formatPhnomPenhTime(entry.isoTime)} ICT
+                              </span>
+                              <span
+                                className={`font-medium ${
+                                  entry.isScheduled ? "text-[#1D4ED8]" : "text-[#15803D]"
+                                }`}
+                              >
+                                {entry.isScheduled
+                                  ? "scheduled"
+                                  : v.privacyStatus || "public"}
+                              </span>
+                            </div>
+                            <div className="flex items-start gap-2">
+                              {v.thumbnailUrl && (
+                                <img
+                                  src={v.thumbnailUrl}
+                                  alt={v.title}
+                                  className="w-10 h-10 rounded-[3px] object-cover shrink-0 border border-[#E5E7EB]"
+                                />
+                              )}
+                              <div className="text-xs font-medium text-[#14171F] line-clamp-2 min-w-0">
+                                {v.title}
+                              </div>
+                            </div>
+                            <div className="flex items-center justify-between gap-1 pt-0.5">
+                              <span
+                                className={`inline-flex items-center gap-0.5 text-[9px] font-semibold px-1.5 py-0.5 rounded-[3px] border ${meta.badgeClass}`}
+                              >
+                                {meta.short}
+                                {!entry.isScheduled && (
+                                  <CheckCircle2 className="h-2.5 w-2.5 text-[#16A34A]" />
+                                )}
+                              </span>
+                              {v.watchUrl && (
+                                <a
+                                  href={v.watchUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-0.5 text-[10px] text-[#1D4ED8] hover:underline"
+                                >
+                                  Watch
+                                  <ExternalLink className="h-2.5 w-2.5" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      if (entry.kind === "facebook") {
+                        const p = entry.post;
+                        const meta = PLATFORM_META.facebook;
+                        return (
+                          <div
+                            key={entry.id}
+                            className="p-2 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-1 text-[10px] text-[#525866]">
+                              <span className="inline-flex items-center gap-1 font-mono">
+                                <Clock className="h-3 w-3" />
+                                {formatPhnomPenhTime(entry.isoTime)} ICT
+                              </span>
+                              <span className="font-medium text-[#1D4ED8]">
+                                {entry.isScheduled ? "scheduled" : "posted"}
+                              </span>
+                            </div>
+                            <div className="text-xs font-medium text-[#14171F] line-clamp-2">
+                              {p.message || `Facebook Post (${p.id})`}
+                            </div>
+                            <div className="flex items-center justify-between gap-1 pt-0.5">
+                              <span
+                                className={`inline-flex items-center gap-0.5 text-[9px] font-semibold px-1.5 py-0.5 rounded-[3px] border ${meta.badgeClass}`}
+                              >
+                                {meta.short}
+                              </span>
+                              {p.permalink_url && (
+                                <a
+                                  href={p.permalink_url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-0.5 text-[10px] text-[#1D4ED8] hover:underline"
+                                >
+                                  Open
+                                  <ExternalLink className="h-2.5 w-2.5" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      const c = entry.campaign;
                       const failed = c.jobs.filter((j) => j.status === "failed").length;
                       return (
                         <div
-                          key={c.id}
+                          key={entry.id}
                           className="p-2 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] space-y-1.5"
                         >
                           <div className="flex items-center justify-between gap-1 text-[10px] text-[#525866]">
@@ -261,34 +473,113 @@ export const CalendarPage: React.FC = () => {
         </div>
       ) : (
         <div className="studio-card divide-y divide-[#E5E7EB]">
-          {campaigns.length === 0 ? (
+          {allEntries.length === 0 ? (
             <div className="p-8 text-center text-xs text-[#6B7280]">
-              No scheduled or published campaigns recorded yet.
+              No scheduled or published posts recorded yet.
             </div>
           ) : (
-            campaigns.map((c) => (
-              <div key={c.id} className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="min-w-0">
-                  <div className="font-semibold text-[#14171F]">{c.title || c.projectSlug}</div>
-                  <div className="text-[11px] text-[#6B7280] font-mono">
-                    {getPhnomPenhDayKey(c.scheduledAt || c.createdAt)} ·{" "}
-                    {formatPhnomPenhTime(c.scheduledAt)} ICT · {c.jobs.length} destination(s)
+            allEntries.map((entry) => {
+              if (entry.kind === "youtube") {
+                const v = entry.video;
+                return (
+                  <div
+                    key={entry.id}
+                    className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {v.thumbnailUrl && (
+                        <img
+                          src={v.thumbnailUrl}
+                          alt={v.title}
+                          className="w-10 h-10 rounded-[4px] object-cover shrink-0 border border-[#E5E7EB]"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[#14171F] truncate">
+                          {v.title}
+                        </div>
+                        <div className="text-[11px] text-[#6B7280] font-mono">
+                          {getPhnomPenhDayKey(entry.isoTime)} ·{" "}
+                          {formatPhnomPenhTime(entry.isoTime)} ICT · YouTube
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`text-[10px] px-1.5 py-0.5 rounded-[3px] border ${PLATFORM_META.youtube.badgeClass}`}
+                      >
+                        YouTube: {entry.isScheduled ? "scheduled" : v.privacyStatus || "public"}
+                      </span>
+                      {v.watchUrl && (
+                        <a
+                          href={v.watchUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] text-[#1D4ED8] hover:underline"
+                        >
+                          Watch <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+
+              if (entry.kind === "facebook") {
+                const p = entry.post;
+                return (
+                  <div
+                    key={entry.id}
+                    className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[#14171F] truncate">
+                        {p.message || `Facebook Post (${p.id})`}
+                      </div>
+                      <div className="text-[11px] text-[#6B7280] font-mono">
+                        {getPhnomPenhDayKey(entry.isoTime)} ·{" "}
+                        {formatPhnomPenhTime(entry.isoTime)} ICT · Facebook
+                      </div>
+                    </div>
+                    <span
+                      className={`text-[10px] px-1.5 py-0.5 rounded-[3px] border ${PLATFORM_META.facebook.badgeClass}`}
+                    >
+                      Facebook: {entry.isScheduled ? "scheduled" : "posted"}
+                    </span>
+                  </div>
+                );
+              }
+
+              const c = entry.campaign;
+              return (
+                <div
+                  key={entry.id}
+                  className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[#14171F]">
+                      {c.title || c.projectSlug}
+                    </div>
+                    <div className="text-[11px] text-[#6B7280] font-mono">
+                      {getPhnomPenhDayKey(c.scheduledAt || c.createdAt)} ·{" "}
+                      {formatPhnomPenhTime(c.scheduledAt)} ICT · {c.jobs.length} destination(s)
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {c.jobs.map((j) => (
+                      <span
+                        key={j.id}
+                        className={`text-[10px] px-1.5 py-0.5 rounded-[3px] border ${
+                          (PLATFORM_META[j.platform] ?? PLATFORM_META.facebook).badgeClass
+                        }`}
+                      >
+                        {j.destinationName}: {j.status}
+                      </span>
+                    ))}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {c.jobs.map((j) => (
-                    <span
-                      key={j.id}
-                      className={`text-[10px] px-1.5 py-0.5 rounded-[3px] border ${
-                        (PLATFORM_META[j.platform] ?? PLATFORM_META.facebook).badgeClass
-                      }`}
-                    >
-                      {j.destinationName}: {j.status}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       )}

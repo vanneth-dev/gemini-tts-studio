@@ -55,10 +55,18 @@ function defaultStartDate(): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-function computeDayDateTime(startDateStr: string, timeStr: string, dayIndex: number, stepDays: number): string {
+function computeDayDateTime(
+  startDateStr: string,
+  timeStr: string,
+  itemIndex: number,
+  stepDays: number,
+  secondTimeStr = "19:30",
+): string {
   const [y, m, d] = startDateStr.split("-").map(Number);
-  const [hh, mm] = timeStr.split(":").map(Number);
-  const dt = new Date(y || 2026, (m || 1) - 1, (d || 1) + dayIndex * stepDays, hh || 19, mm || 30, 0, 0);
+  const dayOffset = stepDays === 0 ? Math.floor(itemIndex / 2) : itemIndex * stepDays;
+  const slotTime = stepDays === 0 && itemIndex % 2 === 1 ? secondTimeStr : timeStr;
+  const [hh, mm] = slotTime.split(":").map(Number);
+  const dt = new Date(y || 2026, (m || 1) - 1, (d || 1) + dayOffset, hh || 19, mm || 30, 0, 0);
   return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}T${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`;
 }
 
@@ -72,6 +80,7 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
   const [seriesFilter, setSeriesFilter] = useState<string>("all");
   const [startDate, setStartDate] = useState<string>(defaultStartDate);
   const [postTime, setPostTime] = useState<string>("19:30");
+  const [postTime2, setPostTime2] = useState<string>("19:30");
   const [dayGap, setDayGap] = useState<number>(1);
   const [items, setItems] = useState<BatchScheduleItem[]>([]);
   const [running, setRunning] = useState(false);
@@ -94,10 +103,11 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
     nextStart = startDate,
     nextTime = postTime,
     nextGap = dayGap,
+    nextTime2 = postTime2,
   ): BatchScheduleItem[] => {
     return list.map((item, idx) => ({
       ...item,
-      scheduleDateTime: computeDayDateTime(nextStart, nextTime, idx, nextGap),
+      scheduleDateTime: computeDayDateTime(nextStart, nextTime, idx, nextGap, nextTime2),
     }));
   };
 
@@ -134,11 +144,23 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
     setItems((prev) => recalcDates([...prev, ...loaded]));
   };
 
-  const handleApplyScheduleRule = (nextStart: string, nextTime: string, nextGap: number) => {
+  const handleApplyScheduleRule = (
+    nextStart: string,
+    nextTime: string,
+    nextGap: number,
+    nextTime2 = postTime2,
+  ) => {
+    let resolvedTime1 = nextTime;
+    let resolvedTime2 = nextTime2;
+    if (nextGap === 0 && dayGap !== 0) {
+      resolvedTime1 = "12:00";
+      resolvedTime2 = "19:30";
+    }
     setStartDate(nextStart);
-    setPostTime(nextTime);
+    setPostTime(resolvedTime1);
+    setPostTime2(resolvedTime2);
     setDayGap(nextGap);
-    setItems((prev) => recalcDates(prev, nextStart, nextTime, nextGap));
+    setItems((prev) => recalcDates(prev, nextStart, resolvedTime1, nextGap, resolvedTime2));
   };
 
   const moveItem = (index: number, delta: -1 | 1) => {
@@ -388,31 +410,52 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
             />
           </label>
           <label className="block">
-            <span className="text-[11px] font-medium text-[#374151]">Publish Time (ICT)</span>
-            <div className="mt-1 flex items-center gap-1">
-              <input
-                type="time"
-                value={postTime}
-                onChange={(e) => handleApplyScheduleRule(startDate, e.target.value, dayGap)}
-                className="w-full px-2 py-1 rounded-md border border-[#D8DCE6] bg-white text-xs"
-              />
-              <button
-                type="button"
-                onClick={() => handleApplyScheduleRule(startDate, "19:30", dayGap)}
-                className="px-1.5 py-1 rounded-[3px] border border-[#D1D5DB] bg-white text-[10px] hover:border-[#3B82F6]"
-                title="Phnom Penh Peak 7:30 PM"
-              >
-                19:30
-              </button>
-              <button
-                type="button"
-                onClick={() => handleApplyScheduleRule(startDate, "20:30", dayGap)}
-                className="px-1.5 py-1 rounded-[3px] border border-[#D1D5DB] bg-white text-[10px] hover:border-[#3B82F6]"
-                title="Students Peak 8:30 PM"
-              >
-                20:30
-              </button>
-            </div>
+            <span className="text-[11px] font-medium text-[#374151]">
+              {dayGap === 0 ? "Slot 1 & Slot 2 (ICT)" : "Publish Time (ICT)"}
+            </span>
+            {dayGap === 0 ? (
+              <div className="mt-1 flex items-center gap-1">
+                <input
+                  type="time"
+                  value={postTime}
+                  onChange={(e) => handleApplyScheduleRule(startDate, e.target.value, dayGap, postTime2)}
+                  className="w-full px-1.5 py-1 rounded-md border border-[#D8DCE6] bg-white text-xs"
+                  title="Slot 1 (e.g. 12:00 Lunch)"
+                />
+                <input
+                  type="time"
+                  value={postTime2}
+                  onChange={(e) => handleApplyScheduleRule(startDate, postTime, dayGap, e.target.value)}
+                  className="w-full px-1.5 py-1 rounded-md border border-[#D8DCE6] bg-white text-xs"
+                  title="Slot 2 (e.g. 19:30 Evening)"
+                />
+              </div>
+            ) : (
+              <div className="mt-1 flex items-center gap-1">
+                <input
+                  type="time"
+                  value={postTime}
+                  onChange={(e) => handleApplyScheduleRule(startDate, e.target.value, dayGap)}
+                  className="w-full px-2 py-1 rounded-md border border-[#D8DCE6] bg-white text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleApplyScheduleRule(startDate, "19:30", dayGap)}
+                  className="px-1.5 py-1 rounded-[3px] border border-[#D1D5DB] bg-white text-[10px] hover:border-[#3B82F6]"
+                  title="Phnom Penh Peak 7:30 PM"
+                >
+                  19:30
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleApplyScheduleRule(startDate, "20:30", dayGap)}
+                  className="px-1.5 py-1 rounded-[3px] border border-[#D1D5DB] bg-white text-[10px] hover:border-[#3B82F6]"
+                  title="Students Peak 8:30 PM"
+                >
+                  20:30
+                </button>
+              </div>
+            )}
           </label>
           <label className="block">
             <span className="text-[11px] font-medium text-[#374151]">Spacing</span>
@@ -421,7 +464,8 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
               onChange={(e) => handleApplyScheduleRule(startDate, postTime, Number(e.target.value))}
               className="mt-1 w-full px-2 py-1 rounded-md border border-[#D8DCE6] bg-white text-xs"
             >
-              <option value={1}>Every 1 day (Day 1, 2, 3...)</option>
+              <option value={0}>2 videos / day (12:00 &amp; 19:30 ICT)</option>
+              <option value={1}>1 video / day (Day 1, 2, 3...)</option>
               <option value={2}>Every 2 days (Day 1, 3, 5...)</option>
               <option value={3}>Every 3 days (Day 1, 4, 7...)</option>
               <option value={7}>Weekly (Every 7 days)</option>
@@ -444,7 +488,9 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="px-2 py-0.5 rounded-[3px] bg-[#14171F] text-white text-[11px] font-semibold shrink-0">
-                      Day {idx + 1}
+                      {dayGap === 0
+                        ? `Day ${Math.floor(idx / 2) + 1} · ${(idx % 2) + 1}/2`
+                        : `Day ${idx + 1}`}
                     </span>
                     <span className="text-xs font-medium text-[#14171F] truncate">
                       {item.slug}

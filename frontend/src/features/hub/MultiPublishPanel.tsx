@@ -91,15 +91,18 @@ function defaultStartDate(): string {
 function computeDayDateTime(
   startDateStr: string,
   timeStr: string,
-  dayIndex: number,
+  itemIndex: number,
   stepDays: number,
+  secondTimeStr = "19:30",
 ): string {
   const [y, m, d] = startDateStr.split("-").map(Number);
-  const [hh, mm] = timeStr.split(":").map(Number);
+  const dayOffset = stepDays === 0 ? Math.floor(itemIndex / 2) : itemIndex * stepDays;
+  const slotTime = stepDays === 0 && itemIndex % 2 === 1 ? secondTimeStr : timeStr;
+  const [hh, mm] = slotTime.split(":").map(Number);
   const dt = new Date(
     y || 2026,
     (m || 1) - 1,
-    (d || 1) + dayIndex * stepDays,
+    (d || 1) + dayOffset,
     hh || 19,
     mm || 30,
     0,
@@ -135,6 +138,7 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({
   const [queuedVideos, setQueuedVideos] = useState<HubQueuedVideo[]>([]);
   const [startDate, setStartDate] = useState(defaultStartDate);
   const [postTime, setPostTime] = useState("19:30");
+  const [postTime2, setPostTime2] = useState("19:30");
   const [dayGap, setDayGap] = useState(1);
   const [dispatchProgress, setDispatchProgress] = useState<string | null>(null);
 
@@ -253,10 +257,17 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({
     nextStart = startDate,
     nextTime = postTime,
     nextGap = dayGap,
+    nextTime2 = postTime2,
   ): HubQueuedVideo[] => {
     return list.map((item, idx) => ({
       ...item,
-      scheduleDateTime: computeDayDateTime(nextStart, nextTime, idx, nextGap),
+      scheduleDateTime: computeDayDateTime(
+        nextStart,
+        nextTime,
+        idx,
+        nextGap,
+        nextTime2,
+      ),
     }));
   };
 
@@ -321,12 +332,20 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({
     nextStart: string,
     nextTime: string,
     nextGap: number,
+    nextTime2 = postTime2,
   ) => {
+    let resolvedTime1 = nextTime;
+    let resolvedTime2 = nextTime2;
+    if (nextGap === 0 && dayGap !== 0) {
+      resolvedTime1 = "12:00";
+      resolvedTime2 = "19:30";
+    }
     setStartDate(nextStart);
-    setPostTime(nextTime);
+    setPostTime(resolvedTime1);
+    setPostTime2(resolvedTime2);
     setDayGap(nextGap);
     setQueuedVideos((prev) =>
-      recalcQueuedDates(prev, nextStart, nextTime, nextGap),
+      recalcQueuedDates(prev, nextStart, resolvedTime1, nextGap, resolvedTime2),
     );
   };
 
@@ -896,7 +915,9 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({
                             <span className="px-1.5 py-0.5 rounded-[3px] bg-[#14171F] text-white text-[10px] font-semibold shrink-0">
                               {publishNow
                                 ? `Video ${idx + 1}`
-                                : `Day ${idx + 1}`}
+                                : dayGap === 0
+                                  ? `Day ${Math.floor(idx / 2) + 1} · ${(idx % 2) + 1}/2`
+                                  : `Day ${idx + 1}`}
                             </span>
                             <span className="text-xs font-medium text-[#14171F] truncate">
                               {v.slug}
@@ -1271,38 +1292,61 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({
                 </label>
                 <label className="block">
                   <span className="text-[11px] font-medium text-[#374151]">
-                    Publish Time (ICT)
+                    {dayGap === 0 ? "Slot 1 & Slot 2 (ICT)" : "Publish Time (ICT)"}
                   </span>
-                  <div className="mt-1 flex items-center gap-1">
-                    <input
-                      type="time"
-                      value={postTime}
-                      onChange={(e) =>
-                        applyMultiDayRule(startDate, e.target.value, dayGap)
-                      }
-                      className="w-full px-2 py-1 rounded-md border border-[#D8DCE6] bg-white text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        applyMultiDayRule(startDate, "19:30", dayGap)
-                      }
-                      className="px-1.5 py-1 rounded-[3px] border border-[#D1D5DB] bg-white text-[10px] hover:border-[#3B82F6]"
-                      title="Phnom Penh Peak 7:30 PM"
-                    >
-                      19:30
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        applyMultiDayRule(startDate, "20:30", dayGap)
-                      }
-                      className="px-1.5 py-1 rounded-[3px] border border-[#D1D5DB] bg-white text-[10px] hover:border-[#3B82F6]"
-                      title="Students Peak 8:30 PM"
-                    >
-                      20:30
-                    </button>
-                  </div>
+                  {dayGap === 0 ? (
+                    <div className="mt-1 flex items-center gap-1">
+                      <input
+                        type="time"
+                        value={postTime}
+                        onChange={(e) =>
+                          applyMultiDayRule(startDate, e.target.value, dayGap, postTime2)
+                        }
+                        className="w-full px-1.5 py-1 rounded-md border border-[#D8DCE6] bg-white text-xs"
+                        title="Slot 1 (e.g. 12:00 Lunch)"
+                      />
+                      <input
+                        type="time"
+                        value={postTime2}
+                        onChange={(e) =>
+                          applyMultiDayRule(startDate, postTime, dayGap, e.target.value)
+                        }
+                        className="w-full px-1.5 py-1 rounded-md border border-[#D8DCE6] bg-white text-xs"
+                        title="Slot 2 (e.g. 19:30 Evening)"
+                      />
+                    </div>
+                  ) : (
+                    <div className="mt-1 flex items-center gap-1">
+                      <input
+                        type="time"
+                        value={postTime}
+                        onChange={(e) =>
+                          applyMultiDayRule(startDate, e.target.value, dayGap)
+                        }
+                        className="w-full px-2 py-1 rounded-md border border-[#D8DCE6] bg-white text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          applyMultiDayRule(startDate, "19:30", dayGap)
+                        }
+                        className="px-1.5 py-1 rounded-[3px] border border-[#D1D5DB] bg-white text-[10px] hover:border-[#3B82F6]"
+                        title="Phnom Penh Peak 7:30 PM"
+                      >
+                        19:30
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          applyMultiDayRule(startDate, "20:30", dayGap)
+                        }
+                        className="px-1.5 py-1 rounded-[3px] border border-[#D1D5DB] bg-white text-[10px] hover:border-[#3B82F6]"
+                        title="Students Peak 8:30 PM"
+                      >
+                        20:30
+                      </button>
+                    </div>
+                  )}
                 </label>
                 <label className="block">
                   <span className="text-[11px] font-medium text-[#374151]">
@@ -1319,7 +1363,8 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({
                     }
                     className="mt-1 w-full px-2 py-1 rounded-md border border-[#D8DCE6] bg-white text-xs"
                   >
-                    <option value={1}>Every 1 day (Day 1, 2, 3...)</option>
+                    <option value={0}>2 videos / day (12:00 &amp; 19:30 ICT)</option>
+                    <option value={1}>1 video / day (Day 1, 2, 3...)</option>
                     <option value={2}>Every 2 days (Day 1, 3, 5...)</option>
                     <option value={3}>Every 3 days (Day 1, 4, 7...)</option>
                     <option value={7}>Weekly (Every 7 days)</option>
