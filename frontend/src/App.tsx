@@ -12,6 +12,7 @@ import { OverviewPage } from "./features/overview";
 import { VoiceStudioPage, listAudioFiles } from "./features/voice";
 import { VideoStudioPage } from "./features/video";
 import { ProjectsPage, listStudioProjects } from "./features/projects";
+import { PublishPage } from "./features/publish";
 import { MemoryPage, getStudioMemory } from "./features/memory";
 
 export const App: React.FC = () => {
@@ -105,6 +106,9 @@ export const App: React.FC = () => {
         />
         <Route path="/projects" element={<ProjectsPage projects={projects} />} />
         <Route path="/projects/*" element={<ProjectsPage projects={projects} />} />
+        <Route path="/publish" element={<PublishPage projects={projects} />} />
+        <Route path="/facebook" element={<Navigate to="/publish?platform=facebook" replace />} />
+        <Route path="/youtube" element={<Navigate to="/publish?platform=youtube" replace />} />
         <Route
           path="/memory"
           element={<MemoryPage memory={memory} onMemoryChanged={refreshMemory} />}

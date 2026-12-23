@@ -1,0 +1,505 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type ytScheduleVideoJSONRequest struct {
+	ProjectSlug   string   `json:"projectSlug"`
+	Title         string   `json:"title"`
+	Description   string   `json:"description"`
+	Tags          []string `json:"tags,omitempty"`
+	CategoryID    string   `json:"categoryId,omitempty"`
+	PublishAt     string   `json:"publishAt,omitempty"` // RFC3339 timestamp for scheduled publish
+	PublishNow    bool     `json:"publishNow,omitempty"`
+	PrivacyStatus string   `json:"privacyStatus,omitempty"` // public | unlisted | private (when publishNow=true)
+	MadeForKids   bool     `json:"madeForKids,omitempty"`
+	AccessToken   string   `json:"accessToken,omitempty"`
+}
+
+type ytAPIErrorEnvelope struct {
+	Error *struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+	} `json:"error,omitempty"`
+}
+
+func (s *Server) ytAPIBase() string {
+	base := strings.TrimRight(strings.TrimSpace(s.cfg.YouTube.APIBaseURL), "/")
+	if base == "" {
+		base = "https://www.googleapis.com"
+	}
+	return base
+}
+
+func (s *Server) ytOAuthURL() string {
+	u := strings.TrimSpace(s.cfg.YouTube.OAuthTokenURL)
+	if u == "" {
+		u = "https://oauth2.googleapis.com/token"
+	}
+	return u
+}
+
+func parseYouTubeError(body []byte, statusCode int) string {
+	var env ytAPIErrorEnvelope
+	if err := json.Unmarshal(body, &env); err == nil && env.Error != nil && env.Error.Message != "" {
+		return fmt.Sprintf("YouTube API error (%d): %s", env.Error.Code, env.Error.Message)
+	}
+	var oauthErr struct {
+		Error            string `json:"error"`
+		ErrorDescription string `json:"error_description"`
+	}
+	if err := json.Unmarshal(body, &oauthErr); err == nil && oauthErr.Error != "" {
+		if oauthErr.ErrorDescription != "" {
+			return fmt.Sprintf("YouTube OAuth error (%s): %s", oauthErr.Error, oauthErr.ErrorDescription)
+		}
+		return "YouTube OAuth error: " + oauthErr.Error
+	}
+	text := strings.TrimSpace(string(body))
+	if text == "" {
+		return fmt.Sprintf("YouTube API returned HTTP %d", statusCode)
+	}
+	return fmt.Sprintf("YouTube API HTTP %d: %s", statusCode, text)
+}
+
+// resolveYouTubeAccessToken uses an explicit Bearer token override if provided,
+// otherwise exchanges YOUTUBE_REFRESH_TOKEN via Google OAuth2 for a fresh access token.
+func (s *Server) resolveYouTubeAccessToken(ctx context.Context, r *http.Request, bodyToken string) (string, error) {
+	if tok := strings.TrimSpace(bodyToken); tok != "" {
+		return tok, nil
+	}
+	if tok := strings.TrimSpace(r.Header.Get("X-YouTube-Access-Token")); tok != "" {
+		return tok, nil
+	}
+
+	cfg := s.cfg.YouTube
+	if cfg.ClientID == "" || cfg.ClientSecret == "" || cfg.RefreshToken == "" {
+		return "", fmt.Errorf("YouTube OAuth credentials missing. Set YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, and YOUTUBE_REFRESH_TOKEN in .env or provide an Access Token override")
+	}
+
+	form := url.Values{}
+	form.Set("client_id", cfg.ClientID)
+	form.Set("client_secret", cfg.ClientSecret)
+	form.Set("refresh_token", cfg.RefreshToken)
+	form.Set("grant_type", "refresh_token")
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.ytOAuthURL(), strings.NewReader(form.Encode()))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("%s", parseYouTubeError(raw, resp.StatusCode))
+	}
+
+	var parsed struct {
+		AccessToken string `json:"access_token"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil || parsed.AccessToken == "" {
+		return "", fmt.Errorf("failed to parse YouTube OAuth access_token")
+	}
+	return parsed.AccessToken, nil
+}
+
+func (s *Server) ytDoJSON(ctx context.Context, method, endpoint, accessToken string) (map[string]any, int, error) {
+	req, err := http.NewRequestWithContext(ctx, method, endpoint, nil)
+	if err != nil {
+		return nil, http.StatusInternalServerError, err
+	}
+	req.Header.Set("Authorization", "Bearer "+accessToken)
+
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return nil, http.StatusBadGateway, err
+	}
+	defer resp.Body.Close()
+
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if resp.StatusCode == http.StatusNoContent {
+		return map[string]any{"ok": true}, http.StatusOK, nil
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, resp.StatusCode, fmt.Errorf("%s", parseYouTubeError(raw, resp.StatusCode))
+	}
+
+	var decoded map[string]any
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return map[string]any{"ok": true}, resp.StatusCode, nil
+	}
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		return nil, http.StatusBadGateway, fmt.Errorf("failed to parse YouTube response: %w", err)
+	}
+	return decoded, resp.StatusCode, nil
+}
+
+func (s *Server) handleYouTubeConfig(w http.ResponseWriter, r *http.Request) {
+	cfg := s.cfg.YouTube
+	base := s.ytAPIBase()
+	configured := cfg.ClientID != "" && cfg.ClientSecret != "" && cfg.RefreshToken != ""
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"configured":      configured,
+		"hasClientId":     cfg.ClientID != "",
+		"hasClientSecret": cfg.ClientSecret != "",
+		"hasRefreshToken": cfg.RefreshToken != "",
+		"apiBaseUrl":      base,
+		"oauthTokenUrl":   s.ytOAuthURL(),
+		"endpoints": map[string]string{
+			"upload":   base + "/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+			"videos":   base + "/youtube/v3/videos",
+			"channels": base + "/youtube/v3/channels",
+		},
+	})
+}
+
+func (s *Server) handleYouTubeListScheduled(w http.ResponseWriter, r *http.Request) {
+	token, err := s.resolveYouTubeAccessToken(r.Context(), r, "")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	base := s.ytAPIBase()
+	chEndpoint := base + "/youtube/v3/channels?part=contentDetails,snippet&mine=true"
+	chData, status, err := s.ytDoJSON(r.Context(), http.MethodGet, chEndpoint, token)
+	if err != nil {
+		writeError(w, status, err.Error())
+		return
+	}
+
+	items, _ := chData["items"].([]any)
+	if len(items) == 0 {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "videos": []any{}})
+		return
+	}
+	firstCh, _ := items[0].(map[string]any)
+	contentDetails, _ := firstCh["contentDetails"].(map[string]any)
+	related, _ := contentDetails["relatedPlaylists"].(map[string]any)
+	uploadsID, _ := related["uploads"].(string)
+	if uploadsID == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "videos": []any{}})
+		return
+	}
+
+	plEndpoint := fmt.Sprintf("%s/youtube/v3/playlistItems?part=contentDetails&maxResults=25&playlistId=%s", base, url.QueryEscape(uploadsID))
+	plData, status, err := s.ytDoJSON(r.Context(), http.MethodGet, plEndpoint, token)
+	if err != nil {
+		writeError(w, status, err.Error())
+		return
+	}
+
+	plItems, _ := plData["items"].([]any)
+	var ids []string
+	for _, rawItem := range plItems {
+		m, _ := rawItem.(map[string]any)
+		cd, _ := m["contentDetails"].(map[string]any)
+		if vid, _ := cd["videoId"].(string); vid != "" {
+			ids = append(ids, vid)
+		}
+	}
+	if len(ids) == 0 {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "videos": []any{}})
+		return
+	}
+
+	vidEndpoint := fmt.Sprintf("%s/youtube/v3/videos?part=snippet,status&id=%s", base, url.QueryEscape(strings.Join(ids, ",")))
+	vidData, status, err := s.ytDoJSON(r.Context(), http.MethodGet, vidEndpoint, token)
+	if err != nil {
+		writeError(w, status, err.Error())
+		return
+	}
+
+	rawVideos, _ := vidData["items"].([]any)
+	scheduled := make([]map[string]any, 0)
+	others := make([]map[string]any, 0)
+	for _, rv := range rawVideos {
+		v, _ := rv.(map[string]any)
+		id, _ := v["id"].(string)
+		snippet, _ := v["snippet"].(map[string]any)
+		st, _ := v["status"].(map[string]any)
+		title, _ := snippet["title"].(string)
+		desc, _ := snippet["description"].(string)
+		publishedAt, _ := snippet["publishedAt"].(string)
+		privacyStatus, _ := st["privacyStatus"].(string)
+		publishAt, _ := st["publishAt"].(string)
+
+		entry := map[string]any{
+			"id":            id,
+			"title":         title,
+			"description":   desc,
+			"publishedAt":   publishedAt,
+			"privacyStatus": privacyStatus,
+			"publishAt":     publishAt,
+			"watchUrl":      "https://youtu.be/" + id,
+		}
+		if publishAt != "" {
+			scheduled = append(scheduled, entry)
+		} else {
+			others = append(others, entry)
+		}
+	}
+
+	combined := append(scheduled, others...)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":     true,
+		"videos": combined,
+	})
+}
+
+func (s *Server) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Request) {
+	var (
+		title         string
+		description   string
+		tags          []string
+		categoryID    string
+		publishAt     string
+		publishNow    bool
+		privacyStatus string
+		madeForKids   bool
+		bodyToken     string
+		videoReader   io.Reader
+		videoSize     int64
+		cleanup       func()
+	)
+
+	ct := strings.ToLower(r.Header.Get("Content-Type"))
+	if strings.HasPrefix(ct, "multipart/form-data") {
+		if err := r.ParseMultipartForm(fbMaxUploadMemory); err != nil {
+			writeError(w, http.StatusBadRequest, "Failed to parse multipart form: "+err.Error())
+			return
+		}
+		title = strings.TrimSpace(r.FormValue("title"))
+		description = strings.TrimSpace(r.FormValue("description"))
+		categoryID = strings.TrimSpace(r.FormValue("categoryId"))
+		publishAt = strings.TrimSpace(r.FormValue("publishAt"))
+		publishNow = strings.EqualFold(strings.TrimSpace(r.FormValue("publishNow")), "true")
+		privacyStatus = strings.TrimSpace(r.FormValue("privacyStatus"))
+		madeForKids = strings.EqualFold(strings.TrimSpace(r.FormValue("madeForKids")), "true")
+		bodyToken = r.FormValue("accessToken")
+		if rawTags := strings.TrimSpace(r.FormValue("tags")); rawTags != "" {
+			for _, t := range strings.Split(rawTags, ",") {
+				if trimmed := strings.TrimSpace(t); trimmed != "" {
+					tags = append(tags, trimmed)
+				}
+			}
+		}
+
+		file, header, err := r.FormFile("video")
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "Video file field 'video' is required for multipart upload.")
+			return
+		}
+		videoReader = file
+		videoSize = header.Size
+		cleanup = func() { _ = file.Close() }
+	} else {
+		var req ytScheduleVideoJSONRequest
+		if err := json.NewDecoder(io.LimitReader(r.Body, 2<<20)).Decode(&req); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid JSON request body.")
+			return
+		}
+		req.ProjectSlug = strings.TrimSpace(req.ProjectSlug)
+		if req.ProjectSlug == "" {
+			writeError(w, http.StatusBadRequest, "projectSlug is required (or upload an MP4 via multipart/form-data).")
+			return
+		}
+		videoPath, ok := s.projects.ResolveVideoPath(req.ProjectSlug)
+		if !ok {
+			writeError(w, http.StatusNotFound, "Rendered MP4 not found for project: "+req.ProjectSlug)
+			return
+		}
+		f, err := os.Open(videoPath)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Failed to open project video: "+err.Error())
+			return
+		}
+		info, err := f.Stat()
+		if err != nil {
+			_ = f.Close()
+			writeError(w, http.StatusInternalServerError, "Failed to inspect project video: "+err.Error())
+			return
+		}
+		videoReader = f
+		videoSize = info.Size()
+		cleanup = func() { _ = f.Close() }
+
+		title = strings.TrimSpace(req.Title)
+		description = strings.TrimSpace(req.Description)
+		tags = req.Tags
+		categoryID = strings.TrimSpace(req.CategoryID)
+		publishAt = strings.TrimSpace(req.PublishAt)
+		publishNow = req.PublishNow
+		privacyStatus = strings.TrimSpace(req.PrivacyStatus)
+		madeForKids = req.MadeForKids
+		bodyToken = req.AccessToken
+	}
+	if cleanup != nil {
+		defer cleanup()
+	}
+
+	if title == "" {
+		writeError(w, http.StatusBadRequest, "Video title is required.")
+		return
+	}
+	if categoryID == "" {
+		categoryID = "28" // Science & Technology
+	}
+
+	token, err := s.resolveYouTubeAccessToken(r.Context(), r, bodyToken)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	statusObj := map[string]any{
+		"selfDeclaredMadeForKids": madeForKids,
+	}
+	if publishNow {
+		if privacyStatus != "public" && privacyStatus != "unlisted" && privacyStatus != "private" {
+			privacyStatus = "public"
+		}
+		statusObj["privacyStatus"] = privacyStatus
+	} else {
+		parsedTime, err := time.Parse(time.RFC3339, publishAt)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "publishAt must be a valid RFC3339 timestamp (e.g. 2026-12-24T12:30:00Z).")
+			return
+		}
+		if parsedTime.Before(time.Now().Add(5 * time.Minute)) {
+			writeError(w, http.StatusBadRequest, "publishAt must be at least 5 minutes in the future.")
+			return
+		}
+		// YouTube requires privacyStatus="private" alongside publishAt for scheduled publishing
+		statusObj["privacyStatus"] = "private"
+		statusObj["publishAt"] = parsedTime.UTC().Format(time.RFC3339)
+	}
+
+	snippetObj := map[string]any{
+		"title":       title,
+		"description": description,
+		"categoryId":  categoryID,
+	}
+	if len(tags) > 0 {
+		snippetObj["tags"] = tags
+	}
+
+	metaBody, err := json.Marshal(map[string]any{
+		"snippet": snippetObj,
+		"status":  statusObj,
+	})
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	// Step 1: Initialize resumable upload session
+	initURL := s.ytAPIBase() + "/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status"
+	initReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, initURL, bytes.NewReader(metaBody))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	initReq.Header.Set("Authorization", "Bearer "+token)
+	initReq.Header.Set("Content-Type", "application/json; charset=UTF-8")
+	initReq.Header.Set("X-Upload-Content-Length", strconv.FormatInt(videoSize, 10))
+	initReq.Header.Set("X-Upload-Content-Type", "video/mp4")
+
+	initResp, err := s.httpClient.Do(initReq)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "YouTube upload init failed: "+err.Error())
+		return
+	}
+	initRespBody, _ := io.ReadAll(io.LimitReader(initResp.Body, 2<<20))
+	_ = initResp.Body.Close()
+	if initResp.StatusCode < 200 || initResp.StatusCode >= 300 {
+		writeError(w, initResp.StatusCode, parseYouTubeError(initRespBody, initResp.StatusCode))
+		return
+	}
+
+	uploadLocation := initResp.Header.Get("Location")
+	if uploadLocation == "" {
+		writeError(w, http.StatusBadGateway, "YouTube did not return a resumable upload Location header.")
+		return
+	}
+
+	// Step 2: PUT the MP4 binary stream to YouTube's upload session URL
+	putReq, err := http.NewRequestWithContext(r.Context(), http.MethodPut, uploadLocation, videoReader)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	putReq.Header.Set("Authorization", "Bearer "+token)
+	putReq.Header.Set("Content-Type", "video/mp4")
+	putReq.ContentLength = videoSize
+
+	putResp, err := s.httpClient.Do(putReq)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "YouTube binary upload failed: "+err.Error())
+		return
+	}
+	putRespBody, _ := io.ReadAll(io.LimitReader(putResp.Body, 4<<20))
+	_ = putResp.Body.Close()
+	if putResp.StatusCode < 200 || putResp.StatusCode >= 300 {
+		writeError(w, putResp.StatusCode, parseYouTubeError(putRespBody, putResp.StatusCode))
+		return
+	}
+
+	var uploaded map[string]any
+	if err := json.Unmarshal(putRespBody, &uploaded); err != nil {
+		writeError(w, http.StatusBadGateway, "Failed to parse YouTube upload response: "+err.Error())
+		return
+	}
+
+	videoID, _ := uploaded["id"].(string)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":            true,
+		"videoId":       videoID,
+		"watchUrl":      "https://youtu.be/" + videoID,
+		"shortsUrl":     "https://youtube.com/shorts/" + videoID,
+		"privacyStatus": statusObj["privacyStatus"],
+		"publishAt":     statusObj["publishAt"],
+		"raw":           uploaded,
+	})
+}
+
+func (s *Server) handleYouTubeDeleteVideo(w http.ResponseWriter, r *http.Request) {
+	videoID := strings.TrimSpace(r.PathValue("videoId"))
+	if videoID == "" {
+		writeError(w, http.StatusBadRequest, "videoId is required.")
+		return
+	}
+	token, err := s.resolveYouTubeAccessToken(r.Context(), r, "")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	endpoint := fmt.Sprintf("%s/youtube/v3/videos?id=%s", s.ytAPIBase(), url.QueryEscape(videoID))
+	_, status, err := s.ytDoJSON(r.Context(), http.MethodDelete, endpoint, token)
+	if err != nil {
+		writeError(w, status, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"videoId": videoID,
+	})
+}

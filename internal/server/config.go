@@ -24,6 +24,25 @@ type AppConfig struct {
 	Models            []OptionItem
 	Voices            []OptionItem
 	StylePresets      []StylePreset
+	Facebook          FacebookConfig
+	YouTube           YouTubeConfig
+}
+
+// FacebookConfig centralizes Meta Graph API base URL, version, and Page credentials from .env.
+type FacebookConfig struct {
+	GraphBaseURL    string
+	GraphAPIVersion string
+	PageID          string
+	PageAccessToken string
+}
+
+// YouTubeConfig centralizes YouTube Data API v3 base URL and OAuth credentials from .env.
+type YouTubeConfig struct {
+	APIBaseURL    string
+	OAuthTokenURL string
+	ClientID      string
+	ClientSecret  string
+	RefreshToken  string
 }
 
 type LocalAgent struct {
@@ -77,6 +96,24 @@ func loadConfig() AppConfig {
 		defaultAgent = localAgents[0].ID
 	}
 
+	fbBaseURL := strings.TrimRight(strings.TrimSpace(os.Getenv("FACEBOOK_GRAPH_BASE_URL")), "/")
+	if fbBaseURL == "" {
+		fbBaseURL = "https://graph.facebook.com"
+	}
+	fbAPIVersion := strings.TrimSpace(os.Getenv("FACEBOOK_GRAPH_API_VERSION"))
+	if fbAPIVersion == "" {
+		fbAPIVersion = "v26.0"
+	}
+
+	ytBaseURL := strings.TrimRight(strings.TrimSpace(os.Getenv("YOUTUBE_API_BASE_URL")), "/")
+	if ytBaseURL == "" {
+		ytBaseURL = "https://www.googleapis.com"
+	}
+	ytOAuthURL := strings.TrimSpace(os.Getenv("YOUTUBE_OAUTH_TOKEN_URL"))
+	if ytOAuthURL == "" {
+		ytOAuthURL = "https://oauth2.googleapis.com/token"
+	}
+
 	return AppConfig{
 		StudioRoot:        root,
 		Host:              host,
@@ -88,6 +125,19 @@ func loadConfig() AppConfig {
 		APIKeys:           keys,
 		LocalAgents:       localAgents,
 		DefaultLocalAgent: defaultAgent,
+		Facebook: FacebookConfig{
+			GraphBaseURL:    fbBaseURL,
+			GraphAPIVersion: fbAPIVersion,
+			PageID:          strings.TrimSpace(os.Getenv("FACEBOOK_PAGE_ID")),
+			PageAccessToken: strings.TrimSpace(os.Getenv("FACEBOOK_PAGE_ACCESS_TOKEN")),
+		},
+		YouTube: YouTubeConfig{
+			APIBaseURL:    ytBaseURL,
+			OAuthTokenURL: ytOAuthURL,
+			ClientID:      strings.TrimSpace(os.Getenv("YOUTUBE_CLIENT_ID")),
+			ClientSecret:  strings.TrimSpace(os.Getenv("YOUTUBE_CLIENT_SECRET")),
+			RefreshToken:  strings.TrimSpace(os.Getenv("YOUTUBE_REFRESH_TOKEN")),
+		},
 		Models: []OptionItem{
 			{ID: reelModel, Label: "Gemini 3.8 Flash TTS", Description: "Reel voice default"},
 			{ID: "edge-neural-khmer", Label: "Native Khmer Neural TTS", Description: "100% native Cambodian Khmer, free, no API key"},

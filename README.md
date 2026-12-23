@@ -27,6 +27,19 @@ TTS_VIDEO_DIR=studio/projects
 TTS_MEMORY_PATH=memory.json
 TTS_PORT=8787
 TTS_HOST_ROOT=~/Development/gemini-tts-studio
+
+# Facebook Pages Auto-Scheduler (optional — see Section 5)
+FACEBOOK_GRAPH_BASE_URL=https://graph.facebook.com
+FACEBOOK_GRAPH_API_VERSION=v26.0
+FACEBOOK_PAGE_ID=your_facebook_page_id
+FACEBOOK_PAGE_ACCESS_TOKEN=your_never_expiring_page_access_token
+
+# YouTube Data API v3 Auto-Scheduler (optional — see Section 5)
+YOUTUBE_API_BASE_URL=https://www.googleapis.com
+YOUTUBE_OAUTH_TOKEN_URL=https://oauth2.googleapis.com/token
+YOUTUBE_CLIENT_ID=your_google_oauth_client_id
+YOUTUBE_CLIENT_SECRET=your_google_oauth_client_secret
+YOUTUBE_REFRESH_TOKEN=your_youtube_oauth_refresh_token
 ```
 
 ### Start Everything in 1 Command
@@ -64,6 +77,7 @@ python3 start_studio.py --uninstall-autostart   # remove login auto-start
 | `/voice` | **Voice Studio** | Generate single-take Khmer/English voiceovers, play, download, or delete audio takes |
 | `/video` | **Video Studio (10 Styles)** | Pick any style, inspect descriptions, click example topics, watch real example MP4s, copy AUTO MODE / Guided prompts, or launch local agent jobs |
 | `/projects` | **Projects & MP4 Player** | Browse standalone & nested series (`studio/projects/cpp/part-*`), filter by Series & Status, sort (default: newest created), play MP4s, copy `post.txt`, inspect `storyboard.json` / `captions.srt`, copy MP4 path, and 1-click **Open Folder** |
+| `/publish` | **Social Publish (FB & YouTube)** | Schedule or publish 9:16 Reels/Shorts and Feed posts to **Facebook Pages** (`/publish?platform=facebook`) and **YouTube** (`/publish?platform=youtube`) directly from `studio/projects` or MP4 upload |
 | `/memory` | **Memory Rules** | Manage persistent voice & production rules with Auto-Apply toggle |
 
 ---
@@ -81,8 +95,8 @@ gemini-tts-studio/
 │   └── server/                   # Modular HTTP routes, TTS engine (Gemini + Edge), memory store, SFX, subtitles, video jobs
 ├── frontend/                     # Vite + React + strict TypeScript + Tailwind + react-router-dom
 │   └── src/
-│       ├── shared/               # Axios clients, SearchableSelect (Select2), DashboardShell, types
-│       └── features/             # overview, voice, video, projects, memory
+│       ├── shared/               # env.ts, configuration.ts, Axios clients, SearchableSelect, DashboardShell, types
+│       └── features/             # overview, voice, video, projects, publish, facebook, youtube, memory
 ├── skills/
 │   ├── khmer-reel-video-studio/  # 10-style zero-manual Khmer video skill + CLI renderers
 │   └── khmer-slide-deck/         # Beginner-friendly Khmer slide deck skill
@@ -133,7 +147,154 @@ Then prompt **`khmer-reel-video-studio`** (asks only Style + Topic at the start,
 
 ---
 
-## 5. Development & Tests
+## 5. Facebook Pages Auto-Scheduler Setup
+
+Meta's Graph API lets you upload a post or 9:16 Reel right now and have Facebook automatically publish it at your scheduled time (even if your Mac/PC is turned off). **Works for Facebook Pages only** (not personal profiles or Groups).
+
+### Step 1: Create a Meta Developer App
+1. Open [Meta for Developers](https://developers.facebook.com/apps/) and click **Create App**.
+2. Choose the **Other** → **Business** app type (or select the Pages use case: **"Manage everything on your Page"**).
+3. Fill in an app name and create the app.
+4. Copy your **App ID** and **App Secret** from **App Settings → Basic**.
+
+> **Personal Page tip:** If you are only posting to your own Facebook Page, keep the app in **Development Mode** — you do **not** need App Review or Business Verification.
+
+### Step 2: Generate a Short-Lived User Token
+1. Open Meta's [Graph API Explorer](https://developers.facebook.com/tools/explorer/).
+2. In **Meta App** (top right), select the app you just created.
+3. In **User or Page**, select **User Token**.
+4. Under **Permissions**, add these 3 permissions:
+   - `pages_show_list`
+   - `pages_read_engagement`
+   - `pages_manage_posts`
+5. Click **Generate Access Token**, approve your Facebook Page in the popup, and copy the **Short-Lived User Token**.
+
+### Step 3: Exchange for a 60-Day Long-Lived User Token
+Run this in your terminal (replace the 3 placeholders):
+
+```bash
+curl -G "https://graph.facebook.com/v26.0/oauth/access_token" \
+  --data-urlencode "grant_type=fb_exchange_token" \
+  --data-urlencode "client_id=YOUR_APP_ID" \
+  --data-urlencode "client_secret=YOUR_APP_SECRET" \
+  --data-urlencode "fb_exchange_token=YOUR_SHORT_LIVED_USER_TOKEN"
+```
+
+Copy the `access_token` returned in the JSON response — this is your **Long-Lived User Token** (~60 days).
+
+### Step 4: Get `FACEBOOK_PAGE_ID` & Never-Expiring `FACEBOOK_PAGE_ACCESS_TOKEN`
+Call `/me/accounts` using the **Long-Lived User Token** from Step 3:
+
+```bash
+curl -G "https://graph.facebook.com/v26.0/me/accounts" \
+  --data-urlencode "fields=id,name,access_token" \
+  --data-urlencode "access_token=YOUR_LONG_LIVED_USER_TOKEN"
+```
+
+You will get a JSON list of Pages you manage:
+
+```json
+{
+  "data": [
+    {
+      "id": "123456789012345",
+      "name": "Your Page Name",
+      "access_token": "EAAG..."
+    }
+  ]
+}
+```
+
+- `id` → your **`FACEBOOK_PAGE_ID`**
+- `access_token` → your **never-expiring `FACEBOOK_PAGE_ACCESS_TOKEN`** *(only never-expiring when fetched using a Long-Lived User Token!)*
+
+### Step 5: Verify & Paste into `.env`
+1. *(Optional)* Paste your Page token into Meta's [Access Token Debugger](https://developers.facebook.com/tools/debug/accesstoken/) and confirm **`Expires: Never`** and scopes include `pages_manage_posts`.
+2. Paste both values into `.env`:
+
+```env
+FACEBOOK_GRAPH_BASE_URL=https://graph.facebook.com
+FACEBOOK_GRAPH_API_VERSION=v26.0
+FACEBOOK_PAGE_ID=123456789012345
+FACEBOOK_PAGE_ACCESS_TOKEN=EAAG...
+```
+
+3. Restart the studio (`python3 start_studio.py --rebuild`) and open **`http://localhost:8788/publish`**.
+
+> **Notes:**
+> - **Schedule windows:** Feed posts `10 min – 30 days` ahead; Reels `10 min – 29 days` ahead (up to 30 API-published Reels per 24 hours).
+> - **Token invalidation:** Even a never-expiring Page token becomes invalid if you change your Facebook password, remove the app, or lose admin access to the Page — just repeat Steps 2–4 if that happens.
+
+### YouTube Data API v3 Setup (`YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN`)
+
+YouTube's Data API v3 lets you upload a 9:16 Short or regular MP4 right now as `private` with a `publishAt` timestamp, and YouTube automatically publishes it public on schedule (even if your Mac/PC is off).
+
+#### Step 1: Enable YouTube Data API v3 in Google Cloud
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and create or select a project.
+2. Go to **APIs & Services → Library**, search for **YouTube Data API v3**, and click **Enable**.
+
+#### Step 2: Configure OAuth Consent Screen
+1. Go to **APIs & Services → OAuth consent screen** (or **Google Auth Platform → Audience**).
+2. Choose **External**, fill in an App name and your email, and save.
+3. Under **Test users**, add the Google account that owns your YouTube channel.
+
+> **7-day token tip:** While your OAuth app stays in **Testing** mode, Google expires refresh tokens after **7 days**. To keep your `YOUTUBE_REFRESH_TOKEN` working long-term, click **Publish App** (you can skip Google verification if you only authorize your own account, clicking **Advanced → Go to App (unsafe)** once during login).
+
+#### Step 3: Create OAuth Client ID & Secret
+1. Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID**.
+2. Application type: **Web application**.
+3. Under **Authorized redirect URIs**, add:
+   ```text
+   https://developers.google.com/oauthplayground
+   ```
+4. Click **Create** and copy:
+   - **Client ID** → `YOUTUBE_CLIENT_ID`
+   - **Client Secret** → `YOUTUBE_CLIENT_SECRET`
+
+#### Step 4: Get `YOUTUBE_REFRESH_TOKEN` via OAuth 2.0 Playground
+1. Open [Google OAuth 2.0 Playground](https://developers.google.com/oauthplayground/).
+2. Click the **Settings gear icon** (top right):
+   - Check **Use your own OAuth credentials**.
+   - Paste your **OAuth Client ID** and **OAuth Client secret**.
+   - Make sure **Access type** is set to **Offline** (required to receive a refresh token).
+3. In **Step 1 (Select & authorize APIs)** on the left, expand **YouTube Data API v3** and select:
+   - `https://www.googleapis.com/auth/youtube.upload`
+   - `https://www.googleapis.com/auth/youtube`
+4. Click **Authorize APIs**, sign in with your YouTube channel Google account, and approve access.
+5. In **Step 2**, click **Exchange authorization code for tokens**, then copy the **`refresh_token`** value.
+
+#### Step 5: Verify & Paste into `.env`
+1. *(Optional)* Test your refresh token in terminal:
+
+```bash
+curl -X POST "https://oauth2.googleapis.com/token" \
+  -d "client_id=YOUR_CLIENT_ID" \
+  -d "client_secret=YOUR_CLIENT_SECRET" \
+  -d "refresh_token=YOUR_REFRESH_TOKEN" \
+  -d "grant_type=refresh_token"
+```
+
+If it returns a JSON object containing `"access_token"`, you're ready.
+
+2. Paste all 5 YouTube lines into `.env`:
+
+```env
+YOUTUBE_API_BASE_URL=https://www.googleapis.com
+YOUTUBE_OAUTH_TOKEN_URL=https://oauth2.googleapis.com/token
+YOUTUBE_CLIENT_ID=your_google_oauth_client_id.apps.googleusercontent.com
+YOUTUBE_CLIENT_SECRET=GOCSPX-...
+YOUTUBE_REFRESH_TOKEN=1//04...
+```
+
+3. Restart the studio (`python3 start_studio.py --rebuild`) and open **`http://localhost:8788/publish?platform=youtube`**.
+
+> **Notes:**
+> - **Shorts auto-detection:** Any vertical `9:16` MP4 ≤ 3 minutes uploaded through the API is automatically treated as a **YouTube Short**.
+> - **Quota:** Default YouTube API quota is 10,000 units/day; each video upload uses ~1,600 units (~6 uploads/day on default free quota).
+
+---
+
+## 6. Development & Tests
 
 ```bash
 # Backend unit tests & build

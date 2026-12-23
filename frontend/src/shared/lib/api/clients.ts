@@ -1,4 +1,5 @@
 import axios, { type AxiosInstance } from "axios";
+import { env } from "../../config/env";
 
 interface CredentialPair {
   apiKey: string;
@@ -19,7 +20,7 @@ export function setSessionTokenProvider(
 }
 
 export const publicApi: AxiosInstance = axios.create({
-  baseURL: "/api",
+  baseURL: env.apiBaseUrl,
   timeout: 120000,
   headers: {
     "Content-Type": "application/json",
@@ -27,7 +28,7 @@ export const publicApi: AxiosInstance = axios.create({
 });
 
 export const credentialApi: AxiosInstance = axios.create({
-  baseURL: "/api",
+  baseURL: env.apiBaseUrl,
   timeout: 120000,
   headers: {
     "Content-Type": "application/json",
@@ -43,7 +44,7 @@ credentialApi.interceptors.request.use((config) => {
 });
 
 export const authApi: AxiosInstance = axios.create({
-  baseURL: "/api",
+  baseURL: env.apiBaseUrl,
   timeout: 120000,
   headers: {
     "Content-Type": "application/json",

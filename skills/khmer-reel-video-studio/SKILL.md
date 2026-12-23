@@ -102,7 +102,7 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
 
 ### Step 3 — Lock Audio, Word-Level Alignment & Mix
 - **Never Chop Voice:** Keep continuous `1.0x` audio; **never** run `silenceremove`. Apply smooth loudness leveling (`-16 LUFS` voice before mix, `48 kHz`).
-- **Real Speech-to-Text Word Alignment (`align_captions.py` → `timings.json`):** ALWAYS generate `captions[].words[]` from **real spoken audio timestamps** using `$SKILL/scripts/align_captions.py` (Priority: **Gemini audio alignment** chunked `<= 45s` at silence gaps for zero cumulative drift → local `.venv/bin/whisper --word_timestamps True` fallback → `edge-tts` `.vtt` fallback):
+- **Real Speech-to-Text Word Alignment (`align_captions.py` → `timings.json`):** ALWAYS generate `captions[].words[]` from **real spoken audio timestamps** using `$SKILL/scripts/align_captions.py` (Priority: **Gemini audio alignment** via `gemini-3-flash-preview` with auto-fallback to `gemini-3.5-flash-lite` / `gemini-flash-latest`, chunked `<= 32–45s` at silence gaps for zero cumulative drift → local `.venv/bin/whisper --word_timestamps True` fallback → `edge-tts` `.vtt` fallback):
   ```sh
   python3 "$SKILL/scripts/align_captions.py" \
     --audio assets/audio/voice.wav \
@@ -111,6 +111,11 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
     --out-timings timings.json \
     --write-srt assets/subtitles/captions.srt
   ```
+  - **100% Real-Timing Lock Checklist (Required Before Render):**
+    1. Run Gemini alignment with network access enabled (`RequiresNetworkAccess: true` in sandboxed runners) so `gemini-3-flash-preview` is reachable.
+    2. Confirm `timings.json` contains `"alignmentEngine": "gemini"` (or `"whisper"` / `"vtt"`). Never silently substitute guessed or evenly-spaced word splits if ASR fails.
+    3. Visually inspect `captions.srt` to verify zero accidental duplicate/repeated CC words (outside real spoken repeats like `plus plus`). Rebalance any empty voiced islands by shifting real neighbor words — never duplicate text.
+    4. Lock every scene boundary and every `animations[]` item (`triggerWord`, `startSec`, `endSec`) directly to the real aligned word timestamp so `verify_sync.py` passes **both** pre-render and post-render with 0 errors.
 - **Banned CC Anti-Patterns (Why Voiceover Runs Faster Than CC — NEVER DO THESE):**
   1. **NEVER hand-guess timestamps** (`0.0, 2.0, 5.0...`) or snap guessed phrases onto audio loudness/energy islands (`get_islands`). Loudness does not know which word is spoken, so faster speech jumps ahead of CC.
   2. **NEVER split live CC words by character/rune count** (e.g., `subtitles.go` or `len(token)` proportional weighting). Khmer characters (subscripts/vowels) do not match spoken syllable speed.

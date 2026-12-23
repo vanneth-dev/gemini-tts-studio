@@ -3,6 +3,7 @@ export type DashboardSection =
   | "voice"
   | "video"
   | "projects"
+  | "publish"
   | "memory";
 
 export interface ModelOption {

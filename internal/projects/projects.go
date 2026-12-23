@@ -370,6 +370,17 @@ func (h *Handler) HandleList(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, map[string]any{"projects": items})
 }
 
+// ResolveVideoPath validates a project slug and returns the path to its rendered MP4.
+func (h *Handler) ResolveVideoPath(slug string) (string, bool) {
+	if !isValidSlug(slug) {
+		return "", false
+	}
+	parts := strings.Split(slug, "/")
+	dir := filepath.Join(append([]string{h.RootDir}, parts...)...)
+	target, _, ok := findProjectVideo(dir)
+	return target, ok
+}
+
 func (h *Handler) HandleServeMedia(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
 	kind := r.PathValue("kind")

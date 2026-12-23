@@ -1,0 +1,172 @@
+import { APP_CONFIG } from "../../shared/config/configuration";
+import { publicApi } from "../../shared/lib/api/clients";
+
+export interface FacebookConfigStatus {
+  configured: boolean;
+  hasPageId: boolean;
+  hasAccessToken: boolean;
+  pageId: string;
+  graphBaseUrl: string;
+  graphApiVersion: string;
+  endpoints: {
+    feed: string;
+    scheduledPosts: string;
+    videoReels: string;
+  };
+}
+
+export interface FacebookCredentialOverride {
+  pageId?: string;
+  accessToken?: string;
+}
+
+export interface FacebookScheduledPost {
+  id: string;
+  message?: string;
+  created_time?: string;
+  scheduled_publish_time?: number;
+  permalink_url?: string;
+  full_picture?: string;
+}
+
+export interface ScheduleFeedPostPayload extends FacebookCredentialOverride {
+  message: string;
+  link?: string;
+  scheduledPublishTime?: number;
+  publishNow?: boolean;
+}
+
+export interface ScheduleFeedPostResponse {
+  ok: boolean;
+  postId: string;
+  pageId: string;
+  published: boolean;
+  scheduledPublishTime?: number;
+}
+
+export interface ScheduleReelProjectPayload extends FacebookCredentialOverride {
+  projectSlug: string;
+  description: string;
+  scheduledPublishTime?: number;
+  publishNow?: boolean;
+}
+
+export interface ScheduleReelResponse {
+  ok: boolean;
+  videoId: string;
+  pageId: string;
+  videoState: "SCHEDULED" | "PUBLISHED";
+  scheduledPublishTime?: number;
+}
+
+export interface ReelStatusResponse {
+  ok: boolean;
+  videoId: string;
+  status: Record<string, unknown>;
+}
+
+function buildOverrideHeaders(override?: FacebookCredentialOverride): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (override?.pageId?.trim()) {
+    headers["X-Facebook-Page-Id"] = override.pageId.trim();
+  }
+  if (override?.accessToken?.trim()) {
+    headers["X-Facebook-Access-Token"] = override.accessToken.trim();
+  }
+  return headers;
+}
+
+export async function getFacebookConfig(): Promise<FacebookConfigStatus> {
+  const res = await publicApi.get<FacebookConfigStatus>(APP_CONFIG.facebook.endpoints.config);
+  return res.data;
+}
+
+export async function listFacebookScheduledPosts(
+  override?: FacebookCredentialOverride,
+): Promise<FacebookScheduledPost[]> {
+  const res = await publicApi.get<{ ok: boolean; posts?: FacebookScheduledPost[] }>(
+    APP_CONFIG.facebook.endpoints.scheduledPosts,
+    { headers: buildOverrideHeaders(override) },
+  );
+  return res.data.posts ?? [];
+}
+
+export async function scheduleFacebookFeedPost(
+  payload: ScheduleFeedPostPayload,
+): Promise<ScheduleFeedPostResponse> {
+  const res = await publicApi.post<ScheduleFeedPostResponse>(
+    APP_CONFIG.facebook.endpoints.scheduleFeedPost,
+    payload,
+    { headers: buildOverrideHeaders(payload) },
+  );
+  return res.data;
+}
+
+export async function scheduleFacebookReelFromProject(
+  payload: ScheduleReelProjectPayload,
+): Promise<ScheduleReelResponse> {
+  const res = await publicApi.post<ScheduleReelResponse>(
+    APP_CONFIG.facebook.endpoints.scheduleReel,
+    payload,
+    {
+      timeout: 300000,
+      headers: buildOverrideHeaders(payload),
+    },
+  );
+  return res.data;
+}
+
+export async function scheduleFacebookReelUpload(params: {
+  file: File;
+  description: string;
+  scheduledPublishTime?: number;
+  publishNow?: boolean;
+  override?: FacebookCredentialOverride;
+}): Promise<ScheduleReelResponse> {
+  const form = new FormData();
+  form.append("video", params.file);
+  form.append("description", params.description);
+  form.append("publishNow", params.publishNow ? "true" : "false");
+  if (!params.publishNow && params.scheduledPublishTime) {
+    form.append("scheduledPublishTime", String(params.scheduledPublishTime));
+  }
+  if (params.override?.pageId?.trim()) {
+    form.append("pageId", params.override.pageId.trim());
+  }
+  if (params.override?.accessToken?.trim()) {
+    form.append("accessToken", params.override.accessToken.trim());
+  }
+
+  const res = await publicApi.post<ScheduleReelResponse>(
+    APP_CONFIG.facebook.endpoints.scheduleReel,
+    form,
+    {
+      timeout: 300000,
+      headers: {
+        "Content-Type": "multipart/form-data",
+        ...buildOverrideHeaders(params.override),
+      },
+    },
+  );
+  return res.data;
+}
+
+export async function getFacebookReelStatus(
+  videoId: string,
+  override?: FacebookCredentialOverride,
+): Promise<ReelStatusResponse> {
+  const res = await publicApi.get<ReelStatusResponse>(
+    APP_CONFIG.facebook.endpoints.reelStatus(videoId),
+    { headers: buildOverrideHeaders(override) },
+  );
+  return res.data;
+}
+
+export async function deleteFacebookScheduledPost(
+  postId: string,
+  override?: FacebookCredentialOverride,
+): Promise<void> {
+  await publicApi.delete(APP_CONFIG.facebook.endpoints.deletePost(postId), {
+    headers: buildOverrideHeaders(override),
+  });
+}

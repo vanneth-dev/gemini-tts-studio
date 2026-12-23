@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Mic,
   RefreshCw,
+  Share2,
 } from "lucide-react";
 import type { DashboardSection } from "../types/studio";
 
@@ -31,6 +32,7 @@ const NAV_ITEMS: Array<{
   { id: "voice", to: "/voice", label: "Voice Studio", khmer: "សំឡេង Khmer TTS", icon: Mic },
   { id: "video", to: "/video", label: "Video Studio", khmer: "បង្កើតវីដេអូ 10 Styles", icon: Clapperboard },
   { id: "projects", to: "/projects", label: "Projects", khmer: "គម្រោង & MP4", icon: FolderKanban },
+  { id: "publish", to: "/publish", label: "Social Publish", khmer: "ផុស FB & YouTube", icon: Share2 },
   { id: "memory", to: "/memory", label: "Memory Rules", khmer: "ច្បាប់ស្វ័យប្រវត្តិ", icon: Brain },
 ];
 
