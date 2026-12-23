@@ -1,9 +1,13 @@
 export type DashboardSection =
   | "overview"
+  | "accounts"
   | "voice"
   | "video"
   | "projects"
   | "publish"
+  | "calendar"
+  | "automation"
+  | "analytics"
   | "memory";
 
 export interface ModelOption {

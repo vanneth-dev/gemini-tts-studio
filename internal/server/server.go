@@ -17,22 +17,29 @@ type Server struct {
 	cfg        AppConfig
 	memory     *MemoryStore
 	socialDB   *SocialDB
+	cipher     *TokenCipher
 	videoJobs  *VideoJobManager
 	projects   *projects.Handler
 	httpClient *http.Client
 }
 
 func New(cfg AppConfig) *Server {
-	return &Server{
+	db := newSocialDB(cfg.DBPath)
+	db.InitHubSchema()
+	srv := &Server{
 		cfg:       cfg,
 		memory:    newMemoryStore(cfg.MemoryPath),
-		socialDB:  newSocialDB(cfg.DBPath),
+		socialDB:  db,
+		cipher:    newTokenCipher(cfg.StudioRoot),
 		videoJobs: newVideoJobManager(),
 		projects:  projects.NewHandler(filepath.Join("studio", "projects")),
 		httpClient: &http.Client{
 			Timeout: 5 * time.Minute,
 		},
 	}
+	srv.seedEnvDestinations()
+	srv.startCampaignWorker()
+	return srv
 }
 
 func (s *Server) Handler(webFS fs.FS) (http.Handler, error) {

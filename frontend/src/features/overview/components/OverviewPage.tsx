@@ -1,6 +1,18 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Clapperboard, Film, FolderKanban, Mic, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  Bot,
+  CalendarClock,
+  CheckCircle2,
+  Clapperboard,
+  Film,
+  FolderKanban,
+  Mic,
+  Sparkles,
+  Users,
+  XCircle,
+} from "lucide-react";
 import {
   VIDEO_STYLES,
   formatBytes,
@@ -9,6 +21,7 @@ import {
   type StudioMemory,
   type StudioProject,
 } from "../../../shared/types/studio";
+import { getDashboardSummary, type DashboardSummary } from "../../hub/api";
 
 interface OverviewPageProps {
   config: StudioConfig | null;
@@ -24,8 +37,47 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   memory,
 }) => {
   const navigate = useNavigate();
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+
+  useEffect(() => {
+    getDashboardSummary()
+      .then(setSummary)
+      .catch(() => null);
+  }, []);
+
   const renderedVideos = projects.filter((p) => p.hasVideo);
   const activeRules = (memory?.learnedRules ?? []).filter((r) => r.enabled).length;
+
+  const hubStats = [
+    {
+      label: "Connected Pages & Channels",
+      value: String(summary?.enabledDestinations ?? 0),
+      sub: `${summary?.connectedPlatforms ?? 0} platforms · ${summary?.destinationGroups ?? 0} groups`,
+      icon: Users,
+      to: "/accounts",
+    },
+    {
+      label: "Upcoming Scheduled",
+      value: String(summary?.upcomingScheduled ?? 0),
+      sub: `${summary?.pendingApproval ?? 0} pending approval`,
+      icon: CalendarClock,
+      to: "/calendar",
+    },
+    {
+      label: "Published / Failed Jobs",
+      value: `${summary?.publishedJobs ?? 0} / ${summary?.failedJobs ?? 0}`,
+      sub: summary?.failedJobs ? "Click to retry failed only" : "All destinations healthy",
+      icon: summary?.failedJobs ? XCircle : CheckCircle2,
+      to: "/publish",
+    },
+    {
+      label: "Cambodia Automation",
+      value: summary?.automationEnabled ? "ACTIVE" : "PAUSED",
+      sub: `${summary?.automationPreset ?? "one_per_day"} · ${summary?.automationTimezone ?? "Asia/Phnom_Penh"}`,
+      icon: Bot,
+      to: "/automation",
+    },
+  ];
 
   const stats = [
     {
@@ -58,18 +110,25 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     <div className="space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold tracking-tight">Studio Overview</h2>
+          <h2 className="text-base font-semibold tracking-tight">Control Center Dashboard</h2>
           <p className="text-xs text-[#6B7280] mt-0.5">
-            Local Khmer TTS, 10-style video engines, and project library.
+            Multi-platform publishing hub, Cambodia automation, local Khmer TTS & 10-style video studio.
           </p>
         </div>
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
-            onClick={() => navigate("/voice")}
+            onClick={() => navigate("/accounts")}
             className="px-3 py-1.5 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB]"
           >
-            New Voiceover
+            Accounts
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("/publish")}
+            className="px-3 py-1.5 text-xs font-medium rounded-[4px] border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE]"
+          >
+            Multi-Publish
           </button>
           <button
             type="button"
@@ -79,6 +138,28 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             New Video
           </button>
         </div>
+      </div>
+
+      {/* Live Multi-Platform Hub KPIs */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {hubStats.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => navigate(item.to)}
+              className="text-left bg-white border border-[#E5E7EB] hover:border-[#BFDBFE] rounded-[4px] p-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[#6B7280]">{item.label}</span>
+                <Icon className="h-3.5 w-3.5 text-[#3B82F6]" />
+              </div>
+              <div className="text-xl font-semibold mt-1 text-[#14171F]">{item.value}</div>
+              <div className="text-[11px] text-[#6B7280] mt-0.5">{item.sub}</div>
+            </button>
+          );
+        })}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">

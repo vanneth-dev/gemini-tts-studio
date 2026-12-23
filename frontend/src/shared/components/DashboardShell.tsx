@@ -1,13 +1,17 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
 import {
+  BarChart3,
+  Bot,
   Brain,
+  CalendarDays,
   Clapperboard,
   FolderKanban,
   LayoutDashboard,
   Mic,
   RefreshCw,
   Share2,
+  Users,
 } from "lucide-react";
 import type { DashboardSection } from "../types/studio";
 
@@ -28,11 +32,15 @@ const NAV_ITEMS: Array<{
   khmer: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: "overview", to: "/", label: "Overview", khmer: "ទិដ្ឋភាពទូទៅ", icon: LayoutDashboard },
-  { id: "voice", to: "/voice", label: "Voice Studio", khmer: "សំឡេង Khmer TTS", icon: Mic },
+  { id: "overview", to: "/", label: "Dashboard", khmer: "ទិដ្ឋភាពទូទៅ", icon: LayoutDashboard },
+  { id: "accounts", to: "/accounts", label: "Accounts", khmer: "គណនី & ផេកទាំងអស់", icon: Users },
+  { id: "publish", to: "/publish", label: "Publishing Center", khmer: "ផុសច្រើនផេកព្រមគ្នា", icon: Share2 },
+  { id: "calendar", to: "/calendar", label: "Calendar", khmer: "ប្រតិទិនផុស", icon: CalendarDays },
+  { id: "automation", to: "/automation", label: "Automation", khmer: "ស្វ័យប្រវត្តិ & AI", icon: Bot },
+  { id: "analytics", to: "/analytics", label: "Analytics", khmer: "ស្ថិតិ & លទ្ធផល", icon: BarChart3 },
   { id: "video", to: "/video", label: "Video Studio", khmer: "បង្កើតវីដេអូ 10 Styles", icon: Clapperboard },
+  { id: "voice", to: "/voice", label: "Voice Studio", khmer: "សំឡេង Khmer TTS", icon: Mic },
   { id: "projects", to: "/projects", label: "Projects", khmer: "គម្រោង & MP4", icon: FolderKanban },
-  { id: "publish", to: "/publish", label: "Social Publish", khmer: "ផុស FB & YouTube", icon: Share2 },
   { id: "memory", to: "/memory", label: "Memory Rules", khmer: "ច្បាប់ស្វ័យប្រវត្តិ", icon: Brain },
 ];
 

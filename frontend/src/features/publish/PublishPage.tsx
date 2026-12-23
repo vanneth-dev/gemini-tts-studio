@@ -60,13 +60,14 @@ import { BatchSchedulePanel } from "./BatchSchedulePanel";
 import { LivePostPreview } from "./LivePostPreview";
 import { listPublishLogs, type PublishLogEntry } from "./logsApi";
 import { parsePostTxt } from "./parsePostTxt";
+import { MultiPublishPanel } from "../hub/MultiPublishPanel";
 
 interface PublishPageProps {
   projects: StudioProject[];
 }
 
 type PublishPlatform = "facebook" | "youtube";
-type ComposerMode = "single" | "batch";
+type ComposerMode = "hub" | "single" | "batch";
 type FacebookMode = "reel" | "feed";
 type VideoSource = "project" | "upload";
 type RightPanelTab = "preview" | "queue" | "logs";
@@ -135,8 +136,8 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
     setSuccessMsg(null);
   };
 
-  // Single vs Multi-Day Batch mode
-  const [composerMode, setComposerMode] = useState<ComposerMode>("single");
+  // Multi-Platform Hub vs Single vs Multi-Day Batch mode
+  const [composerMode, setComposerMode] = useState<ComposerMode>("hub");
 
   // Config & API Settings drawer
   const [fbConfig, setFbConfig] = useState<FacebookConfigStatus | null>(null);
@@ -597,8 +598,19 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
             </h1>
           </div>
 
-          {/* Single vs Multi-Day Batch Toggle */}
+          {/* Multi-Platform Hub vs Single vs Multi-Day Batch Toggle */}
           <div className="inline-flex rounded-[4px] border border-[#D1D5DB] p-0.5 bg-[#F9FAFB] text-[11px]">
+            <button
+              type="button"
+              onClick={() => setComposerMode("hub")}
+              className={`px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+                composerMode === "hub"
+                  ? "bg-white text-[#1D4ED8] shadow-xs"
+                  : "text-[#525866]"
+              }`}
+            >
+              Multi-Platform Hub
+            </button>
             <button
               type="button"
               onClick={() => setComposerMode("single")}
@@ -749,8 +761,10 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
         </div>
       )}
 
-      {/* MULTI-DAY BATCH MODE */}
-      {composerMode === "batch" ? (
+      {/* MULTI-PLATFORM HUB MODE */}
+      {composerMode === "hub" ? (
+        <MultiPublishPanel projects={projects} />
+      ) : composerMode === "batch" ? (
         <BatchSchedulePanel
           platform={activePlatform}
           projects={videoProjects}

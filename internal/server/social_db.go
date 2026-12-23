@@ -153,8 +153,8 @@ func (db *SocialDB) queryJSON(sqlText string) ([]byte, error) {
 	if db == nil || db.binPath == "" {
 		return nil, fmt.Errorf("sqlite3 unavailable")
 	}
-	cmd := exec.Command(db.binPath, "-batch", "-json", db.path)
-	cmd.Stdin = strings.NewReader("PRAGMA busy_timeout=5000;\n" + sqlText)
+	cmd := exec.Command(db.binPath, "-batch", "-cmd", ".timeout 5000", "-json", db.path)
+	cmd.Stdin = strings.NewReader(sqlText)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

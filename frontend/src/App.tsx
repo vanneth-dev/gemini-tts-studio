@@ -14,6 +14,12 @@ import { VideoStudioPage } from "./features/video";
 import { ProjectsPage, listStudioProjects } from "./features/projects";
 import { PublishPage } from "./features/publish";
 import { MemoryPage, getStudioMemory } from "./features/memory";
+import {
+  AccountsPage,
+  AnalyticsPage,
+  AutomationPage,
+  CalendarPage,
+} from "./features/hub";
 
 export const App: React.FC = () => {
   const [config, setConfig] = useState<StudioConfig | null>(null);
@@ -104,6 +110,10 @@ export const App: React.FC = () => {
             />
           }
         />
+        <Route path="/accounts" element={<AccountsPage />} />
+        <Route path="/calendar" element={<CalendarPage />} />
+        <Route path="/automation" element={<AutomationPage />} />
+        <Route path="/analytics" element={<AnalyticsPage />} />
         <Route path="/projects" element={<ProjectsPage projects={projects} />} />
         <Route path="/projects/*" element={<ProjectsPage projects={projects} />} />
         <Route path="/publish" element={<PublishPage projects={projects} />} />

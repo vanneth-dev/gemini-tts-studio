@@ -38,6 +38,35 @@ func (s *Server) registerRoutes(mux *http.ServeMux, webRoot fs.FS) {
 
 	mux.HandleFunc("GET /api/publish/logs", s.handleListPublishLogs)
 
+	// Multi-Platform, Multi-Account Hub & Automation APIs
+	mux.HandleFunc("GET /api/destinations", s.handleListDestinations)
+	mux.HandleFunc("POST /api/destinations", s.handleCreateDestination)
+	mux.HandleFunc("PUT /api/destinations/{id}", s.handleUpdateDestination)
+	mux.HandleFunc("DELETE /api/destinations/{id}", s.handleDeleteDestination)
+	mux.HandleFunc("POST /api/destinations/{id}/check", s.handleCheckDestination)
+
+	mux.HandleFunc("GET /api/destination-groups", s.handleListDestinationGroups)
+	mux.HandleFunc("POST /api/destination-groups", s.handleSaveDestinationGroup)
+	mux.HandleFunc("PUT /api/destination-groups/{id}", s.handleSaveDestinationGroup)
+	mux.HandleFunc("DELETE /api/destination-groups/{id}", s.handleDeleteDestinationGroup)
+
+	mux.HandleFunc("GET /api/campaigns", s.handleListCampaigns)
+	mux.HandleFunc("POST /api/campaigns", s.handleCreateCampaign)
+	mux.HandleFunc("POST /api/campaigns/{id}/approve", s.handleApproveCampaign)
+	mux.HandleFunc("POST /api/campaigns/{id}/cancel", s.handleCancelCampaign)
+	mux.HandleFunc("POST /api/campaigns/{id}/retry-failed", s.handleRetryCampaignFailed)
+	mux.HandleFunc("POST /api/campaigns/{id}/jobs/{jobId}/retry", s.handleRetryCampaignFailed)
+
+	mux.HandleFunc("GET /api/automation/config", s.handleGetAutomationConfig)
+	mux.HandleFunc("PUT /api/automation/config", s.handleSaveAutomationConfig)
+	mux.HandleFunc("POST /api/automation/pause", s.handleToggleAutomation(false))
+	mux.HandleFunc("POST /api/automation/resume", s.handleToggleAutomation(true))
+	mux.HandleFunc("POST /api/research/cambodia-topics", s.handleCambodiaTopicResearch)
+
+	mux.HandleFunc("GET /api/dashboard/summary", s.handleDashboardSummary)
+	mux.HandleFunc("GET /api/analytics", s.handleGetAnalytics)
+	mux.HandleFunc("POST /api/analytics/sync", s.handleSyncAnalytics)
+
 	s.projects.Register(mux)
 	mux.Handle("GET /", http.FileServer(http.FS(webRoot)))
 }

@@ -27,6 +27,8 @@ type AppConfig struct {
 	StylePresets      []StylePreset
 	Facebook          FacebookConfig
 	YouTube           YouTubeConfig
+	TelegramAPIBase   string
+	TikTokAPIBase     string
 }
 
 // FacebookConfig centralizes Meta Graph API base URL, version, and Page credentials from .env.
@@ -141,6 +143,8 @@ func loadConfig() AppConfig {
 			ClientSecret:  strings.TrimSpace(os.Getenv("YOUTUBE_CLIENT_SECRET")),
 			RefreshToken:  strings.TrimSpace(os.Getenv("YOUTUBE_REFRESH_TOKEN")),
 		},
+		TelegramAPIBase: strings.TrimRight(strings.TrimSpace(os.Getenv("TELEGRAM_API_BASE_URL")), "/"),
+		TikTokAPIBase:   strings.TrimRight(strings.TrimSpace(os.Getenv("TIKTOK_API_BASE_URL")), "/"),
 		Models: []OptionItem{
 			{ID: reelModel, Label: "Gemini 3.8 Flash TTS", Description: "Reel voice default"},
 			{ID: "edge-neural-khmer", Label: "Native Khmer Neural TTS", Description: "100% native Cambodian Khmer, free, no API key"},

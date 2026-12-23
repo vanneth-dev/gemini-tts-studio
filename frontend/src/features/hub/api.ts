@@ -1,0 +1,373 @@
+import { publicApi } from "../../shared/lib/api/clients";
+
+export type SocialPlatform =
+  | "facebook"
+  | "youtube"
+  | "telegram"
+  | "tiktok"
+  | "instagram";
+
+export interface SocialDestination {
+  id: string;
+  platform: SocialPlatform;
+  name: string;
+  handle: string;
+  accountIdentifier: string;
+  hasCredentials: boolean;
+  credentialHint?: string;
+  enabled: boolean;
+  status: "connected" | "unverified" | "needs_reconnect" | "error" | string;
+  permissionsSummary: string;
+  lastCheckedAt: string;
+  lastError: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DestinationGroup {
+  id: string;
+  name: string;
+  description: string;
+  destinationIds: string[];
+  isFavorite: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PlatformOverride {
+  title?: string;
+  caption?: string;
+  hashtags?: string;
+  firstComment?: string;
+  privacyLevel?: string;
+}
+
+export interface CampaignJob {
+  id: string;
+  campaignId: string;
+  destinationId: string;
+  platform: SocialPlatform;
+  destinationName: string;
+  idempotencyKey: string;
+  status:
+    | "queued"
+    | "publishing"
+    | "scheduled_remote"
+    | "published"
+    | "failed"
+    | "canceled"
+    | string;
+  attempts: number;
+  maxAttempts: number;
+  nextRetryAt: string;
+  remotePostId: string;
+  remoteUrl: string;
+  errorMessage: string;
+  publishedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PublishCampaign {
+  id: string;
+  projectSlug: string;
+  title: string;
+  baseCaption: string;
+  firstComment: string;
+  useThumbnail: boolean;
+  platformOverrides: Record<string, PlatformOverride>;
+  scheduledAt: string;
+  timezone: string;
+  approvalStatus: "approved" | "pending_approval" | "canceled" | string;
+  status:
+    | "pending"
+    | "running"
+    | "completed"
+    | "partial_failed"
+    | "failed"
+    | "canceled"
+    | string;
+  createdAt: string;
+  updatedAt: string;
+  jobs: CampaignJob[];
+}
+
+export interface AutomationConfig {
+  preset:
+    | "one_per_day"
+    | "two_per_day"
+    | "weekdays_only"
+    | "weekends_only"
+    | "manual_approval"
+    | "full_auto"
+    | string;
+  enabled: boolean;
+  requireApproval: boolean;
+  timezone: string;
+  times: string[];
+  defaultGroupId: string;
+  defaultDestinationIds: string[];
+  updatedAt?: string;
+}
+
+export interface AutomationRun {
+  id: number;
+  runType: string;
+  topic: string;
+  status: string;
+  stepsJson: string;
+  projectSlug: string;
+  campaignId: string;
+  errorMessage: string;
+  startedAt: string;
+  finishedAt: string;
+}
+
+export interface ResearchTopicIdea {
+  titleKhmer: string;
+  category: string;
+  hookKhmer: string;
+  recommendedSlot: string;
+  suggestedStyle: string;
+  whyCambodia: string;
+}
+
+export interface DashboardSummary {
+  connectedPlatforms: number;
+  totalDestinations: number;
+  enabledDestinations: number;
+  destinationGroups: number;
+  upcomingScheduled: number;
+  publishedJobs: number;
+  failedJobs: number;
+  pendingApproval: number;
+  automationEnabled: boolean;
+  automationPreset: string;
+  automationTimezone: string;
+}
+
+export interface AnalyticsSnapshot {
+  id: number;
+  destinationId: string;
+  platform: SocialPlatform;
+  accountName: string;
+  remotePostId: string;
+  title: string;
+  url: string;
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  reach: number;
+  syncedAt: string;
+}
+
+export interface AnalyticsResponse {
+  source: string;
+  totals: {
+    views: number;
+    likes: number;
+    comments: number;
+    shares: number;
+    reach: number;
+  };
+  snapshots: AnalyticsSnapshot[];
+}
+
+export const PLATFORM_META: Record<
+  SocialPlatform,
+  { label: string; short: string; badgeClass: string; dotClass: string }
+> = {
+  facebook: {
+    label: "Facebook Page",
+    short: "FB",
+    badgeClass: "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]",
+    dotClass: "bg-[#2563EB]",
+  },
+  youtube: {
+    label: "YouTube Channel",
+    short: "YT",
+    badgeClass: "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]",
+    dotClass: "bg-[#DC2626]",
+  },
+  telegram: {
+    label: "Telegram Channel",
+    short: "TG",
+    badgeClass: "bg-[#F0F9FF] text-[#0369A1] border-[#BAE6FD]",
+    dotClass: "bg-[#0284C7]",
+  },
+  tiktok: {
+    label: "TikTok Account",
+    short: "TT",
+    badgeClass: "bg-[#F3F4F6] text-[#111827] border-[#D1D5DB]",
+    dotClass: "bg-[#111827]",
+  },
+  instagram: {
+    label: "Instagram Pro",
+    short: "IG",
+    badgeClass: "bg-[#FDF2F8] text-[#BE185D] border-[#FBCFE8]",
+    dotClass: "bg-[#DB2777]",
+  },
+};
+
+// --- Destinations ---
+export async function listDestinations(): Promise<SocialDestination[]> {
+  const { data } = await publicApi.get<{ destinations: SocialDestination[] }>("/destinations");
+  return data.destinations ?? [];
+}
+
+export async function createDestination(payload: {
+  platform: SocialPlatform;
+  name: string;
+  handle?: string;
+  accountIdentifier?: string;
+  credentials: Record<string, string>;
+  enabled?: boolean;
+}): Promise<SocialDestination> {
+  const { data } = await publicApi.post<{ destination: SocialDestination }>("/destinations", payload);
+  return data.destination;
+}
+
+export async function updateDestination(
+  id: string,
+  payload: {
+    name?: string;
+    handle?: string;
+    accountIdentifier?: string;
+    credentials?: Record<string, string>;
+    enabled?: boolean;
+  },
+): Promise<SocialDestination> {
+  const { data } = await publicApi.put<{ destination: SocialDestination }>(
+    `/destinations/${encodeURIComponent(id)}`,
+    payload,
+  );
+  return data.destination;
+}
+
+export async function deleteDestination(id: string): Promise<void> {
+  await publicApi.delete(`/destinations/${encodeURIComponent(id)}`);
+}
+
+export async function checkDestination(id: string): Promise<{ ok: boolean; destination: SocialDestination }> {
+  const { data } = await publicApi.post<{ ok: boolean; destination: SocialDestination }>(
+    `/destinations/${encodeURIComponent(id)}/check`,
+  );
+  return data;
+}
+
+// --- Destination Groups ---
+export async function listDestinationGroups(): Promise<DestinationGroup[]> {
+  const { data } = await publicApi.get<{ groups: DestinationGroup[] }>("/destination-groups");
+  return data.groups ?? [];
+}
+
+export async function saveDestinationGroup(group: Partial<DestinationGroup>): Promise<DestinationGroup> {
+  const { data } = await publicApi.post<{ group: DestinationGroup }>("/destination-groups", group);
+  return data.group;
+}
+
+export async function deleteDestinationGroup(id: string): Promise<void> {
+  await publicApi.delete(`/destination-groups/${encodeURIComponent(id)}`);
+}
+
+// --- Multi-Destination Campaigns ---
+export async function listCampaigns(): Promise<PublishCampaign[]> {
+  const { data } = await publicApi.get<{ campaigns: PublishCampaign[] }>("/campaigns");
+  return data.campaigns ?? [];
+}
+
+export async function createCampaign(payload: {
+  projectSlug: string;
+  title: string;
+  baseCaption: string;
+  firstComment?: string;
+  useThumbnail?: boolean;
+  destinationIds: string[];
+  platformOverrides?: Record<string, PlatformOverride>;
+  publishNow: boolean;
+  scheduledAt?: string;
+  requireApproval?: boolean;
+}): Promise<PublishCampaign> {
+  const { data } = await publicApi.post<{ campaign: PublishCampaign }>("/campaigns", payload);
+  return data.campaign;
+}
+
+export async function approveCampaign(id: string): Promise<void> {
+  await publicApi.post(`/campaigns/${encodeURIComponent(id)}/approve`);
+}
+
+export async function cancelCampaign(id: string): Promise<void> {
+  await publicApi.post(`/campaigns/${encodeURIComponent(id)}/cancel`);
+}
+
+export async function retryCampaignFailed(id: string, jobId?: string): Promise<{ retried: number }> {
+  const path = jobId
+    ? `/campaigns/${encodeURIComponent(id)}/jobs/${encodeURIComponent(jobId)}/retry`
+    : `/campaigns/${encodeURIComponent(id)}/retry-failed`;
+  const { data } = await publicApi.post<{ retried: number }>(path);
+  return data;
+}
+
+// --- Automation & Cambodia Research ---
+export async function getAutomationState(): Promise<{
+  config: AutomationConfig;
+  runs: AutomationRun[];
+}> {
+  const { data } = await publicApi.get<{ config: AutomationConfig; runs: AutomationRun[] }>(
+    "/automation/config",
+  );
+  return { config: data.config, runs: data.runs ?? [] };
+}
+
+export async function saveAutomationConfig(cfg: AutomationConfig): Promise<AutomationConfig> {
+  const { data } = await publicApi.put<{ config: AutomationConfig }>("/automation/config", cfg);
+  return data.config;
+}
+
+export async function pauseAutomation(): Promise<AutomationConfig> {
+  const { data } = await publicApi.post<{ config: AutomationConfig }>("/automation/pause");
+  return data.config;
+}
+
+export async function resumeAutomation(): Promise<AutomationConfig> {
+  const { data } = await publicApi.post<{ config: AutomationConfig }>("/automation/resume");
+  return data.config;
+}
+
+export async function researchCambodiaTopics(niche: string): Promise<{
+  source: string;
+  ideas: ResearchTopicIdea[];
+}> {
+  const { data } = await publicApi.post<{ source: string; ideas: ResearchTopicIdea[] }>(
+    "/research/cambodia-topics",
+    { niche },
+  );
+  return { source: data.source, ideas: data.ideas ?? [] };
+}
+
+// --- Dashboard Summary & Analytics ---
+export async function getDashboardSummary(): Promise<DashboardSummary> {
+  const { data } = await publicApi.get<DashboardSummary>("/dashboard/summary");
+  return data;
+}
+
+export async function getCachedAnalytics(platform = "all"): Promise<AnalyticsResponse> {
+  const { data } = await publicApi.get<AnalyticsResponse>("/analytics", {
+    params: platform !== "all" ? { platform } : undefined,
+  });
+  return data;
+}
+
+export async function syncAnalyticsFromAPIs(): Promise<{
+  syncedCount: number;
+  warnings?: string[];
+  snapshots: AnalyticsSnapshot[];
+}> {
+  const { data } = await publicApi.post<{
+    syncedCount: number;
+    warnings?: string[];
+    snapshots: AnalyticsSnapshot[];
+  }>("/analytics/sync");
+  return data;
+}

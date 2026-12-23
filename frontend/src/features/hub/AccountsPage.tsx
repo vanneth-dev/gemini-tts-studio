@@ -1,0 +1,669 @@
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  CheckCircle2,
+  FolderPlus,
+  Layers,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Star,
+  Trash2,
+  Users,
+  XCircle,
+} from "lucide-react";
+import { extractErrorMessage } from "../../shared/types/studio";
+import {
+  checkDestination,
+  createDestination,
+  deleteDestination,
+  deleteDestinationGroup,
+  listDestinationGroups,
+  listDestinations,
+  PLATFORM_META,
+  saveDestinationGroup,
+  updateDestination,
+  type DestinationGroup,
+  type SocialDestination,
+  type SocialPlatform,
+} from "./api";
+
+const PLATFORMS: SocialPlatform[] = [
+  "facebook",
+  "youtube",
+  "telegram",
+  "tiktok",
+  "instagram",
+];
+
+const CREDENTIAL_FIELDS: Record<
+  SocialPlatform,
+  Array<{ key: string; label: string; placeholder: string; secret?: boolean }>
+> = {
+  facebook: [
+    { key: "pageId", label: "Facebook Page ID", placeholder: "e.g. 104281739281723" },
+    { key: "accessToken", label: "Page Access Token", placeholder: "EAAG...", secret: true },
+  ],
+  youtube: [
+    { key: "clientId", label: "Google OAuth Client ID", placeholder: "123456.apps.googleusercontent.com" },
+    { key: "clientSecret", label: "Google OAuth Client Secret", placeholder: "GOCSPX-...", secret: true },
+    { key: "refreshToken", label: "Channel Refresh Token", placeholder: "1//0g...", secret: true },
+  ],
+  telegram: [
+    { key: "chatId", label: "Channel / Group Chat ID", placeholder: "@mykhmerchannel or -1001234567890" },
+    { key: "botToken", label: "Telegram Bot Token (Admin in Channel)", placeholder: "123456789:AAH...", secret: true },
+  ],
+  tiktok: [
+    { key: "accessToken", label: "TikTok OAuth Access Token (video.publish)", placeholder: "act.xxx...", secret: true },
+    { key: "publishMode", label: "Publish Mode (direct or inbox)", placeholder: "direct" },
+    { key: "privacyLevel", label: "Default Privacy (PUBLIC_TO_EVERYONE or SELF_ONLY)", placeholder: "SELF_ONLY" },
+  ],
+  instagram: [
+    { key: "igUserId", label: "Instagram Professional User ID", placeholder: "1784140..." },
+    { key: "accessToken", label: "Meta Graph Access Token (instagram_content_publish)", placeholder: "EAAG...", secret: true },
+  ],
+};
+
+export const AccountsPage: React.FC = () => {
+  const [destinations, setDestinations] = useState<SocialDestination[]>([]);
+  const [groups, setGroups] = useState<DestinationGroup[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filterPlatform, setFilterPlatform] = useState<SocialPlatform | "all">("all");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Add Account Modal / Form
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newPlatform, setNewPlatform] = useState<SocialPlatform>("facebook");
+  const [newName, setNewName] = useState("");
+  const [newHandle, setNewHandle] = useState("");
+  const [newCreds, setNewCreds] = useState<Record<string, string>>({});
+  const [savingDest, setSavingDest] = useState(false);
+  const [checkingId, setCheckingId] = useState<string | null>(null);
+
+  // Reconnect inline state
+  const [reconnectId, setReconnectId] = useState<string | null>(null);
+  const [reconnectCreds, setReconnectCreds] = useState<Record<string, string>>({});
+
+  // Destination Group Form
+  const [groupName, setGroupName] = useState("");
+  const [groupDesc, setGroupDesc] = useState("");
+  const [groupFavorite, setGroupFavorite] = useState(true);
+  const [groupSelectedIds, setGroupSelectedIds] = useState<string[]>([]);
+  const [savingGroup, setSavingGroup] = useState(false);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [d, g] = await Promise.all([listDestinations(), listDestinationGroups()]);
+      setDestinations(d);
+      setGroups(g);
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const handleCreateDest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    if (!newName.trim()) {
+      setErrorMsg("Account / Page / Channel display name is required.");
+      return;
+    }
+    setSavingDest(true);
+    try {
+      const accountIdentifier =
+        newCreds.pageId || newCreds.chatId || newCreds.igUserId || newHandle || "";
+      const created = await createDestination({
+        platform: newPlatform,
+        name: newName.trim(),
+        handle: newHandle.trim(),
+        accountIdentifier: accountIdentifier.trim(),
+        credentials: newCreds,
+        enabled: true,
+      });
+      setDestinations((prev) => [...prev, created]);
+      setNewName("");
+      setNewHandle("");
+      setNewCreds({});
+      setShowAddForm(false);
+      setSuccessMsg(`Added "${created.name}" with AES-256-GCM encrypted credentials.`);
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setSavingDest(false);
+    }
+  };
+
+  const handleVerify = async (id: string) => {
+    setCheckingId(id);
+    setErrorMsg(null);
+    try {
+      const res = await checkDestination(id);
+      setDestinations((prev) => prev.map((d) => (d.id === id ? res.destination : d)));
+      if (res.ok) {
+        setSuccessMsg(`Verified "${res.destination.name}" — ready to publish.`);
+      } else {
+        setErrorMsg(`Verification failed for "${res.destination.name}": ${res.destination.lastError}`);
+      }
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setCheckingId(null);
+    }
+  };
+
+  const handleToggleEnabled = async (d: SocialDestination) => {
+    try {
+      const updated = await updateDestination(d.id, { enabled: !d.enabled });
+      setDestinations((prev) => prev.map((item) => (item.id === d.id ? updated : item)));
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    }
+  };
+
+  const handleSaveReconnect = async (d: SocialDestination) => {
+    try {
+      const updated = await updateDestination(d.id, { credentials: reconnectCreds });
+      setDestinations((prev) => prev.map((item) => (item.id === d.id ? updated : item)));
+      setReconnectId(null);
+      setReconnectCreds({});
+      setSuccessMsg(`Updated encrypted tokens for "${d.name}". Click Verify to confirm.`);
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    }
+  };
+
+  const handleRemove = async (d: SocialDestination) => {
+    try {
+      await deleteDestination(d.id);
+      setDestinations((prev) => prev.filter((item) => item.id !== d.id));
+      setSuccessMsg(`Removed destination "${d.name}".`);
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    }
+  };
+
+  const handleCreateGroup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!groupName.trim() || groupSelectedIds.length === 0) {
+      setErrorMsg("Enter a group name and select at least one destination.");
+      return;
+    }
+    setSavingGroup(true);
+    setErrorMsg(null);
+    try {
+      const created = await saveDestinationGroup({
+        name: groupName.trim(),
+        description: groupDesc.trim(),
+        destinationIds: groupSelectedIds,
+        isFavorite: groupFavorite,
+      });
+      setGroups((prev) => [created, ...prev.filter((g) => g.id !== created.id)]);
+      setGroupName("");
+      setGroupDesc("");
+      setGroupSelectedIds([]);
+      setSuccessMsg(`Saved reusable publishing group "${created.name}".`);
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setSavingGroup(false);
+    }
+  };
+
+  const handleDeleteGroup = async (id: string) => {
+    await deleteDestinationGroup(id);
+    setGroups((prev) => prev.filter((g) => g.id !== id));
+  };
+
+  const filtered =
+    filterPlatform === "all"
+      ? destinations
+      : destinations.filter((d) => d.platform === filterPlatform);
+
+  return (
+    <div className="space-y-3 max-w-6xl">
+      {/* Header */}
+      <div className="bg-white border border-[#E5E7EB] rounded-[4px] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Users className="h-4 w-4 text-[#3B82F6]" />
+          <div>
+            <h1 className="text-sm font-semibold text-[#14171F] leading-tight">
+              Connected Accounts, Pages & Channels
+              <span className="ml-1.5 text-xs font-normal text-[#525866]">
+                · គណនី និងផេកទាំងអស់
+              </span>
+            </h1>
+            <p className="text-[11px] text-[#6B7280]">
+              Connect multiple Facebook Pages, YouTube Channels, Telegram Channels, TikTok & Instagram Pro accounts (AES-256-GCM encrypted).
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => void loadAll()}
+            disabled={loading}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-xs text-[#374151]"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            Reload
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAddForm((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs font-medium"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Connect Account / Page
+          </button>
+        </div>
+      </div>
+
+      {errorMsg && (
+        <div className="p-2.5 rounded-[4px] bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
+          {errorMsg}
+        </div>
+      )}
+      {successMsg && (
+        <div className="p-2.5 rounded-[4px] bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#166534] flex items-center gap-1.5">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          {successMsg}
+        </div>
+      )}
+
+      {/* Add Account / Page / Channel Form */}
+      {showAddForm && (
+        <form
+          onSubmit={(e) => void handleCreateDest(e)}
+          className="bg-white border border-[#BFDBFE] rounded-[4px] p-3.5 space-y-3"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-semibold text-[#14171F]">
+              Add New Publishing Destination
+            </h2>
+            <span className="text-[11px] text-[#525866]">
+              Tokens are encrypted with AES-256-GCM before saving to SQLite
+            </span>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {PLATFORMS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => {
+                  setNewPlatform(p);
+                  setNewCreds({});
+                }}
+                className={`px-2.5 py-1 rounded-[4px] border text-xs font-medium ${
+                  newPlatform === p
+                    ? PLATFORM_META[p].badgeClass
+                    : "bg-white text-[#525866] border-[#D1D5DB]"
+                }`}
+              >
+                {PLATFORM_META[p].label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <label className="block">
+              <span className="text-[11px] font-medium text-[#374151]">
+                Display Name (e.g. Khmer Tech Page A)
+              </span>
+              <input
+                type="text"
+                required
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder={`My ${PLATFORM_META[newPlatform].label}`}
+                className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs focus:outline-none focus:border-[#3B82F6]"
+              />
+            </label>
+            <label className="block">
+              <span className="text-[11px] font-medium text-[#374151]">
+                Handle / Label (optional)
+              </span>
+              <input
+                type="text"
+                value={newHandle}
+                onChange={(e) => setNewHandle(e.target.value)}
+                placeholder="@khmertech"
+                className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs focus:outline-none focus:border-[#3B82F6]"
+              />
+            </label>
+
+            {CREDENTIAL_FIELDS[newPlatform].map((field) => (
+              <label key={field.key} className="block">
+                <span className="text-[11px] font-medium text-[#374151]">
+                  {field.label}
+                </span>
+                <input
+                  type={field.secret ? "password" : "text"}
+                  value={newCreds[field.key] ?? ""}
+                  onChange={(e) =>
+                    setNewCreds((prev) => ({ ...prev, [field.key]: e.target.value }))
+                  }
+                  placeholder={field.placeholder}
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] font-mono text-xs focus:outline-none focus:border-[#3B82F6]"
+                />
+              </label>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAddForm(false)}
+              className="px-3 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs text-[#374151]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingDest}
+              className="px-3.5 py-1.5 rounded-[4px] bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs font-medium disabled:opacity-50"
+            >
+              {savingDest ? "Encrypting & Saving..." : "Save Destination"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Platform Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setFilterPlatform("all")}
+          className={`px-2.5 py-1 rounded-[4px] text-xs font-medium ${
+            filterPlatform === "all"
+              ? "bg-[#EFF6FF] text-[#1D4ED8]"
+              : "bg-white border border-[#E5E7EB] text-[#525866]"
+          }`}
+        >
+          All ({destinations.length})
+        </button>
+        {PLATFORMS.map((p) => {
+          const count = destinations.filter((d) => d.platform === p).length;
+          return (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setFilterPlatform(p)}
+              className={`px-2.5 py-1 rounded-[4px] text-xs font-medium ${
+                filterPlatform === p
+                  ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                  : "bg-white border border-[#E5E7EB] text-[#525866]"
+              }`}
+            >
+              {PLATFORM_META[p].label} ({count})
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Connected Destinations Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {filtered.length === 0 ? (
+          <div className="md:col-span-2 bg-white border border-[#E5E7EB] rounded-[4px] p-8 text-center text-xs text-[#6B7280]">
+            No destinations connected for this platform yet. Click <strong>Connect Account / Page</strong> above to add multiple Pages, Channels, or Accounts.
+          </div>
+        ) : (
+          filtered.map((d) => {
+            const meta = PLATFORM_META[d.platform] ?? PLATFORM_META.facebook;
+            return (
+              <div
+                key={d.id}
+                className={`bg-white border rounded-[4px] p-3.5 space-y-2.5 ${
+                  d.enabled ? "border-[#E5E7EB]" : "border-[#E5E7EB] opacity-65"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span
+                        className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-[3px] border ${meta.badgeClass}`}
+                      >
+                        {meta.label}
+                      </span>
+                      <span
+                        className={`text-[10px] font-medium px-1.5 py-0.5 rounded-[3px] ${
+                          d.status === "connected"
+                            ? "bg-[#F0FDF4] text-[#15803D]"
+                            : d.status === "needs_reconnect" || d.status === "error"
+                              ? "bg-[#FEF2F2] text-[#B91C1C]"
+                              : "bg-[#FEFCE8] text-[#A16207]"
+                        }`}
+                      >
+                        {d.status}
+                      </span>
+                    </div>
+                    <h3 className="text-xs font-semibold text-[#14171F] mt-1 truncate">
+                      {d.name}
+                    </h3>
+                    <p className="text-[11px] text-[#6B7280] font-mono truncate">
+                      {d.handle || d.accountIdentifier || d.id}
+                      {d.credentialHint ? ` · token ${d.credentialHint}` : ""}
+                    </p>
+                  </div>
+
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#374151] cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={d.enabled}
+                      onChange={() => void handleToggleEnabled(d)}
+                    />
+                    {d.enabled ? "Enabled" : "Disabled"}
+                  </label>
+                </div>
+
+                {d.permissionsSummary && (
+                  <p className="text-[11px] text-[#4B5563] bg-[#F9FAFB] border border-[#E5E7EB] rounded-[3px] px-2 py-1">
+                    {d.permissionsSummary}
+                  </p>
+                )}
+
+                {d.lastError && (
+                  <p className="text-[11px] text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-[3px] px-2 py-1 flex items-start gap-1">
+                    <XCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                    <span className="break-words">{d.lastError}</span>
+                  </p>
+                )}
+
+                {reconnectId === d.id && (
+                  <div className="p-2.5 rounded-[4px] bg-[#F9FAFB] border border-[#D1D5DB] space-y-2">
+                    <div className="text-[11px] font-medium text-[#14171F]">
+                      Update Encrypted Tokens for {d.name}
+                    </div>
+                    {CREDENTIAL_FIELDS[d.platform].map((f) => (
+                      <input
+                        key={f.key}
+                        type={f.secret ? "password" : "text"}
+                        placeholder={f.label}
+                        value={reconnectCreds[f.key] ?? ""}
+                        onChange={(e) =>
+                          setReconnectCreds((prev) => ({
+                            ...prev,
+                            [f.key]: e.target.value,
+                          }))
+                        }
+                        className="w-full px-2 py-1 rounded-[4px] border border-[#D1D5DB] bg-white font-mono text-[11px]"
+                      />
+                    ))}
+                    <div className="flex justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setReconnectId(null)}
+                        className="px-2 py-1 text-[11px] text-[#525866]"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveReconnect(d)}
+                        className="px-2.5 py-1 rounded-[3px] bg-[#3B82F6] text-white text-[11px] font-medium"
+                      >
+                        Save Tokens
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between pt-1 border-t border-[#F3F4F6]">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleVerify(d.id)}
+                      disabled={checkingId === d.id}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[11px] font-medium text-[#1D4ED8] disabled:opacity-50"
+                    >
+                      <ShieldCheck className="h-3 w-3" />
+                      {checkingId === d.id ? "Checking..." : "Verify Permissions"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReconnectId(reconnectId === d.id ? null : d.id);
+                        setReconnectCreds({});
+                      }}
+                      className="px-2 py-1 rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[11px] text-[#374151]"
+                    >
+                      Reconnect
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleRemove(d)}
+                    className="p-1 text-[#9CA3AF] hover:text-[#DC2626]"
+                    title="Remove destination"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Reusable Destination Groups & Favorites */}
+      <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-3">
+        <div className="flex items-center gap-2">
+          <Layers className="h-4 w-4 text-[#3B82F6]" />
+          <div>
+            <h2 className="text-xs font-semibold text-[#14171F]">
+              Reusable Publishing Groups & Favorites
+              <span className="ml-1.5 font-normal text-[#6B7280]">
+                · ក្រុមផេកសម្រាប់ផុសព្រមគ្នា
+              </span>
+            </h2>
+            <p className="text-[11px] text-[#6B7280]">
+              Save destination bundles (e.g. "All Khmer Tech Pages", "FB + Telegram + YT") for 1-click multi-platform publishing.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={(e) => void handleCreateGroup(e)} className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start">
+          <div className="lg:col-span-4 space-y-2">
+            <input
+              type="text"
+              value={groupName}
+              onChange={(e) => setGroupName(e.target.value)}
+              placeholder="Group name (e.g. Cambodia Tech Network)"
+              className="w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs"
+            />
+            <input
+              type="text"
+              value={groupDesc}
+              onChange={(e) => setGroupDesc(e.target.value)}
+              placeholder="Short note (optional)"
+              className="w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs"
+            />
+            <label className="inline-flex items-center gap-1.5 text-xs text-[#374151] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={groupFavorite}
+                onChange={(e) => setGroupFavorite(e.target.checked)}
+              />
+              Mark as Favorite Group
+            </label>
+          </div>
+
+          <div className="lg:col-span-6 flex flex-wrap gap-1.5">
+            {destinations.map((d) => {
+              const selected = groupSelectedIds.includes(d.id);
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() =>
+                    setGroupSelectedIds((prev) =>
+                      prev.includes(d.id)
+                        ? prev.filter((x) => x !== d.id)
+                        : [...prev, d.id],
+                    )
+                  }
+                  className={`px-2 py-1 rounded-[4px] border text-[11px] transition-colors ${
+                    selected
+                      ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#3B82F6] font-medium"
+                      : "bg-[#F9FAFB] text-[#4B5563] border-[#E5E7EB]"
+                  }`}
+                >
+                  [{PLATFORM_META[d.platform].short}] {d.name}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="lg:col-span-2">
+            <button
+              type="submit"
+              disabled={savingGroup || destinations.length === 0}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#14171F] hover:bg-[#374151] text-white text-xs font-medium disabled:opacity-50"
+            >
+              <FolderPlus className="h-3.5 w-3.5" />
+              Save Group
+            </button>
+          </div>
+        </form>
+
+        {groups.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2 pt-2 border-t border-[#F3F4F6]">
+            {groups.map((g) => (
+              <div
+                key={g.id}
+                className="p-2.5 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] flex items-start justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1 text-xs font-semibold text-[#14171F]">
+                    {g.isFavorite && <Star className="h-3 w-3 text-[#F59E0B] fill-[#F59E0B]" />}
+                    <span className="truncate">{g.name}</span>
+                  </div>
+                  <p className="text-[11px] text-[#6B7280] mt-0.5">
+                    {g.destinationIds.length} destination(s)
+                    {g.description ? ` · ${g.description}` : ""}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteGroup(g.id)}
+                  className="text-[#9CA3AF] hover:text-[#DC2626] p-0.5"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
