@@ -353,7 +353,9 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
 
                 {isAdded ? (
                   <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[3px] bg-[#1D4ED8] text-white shrink-0">
-                    Day {addedIndex + 1}
+                    {dayGap === 0
+                      ? `Day ${Math.floor(addedIndex / 2) + 1} · ${(addedIndex % 2) + 1}/2`
+                      : `Day ${addedIndex + 1}`}
                   </span>
                 ) : (
                   <Plus className="h-3.5 w-3.5 text-[#6B7280] shrink-0" />

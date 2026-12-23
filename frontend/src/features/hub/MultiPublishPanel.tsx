@@ -881,7 +881,11 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({
                       </div>
                       {isAdded ? (
                         <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[3px] bg-[#1D4ED8] text-white shrink-0">
-                          {publishNow ? `#${idx + 1}` : `Day ${idx + 1}`}
+                          {publishNow
+                            ? `#${idx + 1}`
+                            : dayGap === 0
+                              ? `Day ${Math.floor(idx / 2) + 1} · ${(idx % 2) + 1}/2`
+                              : `Day ${idx + 1}`}
                         </span>
                       ) : (
                         <Plus className="h-3.5 w-3.5 text-[#6B7280] shrink-0" />

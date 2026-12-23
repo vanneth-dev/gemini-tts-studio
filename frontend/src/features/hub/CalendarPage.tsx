@@ -1,96 +1,233 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
+  AlertCircle,
   CalendarDays,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ExternalLink,
+  Film,
+  Loader2,
+  Pencil,
+  Plus,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
-  XCircle,
+  Trash2,
+  X,
 } from "lucide-react";
+import {
+  PlatformIcon,
+  PLATFORM_NAMES,
+} from "../../shared/components/PlatformIcon";
 import {
   SafeDeleteModal,
   type SafeDeleteTarget,
 } from "../../shared/components/SafeDeleteModal";
+import type { StudioProject } from "../../shared/types/studio";
 import {
+  deleteFacebookScheduledPost,
   listFacebookScheduledPostsWithMeta,
   type FacebookScheduledPost,
 } from "../facebook/api";
 import {
+  deleteYouTubeVideo,
   listYouTubeScheduledVideosWithMeta,
   type YouTubeVideoItem,
 } from "../youtube/api";
 import {
   approveCampaign,
   deleteCampaign,
+  editCampaign,
+  editFacebookPost,
+  editYouTubeVideo,
   listCampaigns,
-  PLATFORM_META,
   retryCampaignFailed,
   type PublishCampaign,
+  type SocialPlatform,
 } from "./api";
 
-type CalendarEntry =
-  | {
-      kind: "campaign";
-      id: string;
-      isoTime: string;
-      sortMs: number;
-      campaign: PublishCampaign;
-    }
-  | {
-      kind: "youtube";
-      id: string;
-      isoTime: string;
-      sortMs: number;
-      isScheduled: boolean;
-      video: YouTubeVideoItem;
-    }
-  | {
-      kind: "facebook";
-      id: string;
-      isoTime: string;
-      sortMs: number;
-      isScheduled: boolean;
-      post: FacebookScheduledPost;
-    };
-
-function getPhnomPenhDayKey(iso?: string): string {
-  const d = iso ? new Date(iso) : new Date();
-  if (Number.isNaN(d.getTime())) return "Unscheduled";
-  return d.toLocaleDateString("en-CA", { timeZone: "Asia/Phnom_Penh" });
+interface CalendarPageProps {
+  projects?: StudioProject[];
 }
 
-function formatPhnomPenhTime(iso?: string): string {
+type PostStatus = "scheduled" | "published" | "failed" | "pending_approval";
+type ViewMode = "day" | "week" | "month";
+
+interface UnifiedPost {
+  id: string;
+  kind: "campaign" | "youtube" | "facebook";
+  title: string;
+  caption: string;
+  firstComment?: string;
+  isoTime: string;
+  dayKey: string; // YYYY-MM-DD in Asia/Phnom_Penh
+  sortMs: number;
+  status: PostStatus;
+  platforms: Array<{
+    platform: SocialPlatform;
+    accountName: string;
+    jobStatus?: string;
+    remoteUrl?: string;
+    errorMessage?: string;
+  }>;
+  thumbnailUrl?: string;
+  videoUrl?: string;
+  externalUrl?: string;
+  projectSlug?: string;
+  campaign?: PublishCampaign;
+  ytVideo?: YouTubeVideoItem;
+  fbPost?: FacebookScheduledPost;
+}
+
+const ICT_TZ = "Asia/Phnom_Penh";
+
+function toICTDateKey(d: Date): string {
+  return d.toLocaleDateString("en-CA", { timeZone: ICT_TZ });
+}
+
+function getTodayICTKey(): string {
+  return toICTDateKey(new Date());
+}
+
+function isoToICTDateKey(iso?: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return toICTDateKey(d);
+}
+
+function parseDateKey(key: string): Date {
+  // Noon UTC avoids any timezone date-shift when adding/subtracting days
+  return new Date(`${key}T12:00:00Z`);
+}
+
+function addDaysToKey(key: string, delta: number): string {
+  const d = parseDateKey(key);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
+function formatICTTime(iso?: string): string {
   if (!iso) return "Immediate";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleTimeString("en-US", {
-    timeZone: "Asia/Phnom_Penh",
+    timeZone: ICT_TZ,
     hour: "2-digit",
     minute: "2-digit",
   });
 }
 
-function toTimestampMs(iso?: string): number {
+function formatICTFull(iso?: string): string {
+  if (!iso) return "Immediate";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("en-US", {
+    timeZone: ICT_TZ,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function extractICTDateAndTime(iso?: string): { date: string; time: string } {
+  const d = iso ? new Date(iso) : new Date(Date.now() + 3600 * 1000);
+  if (Number.isNaN(d.getTime())) {
+    return { date: getTodayICTKey(), time: "19:30" };
+  }
+  const date = d.toLocaleDateString("en-CA", { timeZone: ICT_TZ });
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: ICT_TZ,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(d);
+  const hh = parts.find((p) => p.type === "hour")?.value ?? "19";
+  const mm = parts.find((p) => p.type === "minute")?.value ?? "30";
+  return { date, time: `${hh}:${mm}` };
+}
+
+function toMs(iso?: string): number {
   if (!iso) return 0;
   const ms = new Date(iso).getTime();
   return Number.isNaN(ms) ? 0 : ms;
 }
 
-export const CalendarPage: React.FC = () => {
+const STATUS_STYLE: Record<
+  PostStatus,
+  { label: string; dot: string; badge: string; border: string }
+> = {
+  scheduled: {
+    label: "Scheduled",
+    dot: "bg-[#2563EB]",
+    badge: "bg-[#EFF6FF] text-[#1D4ED8]",
+    border: "border-l-[#2563EB]",
+  },
+  published: {
+    label: "Published",
+    dot: "bg-[#16A34A]",
+    badge: "bg-[#F0FDF4] text-[#15803D]",
+    border: "border-l-[#16A34A]",
+  },
+  pending_approval: {
+    label: "Pending Approval",
+    dot: "bg-[#D97706]",
+    badge: "bg-[#FEFCE8] text-[#A16207]",
+    border: "border-l-[#D97706]",
+  },
+  failed: {
+    label: "Failed",
+    dot: "bg-[#DC2626]",
+    badge: "bg-[#FEF2F2] text-[#B91C1C]",
+    border: "border-l-[#DC2626]",
+  },
+};
+
+export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => {
+  const navigate = useNavigate();
   const [campaigns, setCampaigns] = useState<PublishCampaign[]>([]);
   const [ytVideos, setYtVideos] = useState<YouTubeVideoItem[]>([]);
   const [fbPosts, setFbPosts] = useState<FacebookScheduledPost[]>([]);
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<"weekly" | "all">("weekly");
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [viewMode, setViewMode] = useState<ViewMode>("week");
+  const [anchorDate, setAnchorDate] = useState<string>(() => getTodayICTKey());
+  const [statusFilter, setStatusFilter] = useState<PostStatus | "all">("all");
+  const [platformFilter, setPlatformFilter] = useState<SocialPlatform | "all">("all");
+
+  const [selectedPost, setSelectedPost] = useState<UnifiedPost | null>(null);
+  const [editingPost, setEditingPost] = useState<UnifiedPost | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editCaption, setEditCaption] = useState("");
+  const [editFirstComment, setEditFirstComment] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editTime, setEditTime] = useState("");
+  const [editPrivacy, setEditPrivacy] = useState("public");
+  const [savingEdit, setSavingEdit] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<SafeDeleteTarget | null>(null);
+
+  const todayKey = useMemo(() => getTodayICTKey(), []);
+
+  const projectBySlug = useMemo(() => {
+    const map = new Map<string, StudioProject>();
+    for (const p of projects) map.set(p.slug, p);
+    return map;
+  }, [projects]);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const [campaignList, ytRes, fbRes] = await Promise.all([
-        listCampaigns().catch(() => [] as PublishCampaign[]),
+        listCampaigns(),
         listYouTubeScheduledVideosWithMeta(undefined, false).catch(() => ({
           videos: [] as YouTubeVideoItem[],
         })),
@@ -101,6 +238,10 @@ export const CalendarPage: React.FC = () => {
       setCampaigns(campaignList);
       setYtVideos(ytRes.videos ?? []);
       setFbPosts(fbRes.posts ?? []);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load calendar posts.",
+      );
     } finally {
       setLoading(false);
     }
@@ -110,38 +251,87 @@ export const CalendarPage: React.FC = () => {
     void load();
   }, [load]);
 
-  // Unified timeline: Multi-Platform Hub campaigns + SQLite YouTube videos + SQLite Facebook scheduled posts
-  const allEntries = useMemo<CalendarEntry[]>(() => {
-    const entries: CalendarEntry[] = [];
+  const showNotice = (msg: string) => {
+    setNotice(msg);
+    window.setTimeout(() => setNotice(null), 3500);
+  };
+
+  // Merge campaigns + YouTube + Facebook into unified posts
+  const allPosts = useMemo<UnifiedPost[]>(() => {
+    const posts: UnifiedPost[] = [];
     const seenRemoteIds = new Set<string>();
+    const nowMs = Date.now();
 
     for (const c of campaigns) {
+      if (c.status === "canceled") continue;
       const iso = c.scheduledAt || c.createdAt;
-      entries.push({
-        kind: "campaign",
+      const dayKey = isoToICTDateKey(iso);
+      const hasFailed = c.jobs.some((j) => j.status === "failed");
+      const allPublished =
+        c.jobs.length > 0 && c.jobs.every((j) => j.status === "published");
+      const status: PostStatus = hasFailed
+        ? "failed"
+        : c.approvalStatus === "pending_approval"
+          ? "pending_approval"
+          : allPublished
+            ? "published"
+            : "scheduled";
+
+      for (const j of c.jobs) {
+        if (j.remotePostId) seenRemoteIds.add(`${j.platform}:${j.remotePostId}`);
+      }
+
+      const proj = projectBySlug.get(c.projectSlug);
+      posts.push({
         id: `cmp:${c.id}`,
+        kind: "campaign",
+        title: c.title || c.projectSlug,
+        caption: c.baseCaption || "",
+        firstComment: c.firstComment,
         isoTime: iso,
-        sortMs: toTimestampMs(iso),
+        dayKey,
+        sortMs: toMs(iso),
+        status,
+        platforms: c.jobs.map((j) => ({
+          platform: j.platform,
+          accountName: j.destinationName || PLATFORM_NAMES[j.platform] || j.platform,
+          jobStatus: j.status,
+          remoteUrl: j.remoteUrl,
+          errorMessage: j.errorMessage,
+        })),
+        thumbnailUrl: proj?.hasThumbnail ? proj.thumbnailUrl : undefined,
+        videoUrl: proj?.hasVideo ? proj.videoUrl : undefined,
+        externalUrl: c.jobs.find((j) => j.remoteUrl)?.remoteUrl,
+        projectSlug: c.projectSlug,
         campaign: c,
       });
-      for (const j of c.jobs) {
-        if (j.remotePostId) {
-          seenRemoteIds.add(`${j.platform}:${j.remotePostId}`);
-        }
-      }
     }
 
     for (const v of ytVideos) {
       if (seenRemoteIds.has(`youtube:${v.id}`)) continue;
       const iso = v.publishAt || v.publishedAt || "";
       if (!iso) continue;
-      entries.push({
-        kind: "youtube",
+      const isScheduled = Boolean(v.publishAt) && toMs(v.publishAt) > nowMs;
+      posts.push({
         id: `yt:${v.id}`,
+        kind: "youtube",
+        title: v.title,
+        caption: v.description || "",
         isoTime: iso,
-        sortMs: toTimestampMs(iso),
-        isScheduled: Boolean(v.publishAt),
-        video: v,
+        dayKey: isoToICTDateKey(iso),
+        sortMs: toMs(iso),
+        status: isScheduled ? "scheduled" : "published",
+        platforms: [
+          {
+            platform: "youtube",
+            accountName: v.channelTitle || "YouTube Channel",
+            jobStatus: isScheduled ? "scheduled" : v.privacyStatus || "public",
+            remoteUrl: v.watchUrl,
+          },
+        ],
+        thumbnailUrl: v.thumbnailUrl,
+        externalUrl: v.watchUrl,
+        ytVideo: v,
       });
     }
 
@@ -151,439 +341,1133 @@ export const CalendarPage: React.FC = () => {
         ? new Date(p.scheduled_publish_time * 1000).toISOString()
         : p.created_time || "";
       if (!iso) continue;
-      entries.push({
-        kind: "facebook",
+      const isScheduled =
+        Boolean(p.scheduled_publish_time) &&
+        p.scheduled_publish_time! * 1000 > nowMs;
+      posts.push({
         id: `fb:${p.id}`,
+        kind: "facebook",
+        title: p.message || `Facebook Post (${p.id})`,
+        caption: p.message || "",
         isoTime: iso,
-        sortMs: toTimestampMs(iso),
-        isScheduled: Boolean(p.scheduled_publish_time),
-        post: p,
+        dayKey: isoToICTDateKey(iso),
+        sortMs: toMs(iso),
+        status: isScheduled ? "scheduled" : "published",
+        platforms: [
+          {
+            platform: "facebook",
+            accountName: "Facebook Page",
+            jobStatus: isScheduled ? "scheduled" : "published",
+            remoteUrl: p.permalink_url,
+          },
+        ],
+        thumbnailUrl: p.full_picture,
+        externalUrl: p.permalink_url,
+        fbPost: p,
       });
     }
 
-    return entries.sort((a, b) => b.sortMs - a.sortMs);
-  }, [campaigns, ytVideos, fbPosts]);
+    return posts.sort((a, b) => a.sortMs - b.sortMs);
+  }, [campaigns, ytVideos, fbPosts, projectBySlug]);
 
-  // Build 7-day rolling window in Asia/Phnom_Penh
-  const weekDays = useMemo(() => {
-    const days: Array<{ key: string; label: string }> = [];
-    const now = new Date();
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
-      const key = d.toLocaleDateString("en-CA", { timeZone: "Asia/Phnom_Penh" });
-      const label = d.toLocaleDateString("en-US", {
-        timeZone: "Asia/Phnom_Penh",
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-      });
-      days.push({ key, label: i === 0 ? `Today · ${label}` : label });
+  // Keep selectedPost synced after reloads
+  useEffect(() => {
+    if (!selectedPost) return;
+    const updated = allPosts.find((p) => p.id === selectedPost.id);
+    if (updated) {
+      setSelectedPost(updated);
+    } else {
+      setSelectedPost(null);
     }
-    return days;
-  }, []);
+  }, [allPosts, selectedPost]);
 
-  const groupedByDay = useMemo(() => {
-    const map: Record<string, CalendarEntry[]> = {};
-    for (const entry of allEntries) {
-      const key = getPhnomPenhDayKey(entry.isoTime);
-      if (!map[key]) map[key] = [];
-      map[key].push(entry);
-    }
-    for (const key of Object.keys(map)) {
-      map[key].sort((a, b) => a.sortMs - b.sortMs);
+  const statusCounts = useMemo(() => {
+    const counts = {
+      all: allPosts.length,
+      scheduled: 0,
+      published: 0,
+      pending_approval: 0,
+      failed: 0,
+    };
+    for (const p of allPosts) counts[p.status] += 1;
+    return counts;
+  }, [allPosts]);
+
+  const filteredPosts = useMemo(() => {
+    return allPosts.filter((p) => {
+      if (statusFilter !== "all" && p.status !== statusFilter) return false;
+      if (
+        platformFilter !== "all" &&
+        !p.platforms.some((pl) => pl.platform === platformFilter)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [allPosts, statusFilter, platformFilter]);
+
+  const postsByDay = useMemo(() => {
+    const map: Record<string, UnifiedPost[]> = {};
+    for (const p of filteredPosts) {
+      if (!p.dayKey) continue;
+      if (!map[p.dayKey]) map[p.dayKey] = [];
+      map[p.dayKey].push(p);
     }
     return map;
-  }, [allEntries]);
+  }, [filteredPosts]);
+
+  // Date navigation helpers
+  const stepPeriod = (dir: -1 | 1) => {
+    if (viewMode === "day") {
+      setAnchorDate((prev) => addDaysToKey(prev, dir));
+    } else if (viewMode === "week") {
+      setAnchorDate((prev) => addDaysToKey(prev, dir * 7));
+    } else {
+      const d = parseDateKey(anchorDate);
+      d.setUTCDate(1);
+      d.setUTCMonth(d.getUTCMonth() + dir);
+      setAnchorDate(d.toISOString().slice(0, 10));
+    }
+  };
+
+  // Compute week days (Monday -> Sunday containing anchorDate)
+  const weekDays = useMemo(() => {
+    const d = parseDateKey(anchorDate);
+    const dow = d.getUTCDay(); // 0=Sun..6=Sat
+    const mondayOffset = dow === 0 ? -6 : 1 - dow;
+    const mondayKey = addDaysToKey(anchorDate, mondayOffset);
+    return Array.from({ length: 7 }, (_, i) => {
+      const key = addDaysToKey(mondayKey, i);
+      const dt = parseDateKey(key);
+      return {
+        key,
+        weekday: dt.toLocaleDateString("en-US", {
+          weekday: "short",
+          timeZone: "UTC",
+        }),
+        dayNum: dt.getUTCDate(),
+        monthShort: dt.toLocaleDateString("en-US", {
+          month: "short",
+          timeZone: "UTC",
+        }),
+      };
+    });
+  }, [anchorDate]);
+
+  // Compute month grid cells (Monday-aligned 5 or 6 weeks)
+  const monthCells = useMemo(() => {
+    const d = parseDateKey(anchorDate);
+    const year = d.getUTCFullYear();
+    const month = d.getUTCMonth();
+    const firstKey = `${year}-${String(month + 1).padStart(2, "0")}-01`;
+    const firstDate = parseDateKey(firstKey);
+    const firstDow = firstDate.getUTCDay();
+    const startOffset = firstDow === 0 ? -6 : 1 - firstDow;
+    const gridStartKey = addDaysToKey(firstKey, startOffset);
+
+    const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const totalCells = Math.ceil((Math.abs(startOffset) + daysInMonth) / 7) * 7;
+
+    return Array.from({ length: totalCells }, (_, i) => {
+      const key = addDaysToKey(gridStartKey, i);
+      const cellDate = parseDateKey(key);
+      return {
+        key,
+        dayNum: cellDate.getUTCDate(),
+        inMonth: cellDate.getUTCMonth() === month,
+      };
+    });
+  }, [anchorDate]);
+
+  const periodLabel = useMemo(() => {
+    const d = parseDateKey(anchorDate);
+    if (viewMode === "day") {
+      return d.toLocaleDateString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+        timeZone: "UTC",
+      });
+    }
+    if (viewMode === "week") {
+      const first = weekDays[0];
+      const last = weekDays[6];
+      return `${first.monthShort} ${first.dayNum} – ${last.monthShort} ${last.dayNum}, ${d.getUTCFullYear()}`;
+    }
+    return d.toLocaleDateString("en-US", {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  }, [anchorDate, viewMode, weekDays]);
+
+  // Edit / Reschedule handlers
+  const openEditModal = (post: UnifiedPost) => {
+    setEditingPost(post);
+    setEditTitle(post.title);
+    setEditCaption(post.caption);
+    setEditFirstComment(post.firstComment || "");
+    const { date, time } = extractICTDateAndTime(post.isoTime);
+    setEditDate(date);
+    setEditTime(time);
+    setEditPrivacy(post.ytVideo?.privacyStatus || "public");
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPost) return;
+    setSavingEdit(true);
+    setError(null);
+    try {
+      if (editingPost.kind === "campaign" && editingPost.campaign) {
+        const scheduledAt =
+          editDate && editTime ? `${editDate}T${editTime}:00+07:00` : undefined;
+        await editCampaign(editingPost.campaign.id, {
+          title: editTitle.trim(),
+          baseCaption: editCaption,
+          firstComment: editFirstComment,
+          scheduledAt,
+        });
+        showNotice("Scheduled campaign updated.");
+      } else if (editingPost.kind === "youtube" && editingPost.ytVideo) {
+        await editYouTubeVideo(editingPost.ytVideo.id, {
+          title: editTitle.trim(),
+          description: editCaption,
+          privacyStatus: editPrivacy,
+        });
+        showNotice("YouTube video details updated.");
+      } else if (editingPost.kind === "facebook" && editingPost.fbPost) {
+        await editFacebookPost(editingPost.fbPost.id, editCaption);
+        showNotice("Facebook post caption updated.");
+      }
+      setEditingPost(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save changes.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const requestDelete = (post: UnifiedPost) => {
+    if (post.kind === "campaign" && post.campaign) {
+      const c = post.campaign;
+      setDeleteTarget({
+        scope: "scheduled_post",
+        title: `Delete campaign "${c.title || c.projectSlug}"?`,
+        itemName: `${c.projectSlug} · ${c.jobs.length} destination(s)`,
+        consequences: [
+          "Removes this scheduled campaign from the queue before publishing.",
+          "Deletion is recorded in studio/studio.db.",
+        ],
+        safeNotes: ["Your local studio MP4 video file is NOT deleted."],
+        onConfirm: async () => {
+          await deleteCampaign(c.id);
+          setSelectedPost(null);
+          showNotice("Scheduled campaign deleted.");
+          await load();
+        },
+      });
+    } else if (post.kind === "youtube" && post.ytVideo) {
+      const v = post.ytVideo;
+      setDeleteTarget({
+        scope: post.status === "scheduled" ? "scheduled_post" : "social_post",
+        title: `Delete YouTube video "${v.title}"?`,
+        itemName: `YouTube ID: ${v.id}`,
+        platformLabel: "YouTube",
+        consequences: [
+          "Permanently deletes this video from YouTube and local SQLite cache.",
+        ],
+        safeNotes: ["Your local studio MP4 video file is NOT deleted."],
+        onConfirm: async () => {
+          await deleteYouTubeVideo(v.id);
+          setSelectedPost(null);
+          showNotice("YouTube video deleted.");
+          await load();
+        },
+      });
+    } else if (post.kind === "facebook" && post.fbPost) {
+      const p = post.fbPost;
+      setDeleteTarget({
+        scope: post.status === "scheduled" ? "scheduled_post" : "social_post",
+        title: `Delete Facebook post?`,
+        itemName: p.message || p.id,
+        platformLabel: "Facebook",
+        consequences: [
+          "Deletes this scheduled post from Facebook Page and local SQLite cache.",
+        ],
+        safeNotes: ["Your local studio MP4 video file is NOT deleted."],
+        onConfirm: async () => {
+          await deleteFacebookScheduledPost(p.id);
+          setSelectedPost(null);
+          showNotice("Facebook post deleted.");
+          await load();
+        },
+      });
+    }
+  };
+
+  const handleApprove = async (campaignId: string) => {
+    try {
+      await approveCampaign(campaignId);
+      showNotice("Campaign approved for automatic publishing.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Approval failed.");
+    }
+  };
+
+  const handleRetry = async (campaignId: string) => {
+    try {
+      await retryCampaignFailed(campaignId);
+      showNotice("Failed destinations queued for retry.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Retry failed.");
+    }
+  };
+
+  const dayPosts = postsByDay[anchorDate] ?? [];
 
   return (
     <div className="space-y-4">
-      <div className="studio-card px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <CalendarDays className="h-4 w-4 text-[#3B82F6]" />
-          <div>
-            <h1 className="text-sm font-semibold text-[#14171F] leading-tight">
-              Publishing Calendar (Asia/Phnom_Penh)
-              <span className="ml-1.5 text-xs font-normal text-[#525866]">
-                · ប្រតិទិនផុសប្រចាំថ្ងៃ
-              </span>
+      {/* Header & Controls */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-[#E5E7EB] pb-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <CalendarDays className="h-4 w-4 text-[#2563EB]" />
+            <h1 className="text-xl font-semibold tracking-tight text-[#14171F]">
+              Publishing Calendar
             </h1>
-            <p className="text-[11px] text-[#6B7280]">
-              Shows scheduled &amp; published posts from Multi-Platform Hub, YouTube, and Facebook (local SQLite DB).
-            </p>
+            <span className="text-xs text-[#6B7280] font-mono">
+              ICT (UTC+7)
+            </span>
           </div>
+          <p className="text-xs text-[#5B6270] mt-0.5">
+            Schedule, preview, edit, and manage posts across Multi-Platform Hub, YouTube, and Facebook.
+          </p>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <div className="inline-flex rounded-md border border-[#D8DCE6] p-0.5 bg-[#F9FAFB] text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Period Navigator */}
+          <div className="inline-flex items-center border border-[#D1D5DB] rounded-md bg-white divide-x divide-[#E5E7EB] text-xs">
             <button
               type="button"
-              onClick={() => setViewMode("weekly")}
-              className={`px-2.5 py-1 rounded-[3px] font-medium ${
-                viewMode === "weekly" ? "bg-white text-[#14171F]" : "text-[#525866]"
-              }`}
+              onClick={() => stepPeriod(-1)}
+              className="p-1.5 hover:bg-[#F3F4F6] text-[#374151]"
+              aria-label="Previous period"
             >
-              7-Day Week
+              <ChevronLeft className="h-4 w-4" />
             </button>
             <button
               type="button"
-              onClick={() => setViewMode("all")}
-              className={`px-2.5 py-1 rounded-[3px] font-medium ${
-                viewMode === "all" ? "bg-white text-[#14171F]" : "text-[#525866]"
-              }`}
+              onClick={() => setAnchorDate(todayKey)}
+              className="px-2.5 py-1.5 font-medium text-[#14171F] hover:bg-[#F3F4F6]"
             >
-              All History ({allEntries.length})
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() => stepPeriod(1)}
+              className="p-1.5 hover:bg-[#F3F4F6] text-[#374151]"
+              aria-label="Next period"
+            >
+              <ChevronRight className="h-4 w-4" />
             </button>
           </div>
+
+          {/* Day / Week / Month Switcher */}
+          <div className="inline-flex rounded-md border border-[#D1D5DB] p-0.5 bg-[#F3F4F6] text-xs">
+            {(["day", "week", "month"] as ViewMode[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setViewMode(mode)}
+                className={`px-3 py-1 rounded font-medium capitalize transition-colors ${
+                  viewMode === mode
+                    ? "bg-white text-[#14171F] shadow-2xs"
+                    : "text-[#5B6270] hover:text-[#14171F]"
+                }`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
+
           <button
             type="button"
             onClick={() => void load()}
             disabled={loading}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs text-[#374151]"
+            className="p-2 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-[#374151] disabled:opacity-50"
+            title="Refresh calendar"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate("/publish")}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Schedule Post
           </button>
         </div>
       </div>
 
-      {viewMode === "weekly" ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {weekDays.map((day) => {
-            const items = groupedByDay[day.key] ?? [];
-            return (
-              <div
-                key={day.key}
-                className="studio-card p-3 space-y-2 min-h-[180px]"
-              >
-                <div className="flex items-center justify-between border-b border-[#F3F4F6] pb-1.5">
-                  <span className="text-xs font-semibold text-[#14171F]">
-                    {day.label}
-                  </span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-[3px] bg-[#F3F4F6] text-[#4B5563]">
-                    {items.length} post{items.length === 1 ? "" : "s"}
-                  </span>
-                </div>
+      {/* Period Title + Status & Platform Filters */}
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="text-sm font-semibold text-[#14171F]">{periodLabel}</div>
 
-                {items.length === 0 ? (
-                  <p className="text-[11px] text-[#9CA3AF] pt-4 text-center">
-                    No posts scheduled
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {items.map((entry) => {
-                      if (entry.kind === "youtube") {
-                        const v = entry.video;
-                        const meta = PLATFORM_META.youtube;
-                        return (
-                          <div
-                            key={entry.id}
-                            className="p-2 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] space-y-1.5"
-                          >
-                            <div className="flex items-center justify-between gap-1 text-[10px] text-[#525866]">
-                              <span className="inline-flex items-center gap-1 font-mono">
-                                <Clock className="h-3 w-3" />
-                                {formatPhnomPenhTime(entry.isoTime)} ICT
-                              </span>
-                              <span
-                                className={`font-medium ${
-                                  entry.isScheduled ? "text-[#1D4ED8]" : "text-[#15803D]"
-                                }`}
-                              >
-                                {entry.isScheduled
-                                  ? "scheduled"
-                                  : v.privacyStatus || "public"}
-                              </span>
-                            </div>
-                            <div className="flex items-start gap-2">
-                              {v.thumbnailUrl && (
-                                <img
-                                  src={v.thumbnailUrl}
-                                  alt={v.title}
-                                  className="w-10 h-10 rounded-[3px] object-cover shrink-0 border border-[#E5E7EB]"
-                                />
-                              )}
-                              <div className="text-xs font-medium text-[#14171F] line-clamp-2 min-w-0">
-                                {v.title}
-                              </div>
-                            </div>
-                            <div className="flex items-center justify-between gap-1 pt-0.5">
-                              <span
-                                className={`inline-flex items-center gap-0.5 text-[9px] font-semibold px-1.5 py-0.5 rounded-[3px] border ${meta.badgeClass}`}
-                              >
-                                {meta.short}
-                                {!entry.isScheduled && (
-                                  <CheckCircle2 className="h-2.5 w-2.5 text-[#16A34A]" />
-                                )}
-                              </span>
-                              {v.watchUrl && (
-                                <a
-                                  href={v.watchUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-0.5 text-[10px] text-[#1D4ED8] hover:underline"
-                                >
-                                  Watch
-                                  <ExternalLink className="h-2.5 w-2.5" />
-                                </a>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      }
-
-                      if (entry.kind === "facebook") {
-                        const p = entry.post;
-                        const meta = PLATFORM_META.facebook;
-                        return (
-                          <div
-                            key={entry.id}
-                            className="p-2 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] space-y-1.5"
-                          >
-                            <div className="flex items-center justify-between gap-1 text-[10px] text-[#525866]">
-                              <span className="inline-flex items-center gap-1 font-mono">
-                                <Clock className="h-3 w-3" />
-                                {formatPhnomPenhTime(entry.isoTime)} ICT
-                              </span>
-                              <span className="font-medium text-[#1D4ED8]">
-                                {entry.isScheduled ? "scheduled" : "posted"}
-                              </span>
-                            </div>
-                            <div className="text-xs font-medium text-[#14171F] line-clamp-2">
-                              {p.message || `Facebook Post (${p.id})`}
-                            </div>
-                            <div className="flex items-center justify-between gap-1 pt-0.5">
-                              <span
-                                className={`inline-flex items-center gap-0.5 text-[9px] font-semibold px-1.5 py-0.5 rounded-[3px] border ${meta.badgeClass}`}
-                              >
-                                {meta.short}
-                              </span>
-                              {p.permalink_url && (
-                                <a
-                                  href={p.permalink_url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-0.5 text-[10px] text-[#1D4ED8] hover:underline"
-                                >
-                                  Open
-                                  <ExternalLink className="h-2.5 w-2.5" />
-                                </a>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      }
-
-                      const c = entry.campaign;
-                      const failed = c.jobs.filter((j) => j.status === "failed").length;
-                      return (
-                        <div
-                          key={entry.id}
-                          className="p-2 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] space-y-1.5"
-                        >
-                          <div className="flex items-center justify-between gap-1 text-[10px] text-[#525866]">
-                            <span className="inline-flex items-center gap-1 font-mono">
-                              <Clock className="h-3 w-3" />
-                              {formatPhnomPenhTime(c.scheduledAt)} ICT
-                            </span>
-                            <span className="font-medium text-[#1D4ED8]">
-                              {c.approvalStatus === "pending_approval"
-                                ? "Needs Approval"
-                                : c.status}
-                            </span>
-                          </div>
-                          <div className="text-xs font-medium text-[#14171F] line-clamp-2">
-                            {c.title || c.projectSlug}
-                          </div>
-                          <div className="flex flex-wrap gap-1">
-                            {c.jobs.map((j) => {
-                              const meta = PLATFORM_META[j.platform] ?? PLATFORM_META.facebook;
-                              return (
-                                <span
-                                  key={j.id}
-                                  title={`${j.destinationName}: ${j.status}`}
-                                  className={`inline-flex items-center gap-0.5 text-[9px] font-semibold px-1.5 py-0.5 rounded-[3px] border ${meta.badgeClass}`}
-                                >
-                                  {meta.short}
-                                  {j.status === "published" && (
-                                    <CheckCircle2 className="h-2.5 w-2.5 text-[#16A34A]" />
-                                  )}
-                                  {j.status === "failed" && (
-                                    <XCircle className="h-2.5 w-2.5 text-[#DC2626]" />
-                                  )}
-                                </span>
-                              );
-                            })}
-                          </div>
-                          <div className="flex items-center gap-1.5 pt-1">
-                            {c.approvalStatus === "pending_approval" && (
-                              <button
-                                type="button"
-                                onClick={() => void approveCampaign(c.id).then(load)}
-                                className="inline-flex items-center gap-0.5 text-[10px] font-medium text-[#15803D] hover:underline"
-                              >
-                                <ShieldCheck className="h-3 w-3" />
-                                Approve
-                              </button>
-                            )}
-                            {failed > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => void retryCampaignFailed(c.id).then(load)}
-                                className="inline-flex items-center gap-0.5 text-[10px] font-medium text-[#1D4ED8] hover:underline"
-                              >
-                                <RotateCcw className="h-3 w-3" />
-                                Retry {failed}
-                              </button>
-                            )}
-                            {c.status !== "completed" && c.status !== "canceled" && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setDeleteTarget({
-                                    scope: "scheduled_post",
-                                    title: `Delete scheduled campaign "${c.title || c.projectSlug}"?`,
-                                    itemName: `${c.projectSlug} · ${c.jobs.length} destination(s)`,
-                                    consequences: [
-                                      "Deletes this scheduled campaign before publication so it will not post.",
-                                      "Deletion is logged in studio/studio.db.",
-                                    ],
-                                    safeNotes: [
-                                      "Your local studio MP4 video file is NOT deleted.",
-                                    ],
-                                    onConfirm: async () => {
-                                      await deleteCampaign(c.id);
-                                      await load();
-                                    },
-                                  })
-                                }
-                                className="text-[10px] text-[#6B7280] hover:text-[#DC2626] ml-auto"
-                              >
-                                Delete
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="studio-card divide-y divide-[#E5E7EB]">
-          {allEntries.length === 0 ? (
-            <div className="p-8 text-center text-xs text-[#6B7280]">
-              No scheduled or published posts recorded yet.
-            </div>
-          ) : (
-            allEntries.map((entry) => {
-              if (entry.kind === "youtube") {
-                const v = entry.video;
-                return (
-                  <div
-                    key={entry.id}
-                    className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      {v.thumbnailUrl && (
-                        <img
-                          src={v.thumbnailUrl}
-                          alt={v.title}
-                          className="w-10 h-10 rounded-[4px] object-cover shrink-0 border border-[#E5E7EB]"
-                        />
-                      )}
-                      <div className="min-w-0">
-                        <div className="font-semibold text-[#14171F] truncate">
-                          {v.title}
-                        </div>
-                        <div className="text-[11px] text-[#6B7280] font-mono">
-                          {getPhnomPenhDayKey(entry.isoTime)} ·{" "}
-                          {formatPhnomPenhTime(entry.isoTime)} ICT · YouTube
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded-[3px] border ${PLATFORM_META.youtube.badgeClass}`}
-                      >
-                        YouTube: {entry.isScheduled ? "scheduled" : v.privacyStatus || "public"}
-                      </span>
-                      {v.watchUrl && (
-                        <a
-                          href={v.watchUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] text-[#1D4ED8] hover:underline"
-                        >
-                          Watch <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                );
-              }
-
-              if (entry.kind === "facebook") {
-                const p = entry.post;
-                return (
-                  <div
-                    key={entry.id}
-                    className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-semibold text-[#14171F] truncate">
-                        {p.message || `Facebook Post (${p.id})`}
-                      </div>
-                      <div className="text-[11px] text-[#6B7280] font-mono">
-                        {getPhnomPenhDayKey(entry.isoTime)} ·{" "}
-                        {formatPhnomPenhTime(entry.isoTime)} ICT · Facebook
-                      </div>
-                    </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Status Filter Pills */}
+          <div className="flex flex-wrap items-center gap-1 text-[11px]">
+            {(
+              [
+                { id: "all", label: "All", count: statusCounts.all },
+                { id: "scheduled", label: "Scheduled", count: statusCounts.scheduled },
+                { id: "published", label: "Published", count: statusCounts.published },
+                {
+                  id: "pending_approval",
+                  label: "Pending",
+                  count: statusCounts.pending_approval,
+                },
+                { id: "failed", label: "Failed", count: statusCounts.failed },
+              ] as const
+            ).map((tab) => {
+              const active = statusFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-colors ${
+                    active
+                      ? "bg-[#14171F] text-white border-[#14171F]"
+                      : "bg-white text-[#4B5563] border-[#E5E7EB] hover:bg-[#F9FAFB]"
+                  }`}
+                >
+                  {tab.id !== "all" && (
                     <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded-[3px] border ${PLATFORM_META.facebook.badgeClass}`}
-                    >
-                      Facebook: {entry.isScheduled ? "scheduled" : "posted"}
-                    </span>
-                  </div>
-                );
-              }
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        active ? "bg-white" : STATUS_STYLE[tab.id].dot
+                      }`}
+                    />
+                  )}
+                  <span>{tab.label}</span>
+                  <span className={active ? "text-white/75" : "text-[#9CA3AF]"}>
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-              const c = entry.campaign;
+          {/* Platform Filter */}
+          <select
+            value={platformFilter}
+            onChange={(e) =>
+              setPlatformFilter(e.target.value as SocialPlatform | "all")
+            }
+            aria-label="Filter by platform"
+            className="px-2.5 py-1 rounded-md border border-[#E5E7EB] bg-white text-[11px] font-medium text-[#374151] focus:outline-none focus:border-[#2563EB]"
+          >
+            <option value="all">All Platforms</option>
+            <option value="youtube">YouTube</option>
+            <option value="facebook">Facebook</option>
+            <option value="instagram">Instagram</option>
+            <option value="tiktok">TikTok</option>
+            <option value="telegram">Telegram</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Feedback Banners */}
+      {error && (
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-md bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
+          <span className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            {error}
+          </span>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            className="p-0.5 hover:opacity-70"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+      {notice && (
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-md bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#166534]">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            {notice}
+          </span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="p-0.5 hover:opacity-70"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Calendar Views */}
+      {loading ? (
+        <div className="bg-white border border-[#E5E7EB] rounded-lg p-12 flex items-center justify-center gap-2 text-xs text-[#6B7280]">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Loading publishing calendar...
+        </div>
+      ) : viewMode === "month" ? (
+        /* MONTHLY VIEW */
+        <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
+          <div className="grid grid-cols-7 border-b border-[#E5E7EB] bg-[#FAFAF8] text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+              <div key={d} className="px-2.5 py-2 text-center sm:text-left">
+                {d}
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 divide-x divide-y divide-[#E5E7EB]">
+            {monthCells.map((cell) => {
+              const items = postsByDay[cell.key] ?? [];
+              const isToday = cell.key === todayKey;
               return (
                 <div
-                  key={entry.id}
-                  className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  key={cell.key}
+                  className={`min-h-[112px] p-1.5 sm:p-2 flex flex-col gap-1 ${
+                    cell.inMonth ? "bg-white" : "bg-[#FAFAF8] text-[#9CA3AF]"
+                  }`}
                 >
-                  <div className="min-w-0">
-                    <div className="font-semibold text-[#14171F]">
-                      {c.title || c.projectSlug}
-                    </div>
-                    <div className="text-[11px] text-[#6B7280] font-mono">
-                      {getPhnomPenhDayKey(c.scheduledAt || c.createdAt)} ·{" "}
-                      {formatPhnomPenhTime(c.scheduledAt)} ICT · {c.jobs.length} destination(s)
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {c.jobs.map((j) => (
-                      <span
-                        key={j.id}
-                        className={`text-[10px] px-1.5 py-0.5 rounded-[3px] border ${
-                          (PLATFORM_META[j.platform] ?? PLATFORM_META.facebook).badgeClass
-                        }`}
-                      >
-                        {j.destinationName}: {j.status}
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAnchorDate(cell.key);
+                        setViewMode("day");
+                      }}
+                      className={`h-6 w-6 rounded-full text-xs font-medium flex items-center justify-center transition-colors ${
+                        isToday
+                          ? "bg-[#2563EB] text-white"
+                          : "hover:bg-[#F3F4F6]"
+                      }`}
+                    >
+                      {cell.dayNum}
+                    </button>
+                    {items.length > 0 && (
+                      <span className="text-[10px] font-mono text-[#6B7280]">
+                        {items.length}
                       </span>
-                    ))}
+                    )}
+                  </div>
+
+                  <div className="space-y-1 flex-1">
+                    {items.slice(0, 3).map((post) => {
+                      const st = STATUS_STYLE[post.status];
+                      return (
+                        <button
+                          key={post.id}
+                          type="button"
+                          onClick={() => setSelectedPost(post)}
+                          className={`w-full text-left px-1.5 py-1 rounded-sm border-l-2 ${st.border} bg-[#F9FAFB] hover:bg-[#EFF6FF] transition-colors flex items-center gap-1.5 min-w-0`}
+                        >
+                          <PlatformIcon
+                            platform={post.platforms[0]?.platform ?? "youtube"}
+                            size={12}
+                          />
+                          <span className="text-[10px] font-mono text-[#6B7280] shrink-0 hidden sm:inline">
+                            {formatICTTime(post.isoTime).replace(/ (AM|PM)/, "$1")}
+                          </span>
+                          <span className="text-[11px] font-medium text-[#14171F] truncate">
+                            {post.title}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {items.length > 3 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAnchorDate(cell.key);
+                          setViewMode("day");
+                        }}
+                        className="w-full text-left px-1.5 text-[10px] font-medium text-[#2563EB] hover:underline"
+                      >
+                        +{items.length - 3} more
+                      </button>
+                    )}
                   </div>
                 </div>
               );
-            })
+            })}
+          </div>
+        </div>
+      ) : viewMode === "week" ? (
+        /* WEEKLY VIEW */
+        <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
+          <div className="grid grid-cols-1 md:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-[#E5E7EB]">
+            {weekDays.map((day) => {
+              const items = postsByDay[day.key] ?? [];
+              const isToday = day.key === todayKey;
+              return (
+                <div
+                  key={day.key}
+                  className={`min-h-[260px] flex flex-col ${
+                    isToday ? "bg-[#F8FAFF]" : "bg-white"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAnchorDate(day.key);
+                      setViewMode("day");
+                    }}
+                    className="px-3 py-2.5 border-b border-[#E5E7EB] flex items-center justify-between text-left hover:bg-[#F3F4F6]/60 transition-colors"
+                  >
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                        {day.weekday}
+                      </div>
+                      <div
+                        className={`text-sm font-semibold mt-0.5 ${
+                          isToday ? "text-[#2563EB]" : "text-[#14171F]"
+                        }`}
+                      >
+                        {day.monthShort} {day.dayNum}
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-mono text-[#6B7280]">
+                      {items.length}
+                    </span>
+                  </button>
+
+                  <div className="p-2 space-y-2 flex-1">
+                    {items.length === 0 ? (
+                      <div className="py-6 text-center text-[11px] text-[#9CA3AF]">
+                        No posts
+                      </div>
+                    ) : (
+                      items.map((post) => {
+                        const st = STATUS_STYLE[post.status];
+                        return (
+                          <div
+                            key={post.id}
+                            onClick={() => setSelectedPost(post)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                setSelectedPost(post);
+                              }
+                            }}
+                            className={`p-2 rounded border border-[#E5E7EB] border-l-2 ${st.border} bg-white hover:border-[#BFDBFE] transition-colors cursor-pointer space-y-1.5`}
+                          >
+                            <div className="flex items-center justify-between gap-1 text-[10px]">
+                              <span className="font-mono text-[#374151] inline-flex items-center gap-1">
+                                <Clock className="h-2.5 w-2.5 text-[#9CA3AF]" />
+                                {formatICTTime(post.isoTime)}
+                              </span>
+                              <span
+                                className={`h-2 w-2 rounded-full ${st.dot}`}
+                                title={st.label}
+                              />
+                            </div>
+
+                            {post.thumbnailUrl && (
+                              <img
+                                src={post.thumbnailUrl}
+                                alt=""
+                                className="w-full h-16 object-cover rounded-sm bg-[#14171F]"
+                              />
+                            )}
+
+                            <div className="text-xs font-medium text-[#14171F] line-clamp-2 leading-snug">
+                              {post.title}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                              {post.platforms.map((pl, idx) => (
+                                <span
+                                  key={`${pl.platform}-${idx}`}
+                                  title={`${pl.accountName} (${pl.jobStatus || post.status})`}
+                                  className="inline-flex items-center gap-1 text-[10px] text-[#4B5563]"
+                                >
+                                  <PlatformIcon platform={pl.platform} size={12} />
+                                  <span className="truncate max-w-[90px]">
+                                    {pl.accountName}
+                                  </span>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        /* DAILY VIEW */
+        <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#E5E7EB] bg-[#FAFAF8] flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#14171F]">
+              {dayPosts.length} post{dayPosts.length === 1 ? "" : "s"} on{" "}
+              {anchorDate}
+            </span>
+            <button
+              type="button"
+              onClick={() => setViewMode("week")}
+              className="text-xs font-medium text-[#2563EB] hover:underline"
+            >
+              Back to Week
+            </button>
+          </div>
+
+          {dayPosts.length === 0 ? (
+            <div className="p-10 text-center space-y-2">
+              <p className="text-xs text-[#6B7280]">
+                No posts scheduled or published on this day.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate("/publish")}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#EFF6FF] text-[#1D4ED8] text-xs font-medium"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Schedule for this day
+              </button>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#E5E7EB]">
+              {dayPosts.map((post) => {
+                const st = STATUS_STYLE[post.status];
+                return (
+                  <div
+                    key={post.id}
+                    className={`p-4 border-l-4 ${st.border} flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#FAFAF8] transition-colors`}
+                  >
+                    <div
+                      onClick={() => setSelectedPost(post)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") setSelectedPost(post);
+                      }}
+                      className="flex items-start gap-3.5 min-w-0 flex-1 cursor-pointer"
+                    >
+                      {post.thumbnailUrl ? (
+                        <img
+                          src={post.thumbnailUrl}
+                          alt=""
+                          className="h-16 w-12 rounded object-cover bg-[#14171F] border border-[#E5E7EB] shrink-0"
+                        />
+                      ) : (
+                        <div className="h-16 w-12 rounded bg-[#F3F4F6] text-[#6B7280] flex items-center justify-center shrink-0">
+                          <Film className="h-5 w-5" />
+                        </div>
+                      )}
+
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="font-mono font-medium text-[#14171F]">
+                            {formatICTTime(post.isoTime)} ICT
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-semibold ${st.badge}`}
+                          >
+                            {st.label}
+                          </span>
+                        </div>
+                        <div className="text-sm font-semibold text-[#14171F] truncate">
+                          {post.title}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#5B6270]">
+                          {post.platforms.map((pl, idx) => (
+                            <span
+                              key={`${pl.platform}-${idx}`}
+                              className="inline-flex items-center gap-1.5"
+                            >
+                              <PlatformIcon platform={pl.platform} size={14} />
+                              <span>{pl.accountName}</span>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPost(post)}
+                        className="px-2.5 py-1.5 rounded border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#374151]"
+                      >
+                        Preview
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(post)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#374151]"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        Edit
+                      </button>
+                      {post.status === "pending_approval" && post.campaign && (
+                        <button
+                          type="button"
+                          onClick={() => void handleApprove(post.campaign!.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-medium"
+                        >
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          Approve
+                        </button>
+                      )}
+                      {post.status === "failed" && post.campaign && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRetry(post.campaign!.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Retry
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => requestDelete(post)}
+                        className="p-1.5 rounded border border-[#E5E7EB] text-[#6B7280] hover:text-[#DC2626] hover:border-[#FECACA]"
+                        title="Delete post"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
       )}
-      <SafeDeleteModal target={deleteTarget} onClose={() => setDeleteTarget(null)} />
+
+      {/* Slide-Over Video Preview & Publishing Details Drawer */}
+      {selectedPost && (
+        <div className="fixed inset-0 z-40 flex justify-end">
+          <div
+            className="fixed inset-0 bg-black/35"
+            onClick={() => setSelectedPost(null)}
+          />
+          <aside className="relative z-10 w-full max-w-md bg-white h-full border-l border-[#E5E7EB] shadow-2xl flex flex-col">
+            <div className="px-4 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                    STATUS_STYLE[selectedPost.status].badge
+                  }`}
+                >
+                  {STATUS_STYLE[selectedPost.status].label}
+                </span>
+                <span className="text-xs font-mono text-[#6B7280] truncate">
+                  {formatICTFull(selectedPost.isoTime)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedPost(null)}
+                className="p-1 rounded hover:bg-[#F3F4F6] text-[#6B7280]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              {/* Video / Thumbnail Preview */}
+              {selectedPost.videoUrl ? (
+                <div className="rounded-md overflow-hidden bg-black border border-[#E5E7EB] flex justify-center">
+                  <video
+                    src={selectedPost.videoUrl}
+                    poster={selectedPost.thumbnailUrl}
+                    controls
+                    className="max-h-72 w-auto"
+                  />
+                </div>
+              ) : selectedPost.thumbnailUrl ? (
+                <div className="rounded-md overflow-hidden bg-[#14171F] border border-[#E5E7EB]">
+                  <img
+                    src={selectedPost.thumbnailUrl}
+                    alt={selectedPost.title}
+                    className="w-full max-h-60 object-contain"
+                  />
+                </div>
+              ) : (
+                <div className="h-36 rounded-md bg-[#F9FAFB] border border-[#E5E7EB] flex flex-col items-center justify-center gap-1.5 text-xs text-[#6B7280]">
+                  <Film className="h-6 w-6 text-[#9CA3AF]" />
+                  <span>No local preview available</span>
+                </div>
+              )}
+
+              {/* Title & Caption */}
+              <div className="space-y-1.5">
+                <h2 className="text-sm font-semibold text-[#14171F] leading-snug">
+                  {selectedPost.title}
+                </h2>
+                {selectedPost.caption && (
+                  <p className="text-xs text-[#4B5563] whitespace-pre-wrap leading-relaxed bg-[#FAFAF8] p-3 rounded border border-[#ECEEEB]">
+                    {selectedPost.caption}
+                  </p>
+                )}
+                {selectedPost.firstComment && (
+                  <div className="text-xs text-[#5B6270] pt-1">
+                    <span className="font-semibold text-[#374151]">
+                      First Comment:{" "}
+                    </span>
+                    {selectedPost.firstComment}
+                  </div>
+                )}
+              </div>
+
+              {/* Destination Accounts & Job Breakdown */}
+              <div className="space-y-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                  Destinations ({selectedPost.platforms.length})
+                </div>
+                <div className="border border-[#E5E7EB] rounded-md divide-y divide-[#F3F4F6]">
+                  {selectedPost.platforms.map((pl, idx) => (
+                    <div
+                      key={`${pl.platform}-${idx}`}
+                      className="px-3 py-2.5 flex items-start justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-start gap-2 min-w-0">
+                        <PlatformIcon
+                          platform={pl.platform}
+                          size={16}
+                          className="mt-0.5"
+                        />
+                        <div className="min-w-0">
+                          <div className="font-medium text-[#14171F] truncate">
+                            {pl.accountName}
+                          </div>
+                          <div className="text-[11px] text-[#6B7280] capitalize">
+                            {pl.jobStatus || selectedPost.status}
+                          </div>
+                          {pl.errorMessage && (
+                            <div className="mt-1 text-[11px] text-[#B91C1C]">
+                              {pl.errorMessage}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      {pl.remoteUrl && (
+                        <a
+                          href={pl.remoteUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2563EB] hover:underline shrink-0"
+                        >
+                          Open <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Drawer Footer Actions */}
+            <div className="p-4 border-t border-[#E5E7EB] bg-[#FAFAF8] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openEditModal(selectedPost)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#14171F]"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  {selectedPost.kind === "campaign"
+                    ? "Edit / Reschedule"
+                    : "Edit Details"}
+                </button>
+
+                {selectedPost.status === "pending_approval" &&
+                  selectedPost.campaign && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleApprove(selectedPost.campaign!.id)
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-medium"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      Approve
+                    </button>
+                  )}
+
+                {selectedPost.status === "failed" && selectedPost.campaign && (
+                  <button
+                    type="button"
+                    onClick={() => void handleRetry(selectedPost.campaign!.id)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Retry Failed
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => requestDelete(selectedPost)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-[#DC2626] hover:bg-[#FEF2F2]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Edit & Reschedule Modal */}
+      {editingPost && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={(e) => void handleSaveEdit(e)}
+            className="w-full max-w-lg bg-white border border-[#E5E7EB] rounded-lg shadow-2xl overflow-hidden"
+          >
+            <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between bg-[#FAFAF8]">
+              <h3 className="text-sm font-semibold text-[#14171F]">
+                {editingPost.kind === "campaign"
+                  ? "Edit & Reschedule Post"
+                  : editingPost.kind === "youtube"
+                    ? "Edit YouTube Video"
+                    : "Edit Facebook Post"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingPost(null)}
+                className="p-1 text-[#6B7280] hover:text-[#14171F]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-3 text-xs">
+              {editingPost.kind !== "facebook" && (
+                <label className="block space-y-1">
+                  <span className="font-medium text-[#374151]">Title</span>
+                  <input
+                    type="text"
+                    required
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    className="w-full px-3 py-2 rounded-md border border-[#D1D5DB] focus:outline-none focus:border-[#2563EB]"
+                  />
+                </label>
+              )}
+
+              <label className="block space-y-1">
+                <span className="font-medium text-[#374151]">
+                  {editingPost.kind === "youtube" ? "Description" : "Caption"}
+                </span>
+                <textarea
+                  rows={4}
+                  value={editCaption}
+                  onChange={(e) => setEditCaption(e.target.value)}
+                  className="w-full px-3 py-2 rounded-md border border-[#D1D5DB] focus:outline-none focus:border-[#2563EB]"
+                />
+              </label>
+
+              {editingPost.kind === "campaign" && (
+                <>
+                  <label className="block space-y-1">
+                    <span className="font-medium text-[#374151]">
+                      First Comment (Optional)
+                    </span>
+                    <input
+                      type="text"
+                      value={editFirstComment}
+                      onChange={(e) => setEditFirstComment(e.target.value)}
+                      className="w-full px-3 py-2 rounded-md border border-[#D1D5DB] focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <label className="block space-y-1">
+                      <span className="font-medium text-[#374151]">
+                        Date (Phnom Penh ICT)
+                      </span>
+                      <input
+                        type="date"
+                        value={editDate}
+                        onChange={(e) => setEditDate(e.target.value)}
+                        className="w-full px-3 py-2 rounded-md border border-[#D1D5DB] font-mono focus:outline-none focus:border-[#2563EB]"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="font-medium text-[#374151]">
+                        Time (ICT)
+                      </span>
+                      <input
+                        type="time"
+                        value={editTime}
+                        onChange={(e) => setEditTime(e.target.value)}
+                        className="w-full px-3 py-2 rounded-md border border-[#D1D5DB] font-mono focus:outline-none focus:border-[#2563EB]"
+                      />
+                    </label>
+                  </div>
+                </>
+              )}
+
+              {editingPost.kind === "youtube" && (
+                <label className="block space-y-1">
+                  <span className="font-medium text-[#374151]">
+                    Privacy Status
+                  </span>
+                  <select
+                    value={editPrivacy}
+                    onChange={(e) => setEditPrivacy(e.target.value)}
+                    className="w-full px-3 py-2 rounded-md border border-[#D1D5DB] focus:outline-none focus:border-[#2563EB]"
+                  >
+                    <option value="public">Public</option>
+                    <option value="unlisted">Unlisted</option>
+                    <option value="private">Private</option>
+                  </select>
+                </label>
+              )}
+            </div>
+
+            <div className="px-4 py-3 border-t border-[#E5E7EB] bg-[#FAFAF8] flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingPost(null)}
+                className="px-3 py-1.5 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#374151]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {savingEdit && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <SafeDeleteModal
+        target={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   );
 };

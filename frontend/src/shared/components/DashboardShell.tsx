@@ -16,6 +16,7 @@ import {
   ScrollText,
   Send,
   Share2,
+  Sparkles,
   Users,
   X,
 } from "lucide-react";
@@ -44,10 +45,11 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     title: "Publish & Grow",
     items: [
       { id: "overview", to: "/", label: "Dashboard", khmer: "ទិដ្ឋភាពទូទៅ", icon: LayoutDashboard },
-      { id: "publish", to: "/publish", label: "Publishing Center", khmer: "ផុសច្រើនផេក & វីដេអូ", icon: Share2 },
       { id: "calendar", to: "/calendar", label: "Calendar", khmer: "ប្រតិទិនផុស", icon: CalendarDays },
+      { id: "publish", to: "/publish", label: "Publishing Center", khmer: "ផុសច្រើនផេក & វីដេអូ", icon: Share2 },
+      { id: "automation", to: "/automation", label: "Automation", khmer: "គោលនយោបាយស្វ័យប្រវត្តិ", icon: Bot },
+      { id: "research", to: "/research", label: "AI Research", khmer: "ស្រាវជ្រាវប្រធានបទ AI", icon: Sparkles },
       { id: "accounts", to: "/accounts", label: "Accounts", khmer: "គណនី & ផេកទាំងអស់", icon: Users },
-      { id: "automation", to: "/automation", label: "Automation", khmer: "ស្វ័យប្រវត្តិ & AI", icon: Bot },
       { id: "analytics", to: "/analytics", label: "Analytics", khmer: "ស្ថិតិ & លទ្ធផល", icon: BarChart3 },
     ],
   },

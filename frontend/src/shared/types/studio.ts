@@ -7,6 +7,7 @@ export type DashboardSection =
   | "publish"
   | "calendar"
   | "automation"
+  | "research"
   | "analytics"
   | "logs"
   | "memory";

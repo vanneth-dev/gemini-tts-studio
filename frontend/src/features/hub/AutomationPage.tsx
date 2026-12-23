@@ -1,117 +1,134 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  AlertCircle,
+  ArrowRight,
   Bot,
+  Check,
   CheckCircle2,
   Clock,
+  Loader2,
   Pause,
   Play,
   RefreshCw,
-  Search,
+  Save,
+  ShieldCheck,
   Sparkles,
-  Wand2,
+  XCircle,
 } from "lucide-react";
-import { extractErrorMessage } from "../../shared/types/studio";
 import {
   getAutomationState,
   listDestinationGroups,
   pauseAutomation,
-  researchCambodiaTopics,
   resumeAutomation,
   saveAutomationConfig,
   type AutomationConfig,
   type AutomationRun,
   type DestinationGroup,
-  type ResearchTopicIdea,
 } from "./api";
 
-const CAMBODIA_PRESETS: Array<{
+const PRESETS: Array<{
   id: AutomationConfig["preset"];
-  title: string;
+  label: string;
   khmer: string;
   desc: string;
-  defaultTimes: string[];
+  times: string[];
+  requireApproval: boolean;
 }> = [
   {
     id: "one_per_day",
-    title: "1 Video / Day",
+    label: "1 Video / Day",
     khmer: "១ វីដេអូ / ថ្ងៃ",
-    desc: "Phnom Penh evening peak at 7:30 PM ICT",
-    defaultTimes: ["19:30"],
+    desc: "Phnom Penh evening prime time (19:30 ICT)",
+    times: ["19:30"],
+    requireApproval: true,
   },
   {
     id: "two_per_day",
-    title: "2 Videos / Day",
+    label: "2 Videos / Day",
     khmer: "២ វីដេអូ / ថ្ងៃ",
-    desc: "Lunch break (12:00 PM) + Evening peak (7:30 PM ICT)",
-    defaultTimes: ["12:00", "19:30"],
+    desc: "Lunch break (12:00 ICT) + evening prime (19:30 ICT)",
+    times: ["12:00", "19:30"],
+    requireApproval: true,
   },
   {
     id: "weekdays_only",
-    title: "Weekdays Only",
+    label: "Weekdays Only",
     khmer: "ច័ន្ទ – សុក្រ",
-    desc: "Mon–Fri at 7:30 PM ICT for students & office workers",
-    defaultTimes: ["19:30"],
+    desc: "Mon–Fri consistent evening cadence",
+    times: ["19:30"],
+    requireApproval: true,
   },
   {
     id: "weekends_only",
-    title: "Weekends Only",
+    label: "Weekends Only",
     khmer: "សៅរ៍ – អាទិត្យ",
-    desc: "Sat–Sun at 11:00 AM & 8:00 PM ICT",
-    defaultTimes: ["11:00", "20:00"],
+    desc: "Saturday & Sunday morning + evening slots",
+    times: ["10:30", "19:30"],
+    requireApproval: true,
   },
   {
     id: "manual_approval",
-    title: "Manual Approval Mode",
+    label: "Manual Approval",
     khmer: "ពិនិត្យមុនផុស",
-    desc: "AI prepares & queues posts; nothing publishes until you approve",
-    defaultTimes: ["19:30"],
+    desc: "Queue all campaigns until approved in Calendar",
+    times: ["19:30"],
+    requireApproval: true,
   },
   {
     id: "full_auto",
-    title: "Full Auto Publishing",
-    khmer: "ផុសស្វ័យប្រវត្តិ ១០០%",
-    desc: "Authorized automatic publishing across your selected destination group",
-    defaultTimes: ["19:30"],
+    label: "Full Auto",
+    khmer: "ផុសស្វ័យប្រវត្តិពេញលេញ",
+    desc: "Publish approved schedules automatically with retries",
+    times: ["12:00", "19:30"],
+    requireApproval: false,
   },
 ];
 
+function formatICT(iso?: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("en-US", {
+    timeZone: "Asia/Phnom_Penh",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export const AutomationPage: React.FC = () => {
   const navigate = useNavigate();
-  const [config, setConfig] = useState<AutomationConfig>({
-    preset: "one_per_day",
-    enabled: false,
-    requireApproval: true,
-    timezone: "Asia/Phnom_Penh",
-    times: ["19:30"],
-    defaultGroupId: "",
-    defaultDestinationIds: [],
-  });
+  const [config, setConfig] = useState<AutomationConfig | null>(null);
   const [runs, setRuns] = useState<AutomationRun[]>([]);
   const [groups, setGroups] = useState<DestinationGroup[]>([]);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [errMsg, setErrMsg] = useState<string | null>(null);
-
-  // Autonomous Cambodia Topic Research Agent
-  const [niche, setNiche] = useState(
-    "Tech, AI Tools, Coding Comedy & Digital Skills in Phnom Penh, Cambodia",
-  );
-  const [researching, setResearching] = useState(false);
-  const [ideas, setIdeas] = useState<ResearchTopicIdea[]>([]);
-  const [researchSource, setResearchSource] = useState<string>("");
+  const [toggling, setToggling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [historyFilter, setHistoryFilter] = useState<
+    "all" | "completed" | "failed" | "research"
+  >("all");
 
   const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
-      const [state, g] = await Promise.all([
+      const [state, groupList] = await Promise.all([
         getAutomationState(),
         listDestinationGroups(),
       ]);
       setConfig(state.config);
-      setRuns(state.runs);
-      setGroups(g);
+      setRuns(state.runs ?? []);
+      setGroups(groupList);
     } catch (err) {
-      setErrMsg(extractErrorMessage(err));
+      setError(
+        err instanceof Error ? err.message : "Failed to load automation state.",
+      );
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -119,342 +136,399 @@ export const AutomationPage: React.FC = () => {
     void load();
   }, [load]);
 
-  const applyPreset = async (preset: (typeof CAMBODIA_PRESETS)[number]) => {
-    setSaving(true);
-    setErrMsg(null);
-    setMsg(null);
-    const next: AutomationConfig = {
+  const showNotice = (msg: string) => {
+    setNotice(msg);
+    window.setTimeout(() => setNotice(null), 3500);
+  };
+
+  const applyPreset = (preset: (typeof PRESETS)[number]) => {
+    if (!config) return;
+    setConfig({
       ...config,
       preset: preset.id,
-      times: preset.defaultTimes,
-      requireApproval:
-        preset.id === "full_auto"
-          ? false
-          : preset.id === "manual_approval"
-            ? true
-            : config.requireApproval,
-      enabled: preset.id === "full_auto" ? true : config.enabled,
-    };
-    try {
-      const saved = await saveAutomationConfig(next);
-      setConfig(saved);
-      setMsg(`Applied Cambodia preset: ${preset.title} (Asia/Phnom_Penh).`);
-      void load();
-    } catch (err) {
-      setErrMsg(extractErrorMessage(err));
-    } finally {
-      setSaving(false);
-    }
+      times: preset.times,
+      requireApproval: preset.requireApproval,
+      timezone: "Asia/Phnom_Penh",
+    });
   };
 
-  const handleToggleRunning = async () => {
+  const handleSave = async () => {
+    if (!config) return;
     setSaving(true);
-    try {
-      const saved = config.enabled
-        ? await pauseAutomation()
-        : await resumeAutomation();
-      setConfig(saved);
-      setMsg(saved.enabled ? "Automation resumed." : "Automation paused.");
-      void load();
-    } catch (err) {
-      setErrMsg(extractErrorMessage(err));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSaveDetails = async () => {
-    setSaving(true);
+    setError(null);
     try {
       const saved = await saveAutomationConfig(config);
       setConfig(saved);
-      setMsg("Saved automation settings.");
-      void load();
+      showNotice("Automation policy saved.");
     } catch (err) {
-      setErrMsg(extractErrorMessage(err));
+      setError(
+        err instanceof Error ? err.message : "Failed to save automation policy.",
+      );
     } finally {
       setSaving(false);
     }
   };
 
-  const handleRunResearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setResearching(true);
-    setErrMsg(null);
+  const handleToggleEnabled = async () => {
+    if (!config) return;
+    setToggling(true);
+    setError(null);
     try {
-      const res = await researchCambodiaTopics(niche);
-      setIdeas(res.ideas);
-      setResearchSource(res.source);
-      void load();
+      const updated = config.enabled
+        ? await pauseAutomation()
+        : await resumeAutomation();
+      setConfig(updated);
+      showNotice(
+        updated.enabled
+          ? "Automation worker resumed."
+          : "Automation worker paused.",
+      );
     } catch (err) {
-      setErrMsg(extractErrorMessage(err));
+      setError(
+        err instanceof Error ? err.message : "Could not update worker state.",
+      );
     } finally {
-      setResearching(false);
+      setToggling(false);
     }
   };
 
+  const filteredRuns = useMemo(() => {
+    return runs.filter((r) => {
+      if (historyFilter === "completed") return r.status === "completed";
+      if (historyFilter === "failed") return r.status !== "completed";
+      if (historyFilter === "research") {
+        return r.runType.toLowerCase().includes("research");
+      }
+      return true;
+    });
+  }, [runs, historyFilter]);
+
   return (
-    <div className="space-y-4">
-      {/* Header + Pause / Resume */}
-      <div className="studio-card px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Bot className="h-4 w-4 text-[#3B82F6]" />
-          <div>
-            <h1 className="text-sm font-semibold text-[#14171F] leading-tight">
-              Cambodia Automation & AI Topic Research
-              <span className="ml-1.5 text-xs font-normal text-[#525866]">
-                · ប្រព័ន្ធស្វ័យប្រវត្តិ (Asia/Phnom_Penh)
-              </span>
-            </h1>
-            <p className="text-[11px] text-[#6B7280]">
-              1-click posting presets, approval policy, and autonomous Khmer content topic research.
-            </p>
+    <div className="space-y-6">
+      {/* Header & Worker Controls */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-[#E5E7EB] pb-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-xs text-[#5B6270]">
+            <Bot className="h-3.5 w-3.5 text-[#2563EB]" />
+            <span>15s Background Worker · Asia/Phnom_Penh (ICT · UTC+7)</span>
           </div>
+          <h1 className="text-xl font-semibold tracking-tight text-[#14171F]">
+            Automation Policy
+            <span className="ml-2 text-sm font-normal text-[#6B7280]">
+              ស្វ័យប្រវត្តិកម្មផុសវីដេអូ
+            </span>
+          </h1>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void handleToggleRunning()}
-          disabled={saving}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-semibold text-white ${
-            config.enabled
-              ? "bg-[#D97706] hover:bg-[#B45309]"
-              : "bg-[#16A34A] hover:bg-[#15803D]"
-          }`}
-        >
-          {config.enabled ? (
-            <>
-              <Pause className="h-3.5 w-3.5" /> Pause Automation
-            </>
-          ) : (
-            <>
-              <Play className="h-3.5 w-3.5" /> Resume Automation
-            </>
-          )}
-        </button>
-      </div>
-
-      {errMsg && (
-        <div className="p-2.5 rounded-[4px] bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
-          {errMsg}
-        </div>
-      )}
-      {msg && (
-        <div className="p-2.5 rounded-[4px] bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#166534] flex items-center gap-1.5">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          {msg}
-        </div>
-      )}
-
-      {/* 6 One-Click Cambodia Presets */}
-      <div className="studio-card p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xs font-semibold text-[#14171F]">
-            One-Click Cambodia Posting Presets (ICT · UTC+7)
-          </h2>
-          <span
-            className={`text-[11px] font-medium px-2 py-0.5 rounded-[3px] ${
-              config.enabled
-                ? "bg-[#F0FDF4] text-[#15803D]"
-                : "bg-[#F3F4F6] text-[#4B5563]"
-            }`}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate("/research")}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-xs font-medium text-[#14171F]"
           >
-            Status: {config.enabled ? "ACTIVE" : "PAUSED"} ·{" "}
-            {config.requireApproval ? "Manual Approval Required" : "Auto-Publish Authorized"}
-          </span>
-        </div>
+            <Sparkles className="h-3.5 w-3.5 text-[#2563EB]" />
+            AI Research
+            <ArrowRight className="h-3 w-3 text-[#6B7280]" />
+          </button>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-          {CAMBODIA_PRESETS.map((p) => {
-            const active = config.preset === p.id;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                disabled={saving}
-                onClick={() => void applyPreset(p)}
-                className={`text-left p-3 rounded-[4px] border transition-colors ${
-                  active
-                    ? "bg-[#EFF6FF] border-[#3B82F6]"
-                    : "bg-[#F9FAFB] border-[#E5E7EB] hover:bg-white"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-semibold text-[#14171F]">{p.title}</span>
-                  <span className="text-[10px] text-[#525866]">{p.khmer}</span>
-                </div>
-                <p className="text-[11px] text-[#6B7280] mt-1">{p.desc}</p>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Fine-tune approval & default destination group */}
-        <div className="pt-2 border-t border-[#F3F4F6] flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center gap-1.5 text-[#374151] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={config.requireApproval}
-                onChange={(e) =>
-                  setConfig((prev) => ({ ...prev, requireApproval: e.target.checked }))
-                }
-              />
-              Require manual approval before publishing
-            </label>
-
-            <label className="inline-flex items-center gap-1.5 text-[#374151]">
-              <span>Default Group:</span>
-              <select
-                value={config.defaultGroupId}
-                onChange={(e) =>
-                  setConfig((prev) => ({ ...prev, defaultGroupId: e.target.value }))
-                }
-                className="px-2 py-1 rounded-md border border-[#D8DCE6] bg-white text-xs"
-              >
-                <option value="">All Enabled Destinations</option>
-                {groups.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name} ({g.destinationIds.length})
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          {config && (
+            <button
+              type="button"
+              disabled={toggling}
+              onClick={() => void handleToggleEnabled()}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors disabled:opacity-50 ${
+                config.enabled
+                  ? "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA] hover:bg-[#FEE2E2]"
+                  : "bg-[#16A34A] text-white hover:bg-[#15803D]"
+              }`}
+            >
+              {config.enabled ? (
+                <>
+                  <Pause className="h-3.5 w-3.5" />
+                  Pause Worker
+                </>
+              ) : (
+                <>
+                  <Play className="h-3.5 w-3.5" />
+                  Resume Worker
+                </>
+              )}
+            </button>
+          )}
 
           <button
             type="button"
-            onClick={() => void handleSaveDetails()}
-            disabled={saving}
-            className="px-3 py-1 rounded-[4px] bg-[#14171F] text-white text-xs font-medium"
+            onClick={() => void load()}
+            disabled={loading}
+            className="p-2 rounded-md border border-[#E5E7EB] bg-white hover:bg-[#F3F4F6] text-[#4B5563]"
+            title="Refresh"
           >
-            Save Policy
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
         </div>
       </div>
 
-      {/* Autonomous AI Cambodia Topic Research */}
-      <div className="studio-card p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#3B82F6]" />
-            <div>
-              <h2 className="text-xs font-semibold text-[#14171F]">
-                AI Cambodia Topic Research Agent
-                <span className="ml-1.5 font-normal text-[#6B7280]">
-                  · ស្វែងរកប្រធានបទល្បីៗនៅកម្ពុជា
-                </span>
-              </h2>
-              <p className="text-[11px] text-[#6B7280]">
-                Generates Khmer-first hooks, optimal Phnom Penh slots, and sends directly to Video Studio.
-              </p>
-            </div>
-          </div>
-          {researchSource && (
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded-[3px] bg-[#F3F4F6] text-[#4B5563]">
-              Engine: {researchSource}
-            </span>
-          )}
+      {/* Feedback */}
+      {error && (
+        <div className="flex items-center gap-2 px-4 py-2.5 rounded-md bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
         </div>
+      )}
+      {notice && (
+        <div className="flex items-center gap-2 px-4 py-2.5 rounded-md bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#166534]">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{notice}</span>
+        </div>
+      )}
 
-        <form onSubmit={(e) => void handleRunResearch(e)} className="flex flex-wrap gap-2">
-          <input
-            type="text"
-            value={niche}
-            onChange={(e) => setNiche(e.target.value)}
-            placeholder="Cambodia niche (e.g. Tech, AI, Coding, Business, Study Tips)..."
-            className="flex-1 min-w-[240px] px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs"
-          />
-          <button
-            type="submit"
-            disabled={researching}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium disabled:opacity-50"
-          >
-            {researching ? (
-              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Search className="h-3.5 w-3.5" />
-            )}
-            {researching ? "Researching..." : "Research Cambodia Topics"}
-          </button>
-        </form>
+      {loading || !config ? (
+        <div className="bg-white border border-[#E5E7EB] rounded-lg p-10 flex items-center justify-center gap-2 text-xs text-[#6B7280]">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Loading automation configuration...
+        </div>
+      ) : (
+        <>
+          {/* Live Status Summary Bar */}
+          <section className="bg-white border border-[#E5E7EB] rounded-lg grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#E5E7EB]">
+            <div className="p-4">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
+                Worker State
+              </div>
+              <div className="mt-1 flex items-center gap-2 text-sm font-semibold">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    config.enabled ? "bg-[#16A34A]" : "bg-[#D97706]"
+                  }`}
+                />
+                <span className="text-[#14171F]">
+                  {config.enabled ? "Active · Publishing Due Jobs" : "Paused"}
+                </span>
+              </div>
+            </div>
+            <div className="p-4">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
+                Active Time Slots (ICT)
+              </div>
+              <div className="mt-1 flex items-center gap-1.5 text-sm font-semibold font-mono text-[#14171F]">
+                <Clock className="h-3.5 w-3.5 text-[#2563EB]" />
+                {config.times.length > 0 ? config.times.join(" · ") : "Custom"}
+              </div>
+            </div>
+            <div className="p-4">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
+                Approval Gate
+              </div>
+              <div className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-[#14171F]">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#2563EB]" />
+                {config.requireApproval
+                  ? "Manual Approval Required"
+                  : "Full Auto Publish"}
+              </div>
+            </div>
+          </section>
 
-        {ideas.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-            {ideas.map((idea, idx) => (
-              <div
-                key={idx}
-                className="p-3 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] space-y-1.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8]">
-                    {idea.category}
-                  </span>
-                  <span className="text-[10px] font-mono text-[#525866]">
-                    {idea.recommendedSlot} · {idea.suggestedStyle}
-                  </span>
-                </div>
-                <h3 className="text-xs font-semibold text-[#14171F]">
-                  {idea.titleKhmer}
-                </h3>
-                <p className="text-[11px] text-[#374151]">
-                  <strong>Hook:</strong> {idea.hookKhmer}
+          {/* Cambodia Posting Presets Matrix */}
+          <section className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-[#14171F]">
+                  Cambodia Posting Presets
+                </h2>
+                <p className="text-[11px] text-[#6B7280]">
+                  Select a schedule rhythm aligned with Phnom Penh peak engagement hours.
                 </p>
-                <p className="text-[11px] text-[#6B7280]">{idea.whyCambodia}</p>
-                <div className="pt-1">
+              </div>
+              <span className="text-[11px] font-mono text-[#6B7280]">
+                Asia/Phnom_Penh
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-[#E5E7EB]">
+              {PRESETS.map((preset) => {
+                const active = config.preset === preset.id;
+                return (
                   <button
+                    key={preset.id}
                     type="button"
-                    onClick={() =>
-                      navigate("/video", {
-                        state: {
-                          prefillTopic: `${idea.titleKhmer}\nHook: ${idea.hookKhmer}`,
-                          prefillStyle: idea.suggestedStyle,
-                        },
+                    onClick={() => applyPreset(preset)}
+                    className={`p-4 text-left transition-colors flex flex-col justify-between gap-2 ${
+                      active
+                        ? "bg-[#F8FAFF] ring-1 ring-inset ring-[#2563EB]"
+                        : "bg-white hover:bg-[#FAFAF8]"
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#14171F]">
+                          {preset.label}
+                        </span>
+                        {active && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#1D4ED8]">
+                            <Check className="h-3 w-3" />
+                            Selected
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-[#5B6270]">
+                        {preset.khmer}
+                      </div>
+                      <p className="text-[11px] text-[#6B7280] leading-snug pt-0.5">
+                        {preset.desc}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] font-mono text-[#374151] pt-1">
+                      <span>{preset.times.join(" / ")} ICT</span>
+                      <span className="text-[10px] font-sans text-[#6B7280]">
+                        {preset.requireApproval ? "Approval" : "Auto"}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Policy Controls Bar */}
+            <div className="px-4 py-3.5 border-t border-[#E5E7EB] bg-[#FAFAF8] flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-4 text-xs">
+                <label className="inline-flex items-center gap-2 text-[#14171F] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={config.requireApproval}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        requireApproval: e.target.checked,
                       })
                     }
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-white border border-[#BFDBFE] text-[#1D4ED8] hover:bg-[#EFF6FF] text-[11px] font-medium"
-                  >
-                    <Wand2 className="h-3 w-3" />
-                    Send to Video Studio
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+                    className="rounded border-[#D1D5DB]"
+                  />
+                  <span>Require manual approval before publishing</span>
+                </label>
 
-      {/* Execution History */}
-      <div className="studio-card p-4 space-y-2">
-        <h2 className="text-xs font-semibold text-[#14171F]">
-          Automation Execution History ({runs.length})
-        </h2>
-        {runs.length === 0 ? (
-          <p className="text-xs text-[#6B7280] py-4 text-center">
-            No automation runs logged yet.
-          </p>
-        ) : (
-          <div className="divide-y divide-[#F3F4F6] max-h-[260px] overflow-y-auto">
-            {runs.map((r) => (
-              <div
-                key={r.id}
-                className="py-2 flex items-center justify-between gap-2 text-xs"
-              >
-                <div className="min-w-0">
-                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-[3px] bg-[#F3F4F6] text-[#374151] mr-2">
-                    {r.runType}
-                  </span>
-                  <span className="text-[#14171F]">{r.topic}</span>
-                </div>
-                <span className="text-[10px] font-mono text-[#6B7280] shrink-0 inline-flex items-center gap-1">
-                  <Clock className="h-3 w-3" />
-                  {new Date(r.startedAt).toLocaleString()}
-                </span>
+                <label className="inline-flex items-center gap-2">
+                  <span className="text-[#5B6270]">Default Group:</span>
+                  <select
+                    value={config.defaultGroupId}
+                    onChange={(e) =>
+                      setConfig({ ...config, defaultGroupId: e.target.value })
+                    }
+                    className="px-2.5 py-1.5 rounded-md border border-[#D1D5DB] bg-white text-xs text-[#14171F] focus:outline-none focus:border-[#2563EB]"
+                  >
+                    <option value="">All Enabled Accounts</option>
+                    {groups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name} ({g.destinationIds.length})
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
+
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void handleSave()}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-[#14171F] hover:bg-[#272B36] text-white text-xs font-semibold disabled:opacity-50 shrink-0"
+              >
+                {saving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Save className="h-3.5 w-3.5" />
+                )}
+                {saving ? "Saving..." : "Save Policy"}
+              </button>
+            </div>
+          </section>
+
+          {/* Execution History */}
+          <section className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-[#14171F]">
+                  Execution History
+                </h2>
+                <p className="text-[11px] text-[#6B7280]">
+                  Background worker runs and AI research logs recorded in SQLite.
+                </p>
+              </div>
+
+              <div className="inline-flex rounded-md border border-[#E5E7EB] p-0.5 bg-[#F9FAFB] text-[11px]">
+                {(["all", "completed", "failed", "research"] as const).map(
+                  (f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setHistoryFilter(f)}
+                      className={`px-2.5 py-1 rounded capitalize font-medium ${
+                        historyFilter === f
+                          ? "bg-white text-[#14171F] shadow-2xs"
+                          : "text-[#6B7280] hover:text-[#14171F]"
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ),
+                )}
+              </div>
+            </div>
+
+            {filteredRuns.length === 0 ? (
+              <div className="p-8 text-center text-xs text-[#6B7280]">
+                No automation runs match this filter yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#F3F4F6]">
+                {filteredRuns.slice(0, 20).map((run) => {
+                  const ok = run.status === "completed";
+                  return (
+                    <div
+                      key={run.id}
+                      className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-[#FAFAF8]"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-[#F3F4F6] text-[#374151]">
+                            {run.runType}
+                          </span>
+                          <span className="font-medium text-[#14171F] truncate">
+                            {run.topic || run.campaignId || "Scheduled run"}
+                          </span>
+                        </div>
+                        {run.errorMessage && (
+                          <div className="text-[11px] text-[#B91C1C]">
+                            {run.errorMessage}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="text-[11px] font-mono text-[#6B7280]">
+                          {formatICT(run.startedAt)} ICT
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium ${
+                            ok
+                              ? "bg-[#F0FDF4] text-[#15803D]"
+                              : "bg-[#FEF2F2] text-[#B91C1C]"
+                          }`}
+                        >
+                          {ok ? (
+                            <CheckCircle2 className="h-3 w-3" />
+                          ) : (
+                            <XCircle className="h-3 w-3" />
+                          )}
+                          {run.status}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 };

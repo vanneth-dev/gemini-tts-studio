@@ -16,6 +16,7 @@ import { PublishPage } from "./features/publish";
 import { MemoryPage, getStudioMemory } from "./features/memory";
 import {
   AccountsPage,
+  AIResearchPage,
   AnalyticsPage,
   AuditLogsPage,
   AutomationPage,
@@ -112,8 +113,9 @@ export const App: React.FC = () => {
           }
         />
         <Route path="/accounts" element={<AccountsPage />} />
-        <Route path="/calendar" element={<CalendarPage />} />
+        <Route path="/calendar" element={<CalendarPage projects={projects} />} />
         <Route path="/automation" element={<AutomationPage />} />
+        <Route path="/research" element={<AIResearchPage />} />
         <Route path="/analytics" element={<AnalyticsPage />} />
         <Route path="/logs" element={<AuditLogsPage />} />
         <Route path="/projects" element={<ProjectsPage projects={projects} />} />
