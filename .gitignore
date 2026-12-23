@@ -2,6 +2,7 @@
 .env.*
 !.env.example
 gemini-tts-studio
+gemini-tts-studio.exe
 *.log
 
 __pycache__/
