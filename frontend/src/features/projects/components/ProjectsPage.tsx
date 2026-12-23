@@ -21,7 +21,6 @@ import {
   fetchProjectTextAsset,
   openProjectFolder,
   projectMediaUrl,
-  type OpenFolderResult,
 } from "../services/projectsService";
 
 const STATUS_OPTIONS: SelectOption[] = [
@@ -158,8 +157,8 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
   const [assetText, setAssetText] = useState<string>("");
   const [assetAvailable, setAssetAvailable] = useState<boolean>(false);
   const [copiedKey, setCopiedKey] = useState<"mp4" | "cmd" | "asset" | null>(null);
-  const [openingFolder, setOpeningFolder] = useState(false);
-  const [folderFeedback, setFolderFeedback] = useState<OpenFolderResult | null>(null);
+  const [folderError, setFolderError] = useState<string | null>(null);
+  const [folderCommand, setFolderCommand] = useState<string | null>(null);
 
   const seriesPills = useMemo<SeriesPill[]>(() => {
     const seriesCounts = new Map<string, number>();
@@ -276,7 +275,8 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
   }, [selected, tab]);
 
   useEffect(() => {
-    setFolderFeedback(null);
+    setFolderError(null);
+    setFolderCommand(null);
   }, [selected?.slug]);
 
   const handleSelectProject = (project: StudioProject): void => {
@@ -312,26 +312,15 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
     }
   };
 
-  const handleOpenFolder = async (slug: string): Promise<void> => {
-    setOpeningFolder(true);
-    setFolderFeedback(null);
-    try {
-      const result = await openProjectFolder(slug);
-      setFolderFeedback(result);
-      if (result.ok) {
-        window.setTimeout(() => {
-          setFolderFeedback((prev) => {
-            if (prev?.ok) {
-              return null;
-            } else {
-              return prev;
-            }
-          });
-        }, 2500);
+  const handleOpenFolder = (slug: string): void => {
+    setFolderError(null);
+    setFolderCommand(null);
+    void openProjectFolder(slug).then((result) => {
+      if (!result.ok) {
+        setFolderError(result.error ?? "Unable to open folder.");
+        setFolderCommand(result.openCommand ?? null);
       }
-    } finally {
-      setOpeningFolder(false);
-    }
+    });
   };
 
   const hasCustomFilters =
@@ -604,12 +593,10 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                     )}
                     <button
                       type="button"
-                      disabled={openingFolder}
-                      onClick={() => void handleOpenFolder(selected.slug)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[#374151] disabled:opacity-60"
+                      onClick={() => handleOpenFolder(selected.slug)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[#374151]"
                     >
-                      <FolderOpen className="h-3.5 w-3.5" />
-                      {openingFolder ? "Opening..." : "Open Folder"}
+                      <FolderOpen className="h-3.5 w-3.5" /> Open Folder
                     </button>
                     {selectedVideoUrl.length > 0 && (
                       <a
@@ -632,22 +619,13 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                   </div>
                 </div>
 
-                {folderFeedback && folderFeedback.ok && (
-                  <div className="px-2.5 py-1.5 rounded-[4px] bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#166534] flex items-center gap-1.5">
-                    <Check className="h-3.5 w-3.5 shrink-0" />
-                    <span>Opened in Folder Manager</span>
-                  </div>
-                )}
-
-                {folderFeedback && !folderFeedback.ok && (
+                {folderError && (
                   <div className="px-2.5 py-2 rounded-[4px] bg-[#FFFBEB] border border-[#FDE68A] text-xs text-[#92400E] flex flex-wrap items-center justify-between gap-2">
-                    <span>{folderFeedback.error ?? "Unable to open folder."}</span>
-                    {folderFeedback.openCommand && (
+                    <span>{folderError}</span>
+                    {folderCommand && (
                       <button
                         type="button"
-                        onClick={() =>
-                          void handleCopyText(folderFeedback.openCommand ?? "", "cmd")
-                        }
+                        onClick={() => void handleCopyText(folderCommand, "cmd")}
                         className="inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-mono rounded-[4px] border border-[#F59E0B] bg-white hover:bg-[#FEF3C7] text-[#92400E]"
                       >
                         {copiedKey === "cmd" ? (
@@ -655,7 +633,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                         ) : (
                           <Copy className="h-3 w-3" />
                         )}
-                        {copiedKey === "cmd" ? "Copied command" : folderFeedback.openCommand}
+                        {copiedKey === "cmd" ? "Copied command" : folderCommand}
                       </button>
                     )}
                   </div>
