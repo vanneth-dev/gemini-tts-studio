@@ -154,8 +154,41 @@ func (s *Server) postYouTubeComment(ctx context.Context, videoID, token, text st
 	return id, nil
 }
 
+func (s *Server) resolveYouTubeOAuthCreds() (clientID, clientSecret, refreshToken string, source string) {
+	cfg := s.cfg.YouTube
+	if cfg.ClientID != "" && cfg.ClientSecret != "" && cfg.RefreshToken != "" {
+		return cfg.ClientID, cfg.ClientSecret, cfg.RefreshToken, "env"
+	}
+	if s.socialDB != nil && s.cipher != nil {
+		if dests, err := s.socialDB.ListDestinations(); err == nil {
+			// Prefer connected & enabled YouTube destinations first, then any enabled YouTube destination with credentials
+			for _, pass := range []bool{true, false} {
+				for _, d := range dests {
+					if d.Platform != "youtube" || !d.Enabled || !d.HasCredentials {
+						continue
+					}
+					if pass && d.Status != "connected" {
+						continue
+					}
+					creds, err := s.cipher.DecryptMap(d.EncryptedCreds)
+					if err != nil {
+						continue
+					}
+					cid := strings.TrimSpace(creds["clientId"])
+					csec := strings.TrimSpace(creds["clientSecret"])
+					rtok := strings.TrimSpace(creds["refreshToken"])
+					if cid != "" && csec != "" && rtok != "" {
+						return cid, csec, rtok, "accounts:" + d.Name
+					}
+				}
+			}
+		}
+	}
+	return cfg.ClientID, cfg.ClientSecret, cfg.RefreshToken, ""
+}
+
 // resolveYouTubeAccessToken uses an explicit Bearer token override if provided,
-// otherwise exchanges YOUTUBE_REFRESH_TOKEN via Google OAuth2 for a fresh access token.
+// otherwise exchanges YOUTUBE_REFRESH_TOKEN (from .env or a connected YouTube account in /accounts) via Google OAuth2.
 func (s *Server) resolveYouTubeAccessToken(ctx context.Context, r *http.Request, bodyToken string) (string, error) {
 	if tok := strings.TrimSpace(bodyToken); tok != "" {
 		return tok, nil
@@ -164,15 +197,15 @@ func (s *Server) resolveYouTubeAccessToken(ctx context.Context, r *http.Request,
 		return tok, nil
 	}
 
-	cfg := s.cfg.YouTube
-	if cfg.ClientID == "" || cfg.ClientSecret == "" || cfg.RefreshToken == "" {
-		return "", fmt.Errorf("YouTube OAuth credentials missing. Set YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, and YOUTUBE_REFRESH_TOKEN in .env or provide an Access Token override")
+	clientID, clientSecret, refreshToken, _ := s.resolveYouTubeOAuthCreds()
+	if clientID == "" || clientSecret == "" || refreshToken == "" {
+		return "", fmt.Errorf("YouTube OAuth credentials missing. Add a YouTube account in Accounts (/accounts), set YOUTUBE_CLIENT_ID/YOUTUBE_CLIENT_SECRET/YOUTUBE_REFRESH_TOKEN in .env, or provide an Access Token override")
 	}
 
 	form := url.Values{}
-	form.Set("client_id", cfg.ClientID)
-	form.Set("client_secret", cfg.ClientSecret)
-	form.Set("refresh_token", cfg.RefreshToken)
+	form.Set("client_id", clientID)
+	form.Set("client_secret", clientSecret)
+	form.Set("refresh_token", refreshToken)
 	form.Set("grant_type", "refresh_token")
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.ytOAuthURL(), strings.NewReader(form.Encode()))
@@ -233,15 +266,16 @@ func (s *Server) ytDoJSON(ctx context.Context, method, endpoint, accessToken str
 }
 
 func (s *Server) handleYouTubeConfig(w http.ResponseWriter, r *http.Request) {
-	cfg := s.cfg.YouTube
+	clientID, clientSecret, refreshToken, source := s.resolveYouTubeOAuthCreds()
 	base := s.ytAPIBase()
-	configured := cfg.ClientID != "" && cfg.ClientSecret != "" && cfg.RefreshToken != ""
+	configured := clientID != "" && clientSecret != "" && refreshToken != ""
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"configured":      configured,
-		"hasClientId":     cfg.ClientID != "",
-		"hasClientSecret": cfg.ClientSecret != "",
-		"hasRefreshToken": cfg.RefreshToken != "",
+		"source":          source,
+		"hasClientId":     clientID != "",
+		"hasClientSecret": clientSecret != "",
+		"hasRefreshToken": refreshToken != "",
 		"apiBaseUrl":      base,
 		"oauthTokenUrl":   s.ytOAuthURL(),
 		"endpoints": map[string]string{

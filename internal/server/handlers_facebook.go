@@ -66,6 +66,36 @@ func (s *Server) fbGraphRoot() string {
 	return base + "/" + ver
 }
 
+func (s *Server) resolveFacebookAccountFallback() (string, string) {
+	if s.socialDB == nil || s.cipher == nil {
+		return "", ""
+	}
+	dests, err := s.socialDB.ListDestinations()
+	if err != nil {
+		return "", ""
+	}
+	for _, pass := range []bool{true, false} {
+		for _, d := range dests {
+			if d.Platform != "facebook" || !d.Enabled || !d.HasCredentials {
+				continue
+			}
+			if pass && d.Status != "connected" {
+				continue
+			}
+			creds, err := s.cipher.DecryptMap(d.EncryptedCreds)
+			if err != nil {
+				continue
+			}
+			pid := firstNonEmpty(creds["pageId"], d.AccountIdentifier)
+			tok := strings.TrimSpace(creds["accessToken"])
+			if pid != "" && tok != "" {
+				return pid, tok
+			}
+		}
+	}
+	return "", ""
+}
+
 func (s *Server) resolveFacebookCreds(r *http.Request, bodyPageID, bodyToken string) (string, string) {
 	pageID := strings.TrimSpace(bodyPageID)
 	if pageID == "" {
@@ -84,6 +114,16 @@ func (s *Server) resolveFacebookCreds(r *http.Request, bodyPageID, bodyToken str
 	}
 	if token == "" {
 		token = s.cfg.Facebook.PageAccessToken
+	}
+
+	if pageID == "" || token == "" {
+		fbPageID, fbToken := s.resolveFacebookAccountFallback()
+		if pageID == "" {
+			pageID = fbPageID
+		}
+		if token == "" {
+			token = fbToken
+		}
 	}
 
 	return pageID, token
@@ -211,8 +251,8 @@ func (s *Server) postFacebookComment(ctx context.Context, objectID, token, messa
 
 func (s *Server) handleFacebookConfig(w http.ResponseWriter, r *http.Request) {
 	root := s.fbGraphRoot()
-	pageID := s.cfg.Facebook.PageID
-	pageTokenSet := s.cfg.Facebook.PageAccessToken != ""
+	pageID, token := s.resolveFacebookCreds(r, "", "")
+	pageTokenSet := token != ""
 	pageRef := pageID
 	if pageRef == "" {
 		pageRef = "{page-id}"
