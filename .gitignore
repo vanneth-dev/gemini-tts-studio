@@ -28,3 +28,7 @@ node_modules/
 /studio/projects/*
 !/studio/projects/go.mod
 /studio/export/*.mp4
+/studio/cartoon-shorts-kit/public/
+/studio/cartoon-shorts-kit/out/
+/studio/cartoon-shorts-kit/logs/
+/studio/cartoon-shorts-kit/shorts/

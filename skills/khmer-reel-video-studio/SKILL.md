@@ -19,6 +19,7 @@ All shared rules (Khmer voiceover, vowel lip-sync, `verify_sync.py` sync QA, `9:
 | **6** | **Gemini Omni Video** (hands, fluid acting, physics, cinematic scenes local code cannot do) | [khmer-omni-video.md](references/khmer-omni-video.md) |
 | **7** | **Dev Story Stick-Cartoon** (Sleek `reel-2` rigged Story Stick-Cartoon with Dev glasses/spiky-hair preset) | [chibi-story-cartoon.md](references/chibi-story-cartoon.md) (`scripts/render_stickman.py`) |
 | **8** | **Khmer Voice Only + SRT** | Stay in Step 2 + alignment below |
+| **9** | **2D Card-in-3D World Cartoon** (`storyboard.json` + Three.js 3D set + 2D card characters + Remotion) | [cartoon-3d-world.md](references/cartoon-3d-world.md) (`scripts/render_cartoon3d.py`) |
 
 **Standalone first.** These instructions work alone. Use linked resources only when available. Without tools, skip local operations, give copy-ready outputs in chat and identify unverified steps.
 
@@ -63,6 +64,7 @@ Ask `បងចង់ធ្វើវីដេអូ Style ណាថ្ងៃន�
 6. **Gemini Omni Video** (`វីដេអូ AI ចលនាធម្មជាតិ — ដៃ, មនុស្ស, Physics, ឈុតដែល Code គូរមិនស្អាត`) → read `references/khmer-omni-video.md`
 7. **Chibi Story Stick-Cartoon** (`តុក្កតា Chibi 2D + ចលនា Story Stick-Cartoon បែប Timeless Moments`) → read `references/chibi-story-cartoon.md`
 8. **Khmer Voice Only** (`បង្កើតតែសំឡេង + SRT`) → run Step 2 + alignment
+9. **2D Card-in-3D World Cartoon** (`តុក្កតា 2D Card ក្នុងពិភព 3D — Three.js + Remotion បែប cartoon-shorts-kit`) → read `references/cartoon-3d-world.md`
 
 > **Smart Auto-Routing Rule:** If any requested video needs realistic **hands, finger gestures, fluid body acting, or complex physics** that local code cannot animate cleanly, recommend or route those shots to `references/khmer-omni-video.md` (Gemini Omni) and composite Khmer voice + captions locally.
 
