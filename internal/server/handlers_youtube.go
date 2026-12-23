@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ type ytScheduleVideoJSONRequest struct {
 	PublishNow    bool     `json:"publishNow,omitempty"`
 	PrivacyStatus string   `json:"privacyStatus,omitempty"` // public | unlisted | private (when publishNow=true)
 	MadeForKids   bool     `json:"madeForKids,omitempty"`
+	UseThumbnail  *bool    `json:"useThumbnail,omitempty"`
 	AccessToken   string   `json:"accessToken,omitempty"`
 }
 
@@ -70,6 +72,46 @@ func parseYouTubeError(body []byte, statusCode int) string {
 		return fmt.Sprintf("YouTube API returned HTTP %d", statusCode)
 	}
 	return fmt.Sprintf("YouTube API HTTP %d: %s", statusCode, text)
+}
+
+func detectImageContentType(filename string, data []byte) string {
+	ext := strings.ToLower(filepath.Ext(filename))
+	switch ext {
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".png":
+		return "image/png"
+	case ".webp":
+		return "image/webp"
+	default:
+		if ct := http.DetectContentType(data); strings.HasPrefix(ct, "image/") {
+			return ct
+		}
+		return "image/png"
+	}
+}
+
+func (s *Server) uploadYouTubeThumbnail(ctx context.Context, videoID, token, filename string, imgBytes []byte) error {
+	endpoint := fmt.Sprintf("%s/upload/youtube/v3/thumbnails/set?videoId=%s", s.ytAPIBase(), url.QueryEscape(videoID))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(imgBytes))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", detectImageContentType(filename, imgBytes))
+	req.ContentLength = int64(len(imgBytes))
+
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("%s", parseYouTubeError(body, resp.StatusCode))
+	}
+	return nil
 }
 
 // resolveYouTubeAccessToken uses an explicit Bearer token override if provided,
@@ -163,9 +205,10 @@ func (s *Server) handleYouTubeConfig(w http.ResponseWriter, r *http.Request) {
 		"apiBaseUrl":      base,
 		"oauthTokenUrl":   s.ytOAuthURL(),
 		"endpoints": map[string]string{
-			"upload":   base + "/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
-			"videos":   base + "/youtube/v3/videos",
-			"channels": base + "/youtube/v3/channels",
+			"upload":     base + "/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+			"thumbnails": base + "/upload/youtube/v3/thumbnails/set",
+			"videos":     base + "/youtube/v3/videos",
+			"channels":   base + "/youtube/v3/channels",
 		},
 	})
 }
@@ -266,6 +309,7 @@ func (s *Server) handleYouTubeListScheduled(w http.ResponseWriter, r *http.Reque
 
 func (s *Server) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Request) {
 	var (
+		projectSlug   string
 		title         string
 		description   string
 		tags          []string
@@ -274,9 +318,12 @@ func (s *Server) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Reque
 		publishNow    bool
 		privacyStatus string
 		madeForKids   bool
+		useThumbnail  = true
 		bodyToken     string
 		videoReader   io.Reader
 		videoSize     int64
+		thumbBytes    []byte
+		thumbFilename string
 		cleanup       func()
 	)
 
@@ -286,6 +333,7 @@ func (s *Server) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Reque
 			writeError(w, http.StatusBadRequest, "Failed to parse multipart form: "+err.Error())
 			return
 		}
+		projectSlug = strings.TrimSpace(r.FormValue("projectSlug"))
 		title = strings.TrimSpace(r.FormValue("title"))
 		description = strings.TrimSpace(r.FormValue("description"))
 		categoryID = strings.TrimSpace(r.FormValue("categoryId"))
@@ -293,6 +341,9 @@ func (s *Server) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Reque
 		publishNow = strings.EqualFold(strings.TrimSpace(r.FormValue("publishNow")), "true")
 		privacyStatus = strings.TrimSpace(r.FormValue("privacyStatus"))
 		madeForKids = strings.EqualFold(strings.TrimSpace(r.FormValue("madeForKids")), "true")
+		if rawUse := strings.TrimSpace(r.FormValue("useThumbnail")); rawUse != "" {
+			useThumbnail = !strings.EqualFold(rawUse, "false")
+		}
 		bodyToken = r.FormValue("accessToken")
 		if rawTags := strings.TrimSpace(r.FormValue("tags")); rawTags != "" {
 			for _, t := range strings.Split(rawTags, ",") {
@@ -302,28 +353,58 @@ func (s *Server) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Reque
 			}
 		}
 
-		file, header, err := r.FormFile("video")
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "Video file field 'video' is required for multipart upload.")
+		// Optional custom thumbnail file
+		if tf, th, err := r.FormFile("thumbnail"); err == nil {
+			data, readErr := io.ReadAll(io.LimitReader(tf, maxThumbnailBytes))
+			_ = tf.Close()
+			if readErr == nil && len(data) > 0 {
+				thumbBytes = data
+				thumbFilename = th.Filename
+			}
+		}
+
+		if file, header, err := r.FormFile("video"); err == nil {
+			videoReader = file
+			videoSize = header.Size
+			cleanup = func() { _ = file.Close() }
+		} else if projectSlug != "" {
+			videoPath, ok := s.projects.ResolveVideoPath(projectSlug)
+			if !ok {
+				writeError(w, http.StatusNotFound, "Rendered MP4 not found for project: "+projectSlug)
+				return
+			}
+			f, err := os.Open(videoPath)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, "Failed to open project video: "+err.Error())
+				return
+			}
+			info, err := f.Stat()
+			if err != nil {
+				_ = f.Close()
+				writeError(w, http.StatusInternalServerError, "Failed to inspect project video: "+err.Error())
+				return
+			}
+			videoReader = f
+			videoSize = info.Size()
+			cleanup = func() { _ = f.Close() }
+		} else {
+			writeError(w, http.StatusBadRequest, "Either 'video' file or 'projectSlug' is required.")
 			return
 		}
-		videoReader = file
-		videoSize = header.Size
-		cleanup = func() { _ = file.Close() }
 	} else {
 		var req ytScheduleVideoJSONRequest
 		if err := json.NewDecoder(io.LimitReader(r.Body, 2<<20)).Decode(&req); err != nil {
 			writeError(w, http.StatusBadRequest, "Invalid JSON request body.")
 			return
 		}
-		req.ProjectSlug = strings.TrimSpace(req.ProjectSlug)
-		if req.ProjectSlug == "" {
+		projectSlug = strings.TrimSpace(req.ProjectSlug)
+		if projectSlug == "" {
 			writeError(w, http.StatusBadRequest, "projectSlug is required (or upload an MP4 via multipart/form-data).")
 			return
 		}
-		videoPath, ok := s.projects.ResolveVideoPath(req.ProjectSlug)
+		videoPath, ok := s.projects.ResolveVideoPath(projectSlug)
 		if !ok {
-			writeError(w, http.StatusNotFound, "Rendered MP4 not found for project: "+req.ProjectSlug)
+			writeError(w, http.StatusNotFound, "Rendered MP4 not found for project: "+projectSlug)
 			return
 		}
 		f, err := os.Open(videoPath)
@@ -349,10 +430,23 @@ func (s *Server) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Reque
 		publishNow = req.PublishNow
 		privacyStatus = strings.TrimSpace(req.PrivacyStatus)
 		madeForKids = req.MadeForKids
+		if req.UseThumbnail != nil {
+			useThumbnail = *req.UseThumbnail
+		}
 		bodyToken = req.AccessToken
 	}
 	if cleanup != nil {
 		defer cleanup()
+	}
+
+	// Auto-load project's output/thumbnail.png if enabled and no custom thumbnail uploaded
+	if useThumbnail && len(thumbBytes) == 0 && projectSlug != "" {
+		if thumbPath, ok := s.projects.ResolveThumbnailPath(projectSlug); ok {
+			if data, err := os.ReadFile(thumbPath); err == nil && len(data) > 0 && len(data) <= maxThumbnailBytes {
+				thumbBytes = data
+				thumbFilename = filepath.Base(thumbPath)
+			}
+		}
 	}
 
 	if title == "" {
@@ -469,15 +563,32 @@ func (s *Server) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Reque
 	}
 
 	videoID, _ := uploaded["id"].(string)
-	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":            true,
-		"videoId":       videoID,
-		"watchUrl":      "https://youtu.be/" + videoID,
-		"shortsUrl":     "https://youtube.com/shorts/" + videoID,
-		"privacyStatus": statusObj["privacyStatus"],
-		"publishAt":     statusObj["publishAt"],
-		"raw":           uploaded,
-	})
+
+	// Step 3 (optional): Upload custom thumbnail via /upload/youtube/v3/thumbnails/set
+	thumbnailUploaded := false
+	thumbnailWarning := ""
+	if useThumbnail && len(thumbBytes) > 0 && videoID != "" {
+		if err := s.uploadYouTubeThumbnail(r.Context(), videoID, token, thumbFilename, thumbBytes); err != nil {
+			thumbnailWarning = err.Error()
+		} else {
+			thumbnailUploaded = true
+		}
+	}
+
+	respObj := map[string]any{
+		"ok":                true,
+		"videoId":           videoID,
+		"watchUrl":          "https://youtu.be/" + videoID,
+		"shortsUrl":         "https://youtube.com/shorts/" + videoID,
+		"privacyStatus":     statusObj["privacyStatus"],
+		"publishAt":         statusObj["publishAt"],
+		"thumbnailUploaded": thumbnailUploaded,
+		"raw":               uploaded,
+	}
+	if thumbnailWarning != "" {
+		respObj["thumbnailWarning"] = thumbnailWarning
+	}
+	writeJSON(w, http.StatusOK, respObj)
 }
 
 func (s *Server) handleYouTubeDeleteVideo(w http.ResponseWriter, r *http.Request) {

@@ -49,6 +49,8 @@ export interface ScheduleReelProjectPayload extends FacebookCredentialOverride {
   description: string;
   scheduledPublishTime?: number;
   publishNow?: boolean;
+  useThumbnail?: boolean;
+  thumbnailFile?: File | null;
 }
 
 export interface ScheduleReelResponse {
@@ -57,6 +59,8 @@ export interface ScheduleReelResponse {
   pageId: string;
   videoState: "SCHEDULED" | "PUBLISHED";
   scheduledPublishTime?: number;
+  thumbnailUploaded?: boolean;
+  thumbnailWarning?: string;
 }
 
 export interface ReelStatusResponse {
@@ -105,9 +109,45 @@ export async function scheduleFacebookFeedPost(
 export async function scheduleFacebookReelFromProject(
   payload: ScheduleReelProjectPayload,
 ): Promise<ScheduleReelResponse> {
+  // If a custom thumbnail file is attached, send multipart so backend reads project MP4 + custom thumbnail
+  if (payload.thumbnailFile) {
+    const form = new FormData();
+    form.append("projectSlug", payload.projectSlug);
+    form.append("description", payload.description);
+    form.append("publishNow", payload.publishNow ? "true" : "false");
+    form.append("useThumbnail", payload.useThumbnail === false ? "false" : "true");
+    form.append("thumbnail", payload.thumbnailFile);
+    if (!payload.publishNow && payload.scheduledPublishTime) {
+      form.append("scheduledPublishTime", String(payload.scheduledPublishTime));
+    }
+    if (payload.pageId?.trim()) form.append("pageId", payload.pageId.trim());
+    if (payload.accessToken?.trim()) form.append("accessToken", payload.accessToken.trim());
+
+    const res = await publicApi.post<ScheduleReelResponse>(
+      APP_CONFIG.facebook.endpoints.scheduleReel,
+      form,
+      {
+        timeout: 300000,
+        headers: {
+          "Content-Type": "multipart/form-data",
+          ...buildOverrideHeaders(payload),
+        },
+      },
+    );
+    return res.data;
+  }
+
   const res = await publicApi.post<ScheduleReelResponse>(
     APP_CONFIG.facebook.endpoints.scheduleReel,
-    payload,
+    {
+      projectSlug: payload.projectSlug,
+      description: payload.description,
+      scheduledPublishTime: payload.scheduledPublishTime,
+      publishNow: payload.publishNow,
+      useThumbnail: payload.useThumbnail ?? true,
+      pageId: payload.pageId,
+      accessToken: payload.accessToken,
+    },
     {
       timeout: 300000,
       headers: buildOverrideHeaders(payload),
@@ -121,12 +161,18 @@ export async function scheduleFacebookReelUpload(params: {
   description: string;
   scheduledPublishTime?: number;
   publishNow?: boolean;
+  useThumbnail?: boolean;
+  thumbnailFile?: File | null;
   override?: FacebookCredentialOverride;
 }): Promise<ScheduleReelResponse> {
   const form = new FormData();
   form.append("video", params.file);
   form.append("description", params.description);
   form.append("publishNow", params.publishNow ? "true" : "false");
+  form.append("useThumbnail", params.useThumbnail === false ? "false" : "true");
+  if (params.thumbnailFile) {
+    form.append("thumbnail", params.thumbnailFile);
+  }
   if (!params.publishNow && params.scheduledPublishTime) {
     form.append("scheduledPublishTime", String(params.scheduledPublishTime));
   }

@@ -10,6 +10,7 @@ export interface YouTubeConfigStatus {
   oauthTokenUrl: string;
   endpoints: {
     upload: string;
+    thumbnails?: string;
     videos: string;
     channels: string;
   };
@@ -35,6 +36,8 @@ export interface ScheduleYouTubeProjectPayload {
   publishNow?: boolean;
   privacyStatus?: "public" | "unlisted" | "private";
   madeForKids?: boolean;
+  useThumbnail?: boolean;
+  thumbnailFile?: File | null;
   accessToken?: string;
 }
 
@@ -45,6 +48,8 @@ export interface ScheduleYouTubeResponse {
   shortsUrl: string;
   privacyStatus: string;
   publishAt?: string;
+  thumbnailUploaded?: boolean;
+  thumbnailWarning?: string;
 }
 
 function buildHeaders(accessToken?: string): Record<string, string> {
@@ -72,9 +77,56 @@ export async function listYouTubeScheduledVideos(
 export async function scheduleYouTubeVideoFromProject(
   payload: ScheduleYouTubeProjectPayload,
 ): Promise<ScheduleYouTubeResponse> {
+  if (payload.thumbnailFile) {
+    const form = new FormData();
+    form.append("projectSlug", payload.projectSlug);
+    form.append("title", payload.title);
+    form.append("description", payload.description);
+    form.append("publishNow", payload.publishNow ? "true" : "false");
+    form.append("madeForKids", payload.madeForKids ? "true" : "false");
+    form.append("useThumbnail", payload.useThumbnail === false ? "false" : "true");
+    form.append("thumbnail", payload.thumbnailFile);
+    if (payload.categoryId) form.append("categoryId", payload.categoryId);
+    if (payload.tags && payload.tags.length > 0) form.append("tags", payload.tags.join(","));
+    if (payload.publishNow && payload.privacyStatus) {
+      form.append("privacyStatus", payload.privacyStatus);
+    }
+    if (!payload.publishNow && payload.publishAt) {
+      form.append("publishAt", payload.publishAt);
+    }
+    if (payload.accessToken?.trim()) {
+      form.append("accessToken", payload.accessToken.trim());
+    }
+
+    const res = await publicApi.post<ScheduleYouTubeResponse>(
+      APP_CONFIG.youtube.endpoints.scheduleVideo,
+      form,
+      {
+        timeout: 300000,
+        headers: {
+          "Content-Type": "multipart/form-data",
+          ...buildHeaders(payload.accessToken),
+        },
+      },
+    );
+    return res.data;
+  }
+
   const res = await publicApi.post<ScheduleYouTubeResponse>(
     APP_CONFIG.youtube.endpoints.scheduleVideo,
-    payload,
+    {
+      projectSlug: payload.projectSlug,
+      title: payload.title,
+      description: payload.description,
+      tags: payload.tags,
+      categoryId: payload.categoryId,
+      publishAt: payload.publishAt,
+      publishNow: payload.publishNow,
+      privacyStatus: payload.privacyStatus,
+      madeForKids: payload.madeForKids,
+      useThumbnail: payload.useThumbnail ?? true,
+      accessToken: payload.accessToken,
+    },
     {
       timeout: 300000,
       headers: buildHeaders(payload.accessToken),
@@ -93,6 +145,8 @@ export async function scheduleYouTubeVideoUpload(params: {
   publishNow?: boolean;
   privacyStatus?: "public" | "unlisted" | "private";
   madeForKids?: boolean;
+  useThumbnail?: boolean;
+  thumbnailFile?: File | null;
   accessToken?: string;
 }): Promise<ScheduleYouTubeResponse> {
   const form = new FormData();
@@ -101,6 +155,10 @@ export async function scheduleYouTubeVideoUpload(params: {
   form.append("description", params.description);
   form.append("publishNow", params.publishNow ? "true" : "false");
   form.append("madeForKids", params.madeForKids ? "true" : "false");
+  form.append("useThumbnail", params.useThumbnail === false ? "false" : "true");
+  if (params.thumbnailFile) {
+    form.append("thumbnail", params.thumbnailFile);
+  }
   if (params.categoryId) form.append("categoryId", params.categoryId);
   if (params.tags && params.tags.length > 0) form.append("tags", params.tags.join(","));
   if (params.publishNow && params.privacyStatus) {

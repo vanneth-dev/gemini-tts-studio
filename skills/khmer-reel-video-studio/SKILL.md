@@ -155,7 +155,14 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
    - **What feels bad / swipe-away risk:** Boring intro, tiny/crowded text, weak contrast, off-sync voice/CC/mouth, flat visuals, or weak ending.
    - **How to improve now:** Pick the top 1–3 concrete fixes.
 4. **Auto-Improve Loop (Up to 2 Automatic Repair Passes — Never Deliver Buggy or Weak Video):** If `qa_video.py` fails, visual inspection catches a defect, OR the Viewer-Role Review scores `< 8/10` / spots a swipe-away flaw, **automatically apply the fixes, re-render, and re-run Steps 5.1–5.3** (up to 2 passes) before delivering. Never shift good audio to hide visual delay.
-5. **Deliverables & Social Pack:** Export `output/video.mp4` (or `output/reel.mp4`), `output/captions.srt`, `output/thumbnail.png`, and `output/post.txt` (and print in chat in Khmer): for `9:16` include 3 Hook titles, Facebook Reels, TikTok, YouTube Shorts SEO & Pinned Comment; for `16:9` include 3 YouTube titles, description, chapter timestamps & tags.
+5. **Deliverables & Social Pack:** Export `output/video.mp4` (or `output/reel.mp4`), `output/captions.srt`, `output/thumbnail.png`, and `output/post.txt`.
+   - **STRICT 1-Option `output/post.txt` Rule (Auto-Post Ready):** Write **ONLY 1 final, ready-to-publish version** inside `output/post.txt` — **NO** multiple A/B/C options, **NO** platform-split sections, and **NO** extra commentary so `/publish` can auto-fill Title, Tags, and Caption in 1 click. Use this exact clean format:
+     ```text
+     TITLE: <1 final high-CTR Khmer/English title, <= 90 chars>
+     TAGS: khmertech, coding, programming, shorts
+     CAPTION:
+     <1 final punchy Khmer/English caption (2–4 lines + hashtags), ready to publish directly to Facebook Reels, YouTube Shorts, and TikTok>
+     ```
 6. **Handoff, Learning & Optional Khmer Slide Deck:** Report verified paths, models used, `qa_video.py` + Viewer-Role score (and what was auto-improved), and any unverified items. Invite brief Khmer feedback, save confirmed reusable rules to `$STUDIO/.video-template/` with a 1-line summary, and offer a 1-click add-on: `បងចង់ឱ្យខ្ញុំបង្កើត Khmer Slide Deck សម្រាប់អ្នកថ្មី ពីប្រធានបទនេះបន្ថែមអត់?` (routes to `khmer-slide-deck` using the same verified facts).
 
 ## 4. Non-Negotiable Guardrails

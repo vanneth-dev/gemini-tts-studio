@@ -381,6 +381,17 @@ func (h *Handler) ResolveVideoPath(slug string) (string, bool) {
 	return target, ok
 }
 
+// ResolveThumbnailPath validates a project slug and returns the path to its cover thumbnail image.
+func (h *Handler) ResolveThumbnailPath(slug string) (string, bool) {
+	if !isValidSlug(slug) {
+		return "", false
+	}
+	parts := strings.Split(slug, "/")
+	dir := filepath.Join(append([]string{h.RootDir}, parts...)...)
+	target, _, ok := findProjectThumbnail(dir)
+	return target, ok
+}
+
 func (h *Handler) HandleServeMedia(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
 	kind := r.PathValue("kind")
