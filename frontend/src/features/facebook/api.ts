@@ -91,14 +91,41 @@ export async function getFacebookConfig(): Promise<FacebookConfigStatus> {
   return res.data;
 }
 
+export interface FacebookScheduledListResult {
+  posts: FacebookScheduledPost[];
+  source: "sqlite" | "api";
+  cached: boolean;
+  lastSyncedAt?: string;
+}
+
+export async function listFacebookScheduledPostsWithMeta(
+  override?: FacebookCredentialOverride,
+  forceRefresh = false,
+): Promise<FacebookScheduledListResult> {
+  const url = forceRefresh
+    ? `${APP_CONFIG.facebook.endpoints.scheduledPosts}?refresh=true`
+    : APP_CONFIG.facebook.endpoints.scheduledPosts;
+  const res = await publicApi.get<{
+    ok: boolean;
+    posts?: FacebookScheduledPost[];
+    source?: "sqlite" | "api";
+    cached?: boolean;
+    lastSyncedAt?: string;
+  }>(url, { headers: buildOverrideHeaders(override) });
+  return {
+    posts: res.data.posts ?? [],
+    source: res.data.source ?? (forceRefresh ? "api" : "sqlite"),
+    cached: res.data.cached ?? !forceRefresh,
+    lastSyncedAt: res.data.lastSyncedAt,
+  };
+}
+
 export async function listFacebookScheduledPosts(
   override?: FacebookCredentialOverride,
+  forceRefresh = false,
 ): Promise<FacebookScheduledPost[]> {
-  const res = await publicApi.get<{ ok: boolean; posts?: FacebookScheduledPost[] }>(
-    APP_CONFIG.facebook.endpoints.scheduledPosts,
-    { headers: buildOverrideHeaders(override) },
-  );
-  return res.data.posts ?? [];
+  const result = await listFacebookScheduledPostsWithMeta(override, forceRefresh);
+  return result.posts;
 }
 
 export async function scheduleFacebookFeedPost(

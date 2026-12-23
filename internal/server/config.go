@@ -17,6 +17,7 @@ type AppConfig struct {
 	OutputDir         string
 	VideoOutputDir    string
 	MemoryPath        string
+	DBPath            string
 	GeminiBaseURL     string
 	APIKeys           []string
 	LocalAgents       []LocalAgent
@@ -82,6 +83,7 @@ func loadConfig() AppConfig {
 	outDir := studioPath(root, os.Getenv("TTS_OUTPUT_DIR"), "studio/audio")
 	videoDir := studioPath(root, os.Getenv("TTS_VIDEO_DIR"), "studio/projects")
 	memPath := studioPath(root, os.Getenv("TTS_MEMORY_PATH"), "memory.json")
+	dbPath := studioPath(root, os.Getenv("STUDIO_DB_PATH"), "studio/studio.db")
 
 	var keys []string
 	for _, envName := range []string{"GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"} {
@@ -121,6 +123,7 @@ func loadConfig() AppConfig {
 		OutputDir:         outDir,
 		VideoOutputDir:    videoDir,
 		MemoryPath:        memPath,
+		DBPath:            dbPath,
 		GeminiBaseURL:     "https://generativelanguage.googleapis.com/v1beta/models",
 		APIKeys:           keys,
 		LocalAgents:       localAgents,

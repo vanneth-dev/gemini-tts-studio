@@ -36,6 +36,8 @@ func (s *Server) registerRoutes(mux *http.ServeMux, webRoot fs.FS) {
 	mux.HandleFunc("POST /api/youtube/videos/schedule", s.handleYouTubeScheduleVideo)
 	mux.HandleFunc("DELETE /api/youtube/videos/{videoId}", s.handleYouTubeDeleteVideo)
 
+	mux.HandleFunc("GET /api/publish/logs", s.handleListPublishLogs)
+
 	s.projects.Register(mux)
 	mux.Handle("GET /", http.FileServer(http.FS(webRoot)))
 }

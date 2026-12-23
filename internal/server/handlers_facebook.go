@@ -234,7 +234,36 @@ func (s *Server) handleFacebookConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleFacebookListScheduled(w http.ResponseWriter, r *http.Request) {
+	refresh := strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("refresh")), "true")
 	pageID, token := s.resolveFacebookCreds(r, "", "")
+
+	// Default: serve directly from local SQLite cache to save Facebook API calls
+	if !refresh {
+		cached, lastSynced, err := s.socialDB.ListCachedItems("facebook")
+		if err == nil {
+			posts := make([]map[string]any, 0, len(cached))
+			for _, c := range cached {
+				posts = append(posts, map[string]any{
+					"id":                     c.ItemID,
+					"message":                c.Message,
+					"scheduled_publish_time": c.ScheduledUnix,
+					"permalink_url":          c.URL,
+					"full_picture":           c.ThumbnailURL,
+					"created_time":           c.SyncedAt,
+				})
+			}
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":           true,
+				"pageId":       pageID,
+				"posts":        posts,
+				"source":       "sqlite",
+				"cached":       true,
+				"lastSyncedAt": lastSynced,
+			})
+			return
+		}
+	}
+
 	if pageID == "" || token == "" {
 		writeError(w, http.StatusBadRequest, "Facebook Page ID and Page Access Token are required. Set FACEBOOK_PAGE_ID and FACEBOOK_PAGE_ACCESS_TOKEN in .env or provide override credentials.")
 		return
@@ -248,15 +277,60 @@ func (s *Server) handleFacebookListScheduled(w http.ResponseWriter, r *http.Requ
 	endpoint := fmt.Sprintf("%s/%s/scheduled_posts?%s", s.fbGraphRoot(), url.PathEscape(pageID), params.Encode())
 	data, status, err := s.fbDoJSON(r.Context(), http.MethodGet, endpoint, nil)
 	if err != nil {
+		_ = s.socialDB.InsertLog(PublishLogEntry{
+			Platform: "facebook",
+			Action:   "sync",
+			Status:   "error",
+			Detail:   err.Error(),
+		})
 		writeError(w, status, err.Error())
 		return
 	}
 
+	rawList, _ := data["data"].([]any)
+	cacheItems := make([]CachedSocialItem, 0, len(rawList))
+	for _, raw := range rawList {
+		m, _ := raw.(map[string]any)
+		id, _ := m["id"].(string)
+		if id == "" {
+			continue
+		}
+		msg, _ := m["message"].(string)
+		permalink, _ := m["permalink_url"].(string)
+		pic, _ := m["full_picture"].(string)
+		var schedUnix int64
+		if v, ok := m["scheduled_publish_time"].(float64); ok {
+			schedUnix = int64(v)
+		}
+		rawJSONBytes, _ := json.Marshal(m)
+		cacheItems = append(cacheItems, CachedSocialItem{
+			Platform:      "facebook",
+			ItemID:        id,
+			AccountID:     pageID,
+			Message:       msg,
+			Status:        "scheduled",
+			ScheduledUnix: schedUnix,
+			URL:           permalink,
+			ThumbnailURL:  pic,
+			RawJSON:       string(rawJSONBytes),
+		})
+	}
+	syncedAt, _ := s.socialDB.ReplacePlatformCache("facebook", cacheItems)
+	_ = s.socialDB.InsertLog(PublishLogEntry{
+		Platform: "facebook",
+		Action:   "sync",
+		Status:   "ok",
+		Detail:   fmt.Sprintf("Synced %d scheduled posts from Facebook API", len(cacheItems)),
+	})
+
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":     true,
-		"pageId": pageID,
-		"posts":  data["data"],
-		"paging": data["paging"],
+		"ok":           true,
+		"pageId":       pageID,
+		"posts":        data["data"],
+		"paging":       data["paging"],
+		"source":       "api",
+		"cached":       false,
+		"lastSyncedAt": syncedAt,
 	})
 }
 
@@ -321,6 +395,35 @@ func (s *Server) handleFacebookSchedulePost(w http.ResponseWriter, r *http.Reque
 			firstCommentID = cid
 		}
 	}
+
+	if !req.PublishNow && postID != "" {
+		_ = s.socialDB.UpsertCacheItem(CachedSocialItem{
+			Platform:      "facebook",
+			ItemID:        postID,
+			AccountID:     pageID,
+			Message:       req.Message,
+			Status:        "scheduled",
+			ScheduledUnix: req.ScheduledPublishTime,
+			URL:           req.Link,
+		})
+	}
+	action := "schedule_feed"
+	schedStr := ""
+	if req.PublishNow {
+		action = "publish_feed"
+	} else if req.ScheduledPublishTime > 0 {
+		schedStr = time.Unix(req.ScheduledPublishTime, 0).UTC().Format(time.RFC3339)
+	}
+	_ = s.socialDB.InsertLog(PublishLogEntry{
+		Platform:       "facebook",
+		Action:         action,
+		RemoteID:       postID,
+		Caption:        req.Message,
+		ScheduledAt:    schedStr,
+		Status:         "ok",
+		FirstCommentID: firstCommentID,
+		Detail:         firstCommentWarning,
+	})
 
 	respObj := map[string]any{
 		"ok":                   true,
@@ -574,6 +677,44 @@ func (s *Server) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Reque
 		}
 	}
 
+	if !publishNow && videoID != "" {
+		_ = s.socialDB.UpsertCacheItem(CachedSocialItem{
+			Platform:      "facebook",
+			ItemID:        videoID,
+			AccountID:     pageID,
+			Title:         projectSlug,
+			Message:       description,
+			Status:        "scheduled",
+			ScheduledUnix: scheduledPublishTime,
+		})
+	}
+	action := "schedule_reel"
+	schedStr := ""
+	if publishNow {
+		action = "publish_reel"
+	} else if scheduledPublishTime > 0 {
+		schedStr = time.Unix(scheduledPublishTime, 0).UTC().Format(time.RFC3339)
+	}
+	var detailParts []string
+	if thumbnailWarning != "" {
+		detailParts = append(detailParts, "thumb: "+thumbnailWarning)
+	}
+	if firstCommentWarning != "" {
+		detailParts = append(detailParts, "comment: "+firstCommentWarning)
+	}
+	_ = s.socialDB.InsertLog(PublishLogEntry{
+		Platform:          "facebook",
+		Action:            action,
+		ProjectSlug:       projectSlug,
+		RemoteID:          videoID,
+		Caption:           description,
+		ScheduledAt:       schedStr,
+		Status:            "ok",
+		ThumbnailUploaded: thumbnailUploaded,
+		FirstCommentID:    firstCommentID,
+		Detail:            strings.Join(detailParts, " | "),
+	})
+
 	respObj := map[string]any{
 		"ok":                   true,
 		"videoId":              videoID,
@@ -645,6 +786,13 @@ func (s *Server) handleFacebookDeletePost(w http.ResponseWriter, r *http.Request
 		writeError(w, status, err.Error())
 		return
 	}
+	_ = s.socialDB.DeleteCacheItem("facebook", postID)
+	_ = s.socialDB.InsertLog(PublishLogEntry{
+		Platform: "facebook",
+		Action:   "delete",
+		RemoteID: postID,
+		Status:   "ok",
+	})
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":     true,
 		"postId": postID,

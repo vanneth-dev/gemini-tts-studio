@@ -35,4 +35,9 @@ export const APP_CONFIG = {
     },
     defaultCategoryId: "28", // Science & Technology
   },
+  publish: {
+    endpoints: {
+      logs: "/publish/logs",
+    },
+  },
 } as const;

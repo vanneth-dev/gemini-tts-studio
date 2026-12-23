@@ -253,6 +253,38 @@ func (s *Server) handleYouTubeConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleYouTubeListScheduled(w http.ResponseWriter, r *http.Request) {
+	refresh := strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("refresh")), "true")
+
+	// Default: serve directly from local SQLite cache to save YouTube Data API quota
+	if !refresh {
+		cached, lastSynced, err := s.socialDB.ListCachedItems("youtube")
+		if err == nil {
+			videos := make([]map[string]any, 0, len(cached))
+			for _, c := range cached {
+				watchURL := c.URL
+				if watchURL == "" {
+					watchURL = "https://youtu.be/" + c.ItemID
+				}
+				videos = append(videos, map[string]any{
+					"id":            c.ItemID,
+					"title":         c.Title,
+					"description":   c.Message,
+					"privacyStatus": c.Status,
+					"publishAt":     c.PublishAt,
+					"watchUrl":      watchURL,
+				})
+			}
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":           true,
+				"videos":       videos,
+				"source":       "sqlite",
+				"cached":       true,
+				"lastSyncedAt": lastSynced,
+			})
+			return
+		}
+	}
+
 	token, err := s.resolveYouTubeAccessToken(r.Context(), r, "")
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -263,13 +295,20 @@ func (s *Server) handleYouTubeListScheduled(w http.ResponseWriter, r *http.Reque
 	chEndpoint := base + "/youtube/v3/channels?part=contentDetails,snippet&mine=true"
 	chData, status, err := s.ytDoJSON(r.Context(), http.MethodGet, chEndpoint, token)
 	if err != nil {
+		_ = s.socialDB.InsertLog(PublishLogEntry{
+			Platform: "youtube",
+			Action:   "sync",
+			Status:   "error",
+			Detail:   err.Error(),
+		})
 		writeError(w, status, err.Error())
 		return
 	}
 
 	items, _ := chData["items"].([]any)
 	if len(items) == 0 {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "videos": []any{}})
+		syncedAt, _ := s.socialDB.ReplacePlatformCache("youtube", nil)
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "videos": []any{}, "source": "api", "cached": false, "lastSyncedAt": syncedAt})
 		return
 	}
 	firstCh, _ := items[0].(map[string]any)
@@ -277,7 +316,8 @@ func (s *Server) handleYouTubeListScheduled(w http.ResponseWriter, r *http.Reque
 	related, _ := contentDetails["relatedPlaylists"].(map[string]any)
 	uploadsID, _ := related["uploads"].(string)
 	if uploadsID == "" {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "videos": []any{}})
+		syncedAt, _ := s.socialDB.ReplacePlatformCache("youtube", nil)
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "videos": []any{}, "source": "api", "cached": false, "lastSyncedAt": syncedAt})
 		return
 	}
 
@@ -298,7 +338,8 @@ func (s *Server) handleYouTubeListScheduled(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	if len(ids) == 0 {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "videos": []any{}})
+		syncedAt, _ := s.socialDB.ReplacePlatformCache("youtube", nil)
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "videos": []any{}, "source": "api", "cached": false, "lastSyncedAt": syncedAt})
 		return
 	}
 
@@ -312,6 +353,7 @@ func (s *Server) handleYouTubeListScheduled(w http.ResponseWriter, r *http.Reque
 	rawVideos, _ := vidData["items"].([]any)
 	scheduled := make([]map[string]any, 0)
 	others := make([]map[string]any, 0)
+	cacheItems := make([]CachedSocialItem, 0, len(rawVideos))
 	for _, rv := range rawVideos {
 		v, _ := rv.(map[string]any)
 		id, _ := v["id"].(string)
@@ -322,6 +364,7 @@ func (s *Server) handleYouTubeListScheduled(w http.ResponseWriter, r *http.Reque
 		publishedAt, _ := snippet["publishedAt"].(string)
 		privacyStatus, _ := st["privacyStatus"].(string)
 		publishAt, _ := st["publishAt"].(string)
+		watchURL := "https://youtu.be/" + id
 
 		entry := map[string]any{
 			"id":            id,
@@ -330,19 +373,50 @@ func (s *Server) handleYouTubeListScheduled(w http.ResponseWriter, r *http.Reque
 			"publishedAt":   publishedAt,
 			"privacyStatus": privacyStatus,
 			"publishAt":     publishAt,
-			"watchUrl":      "https://youtu.be/" + id,
+			"watchUrl":      watchURL,
 		}
 		if publishAt != "" {
 			scheduled = append(scheduled, entry)
 		} else {
 			others = append(others, entry)
 		}
+
+		var schedUnix int64
+		if publishAt != "" {
+			if pt, pErr := time.Parse(time.RFC3339, publishAt); pErr == nil {
+				schedUnix = pt.Unix()
+			}
+		}
+		rawJSONBytes, _ := json.Marshal(entry)
+		cacheItems = append(cacheItems, CachedSocialItem{
+			Platform:      "youtube",
+			ItemID:        id,
+			AccountID:     "mine",
+			Title:         title,
+			Message:       desc,
+			Status:        privacyStatus,
+			ScheduledUnix: schedUnix,
+			PublishAt:     publishAt,
+			URL:           watchURL,
+			RawJSON:       string(rawJSONBytes),
+		})
 	}
+
+	syncedAt, _ := s.socialDB.ReplacePlatformCache("youtube", cacheItems)
+	_ = s.socialDB.InsertLog(PublishLogEntry{
+		Platform: "youtube",
+		Action:   "sync",
+		Status:   "ok",
+		Detail:   fmt.Sprintf("Synced %d videos from YouTube API", len(cacheItems)),
+	})
 
 	combined := append(scheduled, others...)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":     true,
-		"videos": combined,
+		"ok":           true,
+		"videos":       combined,
+		"source":       "api",
+		"cached":       false,
+		"lastSyncedAt": syncedAt,
 	})
 }
 
@@ -630,6 +704,52 @@ func (s *Server) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Reque
 		}
 	}
 
+	pubAtStr, _ := statusObj["publishAt"].(string)
+	privStr, _ := statusObj["privacyStatus"].(string)
+	var schedUnix int64
+	if pubAtStr != "" {
+		if pt, pErr := time.Parse(time.RFC3339, pubAtStr); pErr == nil {
+			schedUnix = pt.Unix()
+		}
+	}
+	if videoID != "" {
+		_ = s.socialDB.UpsertCacheItem(CachedSocialItem{
+			Platform:      "youtube",
+			ItemID:        videoID,
+			AccountID:     "mine",
+			Title:         title,
+			Message:       description,
+			Status:        privStr,
+			ScheduledUnix: schedUnix,
+			PublishAt:     pubAtStr,
+			URL:           "https://youtu.be/" + videoID,
+		})
+	}
+	action := "schedule_video"
+	if publishNow {
+		action = "publish_video"
+	}
+	var detailParts []string
+	if thumbnailWarning != "" {
+		detailParts = append(detailParts, "thumb: "+thumbnailWarning)
+	}
+	if firstCommentWarning != "" {
+		detailParts = append(detailParts, "comment: "+firstCommentWarning)
+	}
+	_ = s.socialDB.InsertLog(PublishLogEntry{
+		Platform:          "youtube",
+		Action:            action,
+		ProjectSlug:       projectSlug,
+		RemoteID:          videoID,
+		Title:             title,
+		Caption:           description,
+		ScheduledAt:       pubAtStr,
+		Status:            "ok",
+		ThumbnailUploaded: thumbnailUploaded,
+		FirstCommentID:    firstCommentID,
+		Detail:            strings.Join(detailParts, " | "),
+	})
+
 	respObj := map[string]any{
 		"ok":                true,
 		"videoId":           videoID,
@@ -670,6 +790,13 @@ func (s *Server) handleYouTubeDeleteVideo(w http.ResponseWriter, r *http.Request
 		writeError(w, status, err.Error())
 		return
 	}
+	_ = s.socialDB.DeleteCacheItem("youtube", videoID)
+	_ = s.socialDB.InsertLog(PublishLogEntry{
+		Platform: "youtube",
+		Action:   "delete",
+		RemoteID: videoID,
+		Status:   "ok",
+	})
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
 		"videoId": videoID,

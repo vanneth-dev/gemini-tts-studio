@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Database,
   ExternalLink,
   Eye,
   FileText,
@@ -38,7 +39,7 @@ import {
   deleteFacebookScheduledPost,
   getFacebookConfig,
   getFacebookReelStatus,
-  listFacebookScheduledPosts,
+  listFacebookScheduledPostsWithMeta,
   scheduleFacebookFeedPost,
   scheduleFacebookReelFromProject,
   scheduleFacebookReelUpload,
@@ -49,7 +50,7 @@ import {
 import {
   deleteYouTubeVideo,
   getYouTubeConfig,
-  listYouTubeScheduledVideos,
+  listYouTubeScheduledVideosWithMeta,
   scheduleYouTubeVideoFromProject,
   scheduleYouTubeVideoUpload,
   type YouTubeConfigStatus,
@@ -57,6 +58,7 @@ import {
 } from "../youtube/api";
 import { BatchSchedulePanel } from "./BatchSchedulePanel";
 import { LivePostPreview } from "./LivePostPreview";
+import { listPublishLogs, type PublishLogEntry } from "./logsApi";
 import { parsePostTxt } from "./parsePostTxt";
 
 interface PublishPageProps {
@@ -67,7 +69,7 @@ type PublishPlatform = "facebook" | "youtube";
 type ComposerMode = "single" | "batch";
 type FacebookMode = "reel" | "feed";
 type VideoSource = "project" | "upload";
-type RightPanelTab = "preview" | "queue";
+type RightPanelTab = "preview" | "queue" | "logs";
 
 const QUICK_HASHTAGS = [
   "#khmertech",
@@ -174,10 +176,14 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
   const [publishNow, setPublishNow] = useState(false);
   const [scheduleInput, setScheduleInput] = useState<string>(defaultScheduleDate);
 
-  // Queue state
+  // Queue & SQLite cache state
   const [fbPosts, setFbPosts] = useState<FacebookScheduledPost[]>([]);
   const [ytVideos, setYtVideos] = useState<YouTubeVideoItem[]>([]);
+  const [queueSource, setQueueSource] = useState<"sqlite" | "api">("sqlite");
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [loadingQueue, setLoadingQueue] = useState(false);
+  const [publishLogs, setPublishLogs] = useState<PublishLogEntry[]>([]);
+  const [loadingLogs, setLoadingLogs] = useState(false);
 
   // Feedback state
   const [submitting, setSubmitting] = useState(false);
@@ -294,29 +300,54 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
     });
   }, []);
 
-  const refreshQueue = useCallback(async () => {
-    setLoadingQueue(true);
-    setErrorMsg(null);
+  const loadLogs = useCallback(async () => {
+    setLoadingLogs(true);
     try {
-      if (activePlatform === "facebook") {
-        const posts = await listFacebookScheduledPosts(fbOverride);
-        setFbPosts(posts);
-      } else {
-        const vids = await listYouTubeScheduledVideos(ytTokenOverride);
-        setYtVideos(vids);
-      }
-    } catch (err) {
-      setErrorMsg(extractErrorMessage(err));
+      const res = await listPublishLogs(activePlatform, 50);
+      setPublishLogs(res.logs);
+    } catch {
+      // non-fatal
     } finally {
-      setLoadingQueue(false);
+      setLoadingLogs(false);
     }
-  }, [activePlatform, fbOverride, ytTokenOverride]);
+  }, [activePlatform]);
 
+  const refreshQueue = useCallback(
+    async (forceRefresh = false) => {
+      setLoadingQueue(true);
+      setErrorMsg(null);
+      try {
+        if (activePlatform === "facebook") {
+          const res = await listFacebookScheduledPostsWithMeta(fbOverride, forceRefresh);
+          setFbPosts(res.posts);
+          setQueueSource(res.source);
+          setLastSyncedAt(res.lastSyncedAt || null);
+        } else {
+          const res = await listYouTubeScheduledVideosWithMeta(ytTokenOverride, forceRefresh);
+          setYtVideos(res.videos);
+          setQueueSource(res.source);
+          setLastSyncedAt(res.lastSyncedAt || null);
+        }
+        if (forceRefresh) {
+          void loadLogs();
+        }
+      } catch (err) {
+        setErrorMsg(extractErrorMessage(err));
+      } finally {
+        setLoadingQueue(false);
+      }
+    },
+    [activePlatform, fbOverride, ytTokenOverride, loadLogs],
+  );
+
+  // Load cached queue from local SQLite automatically (0 external API calls)
   useEffect(() => {
-    if (rightTab === "queue" && activeReady) {
-      void refreshQueue();
+    if (rightTab === "queue") {
+      void refreshQueue(false);
+    } else if (rightTab === "logs") {
+      void loadLogs();
     }
-  }, [rightTab, activeReady, refreshQueue]);
+  }, [rightTab, activePlatform, refreshQueue, loadLogs]);
 
   const appendHashtag = (tag: string) => {
     setCaption((prev) => {
@@ -470,9 +501,9 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
         );
       }
 
-      if (activeReady) {
-        void refreshQueue();
-      }
+      // Reload from local SQLite cache & logs (0 extra API calls)
+      void refreshQueue(false);
+      void loadLogs();
     } catch (err) {
       setErrorMsg(extractErrorMessage(err));
     } finally {
@@ -726,7 +757,8 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
           fbOverride={fbOverride}
           ytTokenOverride={ytTokenOverride}
           onBatchFinished={() => {
-            if (activeReady) void refreshQueue();
+            void refreshQueue(false);
+            void loadLogs();
           }}
         />
       ) : (
@@ -1232,52 +1264,155 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
               </div>
             </form>
 
-            {/* RIGHT: Sticky Live Preview & Scheduled Queue */}
+            {/* RIGHT: Sticky Live Preview, SQLite Queue & DB Logs */}
             <div className="lg:col-span-5 lg:sticky lg:top-4 bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-3">
-              <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2.5">
                 <div className="inline-flex rounded-[4px] border border-[#D1D5DB] p-0.5 bg-[#F9FAFB] text-xs">
                   <button
                     type="button"
                     onClick={() => setRightTab("preview")}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-[3px] font-medium transition-colors ${
                       rightTab === "preview"
                         ? "bg-white text-[#14171F] shadow-xs"
                         : "text-[#525866]"
                     }`}
                   >
                     <Eye className="h-3.5 w-3.5" />
-                    Live Preview
+                    Preview
                   </button>
                   <button
                     type="button"
                     onClick={() => setRightTab("queue")}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-[3px] font-medium transition-colors ${
                       rightTab === "queue"
                         ? "bg-white text-[#14171F] shadow-xs"
                         : "text-[#525866]"
                     }`}
                   >
                     <ListTodo className="h-3.5 w-3.5" />
-                    Scheduled ({queueCount})
+                    Queue ({queueCount})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRightTab("logs")}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-[3px] font-medium transition-colors ${
+                      rightTab === "logs"
+                        ? "bg-white text-[#14171F] shadow-xs"
+                        : "text-[#525866]"
+                    }`}
+                  >
+                    <Database className="h-3.5 w-3.5" />
+                    DB Logs
                   </button>
                 </div>
 
                 {rightTab === "queue" && (
                   <button
                     type="button"
-                    onClick={() => void refreshQueue()}
+                    onClick={() => void refreshQueue(true)}
                     disabled={loadingQueue}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[11px] text-[#374151] disabled:opacity-50"
+                    title="Fetch latest from Facebook/YouTube API and update local SQLite DB"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[11px] font-medium text-[#1D4ED8] disabled:opacity-50"
                   >
                     <RefreshCw
                       className={`h-3 w-3 ${loadingQueue ? "animate-spin" : ""}`}
                     />
-                    Refresh
+                    Refresh API
+                  </button>
+                )}
+                {rightTab === "logs" && (
+                  <button
+                    type="button"
+                    onClick={() => void loadLogs()}
+                    disabled={loadingLogs}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[11px] text-[#374151] disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`h-3 w-3 ${loadingLogs ? "animate-spin" : ""}`}
+                    />
+                    Reload
                   </button>
                 )}
               </div>
 
-              {rightTab === "preview" ? (
+              {rightTab === "queue" && (
+                <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-[3px] bg-[#F9FAFB] border border-[#E5E7EB] text-[11px] text-[#525866]">
+                  <span className="inline-flex items-center gap-1">
+                    <Database className="h-3 w-3 text-[#22C55E]" />
+                    {queueSource === "api" ? "Synced from API → SQLite" : "Loaded from local SQLite (0 API calls)"}
+                  </span>
+                  <span className="font-mono text-[10px]">
+                    {lastSyncedAt ? formatIsoTime(lastSyncedAt) : "Not synced yet"}
+                  </span>
+                </div>
+              )}
+
+              {rightTab === "logs" ? (
+                publishLogs.length === 0 ? (
+                  <div className="py-10 text-center text-xs text-[#6B7280] space-y-1">
+                    <Database className="h-6 w-6 mx-auto text-[#9CA3AF]" />
+                    <p className="font-medium text-[#374151]">No SQLite logs yet</p>
+                    <p className="text-[11px]">
+                      Every publish, schedule, delete, and API sync is logged to studio/studio.db.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-[500px] overflow-y-auto pr-0.5">
+                    {publishLogs.map((logItem) => (
+                      <div
+                        key={logItem.id}
+                        className="p-2.5 rounded-[4px] border border-[#E5E7EB] bg-[#F9FAFB] space-y-1 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 font-medium text-[#14171F]">
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                logItem.status === "ok" ? "bg-[#22C55E]" : "bg-[#EF4444]"
+                              }`}
+                            />
+                            {logItem.action}
+                            {logItem.projectSlug && (
+                              <span className="text-[11px] font-mono text-[#525866]">
+                                · {logItem.projectSlug}
+                              </span>
+                            )}
+                          </span>
+                          <span className="text-[10px] font-mono text-[#6B7280]">
+                            {formatIsoTime(logItem.createdAt)}
+                          </span>
+                        </div>
+                        {(logItem.title || logItem.caption) && (
+                          <p className="text-[11px] text-[#374151] line-clamp-2">
+                            {logItem.title || logItem.caption}
+                          </p>
+                        )}
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[#6B7280]">
+                          {logItem.remoteId && (
+                            <span className="font-mono px-1.5 py-0.5 rounded-[3px] bg-white border border-[#E5E7EB]">
+                              ID: {logItem.remoteId}
+                            </span>
+                          )}
+                          {logItem.thumbnailUploaded && (
+                            <span className="px-1.5 py-0.5 rounded-[3px] bg-[#F0FDF4] text-[#15803D]">
+                              Thumb ✓
+                            </span>
+                          )}
+                          {logItem.firstCommentId && (
+                            <span className="px-1.5 py-0.5 rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8]">
+                              Comment ✓
+                            </span>
+                          )}
+                        </div>
+                        {logItem.detail && (
+                          <p className="text-[10px] text-[#6B7280] break-words">
+                            {logItem.detail}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : rightTab === "preview" ? (
                 <LivePostPreview
                   platform={activePlatform}
                   fbMode={fbMode}

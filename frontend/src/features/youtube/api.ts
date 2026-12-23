@@ -67,14 +67,41 @@ export async function getYouTubeConfig(): Promise<YouTubeConfigStatus> {
   return res.data;
 }
 
+export interface YouTubeScheduledListResult {
+  videos: YouTubeVideoItem[];
+  source: "sqlite" | "api";
+  cached: boolean;
+  lastSyncedAt?: string;
+}
+
+export async function listYouTubeScheduledVideosWithMeta(
+  accessToken?: string,
+  forceRefresh = false,
+): Promise<YouTubeScheduledListResult> {
+  const url = forceRefresh
+    ? `${APP_CONFIG.youtube.endpoints.scheduledVideos}?refresh=true`
+    : APP_CONFIG.youtube.endpoints.scheduledVideos;
+  const res = await publicApi.get<{
+    ok: boolean;
+    videos?: YouTubeVideoItem[];
+    source?: "sqlite" | "api";
+    cached?: boolean;
+    lastSyncedAt?: string;
+  }>(url, { headers: buildHeaders(accessToken) });
+  return {
+    videos: res.data.videos ?? [],
+    source: res.data.source ?? (forceRefresh ? "api" : "sqlite"),
+    cached: res.data.cached ?? !forceRefresh,
+    lastSyncedAt: res.data.lastSyncedAt,
+  };
+}
+
 export async function listYouTubeScheduledVideos(
   accessToken?: string,
+  forceRefresh = false,
 ): Promise<YouTubeVideoItem[]> {
-  const res = await publicApi.get<{ ok: boolean; videos?: YouTubeVideoItem[] }>(
-    APP_CONFIG.youtube.endpoints.scheduledVideos,
-    { headers: buildHeaders(accessToken) },
-  );
-  return res.data.videos ?? [];
+  const result = await listYouTubeScheduledVideosWithMeta(accessToken, forceRefresh);
+  return result.videos;
 }
 
 export async function scheduleYouTubeVideoFromProject(

@@ -16,6 +16,7 @@ import (
 type Server struct {
 	cfg        AppConfig
 	memory     *MemoryStore
+	socialDB   *SocialDB
 	videoJobs  *VideoJobManager
 	projects   *projects.Handler
 	httpClient *http.Client
@@ -25,6 +26,7 @@ func New(cfg AppConfig) *Server {
 	return &Server{
 		cfg:       cfg,
 		memory:    newMemoryStore(cfg.MemoryPath),
+		socialDB:  newSocialDB(cfg.DBPath),
 		videoJobs: newVideoJobManager(),
 		projects:  projects.NewHandler(filepath.Join("studio", "projects")),
 		httpClient: &http.Client{

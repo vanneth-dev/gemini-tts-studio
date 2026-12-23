@@ -455,39 +455,31 @@ def call_gemini_json(parts: list[dict], model: str, keys: list[str], timeout: in
     raise RuntimeError(f"Gemini call failed across {models_to_try}: {last_err}")
 
 
-def transcribe_segment_batch(
-    batch: list[tuple[int, Path]],
+def transcribe_short_segment(
+    idx: int,
+    wav_path: Path,
     model: str,
     keys: list[str],
-) -> dict[int, str]:
-    """Transcribe a batch of up to 10 short pre-cut acoustic clips in ONE Gemini request (10x fewer RPM, zero drift)."""
-    parts: list[dict] = []
-    idx_list = [idx for idx, _ in batch]
-    parts.append({
-        "text": (
-            f"You will hear {len(batch)} short audio clips labeled with their exact segment index.\n"
-            "Transcribe ONLY the exact Khmer and English words spoken in each clip.\n"
-            f'Return JSON: {{"items": [{{"idx": {idx_list[0]}, "text": "..."}}, ...]}} '
-            f"with EXACTLY {len(batch)} items in order {idx_list}. No timestamps, no explanations."
-        )
-    })
-    for idx, wav_path in batch:
-        parts.append({"text": f"Segment {idx}:"})
-        parts.append({
-            "inline_data": {
-                "mime_type": "audio/wav",
-                "data": base64.b64encode(wav_path.read_bytes()).decode("ascii"),
-            }
-        })
-    parsed = call_gemini_json(parts, model=model, keys=keys, timeout=75)
-    items = parsed.get("items", []) if isinstance(parsed, dict) else (parsed if isinstance(parsed, list) else [])
-    out: dict[int, str] = {}
-    for pos, (idx, _) in enumerate(batch):
-        if pos < len(items) and isinstance(items[pos], dict):
-            out[idx] = str(items[pos].get("text", "")).strip()
-        else:
-            out[idx] = ""
-    return out
+) -> tuple[int, str]:
+    """Transcribe ONE short pre-cut acoustic clip (1-8s) for 100% exact per-segment ASR with zero cross-clip drift."""
+    audio_b64 = base64.b64encode(wav_path.read_bytes()).decode("ascii")
+    prompt = (
+        "Transcribe ONLY the exact Khmer and English words spoken in this short audio clip. "
+        'Return JSON: {"text": "..."}. No timestamps, no explanations.'
+    )
+    # Rotate starting key by idx to spread RPM evenly across keys
+    rot_keys = keys[idx % len(keys):] + keys[:idx % len(keys)]
+    parsed = call_gemini_json(
+        [
+            {"inline_data": {"mime_type": "audio/wav", "data": audio_b64}},
+            {"text": prompt},
+        ],
+        model=model,
+        keys=rot_keys,
+        timeout=45,
+    )
+    text = parsed.get("text", "") if isinstance(parsed, dict) else ""
+    return idx, str(text).strip()
 
 
 def map_script_to_acoustic_segments(
@@ -521,10 +513,16 @@ def map_script_to_acoustic_segments(
     if len(clauses) == len(segments) and all(str(c.get("text", "")).strip() for c in clauses):
         out = []
         for seg, c in zip(segments, clauses):
+            mapped = str(c["text"]).strip()
+            dur_s = max(0.15, seg["endSec"] - seg["startSec"])
+            syl = sum(spoken_syllable_weight(tok) for tok in mapped.split())
+            # Guard against LLM index shift: if mapped text is wildly too short/long for segment duration, keep exact ASR
+            if (dur_s >= 1.5 and syl < dur_s * 1.2) or (dur_s <= 0.6 and syl > dur_s * 18.0):
+                mapped = seg["text"].strip() or mapped
             out.append({
                 "startSec": seg["startSec"],
                 "endSec": seg["endSec"],
-                "text": str(c["text"]).strip(),
+                "text": mapped,
             })
         return out
     return segments
@@ -557,12 +555,14 @@ def align_with_gemini_clauses(
             wav_paths.append(wp)
 
         transcripts: dict[int, str] = {}
-        indexed = list(enumerate(wav_paths))
-        batches = [indexed[i : i + 10] for i in range(0, len(indexed), 10)]
-        with ThreadPoolExecutor(max_workers=3) as pool:
-            futs = [pool.submit(transcribe_segment_batch, b, model, keys) for b in batches]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futs = [
+                pool.submit(transcribe_short_segment, idx, wp, model, keys)
+                for idx, wp in enumerate(wav_paths)
+            ]
             for fut in futs:
-                transcripts.update(fut.result())
+                idx, txt = fut.result()
+                transcripts[idx] = txt
 
     segments = [
         {"startSec": s0, "endSec": s1, "text": transcripts.get(idx, "")}
