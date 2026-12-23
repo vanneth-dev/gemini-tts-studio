@@ -102,7 +102,7 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
 
 ### Step 3 — Lock Audio, Word-Level Alignment & Mix
 - **Never Chop Voice:** Keep continuous `1.0x` audio; **never** run `silenceremove`. Apply smooth loudness leveling (`-16 LUFS` voice before mix, `48 kHz`).
-- **Real Speech-to-Text Word Alignment (`align_captions.py` → `timings.json`):** ALWAYS generate `captions[].words[]` from **real spoken audio timestamps** using `$SKILL/scripts/align_captions.py` (Priority: **Gemini audio alignment** via `gemini-3-flash-preview` with auto-fallback to `gemini-3.5-flash-lite` / `gemini-flash-latest`, chunked `<= 32–45s` at silence gaps for zero cumulative drift → local `.venv/bin/whisper --word_timestamps True` fallback → `edge-tts` `.vtt` fallback):
+- **Acoustic Clause-Locked Word Alignment (`align_captions.py` → `timings.json`):** ALWAYS generate `captions[].words[]` using **Acoustic Clause-Locked Alignment** via `$SKILL/scripts/align_captions.py` (Priority: **Gemini Acoustic Clauses** — splits `assets/audio/voice.wav` at real `>= 0.34s` silences into short `1–8s` segments, transcribes them in parallel via `gemini-3-flash-preview` with fallback to `gemini-3.5-flash-lite` / `gemini-flash-latest`, maps the official script 1-to-1 onto each exact `[s0, s1]` segment, and distributes words strictly inside each clause using `vp`-exact voiced sub-islands + `spoken_syllable_weight` → local `.venv/bin/whisper` fallback → `edge-tts` `.vtt` fallback):
   ```sh
   python3 "$SKILL/scripts/align_captions.py" \
     --audio assets/audio/voice.wav \
@@ -111,16 +111,17 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
     --out-timings timings.json \
     --write-srt assets/subtitles/captions.srt
   ```
-  - **100% Real-Timing Lock Checklist (Required Before Render):**
+  - **100% Zero-Drift Timing Lock Checklist (Required Before Render):**
     1. Run Gemini alignment with network access enabled (`RequiresNetworkAccess: true` in sandboxed runners) so `gemini-3-flash-preview` is reachable.
-    2. Confirm `timings.json` contains `"alignmentEngine": "gemini"` (or `"whisper"` / `"vtt"`). Never silently substitute guessed or evenly-spaced word splits if ASR fails.
-    3. Visually inspect `captions.srt` to verify zero accidental duplicate/repeated CC words (outside real spoken repeats like `plus plus`). Rebalance any empty voiced islands by shifting real neighbor words — never duplicate text.
-    4. Lock every scene boundary and every `animations[]` item (`triggerWord`, `startSec`, `endSec`) directly to the real aligned word timestamp so `verify_sync.py` passes **both** pre-render and post-render with 0 errors.
+    2. Confirm `timings.json` contains `"alignmentEngine": "gemini-acoustic-clauses"` (or `"whisper"` / `"vtt"`). Never silently substitute guessed or evenly-spaced word splits if ASR fails.
+    3. Visually inspect `captions.srt` across the full duration (`0:00` to end) to verify every clause matches the real spoken audio, zero stray spaces inside Khmer words, and zero duplicate CC words.
+    4. Lock every scene boundary (`scenes[]` AND `assets/cues`) and every `animations[]` item (`triggerWord`, `startSec`, `endSec`) directly to the real acoustic clause/word timestamp so `verify_sync.py` passes **both** pre-render and post-render with 0 errors.
 - **Banned CC Anti-Patterns (Why Voiceover Runs Faster Than CC — NEVER DO THESE):**
-  1. **NEVER hand-guess timestamps** (`0.0, 2.0, 5.0...`) or snap guessed phrases onto audio loudness/energy islands (`get_islands`). Loudness does not know which word is spoken, so faster speech jumps ahead of CC.
-  2. **NEVER split live CC words by character/rune count** (e.g., `subtitles.go` or `len(token)` proportional weighting). Khmer characters (subscripts/vowels) do not match spoken syllable speed.
-  3. **NEVER rewrite `assets/script.txt` into shorter CC symbols before alignment** (e.g., audio says `C plus plus` / `ស្មើ ម្ភៃ` while CC says `C++` / `= 20`). Always align against the **real spoken audio** first; only format display labels inside already-locked word spans.
-  4. **NEVER rely on `verify_sync.py` alone to prove word accuracy:** `verify_sync.py` checks audio energy, Khmer cluster safety, and A/V clock — only `align_captions.py` (ASR) guarantees the spoken word matches the highlighted live CC word.
+  1. **NEVER ask an LLM to guess timestamps across `30–45s` audio chunks:** Multimodal LLMs estimate timestamps inside long chunks, causing 3–5s intra-chunk drift. Always split audio at real `>= 0.34s` silences into short `1–8s` acoustic clauses first.
+  2. **NEVER shift words across silence/clause boundaries** to rebalance empty voiced islands — doing so pulls words into the wrong sentence and breaks VoiceOver-to-CC sync.
+  3. **NEVER hand-guess timestamps** (`0.0, 2.0, 5.0...`) or split live CC words by raw UTF-8 character/rune count (`len(token)`). Khmer subscripts/vowels do not match spoken syllable speed; always use `spoken_syllable_weight` inside short `1–8s` silence-bounded clauses.
+  4. **NEVER rewrite `assets/script.txt` into shorter CC symbols before alignment** (e.g., audio says `C plus plus` / `ស្មើ ម្ភៃ` while CC says `C++` / `= 20`). Always align against the **real spoken audio** first; only format display labels inside already-locked word spans.
+  5. **NEVER rely on `verify_sync.py` alone to prove word accuracy:** `verify_sync.py` checks audio energy, Khmer cluster safety, and A/V clock — only Acoustic Clause-Locked `align_captions.py` guarantees the spoken word matches the highlighted live CC word.
 - **Khmer Cluster Safety:** Never split mid-cluster (keep base consonants bound to `្` subscripts, vowels, and diacritics; enforced automatically by `align_captions.py` and `verify_sync.py`).
 - **Single Clock:** Store one `fps` (`30`), `durationSec`, `totalFrames = ceil(durationSec * fps)`, `alignmentEngine`, `scenes[]`, `captions[].words[]`, and `animations[]` (each naming exact `triggerWord` and `startSec`) in `timings.json`. First visible frame = `ceil(startSec * fps)`; exclusive end = `ceil(endSec * fps)`.
 - **Reuse Before Rewriting:** Reuse compatible fonts, SFX, and core code from `$STUDIO/.video-template/`. Mix 12-SFX palette (`scripts/mixer/mix.go`) + voice-ducked BGM (`-24 dB`). Every animated mouse click must trigger a `"click"` SFX on the exact click frame.

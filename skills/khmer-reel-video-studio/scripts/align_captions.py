@@ -30,6 +30,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import wave
@@ -415,7 +416,7 @@ def load_gemini_keys() -> list[str]:
     return keys
 
 
-def call_gemini_json(parts: list[dict], model: str, keys: list[str], timeout: int = 45) -> dict | list:
+def call_gemini_json(parts: list[dict], model: str, keys: list[str], timeout: int = 60) -> dict | list:
     payload = {
         "contents": [{"parts": parts}],
         "generationConfig": {"temperature": 0.0, "responseMimeType": "application/json"},
@@ -424,40 +425,61 @@ def call_gemini_json(parts: list[dict], model: str, keys: list[str], timeout: in
     last_err: Exception | None = None
     models_to_try = [model] + [m for m in GEMINI_FALLBACK_MODELS if m != model]
     for try_model in models_to_try:
-        for key in keys:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{try_model}:generateContent?key={key}"
-            req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
-            try:
-                with urllib.request.urlopen(req, timeout=timeout) as resp:
-                    data = json.loads(resp.read().decode("utf-8"))
-                return json.loads(data["candidates"][0]["content"]["parts"][0]["text"])
-            except Exception as exc:
-                last_err = exc
+        for attempt in range(3):
+            for key in keys:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{try_model}:generateContent?key={key}"
+                req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+                try:
+                    with urllib.request.urlopen(req, timeout=timeout) as resp:
+                        data = json.loads(resp.read().decode("utf-8"))
+                    return json.loads(data["candidates"][0]["content"]["parts"][0]["text"])
+                except urllib.error.HTTPError as exc:
+                    last_err = exc
+                    if exc.code in (429, 500, 502, 503, 504):
+                        continue
+                    break
+                except Exception as exc:
+                    last_err = exc
+            if isinstance(last_err, urllib.error.HTTPError) and last_err.code in (429, 500, 502, 503, 504):
+                time.sleep(2.0 * (attempt + 1))
+            else:
+                break
     raise RuntimeError(f"Gemini call failed across {models_to_try}: {last_err}")
 
 
-def transcribe_short_segment(
-    idx: int,
-    wav_path: Path,
+def transcribe_segment_batch(
+    batch: list[tuple[int, Path]],
     model: str,
     keys: list[str],
-) -> tuple[int, str]:
-    audio_b64 = base64.b64encode(wav_path.read_bytes()).decode("ascii")
-    prompt = (
-        "Transcribe ONLY the exact Khmer and English words spoken in this short audio clip. "
-        'Return JSON: {"text": "..."}. No timestamps, no explanations.'
-    )
-    parsed = call_gemini_json(
-        [
-            {"inline_data": {"mime_type": "audio/wav", "data": audio_b64}},
-            {"text": prompt},
-        ],
-        model=model,
-        keys=keys,
-        timeout=35,
-    )
-    text = parsed.get("text", "") if isinstance(parsed, dict) else ""
-    return idx, str(text).strip()
+) -> dict[int, str]:
+    """Transcribe a batch of up to 10 short pre-cut acoustic clips in ONE Gemini request (10x fewer RPM, zero drift)."""
+    parts: list[dict] = []
+    idx_list = [idx for idx, _ in batch]
+    parts.append({
+        "text": (
+            f"You will hear {len(batch)} short audio clips labeled with their exact segment index.\n"
+            "Transcribe ONLY the exact Khmer and English words spoken in each clip.\n"
+            f'Return JSON: {{"items": [{{"idx": {idx_list[0]}, "text": "..."}}, ...]}} '
+            f"with EXACTLY {len(batch)} items in order {idx_list}. No timestamps, no explanations."
+        )
+    })
+    for idx, wav_path in batch:
+        parts.append({"text": f"Segment {idx}:"})
+        parts.append({
+            "inline_data": {
+                "mime_type": "audio/wav",
+                "data": base64.b64encode(wav_path.read_bytes()).decode("ascii"),
+            }
+        })
+    parsed = call_gemini_json(parts, model=model, keys=keys, timeout=75)
+    items = parsed.get("items", []) if isinstance(parsed, dict) else (parsed if isinstance(parsed, list) else [])
+    out: dict[int, str] = {}
+    for pos, (idx, _) in enumerate(batch):
+        if pos < len(items) and isinstance(items[pos], dict):
+            out[idx] = str(items[pos].get("text", "")).strip()
+        else:
+            out[idx] = ""
+    return out
 
 
 def map_script_to_acoustic_segments(
@@ -525,14 +547,12 @@ def align_with_gemini_clauses(
             wav_paths.append(wp)
 
         transcripts: dict[int, str] = {}
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            futs = [
-                pool.submit(transcribe_short_segment, idx, wp, model, keys)
-                for idx, wp in enumerate(wav_paths)
-            ]
+        indexed = list(enumerate(wav_paths))
+        batches = [indexed[i : i + 10] for i in range(0, len(indexed), 10)]
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            futs = [pool.submit(transcribe_segment_batch, b, model, keys) for b in batches]
             for fut in futs:
-                idx, txt = fut.result()
-                transcripts[idx] = txt
+                transcripts.update(fut.result())
 
     segments = [
         {"startSec": s0, "endSec": s1, "text": transcripts.get(idx, "")}

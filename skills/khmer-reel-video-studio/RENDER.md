@@ -8,7 +8,7 @@ For cinematic 3D stories, movies, tutorials, presenter videos and 3D shots, see 
 
 Requires Python 3 with NumPy, Go, FFmpeg with libx264, ffprobe, Apple clang and Cocoa. Work in a fresh Reel project folder under `reels/<slug>/` (or `reel/<slug>/`). Set STUDIO to the studio project root and SKILL to its skill directory. Keep source recordings separate. Place the chosen WAV at assets/audio/voice.wav.
 
-For final renders, generate `timings.json` beside `assets/` using real speech-to-text alignment (`python3 "$SKILL/scripts/align_captions.py" --audio assets/audio/voice.wav --script assets/script.txt --engine auto --out-timings timings.json --write-srt assets/subtitles/captions.srt`) — **never** hand-guess timestamps or split words by character count. Example for exactly one second at the bundled renderer’s 30 fps:
+For final renders, generate `timings.json` beside `assets/` using **Acoustic Clause-Locked Alignment** (`python3 "$SKILL/scripts/align_captions.py" --audio assets/audio/voice.wav --script assets/script.txt --engine auto --out-timings timings.json --write-srt assets/subtitles/captions.srt`) — it splits audio at real `>= 0.34s` silences into short `1–8s` clips, transcribes in parallel via `gemini-3-flash-preview`, locks each spoken clause to its exact `[s0, s1]` acoustic window, and times words inside each clause via `vp`-exact voiced sub-islands + `spoken_syllable_weight` (**never** guess timestamps across `30–45s` chunks, shift words across silences, or split words by character count). Example for exactly one second at the bundled renderer’s 30 fps:
 
 ```json
 {

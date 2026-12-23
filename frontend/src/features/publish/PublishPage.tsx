@@ -1,41 +1,513 @@
-import React from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CalendarClock, Share2, Youtube } from "lucide-react";
-import type { StudioProject } from "../../shared/types/studio";
-import { FacebookPage } from "../facebook";
-import { YouTubePanel } from "../youtube";
+import {
+  CalendarClock,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  ExternalLink,
+  Eye,
+  FileText,
+  Film,
+  Hash,
+  ListTodo,
+  RefreshCw,
+  Send,
+  Settings2,
+  Share2,
+  Trash2,
+  Upload,
+  Youtube,
+} from "lucide-react";
+import { APP_CONFIG } from "../../shared/config/configuration";
+import {
+  SearchableSelect,
+  type SelectOption,
+} from "../../shared/components/SearchableSelect";
+import {
+  extractErrorMessage,
+  formatBytes,
+  type StudioProject,
+} from "../../shared/types/studio";
+import {
+  deleteFacebookScheduledPost,
+  getFacebookConfig,
+  getFacebookReelStatus,
+  listFacebookScheduledPosts,
+  scheduleFacebookFeedPost,
+  scheduleFacebookReelFromProject,
+  scheduleFacebookReelUpload,
+  type FacebookConfigStatus,
+  type FacebookCredentialOverride,
+  type FacebookScheduledPost,
+} from "../facebook/api";
+import {
+  deleteYouTubeVideo,
+  getYouTubeConfig,
+  listYouTubeScheduledVideos,
+  scheduleYouTubeVideoFromProject,
+  scheduleYouTubeVideoUpload,
+  type YouTubeConfigStatus,
+  type YouTubeVideoItem,
+} from "../youtube/api";
+import { LivePostPreview } from "./LivePostPreview";
 
 interface PublishPageProps {
   projects: StudioProject[];
 }
 
 type PublishPlatform = "facebook" | "youtube";
+type FacebookMode = "reel" | "feed";
+type VideoSource = "project" | "upload";
+type RightPanelTab = "preview" | "queue";
+
+const QUICK_HASHTAGS = [
+  "#khmertech",
+  "#coding",
+  "#programming",
+  "#developer",
+  "#shorts",
+  "#reels",
+];
+
+function toDateTimeLocalValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function defaultScheduleDate(): string {
+  const d = new Date(Date.now() + 30 * 60 * 1000);
+  d.setSeconds(0, 0);
+  return toDateTimeLocalValue(d);
+}
+
+function presetDateAt(daysOffset: number, hour: number, minute: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + daysOffset);
+  d.setHours(hour, minute, 0, 0);
+  if (d.getTime() < Date.now() + 12 * 60 * 1000) {
+    d.setDate(d.getDate() + 1);
+  }
+  return toDateTimeLocalValue(d);
+}
+
+function formatUnixTime(unixSec?: number): string {
+  if (!unixSec) return "—";
+  return new Date(unixSec * 1000).toLocaleString();
+}
+
+function formatIsoTime(iso?: string): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+}
+
+function formatShortSchedule(publishNow: boolean, scheduleInput: string): string {
+  if (publishNow) return "Now";
+  const d = new Date(scheduleInput);
+  if (Number.isNaN(d.getTime())) return "Scheduled";
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const raw = searchParams.get("platform");
-  const activePlatform: PublishPlatform = raw === "youtube" ? "youtube" : "facebook";
+  const activePlatform: PublishPlatform =
+    searchParams.get("platform") === "youtube" ? "youtube" : "facebook";
 
   const setPlatform = (next: PublishPlatform) => {
     setSearchParams({ platform: next }, { replace: true });
+    setErrorMsg(null);
+    setSuccessMsg(null);
   };
+
+  // Config & API Settings drawer
+  const [fbConfig, setFbConfig] = useState<FacebookConfigStatus | null>(null);
+  const [ytConfig, setYtConfig] = useState<YouTubeConfigStatus | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const [overrideFbPageId, setOverrideFbPageId] = useState(APP_CONFIG.facebook.defaultPageId);
+  const [overrideFbToken, setOverrideFbToken] = useState("");
+  const [overrideYtToken, setOverrideYtToken] = useState("");
+
+  // Right panel switcher (Preview vs Scheduled Queue)
+  const [rightTab, setRightTab] = useState<RightPanelTab>("preview");
+
+  // Composer state (shared across platforms so switching feels seamless!)
+  const videoProjects = useMemo(() => projects.filter((p) => p.hasVideo), [projects]);
+  const [fbMode, setFbMode] = useState<FacebookMode>("reel");
+  const [videoSource, setVideoSource] = useState<VideoSource>("project");
+  const [selectedSlug, setSelectedSlug] = useState<string>("");
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+
+  const [title, setTitle] = useState<string>("");
+  const [caption, setCaption] = useState<string>("");
+  const [feedLink, setFeedLink] = useState<string>("");
+
+  // YouTube extra options (collapsed by default for cleaner UX)
+  const [showYtMore, setShowYtMore] = useState(false);
+  const [tagsInput, setTagsInput] = useState("khmer, coding, developer, shorts");
+  const [categoryId, setCategoryId] = useState<string>(APP_CONFIG.youtube.defaultCategoryId);
+  const [madeForKids, setMadeForKids] = useState(false);
+  const [ytPrivacy, setYtPrivacy] = useState<"public" | "unlisted" | "private">("public");
+
+  // Schedule state
+  const [publishNow, setPublishNow] = useState(false);
+  const [scheduleInput, setScheduleInput] = useState<string>(defaultScheduleDate);
+
+  // Queue state
+  const [fbPosts, setFbPosts] = useState<FacebookScheduledPost[]>([]);
+  const [ytVideos, setYtVideos] = useState<YouTubeVideoItem[]>([]);
+  const [loadingQueue, setLoadingQueue] = useState(false);
+
+  // Feedback state
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [lastFbVideoId, setLastFbVideoId] = useState<string | null>(null);
+  const [fbReelStatusJson, setFbReelStatusJson] = useState<string | null>(null);
+  const [checkingFbStatus, setCheckingFbStatus] = useState(false);
+  const [lastYtLink, setLastYtLink] = useState<string | null>(null);
+
+  const fbOverride = useMemo<FacebookCredentialOverride | undefined>(() => {
+    const pageId = overrideFbPageId.trim();
+    const accessToken = overrideFbToken.trim();
+    if (!pageId && !accessToken) return undefined;
+    return { pageId: pageId || undefined, accessToken: accessToken || undefined };
+  }, [overrideFbPageId, overrideFbToken]);
+
+  const ytTokenOverride = overrideYtToken.trim() || undefined;
+  const fbReady = Boolean(fbConfig?.configured || (overrideFbPageId.trim() && overrideFbToken.trim()));
+  const ytReady = Boolean(ytConfig?.configured || ytTokenOverride);
+  const activeReady = activePlatform === "facebook" ? fbReady : ytReady;
+
+  const projectOptions = useMemo<SelectOption[]>(() => {
+    return videoProjects.map((p) => {
+      const meta = [formatBytes(p.sizeBytes)];
+      if (p.series) meta.push(`Series: ${p.series}`);
+      if (p.styleId) meta.push(p.styleId);
+      if (p.hasPost) meta.push("post.txt");
+      return {
+        value: p.slug,
+        label: p.slug,
+        description: meta.join(" · "),
+      };
+    });
+  }, [videoProjects]);
+
+  const selectedProject = useMemo(
+    () => videoProjects.find((p) => p.slug === selectedSlug) ?? null,
+    [videoProjects, selectedSlug],
+  );
+
+  // Local MP4 preview URL
+  const uploadObjectUrl = useMemo(() => {
+    if (!uploadFile) return null;
+    return URL.createObjectURL(uploadFile);
+  }, [uploadFile]);
+
+  useEffect(() => {
+    return () => {
+      if (uploadObjectUrl) URL.revokeObjectURL(uploadObjectUrl);
+    };
+  }, [uploadObjectUrl]);
+
+  useEffect(() => {
+    if (!selectedSlug && videoProjects.length > 0) {
+      setSelectedSlug(videoProjects[0].slug);
+    }
+  }, [videoProjects, selectedSlug]);
+
+  // Auto-load post.txt & clean title whenever user picks a studio project
+  useEffect(() => {
+    if (videoSource !== "project" || !selectedSlug) return;
+    const proj = videoProjects.find((p) => p.slug === selectedSlug);
+    if (!proj) return;
+
+    const cleanName = proj.name
+      .replace(/[-_]+/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+
+    if (!proj.hasPost) {
+      setTitle(`${cleanName} #Shorts`);
+      return;
+    }
+
+    let cancelled = false;
+    fetch(`${APP_CONFIG.apiBaseUrl}/projects/media/post/${selectedSlug}`)
+      .then((r) => (r.ok ? r.text() : ""))
+      .then((text) => {
+        if (cancelled) return;
+        const trimmed = text.trim();
+        if (trimmed) {
+          setCaption(trimmed);
+          const firstLine = trimmed.split("\n")[0]?.trim() ?? "";
+          setTitle(
+            firstLine && firstLine.length <= 100
+              ? firstLine
+              : `${cleanName} #Shorts`,
+          );
+        } else {
+          setTitle(`${cleanName} #Shorts`);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [videoSource, selectedSlug, videoProjects]);
+
+  // Load configs on mount
+  useEffect(() => {
+    Promise.all([
+      getFacebookConfig().catch(() => null),
+      getYouTubeConfig().catch(() => null),
+    ]).then(([fb, yt]) => {
+      if (fb) setFbConfig(fb);
+      if (yt) setYtConfig(yt);
+    });
+  }, []);
+
+  const refreshQueue = useCallback(async () => {
+    setLoadingQueue(true);
+    setErrorMsg(null);
+    try {
+      if (activePlatform === "facebook") {
+        const posts = await listFacebookScheduledPosts(fbOverride);
+        setFbPosts(posts);
+      } else {
+        const vids = await listYouTubeScheduledVideos(ytTokenOverride);
+        setYtVideos(vids);
+      }
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setLoadingQueue(false);
+    }
+  }, [activePlatform, fbOverride, ytTokenOverride]);
+
+  // Auto-refresh queue when user switches to the Queue tab (if configured)
+  useEffect(() => {
+    if (rightTab === "queue" && activeReady) {
+      void refreshQueue();
+    }
+  }, [rightTab, activeReady, refreshQueue]);
+
+  const appendHashtag = (tag: string) => {
+    setCaption((prev) => {
+      if (prev.includes(tag)) return prev;
+      return prev.trim() ? `${prev.trim()} ${tag}` : tag;
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setFbReelStatusJson(null);
+    setLastFbVideoId(null);
+    setLastYtLink(null);
+
+    try {
+      let unixTime: number | undefined;
+      let isoTime: string | undefined;
+      if (!publishNow) {
+        const parsed = new Date(scheduleInput);
+        if (Number.isNaN(parsed.getTime())) {
+          throw new Error("Please pick a valid schedule date and time.");
+        }
+        unixTime = Math.floor(parsed.getTime() / 1000);
+        isoTime = parsed.toISOString();
+      }
+
+      setSubmitting(true);
+
+      if (activePlatform === "facebook") {
+        if (fbMode === "feed") {
+          const res = await scheduleFacebookFeedPost({
+            message: caption.trim(),
+            link: feedLink.trim() || undefined,
+            scheduledPublishTime: unixTime,
+            publishNow,
+            ...fbOverride,
+          });
+          setSuccessMsg(
+            res.published
+              ? `Published on Facebook Page (Post ID: ${res.postId}).`
+              : `Scheduled on Facebook for ${formatUnixTime(res.scheduledPublishTime)} (Post ID: ${res.postId}).`,
+          );
+        } else {
+          const res =
+            videoSource === "project"
+              ? await scheduleFacebookReelFromProject({
+                  projectSlug: selectedSlug,
+                  description: caption.trim(),
+                  scheduledPublishTime: unixTime,
+                  publishNow,
+                  ...fbOverride,
+                })
+              : await (async () => {
+                  if (!uploadFile) throw new Error("Please select an MP4 file.");
+                  return scheduleFacebookReelUpload({
+                    file: uploadFile,
+                    description: caption.trim(),
+                    scheduledPublishTime: unixTime,
+                    publishNow,
+                    override: fbOverride,
+                  });
+                })();
+          setLastFbVideoId(res.videoId);
+          setSuccessMsg(
+            res.videoState === "PUBLISHED"
+              ? `Reel uploaded & publishing now on Facebook (Video ID: ${res.videoId}).`
+              : `Reel scheduled on Facebook for ${formatUnixTime(res.scheduledPublishTime)} (Video ID: ${res.videoId}).`,
+          );
+        }
+      } else {
+        const tags = tagsInput
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean);
+
+        const res =
+          videoSource === "project"
+            ? await scheduleYouTubeVideoFromProject({
+                projectSlug: selectedSlug,
+                title: title.trim(),
+                description: caption.trim(),
+                tags,
+                categoryId,
+                publishAt: isoTime,
+                publishNow,
+                privacyStatus: ytPrivacy,
+                madeForKids,
+                accessToken: ytTokenOverride,
+              })
+            : await (async () => {
+                if (!uploadFile) throw new Error("Please select an MP4 file.");
+                return scheduleYouTubeVideoUpload({
+                  file: uploadFile,
+                  title: title.trim(),
+                  description: caption.trim(),
+                  tags,
+                  categoryId,
+                  publishAt: isoTime,
+                  publishNow,
+                  privacyStatus: ytPrivacy,
+                  madeForKids,
+                  accessToken: ytTokenOverride,
+                });
+              })();
+
+        setLastYtLink(res.shortsUrl || res.watchUrl);
+        setSuccessMsg(
+          publishNow
+            ? `Uploaded to YouTube (${res.privacyStatus}, ID: ${res.videoId}).`
+            : `Scheduled on YouTube for ${formatIsoTime(res.publishAt)} (ID: ${res.videoId}).`,
+        );
+      }
+
+      if (activeReady) {
+        void refreshQueue();
+      }
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCheckFbStatus = async () => {
+    if (!lastFbVideoId) return;
+    setCheckingFbStatus(true);
+    try {
+      const res = await getFacebookReelStatus(lastFbVideoId, fbOverride);
+      setFbReelStatusJson(JSON.stringify(res.status, null, 2));
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setCheckingFbStatus(false);
+    }
+  };
+
+  const handleDeleteFb = async (postId: string) => {
+    try {
+      await deleteFacebookScheduledPost(postId, fbOverride);
+      setFbPosts((prev) => prev.filter((p) => p.id !== postId));
+      setSuccessMsg(`Deleted scheduled post ${postId}.`);
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    }
+  };
+
+  const handleDeleteYt = async (videoId: string) => {
+    try {
+      await deleteYouTubeVideo(videoId, ytTokenOverride);
+      setYtVideos((prev) => prev.filter((v) => v.id !== videoId));
+      setSuccessMsg(`Deleted YouTube video ${videoId}.`);
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    }
+  };
+
+  const needsVideo = activePlatform === "youtube" || fbMode === "reel";
+  const previewVideoUrl =
+    videoSource === "project" ? selectedProject?.videoUrl ?? null : uploadObjectUrl;
+  const previewPosterUrl =
+    videoSource === "project" && selectedProject?.hasThumbnail
+      ? selectedProject.thumbnailUrl
+      : undefined;
+
+  const scheduleSummary = formatShortSchedule(publishNow, scheduleInput);
+  const queueCount = activePlatform === "facebook" ? fbPosts.length : ytVideos.length;
+
+  const canSubmit =
+    !submitting &&
+    (needsVideo
+      ? videoSource === "project"
+        ? Boolean(selectedSlug)
+        : Boolean(uploadFile)
+      : Boolean(caption.trim() || feedLink.trim())) &&
+    (activePlatform === "youtube" ? Boolean(title.trim()) : true);
+
+  const primaryBtnText = submitting
+    ? activePlatform === "facebook"
+      ? "Sending to Facebook..."
+      : "Uploading to YouTube..."
+    : publishNow
+      ? activePlatform === "facebook"
+        ? fbMode === "reel"
+          ? "Publish Reel Now"
+          : "Publish Post Now"
+        : "Publish to YouTube Now"
+      : activePlatform === "facebook"
+        ? fbMode === "reel"
+          ? `Schedule Reel · ${scheduleSummary}`
+          : `Schedule Post · ${scheduleSummary}`
+        : `Schedule Short · ${scheduleSummary}`;
 
   return (
     <div className="space-y-3 max-w-6xl">
-      {/* Platform Switcher Bar */}
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-2.5 flex flex-wrap items-center justify-between gap-2">
+      {/* Slim Top Header + Platform Switcher */}
+      <div className="bg-white border border-[#E5E7EB] rounded-[4px] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2">
-          <Share2 className="h-4 w-4 text-[#1D4ED8]" />
+          <Share2 className="h-4 w-4 text-[#3B82F6]" />
           <div>
-            <h1 className="text-xs font-semibold text-[#14171F]">
-              Social Auto-Publisher
+            <h1 className="text-sm font-semibold text-[#14171F] leading-tight">
+              Social Publish
+              <span className="ml-1.5 text-xs font-normal text-[#525866]">
+                · ផុសស្វ័យប្រវត្តិ
+              </span>
             </h1>
-            <p className="text-[11px] text-[#6B7280]">
-              Upload once to platform APIs — Facebook & YouTube publish automatically on schedule
-            </p>
           </div>
         </div>
 
+        {/* Platform Pills with live status dots */}
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -46,6 +518,11 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                 : "bg-white text-[#374151] border-[#D1D5DB] hover:bg-[#F9FAFB]"
             }`}
           >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                fbReady ? "bg-[#22C55E]" : "bg-[#D1D5DB]"
+              }`}
+            />
             <CalendarClock className="h-3.5 w-3.5" />
             Facebook Pages
           </button>
@@ -59,17 +536,687 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                 : "bg-white text-[#374151] border-[#D1D5DB] hover:bg-[#F9FAFB]"
             }`}
           >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                ytReady ? "bg-[#22C55E]" : "bg-[#D1D5DB]"
+              }`}
+            />
             <Youtube className="h-3.5 w-3.5" />
-            YouTube Shorts & Videos
+            YouTube Shorts
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowSettings((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[4px] text-xs border transition-colors ${
+              showSettings
+                ? "bg-[#F3F4F6] text-[#14171F] border-[#9CA3AF]"
+                : "bg-white text-[#525866] border-[#D1D5DB] hover:bg-[#F9FAFB]"
+            }`}
+            title="API Config & Token Overrides"
+          >
+            <Settings2 className="h-3.5 w-3.5" />
+            API Keys
           </button>
         </div>
       </div>
 
-      {activePlatform === "facebook" ? (
-        <FacebookPage projects={projects} />
-      ) : (
-        <YouTubePanel projects={projects} />
+      {/* Collapsible API Settings Drawer */}
+      {showSettings && (
+        <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-3 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-[#14171F]">
+              {activePlatform === "facebook"
+                ? "Facebook Graph API Configuration (.env)"
+                : "YouTube Data API v3 Configuration (.env)"}
+            </span>
+            <span
+              className={`text-[11px] font-medium px-2 py-0.5 rounded-[3px] border ${
+                activeReady
+                  ? "bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]"
+                  : "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]"
+              }`}
+            >
+              {activeReady ? "Connected" : "Add keys in .env or override below"}
+            </span>
+          </div>
+
+          {activePlatform === "facebook" ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <label className="block">
+                <span className="text-[11px] text-[#525866]">
+                  Page ID (`.env`: {fbConfig?.pageId || "not set"})
+                </span>
+                <input
+                  type="text"
+                  value={overrideFbPageId}
+                  onChange={(e) => setOverrideFbPageId(e.target.value)}
+                  placeholder="Optional override Page ID"
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] font-mono text-xs focus:outline-none focus:border-[#3B82F6]"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] text-[#525866]">
+                  Page Access Token (`.env`: {fbConfig?.hasAccessToken ? "configured" : "not set"})
+                </span>
+                <input
+                  type="password"
+                  value={overrideFbToken}
+                  onChange={(e) => setOverrideFbToken(e.target.value)}
+                  placeholder="Optional override EAAG... token"
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] font-mono text-xs focus:outline-none focus:border-[#3B82F6]"
+                />
+              </label>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <div className="p-2 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] text-[11px] text-[#525866]">
+                <div>Client ID / Secret: {ytConfig?.hasClientId && ytConfig?.hasClientSecret ? "Configured in .env" : "Not set"}</div>
+                <div className="mt-0.5">Refresh Token: {ytConfig?.hasRefreshToken ? "Configured (auto-refresh)" : "Not set"}</div>
+              </div>
+              <label className="block">
+                <span className="text-[11px] text-[#525866]">
+                  Bearer Access Token Override (optional)
+                </span>
+                <input
+                  type="password"
+                  value={overrideYtToken}
+                  onChange={(e) => setOverrideYtToken(e.target.value)}
+                  placeholder="ya29...."
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] font-mono text-xs focus:outline-none focus:border-[#3B82F6]"
+                />
+              </label>
+            </div>
+          )}
+        </div>
       )}
+
+      {/* Alerts */}
+      {errorMsg && (
+        <div className="p-2.5 rounded-[4px] bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
+          {errorMsg}
+        </div>
+      )}
+      {successMsg && (
+        <div className="p-2.5 rounded-[4px] bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#166534] flex flex-wrap items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            {successMsg}
+          </span>
+          <div className="flex items-center gap-2">
+            {lastFbVideoId && (
+              <button
+                type="button"
+                onClick={() => void handleCheckFbStatus()}
+                disabled={checkingFbStatus}
+                className="px-2 py-1 rounded-[4px] bg-white border border-[#86EFAC] text-[#166534] hover:bg-[#DCFCE7] text-[11px] font-medium"
+              >
+                {checkingFbStatus ? "Checking..." : "Check Reel Status"}
+              </button>
+            )}
+            {lastYtLink && (
+              <a
+                href={lastYtLink}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] bg-white border border-[#86EFAC] text-[#166534] hover:bg-[#DCFCE7] text-[11px] font-medium"
+              >
+                Open on YouTube <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+      {fbReelStatusJson && (
+        <pre className="p-2.5 rounded-[4px] bg-[#0F1115] text-[#F5F7FA] text-[11px] font-mono overflow-x-auto">
+          {fbReelStatusJson}
+        </pre>
+      )}
+
+      {/* Main 2-Column Easy Composer + Live Preview/Queue */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        {/* LEFT: Clean 3-Step Composer */}
+        <form
+          onSubmit={(e) => void handleSubmit(e)}
+          className="lg:col-span-7 space-y-3"
+        >
+          {/* STEP 1: Content & Media */}
+          <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="h-5 w-5 rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] text-[11px] font-semibold flex items-center justify-center">
+                  1
+                </span>
+                <span className="text-xs font-semibold text-[#14171F]">
+                  Choose Video / Format
+                  <span className="ml-1 font-normal text-[#6B7280]">· ជ្រើសរើសវីដេអូ</span>
+                </span>
+              </div>
+
+              {activePlatform === "facebook" && (
+                <div className="inline-flex rounded-[4px] border border-[#D1D5DB] p-0.5 bg-[#F9FAFB] text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setFbMode("reel")}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+                      fbMode === "reel"
+                        ? "bg-white text-[#1D4ED8] shadow-xs"
+                        : "text-[#525866]"
+                    }`}
+                  >
+                    <Film className="h-3 w-3" />
+                    9:16 Reel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFbMode("feed")}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+                      fbMode === "feed"
+                        ? "bg-white text-[#1D4ED8] shadow-xs"
+                        : "text-[#525866]"
+                    }`}
+                  >
+                    <FileText className="h-3 w-3" />
+                    Text / Link Post
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {needsVideo ? (
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-1.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setVideoSource("project")}
+                    className={`px-2.5 py-1 rounded-[4px] border text-xs ${
+                      videoSource === "project"
+                        ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE] font-medium"
+                        : "bg-white text-[#525866] border-[#D1D5DB]"
+                    }`}
+                  >
+                    Studio Project ({videoProjects.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVideoSource("upload")}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] border text-xs ${
+                      videoSource === "upload"
+                        ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE] font-medium"
+                        : "bg-white text-[#525866] border-[#D1D5DB]"
+                    }`}
+                  >
+                    <Upload className="h-3 w-3" />
+                    Upload MP4
+                  </button>
+                </div>
+
+                {videoSource === "project" ? (
+                  <SearchableSelect
+                    options={projectOptions}
+                    value={selectedSlug}
+                    onChange={setSelectedSlug}
+                    placeholder={
+                      videoProjects.length === 0
+                        ? "No rendered MP4 projects found"
+                        : "Search & pick a rendered project MP4..."
+                    }
+                    searchPlaceholder="Type project name, series, or style..."
+                    disabled={videoProjects.length === 0}
+                  />
+                ) : (
+                  <label className="flex flex-col items-center justify-center border border-dashed border-[#D1D5DB] hover:border-[#3B82F6] rounded-[4px] p-4 bg-[#F9FAFB] cursor-pointer text-center transition-colors">
+                    <Upload className="h-4 w-4 text-[#6B7280] mb-1" />
+                    <span className="text-xs font-medium text-[#14171F]">
+                      {uploadFile
+                        ? `${uploadFile.name} (${formatBytes(uploadFile.size)})`
+                        : "Click to choose an MP4 video"}
+                    </span>
+                    <span className="text-[11px] text-[#6B7280] mt-0.5">
+                      9:16 H.264 MP4 recommended for Reels & Shorts
+                    </span>
+                    <input
+                      type="file"
+                      accept="video/mp4"
+                      onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
+                      className="hidden"
+                    />
+                  </label>
+                )}
+
+                {videoSource === "project" && selectedProject && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#525866] bg-[#F9FAFB] px-2.5 py-1.5 rounded-[4px] border border-[#E5E7EB]">
+                    <span className="truncate font-mono">{selectedProject.slug}</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="font-mono">{formatBytes(selectedProject.sizeBytes)}</span>
+                      {selectedProject.hasPost && (
+                        <span className="px-1.5 py-0.5 rounded-[3px] bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]">
+                          post.txt loaded
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-[#6B7280]">
+                Creating a standard Facebook Page Feed post (text + optional link card).
+              </p>
+            )}
+          </div>
+
+          {/* STEP 2: Caption & Details */}
+          <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="h-5 w-5 rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] text-[11px] font-semibold flex items-center justify-center">
+                  2
+                </span>
+                <span className="text-xs font-semibold text-[#14171F]">
+                  Write Caption
+                  <span className="ml-1 font-normal text-[#6B7280]">· អត្ថបទផុស</span>
+                </span>
+              </div>
+              <span className="text-[11px] text-[#6B7280] font-mono">
+                {caption.length} chars
+              </span>
+            </div>
+
+            {activePlatform === "youtube" && (
+              <label className="block">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-[#374151]">
+                    Video Title
+                  </span>
+                  <span className="text-[11px] text-[#6B7280] font-mono">
+                    {title.length}/100
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  maxLength={100}
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Redis Caching ជួយឱ្យ API លឿន ១០ ដង #Shorts"
+                  className="mt-1 w-full px-2.5 py-2 rounded-[4px] border border-[#D1D5DB] text-xs text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
+                />
+              </label>
+            )}
+
+            <textarea
+              rows={5}
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+              placeholder={
+                activePlatform === "youtube"
+                  ? "Write your YouTube description & hashtags..."
+                  : "Write your Khmer / English caption..."
+              }
+              className="w-full px-2.5 py-2 rounded-[4px] border border-[#D1D5DB] text-xs text-[#14171F] leading-relaxed focus:outline-none focus:border-[#3B82F6]"
+            />
+
+            {/* Quick Hashtag Chips */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Hash className="h-3 w-3 text-[#9CA3AF]" />
+              {QUICK_HASHTAGS.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => appendHashtag(tag)}
+                  className="text-[11px] px-2 py-0.5 rounded-[3px] bg-[#F9FAFB] border border-[#E5E7EB] hover:border-[#BFDBFE] hover:bg-[#EFF6FF] text-[#4B5563]"
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+
+            {activePlatform === "facebook" && fbMode === "feed" && (
+              <label className="block pt-1">
+                <span className="text-xs font-medium text-[#374151]">
+                  Optional Link URL
+                </span>
+                <input
+                  type="url"
+                  value={feedLink}
+                  onChange={(e) => setFeedLink(e.target.value)}
+                  placeholder="https://..."
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
+                />
+              </label>
+            )}
+
+            {activePlatform === "youtube" && (
+              <div className="pt-1 border-t border-[#F3F4F6]">
+                <button
+                  type="button"
+                  onClick={() => setShowYtMore((v) => !v)}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#525866] hover:text-[#14171F]"
+                >
+                  {showYtMore ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                  More YouTube Options (Tags, Category, Kids)
+                </button>
+
+                {showYtMore && (
+                  <div className="mt-2.5 grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    <label className="block">
+                      <span className="text-[11px] font-medium text-[#374151]">
+                        Tags (comma-separated)
+                      </span>
+                      <input
+                        type="text"
+                        value={tagsInput}
+                        onChange={(e) => setTagsInput(e.target.value)}
+                        className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs focus:outline-none focus:border-[#3B82F6]"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[11px] font-medium text-[#374151]">
+                        Category
+                      </span>
+                      <select
+                        value={categoryId}
+                        onChange={(e) => setCategoryId(e.target.value)}
+                        className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white text-xs focus:outline-none focus:border-[#3B82F6]"
+                      >
+                        <option value="28">28 · Science & Technology</option>
+                        <option value="27">27 · Education</option>
+                        <option value="23">23 · Comedy</option>
+                        <option value="24">24 · Entertainment</option>
+                        <option value="22">22 · People & Blogs</option>
+                      </select>
+                    </label>
+                    <label className="md:col-span-2 inline-flex items-center gap-2 text-xs text-[#374151] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={madeForKids}
+                        onChange={(e) => setMadeForKids(e.target.checked)}
+                        className="rounded border-[#D1D5DB]"
+                      />
+                      Made for Kids
+                    </label>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* STEP 3: When to Publish + Big Primary CTA */}
+          <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="h-5 w-5 rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] text-[11px] font-semibold flex items-center justify-center">
+                  3
+                </span>
+                <span className="text-xs font-semibold text-[#14171F]">
+                  When to Post
+                  <span className="ml-1 font-normal text-[#6B7280]">· កំណត់ម៉ោង</span>
+                </span>
+              </div>
+
+              <div className="inline-flex rounded-[4px] border border-[#D1D5DB] p-0.5 bg-[#F9FAFB] text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setPublishNow(false)}
+                  className={`px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+                    !publishNow
+                      ? "bg-white text-[#14171F] shadow-xs"
+                      : "text-[#525866]"
+                  }`}
+                >
+                  Schedule Auto
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPublishNow(true)}
+                  className={`px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+                    publishNow
+                      ? "bg-white text-[#14171F] shadow-xs"
+                      : "text-[#525866]"
+                  }`}
+                >
+                  Post Now
+                </button>
+              </div>
+            </div>
+
+            {!publishNow ? (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="datetime-local"
+                    value={scheduleInput}
+                    onChange={(e) => setScheduleInput(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white text-xs text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setScheduleInput(
+                          toDateTimeLocalValue(new Date(Date.now() + 15 * 60 * 1000)),
+                        )
+                      }
+                      className="text-[11px] px-2 py-1 rounded-[3px] bg-[#F9FAFB] border border-[#E5E7EB] hover:border-[#3B82F6] text-[#374151]"
+                    >
+                      +15m
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setScheduleInput(presetDateAt(0, 19, 30))}
+                      className="text-[11px] px-2 py-1 rounded-[3px] bg-[#F9FAFB] border border-[#E5E7EB] hover:border-[#3B82F6] text-[#374151]"
+                    >
+                      7:30 PM Peak
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setScheduleInput(presetDateAt(0, 20, 30))}
+                      className="text-[11px] px-2 py-1 rounded-[3px] bg-[#F9FAFB] border border-[#E5E7EB] hover:border-[#3B82F6] text-[#374151]"
+                    >
+                      8:30 PM Students
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setScheduleInput(presetDateAt(1, 19, 30))}
+                      className="text-[11px] px-2 py-1 rounded-[3px] bg-[#F9FAFB] border border-[#E5E7EB] hover:border-[#3B82F6] text-[#374151]"
+                    >
+                      Tomorrow 7:30 PM
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              activePlatform === "youtube" && (
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-[#525866]">Visibility:</span>
+                  {(["public", "unlisted", "private"] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => setYtPrivacy(v)}
+                      className={`px-2 py-0.5 rounded-[3px] border capitalize ${
+                        ytPrivacy === v
+                          ? "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA] font-medium"
+                          : "bg-white text-[#525866] border-[#D1D5DB]"
+                      }`}
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+              )
+            )}
+
+            <button
+              type="submit"
+              disabled={!canSubmit}
+              className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[4px] text-white text-xs font-semibold transition-colors disabled:opacity-50 ${
+                activePlatform === "youtube"
+                  ? "bg-[#DC2626] hover:bg-[#B91C1C]"
+                  : "bg-[#3B82F6] hover:bg-[#2563EB]"
+              }`}
+            >
+              <Send className="h-3.5 w-3.5" />
+              {primaryBtnText}
+            </button>
+          </div>
+        </form>
+
+        {/* RIGHT: Sticky Live Preview & Scheduled Queue */}
+        <div className="lg:col-span-5 lg:sticky lg:top-4 bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2.5">
+            <div className="inline-flex rounded-[4px] border border-[#D1D5DB] p-0.5 bg-[#F9FAFB] text-xs">
+              <button
+                type="button"
+                onClick={() => setRightTab("preview")}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+                  rightTab === "preview"
+                    ? "bg-white text-[#14171F] shadow-xs"
+                    : "text-[#525866]"
+                }`}
+              >
+                <Eye className="h-3.5 w-3.5" />
+                Live Preview
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightTab("queue")}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+                  rightTab === "queue"
+                    ? "bg-white text-[#14171F] shadow-xs"
+                    : "text-[#525866]"
+                }`}
+              >
+                <ListTodo className="h-3.5 w-3.5" />
+                Scheduled ({queueCount})
+              </button>
+            </div>
+
+            {rightTab === "queue" && (
+              <button
+                type="button"
+                onClick={() => void refreshQueue()}
+                disabled={loadingQueue}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[11px] text-[#374151] disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3 w-3 ${loadingQueue ? "animate-spin" : ""}`}
+                />
+                Refresh
+              </button>
+            )}
+          </div>
+
+          {rightTab === "preview" ? (
+            <LivePostPreview
+              platform={activePlatform}
+              fbMode={fbMode}
+              videoUrl={previewVideoUrl}
+              posterUrl={previewPosterUrl}
+              title={title}
+              caption={caption}
+              link={feedLink}
+              scheduleSummary={scheduleSummary}
+            />
+          ) : activePlatform === "facebook" ? (
+            fbPosts.length === 0 ? (
+              <div className="py-10 text-center text-xs text-[#6B7280] space-y-1">
+                <CalendarClock className="h-6 w-6 mx-auto text-[#9CA3AF]" />
+                <p className="font-medium text-[#374151]">No scheduled Facebook posts</p>
+                <p className="text-[11px]">
+                  {fbReady
+                    ? "Schedule a post on the left or click Refresh."
+                    : "Click API Keys above or set FACEBOOK_PAGE_ID & token in .env."}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-[500px] overflow-y-auto pr-0.5">
+                {fbPosts.map((post) => (
+                  <div
+                    key={post.id}
+                    className="p-2.5 rounded-[4px] border border-[#E5E7EB] bg-[#F9FAFB] space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium text-[#1D4ED8] flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {formatUnixTime(post.scheduled_publish_time)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteFb(post.id)}
+                        className="text-[#9CA3AF] hover:text-[#DC2626] p-0.5"
+                        title="Delete scheduled post"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <p className="text-xs text-[#14171F] line-clamp-3 whitespace-pre-wrap">
+                      {post.message || "(No text caption)"}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : ytVideos.length === 0 ? (
+            <div className="py-10 text-center text-xs text-[#6B7280] space-y-1">
+              <Youtube className="h-6 w-6 mx-auto text-[#9CA3AF]" />
+              <p className="font-medium text-[#374151]">No YouTube uploads loaded</p>
+              <p className="text-[11px]">
+                {ytReady
+                  ? "Schedule a Short on the left or click Refresh."
+                  : "Click API Keys above or set YOUTUBE_* OAuth keys in .env."}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-[500px] overflow-y-auto pr-0.5">
+              {ytVideos.map((v) => (
+                <div
+                  key={v.id}
+                  className="p-2.5 rounded-[4px] border border-[#E5E7EB] bg-[#F9FAFB] space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`text-[11px] font-medium flex items-center gap-1 ${
+                        v.publishAt ? "text-[#DC2626]" : "text-[#525866]"
+                      }`}
+                    >
+                      <Clock className="h-3 w-3" />
+                      {v.publishAt
+                        ? formatIsoTime(v.publishAt)
+                        : `${v.privacyStatus ?? "uploaded"}`}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <a
+                        href={v.watchUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[#6B7280] hover:text-[#1D4ED8] p-0.5"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteYt(v.id)}
+                        className="text-[#9CA3AF] hover:text-[#DC2626] p-0.5"
+                        title="Delete video"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <p className="text-xs font-medium text-[#14171F] line-clamp-2">
+                    {v.title}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 };
