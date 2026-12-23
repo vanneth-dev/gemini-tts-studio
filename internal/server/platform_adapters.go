@@ -533,6 +533,49 @@ func (s *Server) publishYouTubeVideo(ctx context.Context, d SocialDestination, c
 		}
 	}
 
+	// Keep local SQLite YouTube cache 100% in sync with Multi-Platform Hub uploads
+	if s.socialDB != nil && vidResp.ID != "" {
+		pubAtStr, _ := statusObj["publishAt"].(string)
+		privStr, _ := statusObj["privacyStatus"].(string)
+		var schedUnix int64
+		if pubAtStr != "" {
+			if pt, pErr := time.Parse(time.RFC3339, pubAtStr); pErr == nil {
+				schedUnix = pt.Unix()
+			}
+		}
+		watchURL := "https://youtu.be/" + vidResp.ID
+		shortsURL := "https://youtube.com/shorts/" + vidResp.ID
+		thumbURL := "https://i.ytimg.com/vi/" + vidResp.ID + "/hqdefault.jpg"
+		cacheEntry := map[string]any{
+			"id":            vidResp.ID,
+			"title":         title,
+			"description":   req.Caption,
+			"publishedAt":   time.Now().UTC().Format(time.RFC3339),
+			"privacyStatus": privStr,
+			"publishAt":     pubAtStr,
+			"uploadStatus":  "uploaded",
+			"categoryId":    "22",
+			"channelTitle":  d.Name,
+			"thumbnailUrl":  thumbURL,
+			"watchUrl":      watchURL,
+			"shortsUrl":     shortsURL,
+		}
+		rawJSONBytes, _ := json.Marshal(cacheEntry)
+		_ = s.socialDB.UpsertCacheItem(CachedSocialItem{
+			Platform:      "youtube",
+			ItemID:        vidResp.ID,
+			AccountID:     firstNonEmpty(d.AccountIdentifier, "mine"),
+			Title:         title,
+			Message:       req.Caption,
+			Status:        privStr,
+			ScheduledUnix: schedUnix,
+			PublishAt:     pubAtStr,
+			URL:           watchURL,
+			ThumbnailURL:  thumbURL,
+			RawJSON:       string(rawJSONBytes),
+		})
+	}
+
 	return AdapterPublishResult{
 		Status:            pubStatus,
 		RemoteID:          vidResp.ID,

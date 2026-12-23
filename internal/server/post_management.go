@@ -26,7 +26,11 @@ func (s *Server) EditDestinationPost(ctx context.Context, d SocialDestination, r
 		if err != nil {
 			return err
 		}
-		return s.updateYouTubeVideoWithToken(ctx, remoteID, title, caption, scheduledAt, token)
+		if err := s.updateYouTubeVideoWithToken(ctx, remoteID, title, caption, scheduledAt, token); err != nil {
+			return err
+		}
+		s.syncYouTubeEditToCache(remoteID, title, caption, scheduledAt)
+		return nil
 
 	case "telegram":
 		botToken := creds["botToken"]
@@ -106,6 +110,7 @@ func (s *Server) DeleteDestinationPost(ctx context.Context, d SocialDestination,
 		if resp.StatusCode >= 300 {
 			return fmt.Errorf("YouTube delete failed (%d): %s", resp.StatusCode, truncateErr(raw))
 		}
+		_ = s.socialDB.DeleteCacheItem("youtube", remoteID)
 		return nil
 
 	case "telegram":
@@ -756,6 +761,7 @@ func (s *Server) handleYouTubeEditVideo(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.syncYouTubeEditToCache(videoID, req.Title, req.Description, req.PublishAt)
 	_ = s.socialDB.InsertLog(PublishLogEntry{
 		Platform:    "youtube",
 		Action:      "post_edit",

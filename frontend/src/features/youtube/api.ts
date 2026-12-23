@@ -23,7 +23,18 @@ export interface YouTubeVideoItem {
   publishedAt?: string;
   privacyStatus?: string;
   publishAt?: string;
+  uploadStatus?: string;
+  categoryId?: string;
+  tags?: string[];
+  channelId?: string;
+  channelTitle?: string;
+  thumbnailUrl?: string;
+  duration?: string;
+  viewCount?: string;
+  likeCount?: string;
+  commentCount?: string;
   watchUrl: string;
+  shortsUrl?: string;
 }
 
 export interface ScheduleYouTubeProjectPayload {

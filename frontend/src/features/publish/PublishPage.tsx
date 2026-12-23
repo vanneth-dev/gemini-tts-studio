@@ -134,8 +134,9 @@ function formatShortSchedule(publishNow: boolean, scheduleInput: string): string
 
 export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const urlPlatform = searchParams.get("platform");
   const activePlatform: PublishPlatform =
-    searchParams.get("platform") === "youtube" ? "youtube" : "facebook";
+    urlPlatform === "youtube" ? "youtube" : "facebook";
 
   const setPlatform = (next: PublishPlatform) => {
     setSearchParams({ platform: next }, { replace: true });
@@ -144,7 +145,10 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
   };
 
   // Multi-Platform Hub vs Single vs Multi-Day Batch mode
-  const [composerMode, setComposerMode] = useState<ComposerMode>("hub");
+  // Honor ?platform=youtube or ?platform=facebook directly in the URL
+  const [composerMode, setComposerMode] = useState<ComposerMode>(() =>
+    urlPlatform === "youtube" || urlPlatform === "facebook" ? "single" : "hub",
+  );
 
   // Config & API Settings drawer
   const [fbConfig, setFbConfig] = useState<FacebookConfigStatus | null>(null);
@@ -155,7 +159,9 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
   const [overrideYtToken, setOverrideYtToken] = useState("");
 
   // Right panel switcher (Preview vs Scheduled Queue)
-  const [rightTab, setRightTab] = useState<RightPanelTab>("preview");
+  const [rightTab, setRightTab] = useState<RightPanelTab>(() =>
+    urlPlatform === "youtube" || urlPlatform === "facebook" ? "queue" : "preview",
+  );
 
   // Single Composer state
   const videoProjects = useMemo(() => projects.filter((p) => p.hasVideo), [projects]);
@@ -625,7 +631,13 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
       });
       setYtVideos((prev) =>
         prev.map((v) =>
-          v.id === editingYtVideo.id ? { ...v, title: editYtTitle.trim() } : v,
+          v.id === editingYtVideo.id
+            ? {
+                ...v,
+                title: editYtTitle.trim(),
+                description: editYtDesc.trim() || v.description,
+              }
+            : v,
         ),
       );
       setEditingYtVideo(null);
@@ -1609,57 +1621,97 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                   </p>
                 </div>
               ) : (
-                <div className="space-y-2 max-h-[500px] overflow-y-auto pr-0.5">
+                <div className="space-y-2 max-h-[540px] overflow-y-auto pr-0.5">
                   {ytVideos.map((v) => (
                     <div
                       key={v.id}
-                      className="p-2.5 rounded-[4px] border border-[#E5E7EB] bg-[#F9FAFB] space-y-1"
+                      className="p-2.5 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] hover:bg-white transition-colors space-y-1.5"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`text-[11px] font-medium flex items-center gap-1 ${
-                            v.publishAt ? "text-[#DC2626]" : "text-[#525866]"
-                          }`}
+                      <div className="flex items-start gap-2.5">
+                        <a
+                          href={v.shortsUrl || v.watchUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="shrink-0"
                         >
-                          <Clock className="h-3 w-3" />
-                          {v.publishAt
-                            ? formatIsoTime(v.publishAt)
-                            : `${v.privacyStatus ?? "uploaded"}`}
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <a
-                            href={v.watchUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-[#6B7280] hover:text-[#1D4ED8] p-0.5"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" />
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingYtVideo(v);
-                              setEditYtTitle(v.title || "");
-                              setEditYtDesc("");
-                            }}
-                            className="text-[#6B7280] hover:text-[#1D4ED8] p-0.5"
-                            title="Edit YouTube title & description"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => requestDeleteYt(v)}
-                            className="text-[#9CA3AF] hover:text-[#DC2626] p-0.5"
-                            title="Delete YouTube video (2-step confirmation)"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          <img
+                            src={v.thumbnailUrl || `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`}
+                            alt={v.title}
+                            className="h-14 w-24 object-cover rounded-md bg-[#0F1115] border border-[#E5E7EB]"
+                          />
+                        </a>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span
+                                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded capitalize ${
+                                  v.publishAt
+                                    ? "bg-[#FEF2F2] text-[#B91C1C]"
+                                    : v.privacyStatus === "public"
+                                      ? "bg-[#F0FDF4] text-[#15803D]"
+                                      : "bg-[#F3F4F6] text-[#4B5563]"
+                                }`}
+                              >
+                                {v.publishAt ? "scheduled" : v.privacyStatus || "uploaded"}
+                              </span>
+                              <span className="text-[10px] font-mono text-[#64748B] flex items-center gap-0.5">
+                                <Clock className="h-2.5 w-2.5" />
+                                {v.publishAt
+                                  ? formatIsoTime(v.publishAt)
+                                  : v.publishedAt
+                                    ? formatIsoTime(v.publishedAt)
+                                    : v.id}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <a
+                                href={v.watchUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[#6B7280] hover:text-[#1D4ED8] p-0.5"
+                                title="Open on YouTube"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingYtVideo(v);
+                                  setEditYtTitle(v.title || "");
+                                  setEditYtDesc(v.description || "");
+                                }}
+                                className="text-[#6B7280] hover:text-[#1D4ED8] p-0.5"
+                                title="Edit YouTube title & description"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => requestDeleteYt(v)}
+                                className="text-[#9CA3AF] hover:text-[#DC2626] p-0.5"
+                                title="Delete YouTube video (2-step confirmation)"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-xs font-semibold text-[#14171F] line-clamp-2 leading-snug">
+                            {v.title}
+                          </p>
+                          {v.description && (
+                            <p className="text-[11px] text-[#525866] line-clamp-2 whitespace-pre-wrap">
+                              {v.description}
+                            </p>
+                          )}
+                          {(v.viewCount || v.likeCount || v.commentCount) && (
+                            <div className="flex items-center gap-2.5 text-[10px] font-mono text-[#64748B] pt-0.5">
+                              {v.viewCount !== undefined && <span>{Number(v.viewCount).toLocaleString()} views</span>}
+                              {v.likeCount !== undefined && <span>{Number(v.likeCount).toLocaleString()} likes</span>}
+                              {v.commentCount !== undefined && <span>{Number(v.commentCount).toLocaleString()} comments</span>}
+                            </div>
+                          )}
                         </div>
                       </div>
-                      <p className="text-xs font-medium text-[#14171F] line-clamp-2">
-                        {v.title}
-                      </p>
                     </div>
                   ))}
                 </div>

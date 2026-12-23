@@ -284,6 +284,34 @@ func (db *SocialDB) DeleteCacheItem(platform, itemID string) error {
 	return db.execSQL(q)
 }
 
+func (db *SocialDB) GetCachedItem(platform, itemID string) (*CachedSocialItem, error) {
+	if db == nil || !db.ready || strings.TrimSpace(itemID) == "" {
+		return nil, fmt.Errorf("cache item not found")
+	}
+	db.mu.Lock()
+	defer db.mu.Unlock()
+
+	q := fmt.Sprintf(
+		`SELECT platform, item_id AS itemId, account_id AS accountId, title, message, status,
+		        scheduled_unix AS scheduledUnix, publish_at AS publishAt, url,
+		        thumbnail_url AS thumbnailUrl, raw_json AS rawJson, synced_at AS syncedAt
+		 FROM social_posts_cache
+		 WHERE platform = %s AND item_id = %s
+		 LIMIT 1;`,
+		sqlQuote(platform),
+		sqlQuote(itemID),
+	)
+	raw, err := db.queryJSON(q)
+	if err != nil {
+		return nil, err
+	}
+	var items []CachedSocialItem
+	if err := json.Unmarshal(raw, &items); err != nil || len(items) == 0 {
+		return nil, fmt.Errorf("cache item not found")
+	}
+	return &items[0], nil
+}
+
 func (db *SocialDB) ListCachedItems(platform string) ([]CachedSocialItem, string, error) {
 	if db == nil || !db.ready {
 		return []CachedSocialItem{}, "", nil
