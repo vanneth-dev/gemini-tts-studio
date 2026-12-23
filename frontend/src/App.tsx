@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { publicApi } from "./shared/lib/api/clients";
 import { DashboardShell } from "./shared/components/DashboardShell";
 import type {
   AudioFileItem,
-  DashboardSection,
   StudioConfig,
   StudioMemory,
   StudioProject,
@@ -15,7 +15,6 @@ import { ProjectsPage, listStudioProjects } from "./features/projects";
 import { MemoryPage, getStudioMemory } from "./features/memory";
 
 export const App: React.FC = () => {
-  const [section, setSection] = useState<DashboardSection>("overview");
   const [config, setConfig] = useState<StudioConfig | null>(null);
   const [files, setFiles] = useState<AudioFileItem[]>([]);
   const [projects, setProjects] = useState<StudioProject[]>([]);
@@ -65,8 +64,6 @@ export const App: React.FC = () => {
 
   return (
     <DashboardShell
-      active={section}
-      onSelect={setSection}
       onRefresh={() => void loadAll()}
       refreshing={refreshing}
       serverHealthy={healthy}
@@ -74,29 +71,42 @@ export const App: React.FC = () => {
       audioCount={files.length}
       ruleCount={memory?.learnedRules.length ?? 0}
     >
-      {section === "overview" && (
-        <OverviewPage
-          config={config}
-          projects={projects}
-          files={files}
-          memory={memory}
-          onNavigate={setSection}
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <OverviewPage
+              config={config}
+              projects={projects}
+              files={files}
+              memory={memory}
+            />
+          }
         />
-      )}
-      {section === "voice" && (
-        <VoiceStudioPage
-          config={config}
-          files={files}
-          onFilesChanged={refreshFiles}
+        <Route
+          path="/voice"
+          element={
+            <VoiceStudioPage
+              config={config}
+              files={files}
+              onFilesChanged={refreshFiles}
+            />
+          }
         />
-      )}
-      {section === "video" && (
-        <VideoStudioPage config={config} onJobDone={refreshProjects} />
-      )}
-      {section === "projects" && <ProjectsPage projects={projects} />}
-      {section === "memory" && (
-        <MemoryPage memory={memory} onMemoryChanged={refreshMemory} />
-      )}
+        <Route
+          path="/video"
+          element={
+            <VideoStudioPage config={config} onJobDone={refreshProjects} />
+          }
+        />
+        <Route path="/projects" element={<ProjectsPage projects={projects} />} />
+        <Route path="/projects/*" element={<ProjectsPage projects={projects} />} />
+        <Route
+          path="/memory"
+          element={<MemoryPage memory={memory} onMemoryChanged={refreshMemory} />}
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </DashboardShell>
   );
 };

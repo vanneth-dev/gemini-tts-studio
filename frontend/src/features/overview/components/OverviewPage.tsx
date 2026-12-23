@@ -1,10 +1,10 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
 import { ArrowRight, Clapperboard, Film, FolderKanban, Mic, Sparkles } from "lucide-react";
 import {
   VIDEO_STYLES,
   formatBytes,
   type AudioFileItem,
-  type DashboardSection,
   type StudioConfig,
   type StudioMemory,
   type StudioProject,
@@ -15,7 +15,6 @@ interface OverviewPageProps {
   projects: StudioProject[];
   files: AudioFileItem[];
   memory: StudioMemory | null;
-  onNavigate: (section: DashboardSection) => void;
 }
 
 export const OverviewPage: React.FC<OverviewPageProps> = ({
@@ -23,8 +22,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   projects,
   files,
   memory,
-  onNavigate,
 }) => {
+  const navigate = useNavigate();
   const renderedVideos = projects.filter((p) => p.hasVideo);
   const activeRules = (memory?.learnedRules ?? []).filter((r) => r.enabled).length;
 
@@ -67,14 +66,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={() => onNavigate("voice")}
+            onClick={() => navigate("/voice")}
             className="px-3.5 py-2 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB]"
           >
             New Voiceover
           </button>
           <button
             type="button"
-            onClick={() => onNavigate("video")}
+            onClick={() => navigate("/video")}
             className="px-3.5 py-2 text-xs font-medium rounded-[4px] bg-[#3B82F6] text-white hover:bg-[#2563EB]"
           >
             New Video
@@ -107,7 +106,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <h3 className="text-sm font-semibold">Recent Video Projects</h3>
             <button
               type="button"
-              onClick={() => onNavigate("projects")}
+              onClick={() => navigate("/projects")}
               className="text-xs text-[#2563EB] hover:underline flex items-center gap-1"
             >
               View all <ArrowRight className="h-3.5 w-3.5" />
@@ -127,7 +126,16 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Film className="h-4 w-4 text-[#6B7280] shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-sm font-medium truncate">{project.slug}</div>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {project.series.length > 0 && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] shrink-0">
+                            {project.series}
+                          </span>
+                        )}
+                        <span className="text-sm font-medium truncate">
+                          {project.name || project.slug}
+                        </span>
+                      </div>
                       <div className="text-xs text-[#6B7280]">
                         {project.hasVideo ? `MP4 · ${formatBytes(project.sizeBytes)}` : "Draft project"}
                         {project.hasStoryboard ? " · storyboard.json" : ""}
@@ -137,7 +145,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => onNavigate("projects")}
+                    onClick={() => navigate(`/projects/${project.slug}`)}
                     className="text-xs px-2.5 py-1 rounded-[4px] border border-[#E5E7EB] hover:bg-[#F9FAFB] shrink-0"
                   >
                     Open

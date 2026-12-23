@@ -1,4 +1,5 @@
 import React from "react";
+import { NavLink } from "react-router-dom";
 import {
   Brain,
   Clapperboard,
@@ -10,8 +11,6 @@ import {
 import type { DashboardSection } from "../types/studio";
 
 interface DashboardShellProps {
-  active: DashboardSection;
-  onSelect: (section: DashboardSection) => void;
   onRefresh: () => void;
   refreshing: boolean;
   serverHealthy: boolean;
@@ -23,20 +22,19 @@ interface DashboardShellProps {
 
 const NAV_ITEMS: Array<{
   id: DashboardSection;
+  to: string;
   label: string;
   khmer: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: "overview", label: "Overview", khmer: "ទិដ្ឋភាពទូទៅ", icon: LayoutDashboard },
-  { id: "voice", label: "Voice Studio", khmer: "សំឡេង Khmer TTS", icon: Mic },
-  { id: "video", label: "Video Studio", khmer: "បង្កើតវីដេអូ 10 Styles", icon: Clapperboard },
-  { id: "projects", label: "Projects", khmer: "គម្រោង & MP4", icon: FolderKanban },
-  { id: "memory", label: "Memory Rules", khmer: "ច្បាប់ស្វ័យប្រវត្តិ", icon: Brain },
+  { id: "overview", to: "/", label: "Overview", khmer: "ទិដ្ឋភាពទូទៅ", icon: LayoutDashboard },
+  { id: "voice", to: "/voice", label: "Voice Studio", khmer: "សំឡេង Khmer TTS", icon: Mic },
+  { id: "video", to: "/video", label: "Video Studio", khmer: "បង្កើតវីដេអូ 10 Styles", icon: Clapperboard },
+  { id: "projects", to: "/projects", label: "Projects", khmer: "គម្រោង & MP4", icon: FolderKanban },
+  { id: "memory", to: "/memory", label: "Memory Rules", khmer: "ច្បាប់ស្វ័យប្រវត្តិ", icon: Brain },
 ];
 
 export const DashboardShell: React.FC<DashboardShellProps> = ({
-  active,
-  onSelect,
   onRefresh,
   refreshing,
   serverHealthy,
@@ -48,14 +46,13 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   const getBadge = (id: DashboardSection): number | null => {
     if (id === "projects") {
       return projectCount;
-    }
-    if (id === "voice") {
+    } else if (id === "voice") {
       return audioCount;
-    }
-    if (id === "memory") {
+    } else if (id === "memory") {
       return ruleCount;
+    } else {
+      return null;
     }
-    return null;
   };
 
   return (
@@ -81,18 +78,21 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
         <nav className="p-3 flex md:flex-col gap-1 overflow-x-auto">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const isActive = active === item.id;
             const badge = getBadge(item.id);
             return (
-              <button
+              <NavLink
                 key={item.id}
-                type="button"
-                onClick={() => onSelect(item.id)}
-                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-[4px] text-left text-sm transition-colors whitespace-nowrap ${
-                  isActive
-                    ? "bg-[#EFF6FF] text-[#1D4ED8] font-medium border border-[#BFDBFE]"
-                    : "text-[#374151] hover:bg-[#F3F4F6] border border-transparent"
-                }`}
+                to={item.to}
+                end={item.to === "/"}
+                className={({ isActive }) => {
+                  const base =
+                    "flex items-center justify-between gap-2 px-3 py-2 rounded-[4px] text-left text-sm transition-colors whitespace-nowrap";
+                  if (isActive) {
+                    return `${base} bg-[#EFF6FF] text-[#1D4ED8] font-medium border border-[#BFDBFE]`;
+                  } else {
+                    return `${base} text-[#374151] hover:bg-[#F3F4F6] border border-transparent`;
+                  }
+                }}
               >
                 <span className="flex items-center gap-2.5">
                   <Icon className="h-4 w-4 shrink-0" />
@@ -108,7 +108,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
                     {badge}
                   </span>
                 )}
-              </button>
+              </NavLink>
             );
           })}
         </nav>

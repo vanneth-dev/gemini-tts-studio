@@ -51,6 +51,8 @@ export interface AudioFileItem {
 
 export interface StudioProject {
   slug: string;
+  name: string;
+  series: string;
   hasVideo: boolean;
   videoUrl?: string;
   hasThumbnail: boolean;
