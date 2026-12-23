@@ -71,8 +71,8 @@ export const AnalyticsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-3 max-w-6xl">
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-4">
+      <div className="studio-card px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <BarChart3 className="h-4 w-4 text-[#3B82F6]" />
           <div>
@@ -93,7 +93,7 @@ export const AnalyticsPage: React.FC = () => {
           type="button"
           onClick={() => void handleSync()}
           disabled={syncing}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs font-medium disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
           {syncing ? "Syncing APIs..." : "Sync Analytics from APIs"}
@@ -113,7 +113,7 @@ export const AnalyticsPage: React.FC = () => {
 
       {/* KPI Row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-        <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3">
+        <div className="studio-card p-3">
           <div className="flex items-center justify-between text-[11px] text-[#6B7280]">
             <span>Total Views</span>
             <Eye className="h-3.5 w-3.5 text-[#3B82F6]" />
@@ -122,7 +122,7 @@ export const AnalyticsPage: React.FC = () => {
             {totals.views.toLocaleString()}
           </div>
         </div>
-        <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3">
+        <div className="studio-card p-3">
           <div className="flex items-center justify-between text-[11px] text-[#6B7280]">
             <span>Total Likes</span>
             <Heart className="h-3.5 w-3.5 text-[#EC4899]" />
@@ -131,7 +131,7 @@ export const AnalyticsPage: React.FC = () => {
             {totals.likes.toLocaleString()}
           </div>
         </div>
-        <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3">
+        <div className="studio-card p-3">
           <div className="flex items-center justify-between text-[11px] text-[#6B7280]">
             <span>Total Comments</span>
             <MessageCircle className="h-3.5 w-3.5 text-[#10B981]" />
@@ -140,7 +140,7 @@ export const AnalyticsPage: React.FC = () => {
             {totals.comments.toLocaleString()}
           </div>
         </div>
-        <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3">
+        <div className="studio-card p-3">
           <div className="flex items-center justify-between text-[11px] text-[#6B7280]">
             <span>Reach / Subscribers</span>
             <Share2 className="h-3.5 w-3.5 text-[#8B5CF6]" />
@@ -172,7 +172,7 @@ export const AnalyticsPage: React.FC = () => {
       </div>
 
       {/* Top Performing Posts Table */}
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] overflow-x-auto">
+      <div className="studio-card overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-[#F9FAFB] border-b border-[#E5E7EB] text-[11px] text-[#525866]">
             <tr>

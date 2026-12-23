@@ -127,7 +127,7 @@ export const MemoryPage: React.FC<MemoryPageProps> = ({
 
       <form
         onSubmit={handleAddRule}
-        className="bg-white border border-[#E5E7EB] rounded-[4px] p-3 flex flex-col sm:flex-row gap-2"
+        className="studio-card p-3 flex flex-col sm:flex-row gap-2"
       >
         <SearchableSelect
           options={CATEGORY_OPTIONS}
@@ -141,7 +141,7 @@ export const MemoryPage: React.FC<MemoryPageProps> = ({
           value={ruleText}
           onChange={(e) => setRuleText(e.target.value)}
           placeholder="Add a standing studio rule..."
-          className="flex-1 px-2.5 py-1.5 text-xs rounded-[4px] border border-[#D1D5DB] focus:outline-none focus:border-[#3B82F6]"
+          className="flex-1 px-2.5 py-1.5 text-xs rounded-md border border-[#D8DCE6] focus:outline-none focus:border-[#3B82F6]"
         />
         <button
           type="submit"
@@ -152,7 +152,7 @@ export const MemoryPage: React.FC<MemoryPageProps> = ({
         </button>
       </form>
 
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] divide-y divide-[#F3F4F6]">
+      <div className="studio-card divide-y divide-[#F3F4F6]">
         {rules.length === 0 ? (
           <p className="text-xs text-[#6B7280] py-6 text-center">No learned rules yet.</p>
         ) : (
@@ -177,7 +177,7 @@ export const MemoryPage: React.FC<MemoryPageProps> = ({
                 <button
                   type="button"
                   onClick={() => handleToggleRule(item)}
-                  className="px-2 py-1 text-xs rounded-[4px] border border-[#D1D5DB] hover:bg-[#F9FAFB]"
+                  className="px-2 py-1 text-xs rounded-md border border-[#D8DCE6] hover:bg-[#F9FAFB]"
                 >
                   {item.enabled ? "Disable" : "Enable"}
                 </button>

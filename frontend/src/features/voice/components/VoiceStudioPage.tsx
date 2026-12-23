@@ -147,7 +147,7 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
         <form
           onSubmit={handleGenerate}
-          className="lg:col-span-2 bg-white border border-[#E5E7EB] rounded-[4px] p-3 space-y-2.5"
+          className="lg:col-span-2 studio-card p-3 space-y-2.5"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <label className="block">
@@ -156,7 +156,7 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
                 type="text"
                 value={filename}
                 onChange={(e) => setFilename(e.target.value)}
-                className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-[4px] border border-[#D1D5DB] focus:outline-none focus:border-[#3B82F6]"
+                className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-md border border-[#D8DCE6] focus:outline-none focus:border-[#3B82F6]"
                 placeholder="my_khmer_take"
               />
             </label>
@@ -208,7 +208,7 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="សរសេរអត្ថបទខ្មែរនៅទីនេះ..."
-              className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-[4px] border border-[#D1D5DB] focus:outline-none focus:border-[#3B82F6]"
+              className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-md border border-[#D8DCE6] focus:outline-none focus:border-[#3B82F6]"
             />
           </label>
 
@@ -239,7 +239,7 @@ export const VoiceStudioPage: React.FC<VoiceStudioPageProps> = ({
           )}
         </form>
 
-        <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3 flex flex-col">
+        <div className="studio-card p-3 flex flex-col">
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-xs font-semibold">Audio Library</h3>
             <span className="text-[11px] text-[#6B7280]">{files.length} takes</span>

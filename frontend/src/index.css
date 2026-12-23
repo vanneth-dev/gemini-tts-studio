@@ -1,14 +1,59 @@
 @import "tailwindcss";
 
 @layer base {
+  :root {
+    --studio-bg: #f6f6f3;
+    --studio-surface: #ffffff;
+    --studio-ink: #14171f;
+    --studio-muted: #5b6270;
+    --studio-border: #e5e7eb;
+    --studio-accent: #2563eb;
+    --studio-accent-soft: #eff6ff;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
   body {
     font-family: "Inter", "Kantumruy Pro", system-ui, -apple-system, sans-serif;
-    background-color: #f7f7f5;
-    color: #14171f;
+    background-color: var(--studio-bg);
+    color: var(--studio-ink);
+    line-height: 1.5;
   }
 
   code,
-  pre {
-    font-family: "JetBrains Mono", ui-monospace, monospace;
+  pre,
+  .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  button:not(:disabled),
+  a[href],
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Subtle studio scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #d1d5db;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #9ca3af;
+  }
+}
+
+@layer components {
+  .studio-card {
+    @apply bg-white border border-[#E5E7EB] rounded-lg shadow-[0_1px_2px_rgba(20,23,31,0.04)];
   }
 }

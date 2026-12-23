@@ -45,8 +45,8 @@ export const AuditLogsPage: React.FC = () => {
   }, [load]);
 
   return (
-    <div className="space-y-3 max-w-6xl">
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-4">
+      <div className="studio-card px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Database className="h-4 w-4 text-[#3B82F6]" />
           <div>
@@ -66,7 +66,7 @@ export const AuditLogsPage: React.FC = () => {
           type="button"
           onClick={() => void load()}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-xs font-medium text-[#374151]"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F9FAFB] text-xs font-medium text-[#374151]"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           Reload ({logs.length})
@@ -74,7 +74,7 @@ export const AuditLogsPage: React.FC = () => {
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3 flex flex-wrap items-center gap-2 text-xs">
+      <div className="studio-card p-3 flex flex-wrap items-center gap-2 text-xs">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="h-3.5 w-3.5 text-[#9CA3AF] absolute left-2.5 top-1/2 -translate-y-1/2" />
           <input
@@ -82,14 +82,14 @@ export const AuditLogsPage: React.FC = () => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search destination, project, caption, remote ID, or error..."
-            className="w-full pl-8 pr-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs focus:outline-none focus:border-[#3B82F6]"
+            className="w-full pl-8 pr-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs focus:outline-none focus:border-[#3B82F6]"
           />
         </div>
 
         <select
           value={platform}
           onChange={(e) => setPlatform(e.target.value)}
-          className="px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white text-xs"
+          className="px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs"
         >
           <option value="all">All Platforms</option>
           <option value="facebook">Facebook</option>
@@ -104,7 +104,7 @@ export const AuditLogsPage: React.FC = () => {
         <select
           value={action}
           onChange={(e) => setAction(e.target.value)}
-          className="px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white text-xs"
+          className="px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs"
         >
           <option value="all">All Actions</option>
           <option value="publish">Publish</option>
@@ -119,7 +119,7 @@ export const AuditLogsPage: React.FC = () => {
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white text-xs"
+          className="px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs"
         >
           <option value="all">All Status</option>
           <option value="ok">Success (ok)</option>
@@ -134,7 +134,7 @@ export const AuditLogsPage: React.FC = () => {
       )}
 
       {/* Audit Table */}
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] overflow-x-auto">
+      <div className="studio-card overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-[#F9FAFB] border-b border-[#E5E7EB] text-[11px] text-[#525866]">
             <tr>

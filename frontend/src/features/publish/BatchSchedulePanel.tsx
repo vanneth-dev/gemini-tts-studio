@@ -237,7 +237,7 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
       {/* LEFT: Project Picker Pool */}
-      <div className="lg:col-span-5 bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-2.5">
+      <div className="lg:col-span-5 studio-card p-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
           <div>
             <h2 className="text-xs font-semibold text-[#14171F]">
@@ -343,7 +343,7 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
       </div>
 
       {/* RIGHT: Day 1, Day 2, Day 3... Schedule Builder */}
-      <div className="lg:col-span-7 bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-3">
+      <div className="lg:col-span-7 studio-card p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2.5">
           <div>
             <h2 className="text-xs font-semibold text-[#14171F] flex items-center gap-1.5">
@@ -384,7 +384,7 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
               type="date"
               value={startDate}
               onChange={(e) => handleApplyScheduleRule(e.target.value, postTime, dayGap)}
-              className="mt-1 w-full px-2 py-1 rounded-[4px] border border-[#D1D5DB] bg-white text-xs"
+              className="mt-1 w-full px-2 py-1 rounded-md border border-[#D8DCE6] bg-white text-xs"
             />
           </label>
           <label className="block">
@@ -394,7 +394,7 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
                 type="time"
                 value={postTime}
                 onChange={(e) => handleApplyScheduleRule(startDate, e.target.value, dayGap)}
-                className="w-full px-2 py-1 rounded-[4px] border border-[#D1D5DB] bg-white text-xs"
+                className="w-full px-2 py-1 rounded-md border border-[#D8DCE6] bg-white text-xs"
               />
               <button
                 type="button"
@@ -419,7 +419,7 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
             <select
               value={dayGap}
               onChange={(e) => handleApplyScheduleRule(startDate, postTime, Number(e.target.value))}
-              className="mt-1 w-full px-2 py-1 rounded-[4px] border border-[#D1D5DB] bg-white text-xs"
+              className="mt-1 w-full px-2 py-1 rounded-md border border-[#D8DCE6] bg-white text-xs"
             >
               <option value={1}>Every 1 day (Day 1, 2, 3...)</option>
               <option value={2}>Every 2 days (Day 1, 3, 5...)</option>

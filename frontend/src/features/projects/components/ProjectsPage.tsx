@@ -374,7 +374,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
             <button
               type="button"
               onClick={() => void handleCopyText(assetText, "asset")}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-[#14171F]"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F3F4F6] text-[#14171F]"
             >
               {copiedKey === "asset" ? (
                 <Check className="h-3.5 w-3.5 text-[#16A34A]" />
@@ -425,7 +425,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
-        <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3 flex flex-col">
+        <div className="studio-card p-3 flex flex-col">
           <div className="flex flex-wrap gap-1 mb-2">
             {seriesPills.map((pill) => {
               const isActive = seriesFilter === pill.id;
@@ -462,7 +462,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter projects..."
-              className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-[4px] border border-[#D1D5DB] focus:outline-none focus:border-[#3B82F6]"
+              className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-md border border-[#D8DCE6] focus:outline-none focus:border-[#3B82F6]"
             />
           </div>
 
@@ -551,7 +551,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
           </div>
         </div>
 
-        <div className="lg:col-span-2 bg-white border border-[#E5E7EB] rounded-[4px] p-3">
+        <div className="lg:col-span-2 studio-card p-3">
           {!selected ? (
             <p className="text-xs text-[#6B7280] py-10 text-center">
               Select a project on the left to inspect it.
@@ -581,7 +581,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                       <button
                         type="button"
                         onClick={() => void handleCopyText(selectedVideoPath, "mp4")}
-                        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[#374151]"
+                        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F9FAFB] text-[#374151]"
                       >
                         {copiedKey === "mp4" ? (
                           <Check className="h-3.5 w-3.5 text-[#16A34A]" />
@@ -594,7 +594,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                     <button
                       type="button"
                       onClick={() => handleOpenFolder(selected.slug)}
-                      className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[#374151]"
+                      className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F9FAFB] text-[#374151]"
                     >
                       <FolderOpen className="h-3.5 w-3.5" /> Open Folder
                     </button>
@@ -611,7 +611,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                       <a
                         href={selectedCaptionsUrl}
                         download={`${downloadBaseName}.srt`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-[4px] border border-[#D1D5DB] hover:bg-[#F9FAFB]"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border border-[#D8DCE6] hover:bg-[#F9FAFB]"
                       >
                         <Download className="h-3.5 w-3.5" /> SRT
                       </a>

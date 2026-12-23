@@ -94,7 +94,7 @@ export const SafeDeleteModal: React.FC<SafeDeleteModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-[4px] shadow-xl overflow-hidden">
+      <div className="w-full max-w-md bg-white border border-[#E2E5EC] rounded-xl shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between gap-2 bg-[#F9FAFB]">
           <div className="flex items-center gap-2 min-w-0">
@@ -191,7 +191,7 @@ export const SafeDeleteModal: React.FC<SafeDeleteModalProps> = ({
                     onChange={(e) => setTypedConfirm(e.target.value)}
                     placeholder="DELETE"
                     autoFocus
-                    className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] font-mono text-xs focus:outline-none focus:border-[#DC2626]"
+                    className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] font-mono text-xs focus:outline-none focus:border-[#DC2626]"
                   />
                 </label>
               )}
@@ -211,7 +211,7 @@ export const SafeDeleteModal: React.FC<SafeDeleteModalProps> = ({
             type="button"
             onClick={step === 2 ? () => setStep(1) : onClose}
             disabled={submitting}
-            className="px-3 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#374151]"
+            className="px-3 py-1.5 rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#374151]"
           >
             {step === 2 ? "Back" : "Cancel"}
           </button>

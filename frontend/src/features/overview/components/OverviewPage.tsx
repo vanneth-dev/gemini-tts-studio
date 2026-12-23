@@ -2,13 +2,17 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowRight,
+  BarChart3,
   Bot,
   CalendarClock,
+  CalendarDays,
   CheckCircle2,
   Clapperboard,
   Film,
   FolderKanban,
   Mic,
+  ScrollText,
+  Send,
   Sparkles,
   Users,
   XCircle,
@@ -48,217 +52,297 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const renderedVideos = projects.filter((p) => p.hasVideo);
   const activeRules = (memory?.learnedRules ?? []).filter((r) => r.enabled).length;
 
-  const hubStats = [
+  const primaryKPIs = [
     {
       label: "Connected Pages & Channels",
+      khmer: "គណនី & ផេកភ្ជាប់រួច",
       value: String(summary?.enabledDestinations ?? 0),
       sub: `${summary?.connectedPlatforms ?? 0} platforms · ${summary?.destinationGroups ?? 0} groups`,
       icon: Users,
+      accent: "text-[#2563EB] bg-[#EFF6FF]",
       to: "/accounts",
     },
     {
       label: "Upcoming Scheduled",
+      khmer: "វីដេអូកំណត់ម៉ោងផុស",
       value: String(summary?.upcomingScheduled ?? 0),
-      sub: `${summary?.pendingApproval ?? 0} pending approval`,
+      sub: `${summary?.pendingApproval ?? 0} waiting approval`,
       icon: CalendarClock,
+      accent: "text-[#D97706] bg-[#FEFCE8]",
       to: "/calendar",
     },
     {
-      label: "Published / Failed Jobs",
+      label: "Published / Failed",
+      khmer: "ផុសជោគជ័យ / បរាជ័យ",
       value: `${summary?.publishedJobs ?? 0} / ${summary?.failedJobs ?? 0}`,
       sub: summary?.failedJobs ? "Click to retry failed only" : "All destinations healthy",
       icon: summary?.failedJobs ? XCircle : CheckCircle2,
+      accent: summary?.failedJobs
+        ? "text-[#DC2626] bg-[#FEF2F2]"
+        : "text-[#16A34A] bg-[#F0FDF4]",
       to: "/publish",
     },
     {
-      label: "Cambodia Automation",
-      value: summary?.automationEnabled ? "ACTIVE" : "PAUSED",
-      sub: `${summary?.automationPreset ?? "one_per_day"} · ${summary?.automationTimezone ?? "Asia/Phnom_Penh"}`,
-      icon: Bot,
-      to: "/automation",
+      label: "Rendered MP4 Videos",
+      khmer: "វីដេអូរួចរាល់សម្រាប់ផុស",
+      value: String(renderedVideos.length),
+      sub: `${projects.length} total projects · ${files.length} voice takes`,
+      icon: FolderKanban,
+      accent: "text-[#7C3AED] bg-[#F5F3FF]",
+      to: "/projects",
     },
   ];
 
-  const stats = [
+  const quickTools = [
     {
-      label: "Studio Projects",
-      value: String(projects.length),
-      sub: `${renderedVideos.length} with rendered MP4`,
-      icon: FolderKanban,
-    },
-    {
-      label: "Audio Takes",
-      value: String(files.length),
-      sub: `${config?.voices.length ?? 0} voices ready`,
-      icon: Mic,
-    },
-    {
-      label: "Video Styles",
-      value: String(VIDEO_STYLES.length),
-      sub: "Includes Three.js & ModernGL 3D",
-      icon: Clapperboard,
-    },
-    {
-      label: "Memory Rules",
-      value: String(activeRules),
-      sub: memory?.autoApply ? "Auto-apply enabled" : "Auto-apply paused",
+      title: "AI Cambodia Topic Research",
+      desc: "Generate Khmer viral hooks & optimal Phnom Penh posting slots",
       icon: Sparkles,
+      to: "/automation",
+    },
+    {
+      title: "7-Day Posting Calendar",
+      desc: "Review daily slots, approve queued posts & manage schedules",
+      icon: CalendarDays,
+      to: "/calendar",
+    },
+    {
+      title: "Cross-Platform Analytics",
+      desc: "Track views, likes, comments & reach cached in local SQLite",
+      icon: BarChart3,
+      to: "/analytics",
+    },
+    {
+      title: "SQLite Audit Logs",
+      desc: "Search every publish, edit, delete & API sync record",
+      icon: ScrollText,
+      to: "/logs",
     },
   ];
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold tracking-tight">Control Center Dashboard</h2>
-          <p className="text-xs text-[#6B7280] mt-0.5">
-            Multi-platform publishing hub, Cambodia automation, local Khmer TTS & 10-style video studio.
+    <div className="space-y-5">
+      {/* Studio Action Hero */}
+      <section className="rounded-xl bg-[#14171F] text-white p-5 md:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 shadow-sm">
+        <div className="space-y-1.5 max-w-2xl">
+          <div className="inline-flex items-center gap-2 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-white/10 text-[#93C5FD]">
+            <Bot className="h-3.5 w-3.5" />
+            <span>
+              Cambodia Automation:{" "}
+              {summary?.automationEnabled ? "ACTIVE" : "PAUSED"} ·{" "}
+              {summary?.automationTimezone ?? "Asia/Phnom_Penh"}
+            </span>
+          </div>
+          <h1 className="text-lg md:text-xl font-semibold tracking-tight">
+            Ready to create & publish your Khmer Reels?
+          </h1>
+          <p className="text-xs md:text-[13px] text-[#9CA3AF]">
+            Pick multiple rendered MP4s to schedule Day 1, Day 2, Day 3 across all your Facebook Pages, YouTube Channels, Telegram, TikTok & Instagram accounts at once.
           </p>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => navigate("/accounts")}
-            className="px-3 py-1.5 text-xs font-medium rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB]"
-          >
-            Accounts
-          </button>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => navigate("/publish")}
-            className="px-3 py-1.5 text-xs font-medium rounded-[4px] border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE]"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors"
           >
-            Multi-Publish
+            <Send className="h-3.5 w-3.5" />
+            Multi-Video Publish
           </button>
           <button
             type="button"
             onClick={() => navigate("/video")}
-            className="px-3 py-1.5 text-xs font-medium rounded-[4px] bg-[#3B82F6] text-white hover:bg-[#2563EB]"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition-colors"
           >
-            New Video
+            <Clapperboard className="h-3.5 w-3.5" />
+            Create Video
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("/accounts")}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-white/15 hover:bg-white/10 text-[#E5E7EB] text-xs font-medium transition-colors"
+          >
+            <Users className="h-3.5 w-3.5" />
+            Accounts
           </button>
         </div>
-      </div>
+      </section>
 
-      {/* Live Multi-Platform Hub KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-        {hubStats.map((item) => {
+      {/* Primary KPI Grid */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {primaryKPIs.map((item) => {
           const Icon = item.icon;
           return (
             <button
               key={item.label}
               type="button"
               onClick={() => navigate(item.to)}
-              className="text-left bg-white border border-[#E5E7EB] hover:border-[#BFDBFE] rounded-[4px] p-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors"
+              className="studio-card p-4 text-left hover:border-[#BFDBFE] transition-colors group"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#6B7280]">{item.label}</span>
-                <Icon className="h-3.5 w-3.5 text-[#3B82F6]" />
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-xs font-medium text-[#374151]">{item.label}</div>
+                  <div className="text-[11px] text-[#9CA3AF]">{item.khmer}</div>
+                </div>
+                <span className={`p-2 rounded-lg ${item.accent}`}>
+                  <Icon className="h-4 w-4" />
+                </span>
               </div>
-              <div className="text-xl font-semibold mt-1 text-[#14171F]">{item.value}</div>
-              <div className="text-[11px] text-[#6B7280] mt-0.5">{item.sub}</div>
+              <div className="text-2xl font-bold tracking-tight text-[#14171F] mt-3 font-mono">
+                {item.value}
+              </div>
+              <div className="text-[11px] text-[#5B6270] mt-1 flex items-center justify-between">
+                <span>{item.sub}</span>
+                <ArrowRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 text-[#2563EB] transition-opacity" />
+              </div>
             </button>
           );
         })}
-      </div>
+      </section>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-        {stats.map((item) => {
-          const Icon = item.icon;
-          return (
-            <div
-              key={item.label}
-              className="bg-white border border-[#E5E7EB] rounded-[4px] p-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#6B7280]">{item.label}</span>
-                <Icon className="h-3.5 w-3.5 text-[#6B7280]" />
-              </div>
-              <div className="text-xl font-semibold mt-1 text-[#14171F]">{item.value}</div>
-              <div className="text-[11px] text-[#6B7280] mt-0.5">{item.sub}</div>
+      {/* Main Content Split: Visual Recent Projects + Quick Studio Tools */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Visual Recent Rendered Videos */}
+        <div className="lg:col-span-8 studio-card p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-[#14171F]">
+                Recent Video Projects
+              </h2>
+              <p className="text-xs text-[#6B7280]">
+                {renderedVideos.length} rendered MP4s ready to publish · {config?.voices.length ?? 0} Khmer voices · {activeRules} memory rules
+              </p>
             </div>
-          );
-        })}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
-        <div className="lg:col-span-2 bg-white border border-[#E5E7EB] rounded-[4px] p-3">
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-xs font-semibold">Recent Video Projects</h3>
             <button
               type="button"
               onClick={() => navigate("/projects")}
-              className="text-xs text-[#2563EB] hover:underline flex items-center gap-1"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline"
             >
-              View all <ArrowRight className="h-3.5 w-3.5" />
+              All Projects <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
+
           {projects.length === 0 ? (
-            <p className="text-xs text-[#6B7280] py-4 text-center">
-              No projects found in studio/projects/ yet.
-            </p>
+            <div className="py-10 text-center text-xs text-[#6B7280] border border-dashed border-[#D1D5DB] rounded-lg">
+              No projects found in <code>studio/projects/</code> yet. Click <strong>New Video</strong> to render your first Khmer Reel.
+            </div>
           ) : (
-            <div className="divide-y divide-[#F3F4F6]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {projects.slice(0, 6).map((project) => (
                 <div
                   key={project.slug}
-                  className="py-1.5 flex items-center justify-between gap-2.5"
+                  className="p-2.5 rounded-lg border border-[#E5E7EB] bg-[#FAFAF8] hover:bg-white hover:border-[#CBD5E1] transition-colors flex items-center gap-3"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Film className="h-3.5 w-3.5 text-[#6B7280] shrink-0" />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        {project.series.length > 0 && (
-                          <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] shrink-0">
-                            {project.series}
-                          </span>
-                        )}
-                        <span className="text-xs font-medium truncate">
-                          {project.name || project.slug}
+                  {project.hasThumbnail && project.thumbnailUrl ? (
+                    <img
+                      src={project.thumbnailUrl}
+                      alt={project.slug}
+                      className="h-16 w-10 object-cover rounded-md bg-[#0F1115] border border-[#D1D5DB] shrink-0"
+                    />
+                  ) : (
+                    <div className="h-16 w-10 rounded-md bg-[#14171F] text-[#9CA3AF] flex items-center justify-center shrink-0">
+                      <Film className="h-4 w-4" />
+                    </div>
+                  )}
+
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-1.5">
+                      {project.series && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-semibold uppercase rounded bg-[#EFF6FF] text-[#1D4ED8] shrink-0">
+                          {project.series}
                         </span>
-                      </div>
-                      <div className="text-[11px] text-[#6B7280]">
-                        {project.hasVideo ? `MP4 · ${formatBytes(project.sizeBytes)}` : "Draft project"}
-                        {project.hasStoryboard ? " · storyboard.json" : ""}
-                        {project.hasCaptions ? " · captions.srt" : ""}
-                      </div>
+                      )}
+                      <span className="text-xs font-semibold text-[#14171F] truncate">
+                        {project.name || project.slug}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[#6B7280] font-mono truncate">
+                      {project.hasVideo ? `MP4 · ${formatBytes(project.sizeBytes)}` : "Draft"}
+                      {project.hasPost ? " · post.txt" : ""}
+                    </div>
+                    <div className="flex items-center gap-1.5 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/projects/${project.slug}`)}
+                        className="px-2 py-0.5 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-[11px] font-medium text-[#374151]"
+                      >
+                        Open
+                      </button>
+                      {project.hasVideo && (
+                        <button
+                          type="button"
+                          onClick={() => navigate("/publish")}
+                          className="px-2 py-0.5 rounded-md bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[11px] font-medium text-[#1D4ED8]"
+                        >
+                          Publish
+                        </button>
+                      )}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/projects/${project.slug}`)}
-                    className="text-xs px-2 py-1 rounded-[4px] border border-[#E5E7EB] hover:bg-[#F9FAFB] shrink-0"
-                  >
-                    Open
-                  </button>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3">
-          <h3 className="text-xs font-semibold mb-2">Available 3D & 2D Engines</h3>
-          <div className="space-y-1.5 text-xs">
-            {VIDEO_STYLES.slice(6).map((style) => (
-              <div
-                key={style.id}
-                className="p-2 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] flex items-center justify-between gap-2"
+        {/* Right Column: Quick Workflow Shortcuts + Studio Engines */}
+        <div className="lg:col-span-4 space-y-4">
+          <div className="studio-card p-4 space-y-2.5">
+            <h2 className="text-sm font-semibold text-[#14171F]">Quick Shortcuts</h2>
+            <div className="space-y-2">
+              {quickTools.map((tool) => {
+                const Icon = tool.icon;
+                return (
+                  <button
+                    key={tool.title}
+                    type="button"
+                    onClick={() => navigate(tool.to)}
+                    className="w-full p-2.5 rounded-lg border border-[#ECEEEB] bg-[#FAFAF8] hover:bg-[#EFF6FF]/60 hover:border-[#BFDBFE] text-left flex items-start gap-2.5 transition-colors"
+                  >
+                    <Icon className="h-4 w-4 text-[#2563EB] shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#14171F]">
+                        {tool.title}
+                      </div>
+                      <div className="text-[11px] text-[#6B7280] leading-snug mt-0.5">
+                        {tool.desc}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="studio-card p-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold text-[#14171F]">
+                10-Style Renderer & Voice
+              </h2>
+              <button
+                type="button"
+                onClick={() => navigate("/voice")}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2563EB] hover:underline"
               >
-                <div>
-                  <div className="font-medium text-[#14171F]">
-                    #{style.number} {style.name}
-                  </div>
-                  <div className="text-[11px] text-[#6B7280]">{style.khmerLabel}</div>
-                </div>
-                <span className="px-1.5 py-0.5 rounded-[3px] bg-white border border-[#E5E7EB] text-[10px] text-[#4B5563]">
-                  {style.engine}
-                </span>
-              </div>
-            ))}
+                <Mic className="h-3 w-3" /> Voice Studio
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {VIDEO_STYLES.map((style) => (
+                <button
+                  key={style.id}
+                  type="button"
+                  onClick={() => navigate("/video")}
+                  className="px-2 py-1 rounded-md bg-[#F6F6F3] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] text-[11px] font-medium text-[#374151] transition-colors"
+                >
+                  #{style.number} {style.name}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

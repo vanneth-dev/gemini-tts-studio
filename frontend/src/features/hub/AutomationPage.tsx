@@ -194,9 +194,9 @@ export const AutomationPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-3 max-w-6xl">
+    <div className="space-y-4">
       {/* Header + Pause / Resume */}
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div className="studio-card px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Bot className="h-4 w-4 text-[#3B82F6]" />
           <div>
@@ -247,7 +247,7 @@ export const AutomationPage: React.FC = () => {
       )}
 
       {/* 6 One-Click Cambodia Presets */}
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-3">
+      <div className="studio-card p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xs font-semibold text-[#14171F]">
             One-Click Cambodia Posting Presets (ICT · UTC+7)
@@ -310,7 +310,7 @@ export const AutomationPage: React.FC = () => {
                 onChange={(e) =>
                   setConfig((prev) => ({ ...prev, defaultGroupId: e.target.value }))
                 }
-                className="px-2 py-1 rounded-[4px] border border-[#D1D5DB] bg-white text-xs"
+                className="px-2 py-1 rounded-md border border-[#D8DCE6] bg-white text-xs"
               >
                 <option value="">All Enabled Destinations</option>
                 {groups.map((g) => (
@@ -334,7 +334,7 @@ export const AutomationPage: React.FC = () => {
       </div>
 
       {/* Autonomous AI Cambodia Topic Research */}
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-3">
+      <div className="studio-card p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-[#3B82F6]" />
@@ -363,12 +363,12 @@ export const AutomationPage: React.FC = () => {
             value={niche}
             onChange={(e) => setNiche(e.target.value)}
             placeholder="Cambodia niche (e.g. Tech, AI, Coding, Business, Study Tips)..."
-            className="flex-1 min-w-[240px] px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs"
+            className="flex-1 min-w-[240px] px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs"
           />
           <button
             type="submit"
             disabled={researching}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[4px] bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs font-medium disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium disabled:opacity-50"
           >
             {researching ? (
               <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -425,7 +425,7 @@ export const AutomationPage: React.FC = () => {
       </div>
 
       {/* Execution History */}
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-2">
+      <div className="studio-card p-4 space-y-2">
         <h2 className="text-xs font-semibold text-[#14171F]">
           Automation Execution History ({runs.length})
         </h2>

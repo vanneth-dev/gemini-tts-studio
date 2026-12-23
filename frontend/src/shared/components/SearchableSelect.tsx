@@ -158,7 +158,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-[4px] border border-[#D1D5DB] bg-white text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
+                className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-md border border-[#D8DCE6] bg-white text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
               />
             </div>
           </div>

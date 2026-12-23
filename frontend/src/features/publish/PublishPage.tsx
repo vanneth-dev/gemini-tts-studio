@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   CalendarClock,
   CalendarDays,
@@ -23,6 +23,7 @@ import {
   Share2,
   Trash2,
   Upload,
+  Users,
   X,
   Youtube,
 } from "lucide-react";
@@ -676,29 +677,33 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
         : `Schedule Short · ${scheduleSummary}`;
 
   return (
-    <div className="space-y-3 max-w-6xl">
-      {/* Slim Top Header + Platform & Single/Batch Switcher */}
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-3">
+    <div className="space-y-4">
+      {/* Mode Switcher Bar */}
+      <div className="studio-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
-            <Share2 className="h-4 w-4 text-[#3B82F6]" />
-            <h1 className="text-sm font-semibold text-[#14171F] leading-tight">
-              Social Publish
-              <span className="ml-1.5 text-xs font-normal text-[#525866]">
-                · ផុសស្វ័យប្រវត្តិ
-              </span>
-            </h1>
+            <div className="h-7 w-7 rounded-md bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center">
+              <Share2 className="h-4 w-4" />
+            </div>
+            <div>
+              <h1 className="text-sm font-semibold text-[#14171F] leading-tight">
+                Publishing Center
+              </h1>
+              <p className="text-[11px] text-[#64748B]">
+                ផុសវីដេអូច្រើនផ្លេតហ្វមព្រមគ្នា
+              </p>
+            </div>
           </div>
 
           {/* Multi-Platform Hub vs Single vs Multi-Day Batch Toggle */}
-          <div className="inline-flex rounded-[4px] border border-[#D1D5DB] p-0.5 bg-[#F9FAFB] text-[11px]">
+          <div className="inline-flex rounded-lg border border-[#E2E5EC] p-0.5 bg-[#F6F6F3] text-xs">
             <button
               type="button"
               onClick={() => setComposerMode("hub")}
-              className={`px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+              className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
                 composerMode === "hub"
                   ? "bg-white text-[#1D4ED8] shadow-xs"
-                  : "text-[#525866]"
+                  : "text-[#525866] hover:text-[#14171F]"
               }`}
             >
               Multi-Platform Hub
@@ -706,86 +711,96 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
             <button
               type="button"
               onClick={() => setComposerMode("single")}
-              className={`px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+              className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
                 composerMode === "single"
                   ? "bg-white text-[#14171F] shadow-xs"
-                  : "text-[#525866]"
+                  : "text-[#525866] hover:text-[#14171F]"
               }`}
             >
-              Single Post
+              Quick Single
             </button>
             <button
               type="button"
               onClick={() => setComposerMode("batch")}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium transition-colors ${
                 composerMode === "batch"
                   ? "bg-white text-[#1D4ED8] shadow-xs"
-                  : "text-[#525866]"
+                  : "text-[#525866] hover:text-[#14171F]"
               }`}
             >
-              <CalendarDays className="h-3 w-3" />
-              Multi-Day (Day 1, 2, 3...)
+              <CalendarDays className="h-3.5 w-3.5" />
+              Single-Platform Batch
             </button>
           </div>
         </div>
 
-        {/* Platform Pills + API Keys */}
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setPlatform("facebook")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-medium border transition-colors ${
-              activePlatform === "facebook"
-                ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]"
-                : "bg-white text-[#374151] border-[#D1D5DB] hover:bg-[#F9FAFB]"
-            }`}
+        {/* Contextual Right Controls */}
+        {composerMode === "hub" ? (
+          <Link
+            to="/accounts"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#E2E5EC] bg-white hover:bg-[#F8FAFC] text-xs font-medium text-[#374151] transition-colors"
           >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                fbReady ? "bg-[#22C55E]" : "bg-[#D1D5DB]"
+            <Users className="h-3.5 w-3.5 text-[#2563EB]" />
+            Manage Accounts
+          </Link>
+        ) : (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setPlatform("facebook")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                activePlatform === "facebook"
+                  ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]"
+                  : "bg-white text-[#374151] border-[#E2E5EC] hover:bg-[#F9FAFB]"
               }`}
-            />
-            <CalendarClock className="h-3.5 w-3.5" />
-            Facebook Pages
-          </button>
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  fbReady ? "bg-[#22C55E]" : "bg-[#D1D5DB]"
+                }`}
+              />
+              <CalendarClock className="h-3.5 w-3.5" />
+              Facebook Pages
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setPlatform("youtube")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-medium border transition-colors ${
-              activePlatform === "youtube"
-                ? "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]"
-                : "bg-white text-[#374151] border-[#D1D5DB] hover:bg-[#F9FAFB]"
-            }`}
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                ytReady ? "bg-[#22C55E]" : "bg-[#D1D5DB]"
+            <button
+              type="button"
+              onClick={() => setPlatform("youtube")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                activePlatform === "youtube"
+                  ? "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]"
+                  : "bg-white text-[#374151] border-[#E2E5EC] hover:bg-[#F9FAFB]"
               }`}
-            />
-            <Youtube className="h-3.5 w-3.5" />
-            YouTube Shorts
-          </button>
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  ytReady ? "bg-[#22C55E]" : "bg-[#D1D5DB]"
+                }`}
+              />
+              <Youtube className="h-3.5 w-3.5" />
+              YouTube Shorts
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setShowSettings((v) => !v)}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[4px] text-xs border transition-colors ${
-              showSettings
-                ? "bg-[#F3F4F6] text-[#14171F] border-[#9CA3AF]"
-                : "bg-white text-[#525866] border-[#D1D5DB] hover:bg-[#F9FAFB]"
-            }`}
-            title="API Config & Token Overrides"
-          >
-            <Settings2 className="h-3.5 w-3.5" />
-            API Keys
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setShowSettings((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs border transition-colors ${
+                showSettings
+                  ? "bg-[#F3F4F6] text-[#14171F] border-[#9CA3AF]"
+                  : "bg-white text-[#525866] border-[#E2E5EC] hover:bg-[#F9FAFB]"
+              }`}
+              title="API Config & Token Overrides"
+            >
+              <Settings2 className="h-3.5 w-3.5" />
+              API Keys
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Collapsible API Settings Drawer */}
-      {showSettings && (
-        <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-3 text-xs">
+      {/* Collapsible API Settings Drawer (Single / Batch modes only) */}
+      {composerMode !== "hub" && showSettings && (
+        <div className="studio-card p-4 space-y-3 text-xs">
           <div className="flex items-center justify-between">
             <span className="font-semibold text-[#14171F]">
               {activePlatform === "facebook"
@@ -814,7 +829,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                   value={overrideFbPageId}
                   onChange={(e) => setOverrideFbPageId(e.target.value)}
                   placeholder="Optional override Page ID"
-                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] font-mono text-xs focus:outline-none focus:border-[#3B82F6]"
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] font-mono text-xs focus:outline-none focus:border-[#3B82F6]"
                 />
               </label>
               <label className="block">
@@ -826,7 +841,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                   value={overrideFbToken}
                   onChange={(e) => setOverrideFbToken(e.target.value)}
                   placeholder="Optional override EAAG... token"
-                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] font-mono text-xs focus:outline-none focus:border-[#3B82F6]"
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] font-mono text-xs focus:outline-none focus:border-[#3B82F6]"
                 />
               </label>
             </div>
@@ -845,7 +860,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                   value={overrideYtToken}
                   onChange={(e) => setOverrideYtToken(e.target.value)}
                   placeholder="ya29...."
-                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] font-mono text-xs focus:outline-none focus:border-[#3B82F6]"
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] font-mono text-xs focus:outline-none focus:border-[#3B82F6]"
                 />
               </label>
             </div>
@@ -918,7 +933,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
               className="lg:col-span-7 space-y-3"
             >
               {/* STEP 1: Content, Media & Thumbnail */}
-              <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-3">
+              <div className="studio-card p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="h-5 w-5 rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] text-[11px] font-semibold flex items-center justify-center">
@@ -931,7 +946,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                   </div>
 
                   {activePlatform === "facebook" && (
-                    <div className="inline-flex rounded-[4px] border border-[#D1D5DB] p-0.5 bg-[#F9FAFB] text-[11px]">
+                    <div className="inline-flex rounded-md border border-[#D8DCE6] p-0.5 bg-[#F9FAFB] text-[11px]">
                       <button
                         type="button"
                         onClick={() => setFbMode("reel")}
@@ -1056,7 +1071,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <label className="px-2 py-1 rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-[11px] font-medium text-[#374151] cursor-pointer">
+                        <label className="px-2 py-1 rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F3F4F6] text-[11px] font-medium text-[#374151] cursor-pointer">
                           {customThumbFile ? "Change" : "Upload Cover"}
                           <input
                             type="file"
@@ -1090,7 +1105,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
               </div>
 
               {/* STEP 2: Caption & Details */}
-              <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-3">
+              <div className="studio-card p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="h-5 w-5 rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] text-[11px] font-semibold flex items-center justify-center">
@@ -1123,7 +1138,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       placeholder="e.g. Redis Caching ជួយឱ្យ API លឿន ១០ ដង #Shorts"
-                      className="mt-1 w-full px-2.5 py-2 rounded-[4px] border border-[#D1D5DB] text-xs text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
+                      className="mt-1 w-full px-2.5 py-2 rounded-md border border-[#D8DCE6] text-xs text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
                     />
                   </label>
                 )}
@@ -1137,7 +1152,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                       ? "Write your YouTube description & hashtags..."
                       : "Write your Khmer / English caption..."
                   }
-                  className="w-full px-2.5 py-2 rounded-[4px] border border-[#D1D5DB] text-xs text-[#14171F] leading-relaxed focus:outline-none focus:border-[#3B82F6]"
+                  className="w-full px-2.5 py-2 rounded-md border border-[#D8DCE6] text-xs text-[#14171F] leading-relaxed focus:outline-none focus:border-[#3B82F6]"
                 />
 
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1173,7 +1188,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                     value={firstComment}
                     onChange={(e) => setFirstComment(e.target.value)}
                     placeholder="e.g. កូដពេញនៅក្នុង GitHub bio ឬបងប្អូនចង់ឱ្យធ្វើវគ្គ ២ អត់?"
-                    className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
+                    className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
                   />
                 </label>
 
@@ -1187,7 +1202,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                       value={feedLink}
                       onChange={(e) => setFeedLink(e.target.value)}
                       placeholder="https://..."
-                      className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
+                      className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
                     />
                   </label>
                 )}
@@ -1217,7 +1232,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                             type="text"
                             value={tagsInput}
                             onChange={(e) => setTagsInput(e.target.value)}
-                            className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs focus:outline-none focus:border-[#3B82F6]"
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs focus:outline-none focus:border-[#3B82F6]"
                           />
                         </label>
                         <label className="block">
@@ -1227,7 +1242,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                           <select
                             value={categoryId}
                             onChange={(e) => setCategoryId(e.target.value)}
-                            className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white text-xs focus:outline-none focus:border-[#3B82F6]"
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs focus:outline-none focus:border-[#3B82F6]"
                           >
                             <option value="28">28 · Science & Technology</option>
                             <option value="27">27 · Education</option>
@@ -1252,7 +1267,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
               </div>
 
               {/* STEP 3: When to Publish + Big Primary CTA */}
-              <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-3">
+              <div className="studio-card p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="h-5 w-5 rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] text-[11px] font-semibold flex items-center justify-center">
@@ -1264,7 +1279,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                     </span>
                   </div>
 
-                  <div className="inline-flex rounded-[4px] border border-[#D1D5DB] p-0.5 bg-[#F9FAFB] text-[11px]">
+                  <div className="inline-flex rounded-md border border-[#D8DCE6] p-0.5 bg-[#F9FAFB] text-[11px]">
                     <button
                       type="button"
                       onClick={() => setPublishNow(false)}
@@ -1296,7 +1311,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                       type="datetime-local"
                       value={scheduleInput}
                       onChange={(e) => setScheduleInput(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white text-xs text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
+                      className="px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
                     />
                     <div className="flex flex-wrap gap-1.5">
                       <button
@@ -1371,9 +1386,9 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
             </form>
 
             {/* RIGHT: Sticky Live Preview, SQLite Queue & DB Logs */}
-            <div className="lg:col-span-5 lg:sticky lg:top-4 bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-3">
+            <div className="lg:col-span-5 lg:sticky lg:top-4 studio-card p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2.5">
-                <div className="inline-flex rounded-[4px] border border-[#D1D5DB] p-0.5 bg-[#F9FAFB] text-xs">
+                <div className="inline-flex rounded-md border border-[#D8DCE6] p-0.5 bg-[#F9FAFB] text-xs">
                   <button
                     type="button"
                     onClick={() => setRightTab("preview")}
@@ -1431,7 +1446,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                     type="button"
                     onClick={() => void loadLogs()}
                     disabled={loadingLogs}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[11px] text-[#374151] disabled:opacity-50"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F9FAFB] text-[11px] text-[#374151] disabled:opacity-50"
                   >
                     <RefreshCw
                       className={`h-3 w-3 ${loadingLogs ? "animate-spin" : ""}`}
@@ -1659,7 +1674,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form
             onSubmit={(e) => void handleSaveFbEdit(e)}
-            className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-[4px] shadow-xl overflow-hidden"
+            className="w-full max-w-md bg-white border border-[#E2E5EC] rounded-xl shadow-2xl overflow-hidden"
           >
             <div className="px-4 py-2.5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F9FAFB]">
               <span className="text-xs font-semibold text-[#14171F]">
@@ -1678,14 +1693,14 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                 rows={4}
                 value={editFbMessage}
                 onChange={(e) => setEditFbMessage(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs"
+                className="w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs"
               />
             </div>
             <div className="px-4 py-2.5 border-t border-[#E5E7EB] bg-[#F9FAFB] flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setEditingFbPost(null)}
-                className="px-3 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white text-xs"
+                className="px-3 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs"
               >
                 Cancel
               </button>
@@ -1706,7 +1721,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form
             onSubmit={(e) => void handleSaveYtEdit(e)}
-            className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-[4px] shadow-xl overflow-hidden"
+            className="w-full max-w-md bg-white border border-[#E2E5EC] rounded-xl shadow-2xl overflow-hidden"
           >
             <div className="px-4 py-2.5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F9FAFB]">
               <span className="text-xs font-semibold text-[#14171F]">
@@ -1729,7 +1744,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                   required
                   value={editYtTitle}
                   onChange={(e) => setEditYtTitle(e.target.value)}
-                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs"
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs"
                 />
               </label>
               <label className="block">
@@ -1740,7 +1755,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                   rows={4}
                   value={editYtDesc}
                   onChange={(e) => setEditYtDesc(e.target.value)}
-                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs"
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs"
                 />
               </label>
             </div>
@@ -1748,7 +1763,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
               <button
                 type="button"
                 onClick={() => setEditingYtVideo(null)}
-                className="px-3 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white text-xs"
+                className="px-3 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs"
               >
                 Cancel
               </button>

@@ -87,8 +87,8 @@ export const CalendarPage: React.FC = () => {
   }, [campaigns]);
 
   return (
-    <div className="space-y-3 max-w-6xl">
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-4">
+      <div className="studio-card px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <CalendarDays className="h-4 w-4 text-[#3B82F6]" />
           <div>
@@ -105,7 +105,7 @@ export const CalendarPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <div className="inline-flex rounded-[4px] border border-[#D1D5DB] p-0.5 bg-[#F9FAFB] text-xs">
+          <div className="inline-flex rounded-md border border-[#D8DCE6] p-0.5 bg-[#F9FAFB] text-xs">
             <button
               type="button"
               onClick={() => setViewMode("weekly")}
@@ -129,7 +129,7 @@ export const CalendarPage: React.FC = () => {
             type="button"
             onClick={() => void load()}
             disabled={loading}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white text-xs text-[#374151]"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs text-[#374151]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
@@ -144,7 +144,7 @@ export const CalendarPage: React.FC = () => {
             return (
               <div
                 key={day.key}
-                className="bg-white border border-[#E5E7EB] rounded-[4px] p-3 space-y-2 min-h-[180px]"
+                className="studio-card p-3 space-y-2 min-h-[180px]"
               >
                 <div className="flex items-center justify-between border-b border-[#F3F4F6] pb-1.5">
                   <span className="text-xs font-semibold text-[#14171F]">
@@ -260,7 +260,7 @@ export const CalendarPage: React.FC = () => {
           })}
         </div>
       ) : (
-        <div className="bg-white border border-[#E5E7EB] rounded-[4px] divide-y divide-[#E5E7EB]">
+        <div className="studio-card divide-y divide-[#E5E7EB]">
           {campaigns.length === 0 ? (
             <div className="p-8 text-center text-xs text-[#6B7280]">
               No scheduled or published campaigns recorded yet.

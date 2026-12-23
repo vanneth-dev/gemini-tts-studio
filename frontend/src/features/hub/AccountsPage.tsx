@@ -259,9 +259,9 @@ export const AccountsPage: React.FC = () => {
       : destinations.filter((d) => d.platform === filterPlatform);
 
   return (
-    <div className="space-y-3 max-w-6xl">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div className="studio-card px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Users className="h-4 w-4 text-[#3B82F6]" />
           <div>
@@ -282,7 +282,7 @@ export const AccountsPage: React.FC = () => {
             type="button"
             onClick={() => void loadAll()}
             disabled={loading}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-xs text-[#374151]"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F9FAFB] text-xs text-[#374151]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Reload
@@ -290,7 +290,7 @@ export const AccountsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowAddForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs font-medium"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium"
           >
             <Plus className="h-3.5 w-3.5" />
             Connect Account / Page
@@ -356,7 +356,7 @@ export const AccountsPage: React.FC = () => {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder={`My ${PLATFORM_META[newPlatform].label}`}
-                className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs focus:outline-none focus:border-[#3B82F6]"
+                className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs focus:outline-none focus:border-[#3B82F6]"
               />
             </label>
             <label className="block">
@@ -368,7 +368,7 @@ export const AccountsPage: React.FC = () => {
                 value={newHandle}
                 onChange={(e) => setNewHandle(e.target.value)}
                 placeholder="@khmertech"
-                className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs focus:outline-none focus:border-[#3B82F6]"
+                className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs focus:outline-none focus:border-[#3B82F6]"
               />
             </label>
 
@@ -384,7 +384,7 @@ export const AccountsPage: React.FC = () => {
                     setNewCreds((prev) => ({ ...prev, [field.key]: e.target.value }))
                   }
                   placeholder={field.placeholder}
-                  className="mt-1 w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] font-mono text-xs focus:outline-none focus:border-[#3B82F6]"
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] font-mono text-xs focus:outline-none focus:border-[#3B82F6]"
                 />
               </label>
             ))}
@@ -394,14 +394,14 @@ export const AccountsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
-              className="px-3 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs text-[#374151]"
+              className="px-3 py-1.5 rounded-md border border-[#D8DCE6] text-xs text-[#374151]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={savingDest}
-              className="px-3.5 py-1.5 rounded-[4px] bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs font-medium disabled:opacity-50"
+              className="px-3.5 py-1.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium disabled:opacity-50"
             >
               {savingDest ? "Encrypting & Saving..." : "Save Destination"}
             </button>
@@ -444,7 +444,7 @@ export const AccountsPage: React.FC = () => {
       {/* Connected Destinations Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {filtered.length === 0 ? (
-          <div className="md:col-span-2 bg-white border border-[#E5E7EB] rounded-[4px] p-8 text-center text-xs text-[#6B7280]">
+          <div className="md:col-span-2 studio-card p-8 text-center text-xs text-[#6B7280]">
             No destinations connected for this platform yet. Click <strong>Connect Account / Page</strong> above to add multiple Pages, Channels, or Accounts.
           </div>
         ) : (
@@ -526,7 +526,7 @@ export const AccountsPage: React.FC = () => {
                             [f.key]: e.target.value,
                           }))
                         }
-                        className="w-full px-2 py-1 rounded-[4px] border border-[#D1D5DB] bg-white font-mono text-[11px]"
+                        className="w-full px-2 py-1 rounded-md border border-[#D8DCE6] bg-white font-mono text-[11px]"
                       />
                     ))}
                     <div className="flex justify-end gap-1.5">
@@ -565,7 +565,7 @@ export const AccountsPage: React.FC = () => {
                         setReconnectId(reconnectId === d.id ? null : d.id);
                         setReconnectCreds({});
                       }}
-                      className="px-2 py-1 rounded-[4px] border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[11px] text-[#374151]"
+                      className="px-2 py-1 rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F9FAFB] text-[11px] text-[#374151]"
                     >
                       Reconnect
                     </button>
@@ -586,7 +586,7 @@ export const AccountsPage: React.FC = () => {
       </div>
 
       {/* Reusable Destination Groups & Favorites */}
-      <div className="bg-white border border-[#E5E7EB] rounded-[4px] p-3.5 space-y-3">
+      <div className="studio-card p-4 space-y-3">
         <div className="flex items-center gap-2">
           <Layers className="h-4 w-4 text-[#3B82F6]" />
           <div>
@@ -609,14 +609,14 @@ export const AccountsPage: React.FC = () => {
               value={groupName}
               onChange={(e) => setGroupName(e.target.value)}
               placeholder="Group name (e.g. Cambodia Tech Network)"
-              className="w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs"
+              className="w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs"
             />
             <input
               type="text"
               value={groupDesc}
               onChange={(e) => setGroupDesc(e.target.value)}
               placeholder="Short note (optional)"
-              className="w-full px-2.5 py-1.5 rounded-[4px] border border-[#D1D5DB] text-xs"
+              className="w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs"
             />
             <label className="inline-flex items-center gap-1.5 text-xs text-[#374151] cursor-pointer">
               <input
