@@ -74,7 +74,9 @@ studio/projects/<topic-slug>/
 
 ---
 
-## 3. Commands (Fast Preview → Full Render → QA)
+## 3. Commands (AUTO-RUN: Fast Preview → Full Render → QA)
+
+> **MANDATORY AUTO-RUN:** When local shell tools are available, **run these commands yourself end-to-end** (`render_cartoon3d.py` → `qa_video.py` → inspect frames). NEVER stop after writing `storyboard.json` and ask the user to run the render command in their terminal.
 
 1. **Pre-render Khmer voice + alignment** (Steps 1–3 in `SKILL.md` → `assets/audio/voice.wav` + `timings.json`).
 2. **Fast single-frame preview (`--still` + `--draft`):**

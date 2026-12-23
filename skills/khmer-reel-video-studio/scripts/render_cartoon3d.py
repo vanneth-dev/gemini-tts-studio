@@ -113,6 +113,15 @@ def main() -> None:
             ffmpeg = shutil.which("ffmpeg")
             if not ffmpeg:
                 raise RuntimeError("ffmpeg not found on PATH; cannot mux audio.")
+            fps = int(storyboard.get("fps") or (timings or {}).get("fps") or 30)
+            total_frames = (timings or {}).get("totalFrames")
+            if not total_frames:
+                dur_sec = (timings or {}).get("durationSec") or max(
+                    (s.get("endSec", 4) for s in storyboard.get("scenes", [])),
+                    default=4,
+                )
+                total_frames = max(1, int(-(-float(dur_sec) * fps // 1)))
+            target_dur = f"{total_frames / fps:.6f}"
             mux_cmd = [
                 ffmpeg,
                 "-y",
@@ -126,13 +135,14 @@ def main() -> None:
                 "1:a:0",
                 "-c:v",
                 "copy",
+                "-af",
+                f"apad=whole_dur={target_dur}",
                 "-c:a",
                 "aac",
                 "-ar",
                 "48000",
                 "-b:a",
                 "192k",
-                "-shortest",
                 str(out_path),
             ]
             run_cmd(mux_cmd, kit_dir)

@@ -20,6 +20,7 @@ All shared rules (Khmer voiceover, vowel lip-sync, `verify_sync.py` sync QA, `9:
 | **7** | **Dev Story Stick-Cartoon** (Sleek `reel-2` rigged Story Stick-Cartoon with Dev glasses/spiky-hair preset) | [chibi-story-cartoon.md](references/chibi-story-cartoon.md) (`scripts/render_stickman.py`) |
 | **8** | **Khmer Voice Only + SRT** | Stay in Step 2 + alignment below |
 | **9** | **2D Card-in-3D World Cartoon** (`storyboard.json` + Three.js 3D set + 2D card characters + Remotion) | [cartoon-3d-world.md](references/cartoon-3d-world.md) (`scripts/render_cartoon3d.py`) |
+| **10** | **Stylized 3D ModernGL Cartoon** (`storyboard.json` or `scene.py` + Python ModernGL 3D characters, rim light & particles) | [moderngl-3d-cartoon.md](references/moderngl-3d-cartoon.md) (`scripts/render_moderngl3d.py`) |
 
 **Standalone first.** These instructions work alone. Use linked resources only when available. Without tools, skip local operations, give copy-ready outputs in chat and identify unverified steps.
 
@@ -65,6 +66,7 @@ Ask `បងចង់ធ្វើវីដេអូ Style ណាថ្ងៃន�
 7. **Chibi Story Stick-Cartoon** (`តុក្កតា Chibi 2D + ចលនា Story Stick-Cartoon បែប Timeless Moments`) → read `references/chibi-story-cartoon.md`
 8. **Khmer Voice Only** (`បង្កើតតែសំឡេង + SRT`) → run Step 2 + alignment
 9. **2D Card-in-3D World Cartoon** (`តុក្កតា 2D Card ក្នុងពិភព 3D — Three.js + Remotion បែប cartoon-shorts-kit`) → read `references/cartoon-3d-world.md`
+10. **Stylized 3D ModernGL Cartoon** (`តុក្កតា 3D ModernGL Python — លឿន មាន Rim Light និង 3D Cast បែប animation-engine`) → read `references/moderngl-3d-cartoon.md`
 
 > **Smart Auto-Routing Rule:** If any requested video needs realistic **hands, finger gestures, fluid body acting, or complex physics** that local code cannot animate cleanly, recommend or route those shots to `references/khmer-omni-video.md` (Gemini Omni) and composite Khmer voice + captions locally.
 
@@ -73,8 +75,9 @@ Once Choice 1 is picked (and no topic is fixed), compare accessible `studio/proj
 Below the list, show 1 compact default line (no extra questionnaire):
 - **Defaults:** Format `9:16` Shorts/Reels (`45–60s`) **or** `16:9` YouTube (`2–5m+`), Voice `Charon` (`gemini-3.8-flash-tts`), best-fit BGM/SFX, signature `@vannethtak · Full-Stack Developer` (user can reply `លេខ ២` for default, or `លេខ ២ 16:9 3m` / `លេខ ២ YouTube 5m សំឡេង Sreymom` to pick YouTube/long-form).
 
-### Auto-All Execution (Immediately After Choice 2)
-Once the user picks a topic number (or gives their own topic), **immediately load the 1 matching style reference and run the full pipeline automatically from start to finish** (Research → Script → Voiceover → Sync → Lip-Sync → Visuals → Render → Mandatory Sync & Visual QA → Deliver `output/video.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` — with YouTube SEO/chapters for `16:9` or Shorts/Reels/TikTok pack for `9:16`) without stopping for more confirmations (except before paid cloud video API calls or destructive actions).
+### Auto-All Execution (Immediately After Choice 2 — ZERO Manual Steps)
+Once the user picks a topic number (or gives their own topic), **immediately load the 1 matching style reference and run the full pipeline automatically from start to finish** (Research → Script → Voiceover → Sync → Lip-Sync → Visuals → Render → Mandatory Sync & Visual QA → Auto-Fix → Deliver `output/video.mp4`, `captions.srt`, `thumbnail.png`, `post.txt` — with YouTube SEO/chapters for `16:9` or Shorts/Reels/TikTok pack for `9:16`).
+- **STRICT ZERO-MANUAL RULE:** Ask ONLY at the start (Choice 1 + Choice 2, or 0 questions if style & topic are already given). After that, **NEVER stop mid-pipeline, NEVER ask the user to type `NEXT`/`CONTINUE`, and NEVER hand terminal commands to the user to run manually** when local tools are available. Run every command (`align_captions.py`, `verify_sync.py`, `render_*.py`, `qa_video.py`) yourself until the final MP4 passes QA (only pause before paid cloud video API calls or destructive actions).
 
 ## 3. Production pipeline
 
