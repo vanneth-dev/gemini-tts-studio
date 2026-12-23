@@ -312,7 +312,7 @@ func buildFullVideoPrompt(req VideoGenRequest, projectDir string, hasVoiceover b
 	}
 	var b strings.Builder
 	b.WriteString("AUTO MODE (skip pre-flight questions and script approval, execute end-to-end now).\n")
-	b.WriteString("Use the khmer-reel-video-studio skill in this project directory (" + projectDir + ").\n")
+	fmt.Fprintf(&b, "Use the khmer-reel-video-studio skill in this project directory (%s).\n", projectDir)
 	b.WriteString("Choose the animation and kit by subject when AI recommendation is selected. Explain the choice in the final summary.\n")
 	if hasVoiceover {
 		b.WriteString("public/audio/voiceover.mp3 (and assets/captions.srt if present) are ALREADY staged cleanly — use Voiceover-to-Video Mode (skip TTS).\n")
