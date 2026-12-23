@@ -92,6 +92,18 @@ export interface PublishCampaign {
   jobs: CampaignJob[];
 }
 
+export interface AutoGenLiveState {
+  running: boolean;
+  step?: "researching" | "rendering" | "scheduling" | "done" | "error" | string;
+  topic?: string;
+  jobId?: string;
+  projectSlug?: string;
+  campaignId?: string;
+  startedAt?: string;
+  lastError?: string;
+  trigger?: "scheduled" | "manual" | string;
+}
+
 export interface AutomationConfig {
   preset:
     | "one_per_day"
@@ -107,6 +119,13 @@ export interface AutomationConfig {
   times: string[];
   defaultGroupId: string;
   defaultDestinationIds: string[];
+  autoGenEnabled: boolean;
+  autoGenNiche: string;
+  autoGenStyle: string;
+  autoGenFormat: string;
+  autoGenDuration: string;
+  autoGenDailyTarget: number;
+  autoGenScheduleAfter: boolean;
   updatedAt?: string;
 }
 
@@ -144,6 +163,8 @@ export interface DashboardSummary {
   automationEnabled: boolean;
   automationPreset: string;
   automationTimezone: string;
+  autoGenEnabled?: boolean;
+  autoGenLive?: AutoGenLiveState;
 }
 
 export interface AnalyticsSnapshot {
@@ -313,11 +334,39 @@ export async function retryCampaignFailed(id: string, jobId?: string): Promise<{
 export async function getAutomationState(): Promise<{
   config: AutomationConfig;
   runs: AutomationRun[];
+  autoGenLive?: AutoGenLiveState;
 }> {
-  const { data } = await publicApi.get<{ config: AutomationConfig; runs: AutomationRun[] }>(
-    "/automation/config",
+  const { data } = await publicApi.get<{
+    config: AutomationConfig;
+    runs: AutomationRun[];
+    autoGenLive?: AutoGenLiveState;
+  }>("/automation/config");
+  return {
+    config: data.config,
+    runs: data.runs ?? [],
+    autoGenLive: data.autoGenLive,
+  };
+}
+
+export async function runAutoGenNow(payload?: {
+  niche?: string;
+  style?: string;
+}): Promise<{ ok: boolean; live: AutoGenLiveState }> {
+  const { data } = await publicApi.post<{ ok: boolean; live: AutoGenLiveState }>(
+    "/automation/auto-gen/run",
+    payload ?? {},
   );
-  return { config: data.config, runs: data.runs ?? [] };
+  return data;
+}
+
+export async function getAutoGenStatus(): Promise<{
+  live: AutoGenLiveState;
+  jobLog: string;
+}> {
+  const { data } = await publicApi.get<{ live: AutoGenLiveState; jobLog?: string }>(
+    "/automation/auto-gen/status",
+  );
+  return { live: data.live, jobLog: data.jobLog ?? "" };
 }
 
 export async function saveAutomationConfig(cfg: AutomationConfig): Promise<AutomationConfig> {

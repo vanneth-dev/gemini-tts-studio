@@ -69,6 +69,8 @@ func (s *Server) registerRoutes(mux *http.ServeMux, webRoot fs.FS) {
 	mux.HandleFunc("PUT /api/automation/config", s.handleSaveAutomationConfig)
 	mux.HandleFunc("POST /api/automation/pause", s.handleToggleAutomation(false))
 	mux.HandleFunc("POST /api/automation/resume", s.handleToggleAutomation(true))
+	mux.HandleFunc("POST /api/automation/auto-gen/run", s.handleRunAutoGenNow)
+	mux.HandleFunc("GET /api/automation/auto-gen/status", s.handleAutoGenStatus)
 	mux.HandleFunc("POST /api/research/cambodia-topics", s.handleCambodiaTopicResearch)
 
 	mux.HandleFunc("GET /api/dashboard/summary", s.handleDashboardSummary)

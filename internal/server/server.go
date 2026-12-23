@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"gemini-tts-studio/internal/httpjson"
@@ -21,6 +22,9 @@ type Server struct {
 	videoJobs  *VideoJobManager
 	projects   *projects.Handler
 	httpClient *http.Client
+
+	autoGenMu   sync.Mutex
+	autoGenLive AutoGenLiveState
 }
 
 func New(cfg AppConfig) *Server {

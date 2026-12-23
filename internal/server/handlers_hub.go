@@ -526,9 +526,10 @@ func (s *Server) handleGetAutomationConfig(w http.ResponseWriter, r *http.Reques
 	}
 	runs, _ := s.socialDB.ListAutomationRuns(30)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":     true,
-		"config": cfg,
-		"runs":   runs,
+		"ok":          true,
+		"config":      cfg,
+		"runs":        runs,
+		"autoGenLive": s.getAutoGenLiveState(),
 	})
 }
 
@@ -762,6 +763,8 @@ func (s *Server) handleDashboardSummary(w http.ResponseWriter, r *http.Request) 
 		"automationEnabled":    autoCfg.Enabled,
 		"automationPreset":     autoCfg.Preset,
 		"automationTimezone":   autoCfg.Timezone,
+		"autoGenEnabled":       autoCfg.AutoGenEnabled,
+		"autoGenLive":          s.getAutoGenLiveState(),
 	})
 }
 

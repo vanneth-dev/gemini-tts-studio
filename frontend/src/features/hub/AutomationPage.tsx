@@ -6,6 +6,7 @@ import {
   Bot,
   Check,
   CheckCircle2,
+  Clapperboard,
   Clock,
   Loader2,
   Pause,
@@ -14,14 +15,18 @@ import {
   Save,
   ShieldCheck,
   Sparkles,
+  Terminal,
   XCircle,
 } from "lucide-react";
 import {
+  getAutoGenStatus,
   getAutomationState,
   listDestinationGroups,
   pauseAutomation,
   resumeAutomation,
+  runAutoGenNow,
   saveAutomationConfig,
+  type AutoGenLiveState,
   type AutomationConfig,
   type AutomationRun,
   type DestinationGroup,
@@ -34,6 +39,7 @@ const PRESETS: Array<{
   desc: string;
   times: string[];
   requireApproval: boolean;
+  dailyTarget: number;
 }> = [
   {
     id: "one_per_day",
@@ -42,6 +48,7 @@ const PRESETS: Array<{
     desc: "Phnom Penh evening prime time (19:30 ICT)",
     times: ["19:30"],
     requireApproval: true,
+    dailyTarget: 1,
   },
   {
     id: "two_per_day",
@@ -50,6 +57,7 @@ const PRESETS: Array<{
     desc: "Lunch break (12:00 ICT) + evening prime (19:30 ICT)",
     times: ["12:00", "19:30"],
     requireApproval: true,
+    dailyTarget: 2,
   },
   {
     id: "weekdays_only",
@@ -58,6 +66,7 @@ const PRESETS: Array<{
     desc: "Mon–Fri consistent evening cadence",
     times: ["19:30"],
     requireApproval: true,
+    dailyTarget: 1,
   },
   {
     id: "weekends_only",
@@ -66,6 +75,7 @@ const PRESETS: Array<{
     desc: "Saturday & Sunday morning + evening slots",
     times: ["10:30", "19:30"],
     requireApproval: true,
+    dailyTarget: 2,
   },
   {
     id: "manual_approval",
@@ -74,6 +84,7 @@ const PRESETS: Array<{
     desc: "Queue all campaigns until approved in Calendar",
     times: ["19:30"],
     requireApproval: true,
+    dailyTarget: 1,
   },
   {
     id: "full_auto",
@@ -82,7 +93,18 @@ const PRESETS: Array<{
     desc: "Publish approved schedules automatically with retries",
     times: ["12:00", "19:30"],
     requireApproval: false,
+    dailyTarget: 2,
   },
+];
+
+const AUTO_GEN_STYLES = [
+  { id: "AI recommendation", label: "AI Recommendation (Best for Topic)" },
+  { id: "stickman", label: "#1 Story Stick-Cartoon" },
+  { id: "2d-story", label: "#2 2D Story / Paper Cutout" },
+  { id: "pixar-3d", label: "#3 3D Pixar Story" },
+  { id: "coding-tutorial", label: "#4 Coding / UI-UX / AI News" },
+  { id: "chibi-story", label: "#7 Chibi Story 2D" },
+  { id: "cartoon-3d-world", label: "#9 2D Card-in-3D World" },
 ];
 
 function formatICT(iso?: string): string {
@@ -103,13 +125,18 @@ export const AutomationPage: React.FC = () => {
   const [config, setConfig] = useState<AutomationConfig | null>(null);
   const [runs, setRuns] = useState<AutomationRun[]>([]);
   const [groups, setGroups] = useState<DestinationGroup[]>([]);
+  const [live, setLive] = useState<AutoGenLiveState | null>(null);
+  const [jobLog, setJobLog] = useState("");
+  const [showLog, setShowLog] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [triggering, setTriggering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [historyFilter, setHistoryFilter] = useState<
-    "all" | "completed" | "failed" | "research"
+    "all" | "auto_video" | "completed" | "failed" | "research"
   >("all");
 
   const load = useCallback(async () => {
@@ -123,6 +150,7 @@ export const AutomationPage: React.FC = () => {
       setConfig(state.config);
       setRuns(state.runs ?? []);
       setGroups(groupList);
+      setLive(state.autoGenLive ?? null);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load automation state.",
@@ -136,9 +164,27 @@ export const AutomationPage: React.FC = () => {
     void load();
   }, [load]);
 
+  // Poll live auto-gen status while running
+  useEffect(() => {
+    if (!live?.running) return;
+    const id = window.setInterval(async () => {
+      try {
+        const res = await getAutoGenStatus();
+        setLive(res.live);
+        setJobLog(res.jobLog);
+        if (!res.live.running) {
+          void load();
+        }
+      } catch {
+        // Ignore transient poll error
+      }
+    }, 4000);
+    return () => window.clearInterval(id);
+  }, [live?.running, load]);
+
   const showNotice = (msg: string) => {
     setNotice(msg);
-    window.setTimeout(() => setNotice(null), 3500);
+    window.setTimeout(() => setNotice(null), 4000);
   };
 
   const applyPreset = (preset: (typeof PRESETS)[number]) => {
@@ -148,6 +194,7 @@ export const AutomationPage: React.FC = () => {
       preset: preset.id,
       times: preset.times,
       requireApproval: preset.requireApproval,
+      autoGenDailyTarget: preset.dailyTarget,
       timezone: "Asia/Phnom_Penh",
     });
   };
@@ -159,7 +206,7 @@ export const AutomationPage: React.FC = () => {
     try {
       const saved = await saveAutomationConfig(config);
       setConfig(saved);
-      showNotice("Automation policy saved.");
+      showNotice("Automation & Auto-Video worker policy saved.");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to save automation policy.",
@@ -180,8 +227,8 @@ export const AutomationPage: React.FC = () => {
       setConfig(updated);
       showNotice(
         updated.enabled
-          ? "Automation worker resumed."
-          : "Automation worker paused.",
+          ? "Background worker resumed."
+          : "Background worker paused.",
       );
     } catch (err) {
       setError(
@@ -192,10 +239,38 @@ export const AutomationPage: React.FC = () => {
     }
   };
 
+  const handleRunAutoGenNow = async () => {
+    if (!config || triggering || live?.running) return;
+    setTriggering(true);
+    setError(null);
+    try {
+      const res = await runAutoGenNow({
+        niche: config.autoGenNiche,
+        style: config.autoGenStyle,
+      });
+      setLive(res.live);
+      setShowLog(true);
+      showNotice("Auto-Video Worker started: Research → Render MP4 → Schedule.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not start auto video generation.",
+      );
+    } finally {
+      setTriggering(false);
+    }
+  };
+
   const filteredRuns = useMemo(() => {
     return runs.filter((r) => {
-      if (historyFilter === "completed") return r.status === "completed";
-      if (historyFilter === "failed") return r.status !== "completed";
+      if (historyFilter === "auto_video") return r.runType === "auto_video_gen";
+      if (historyFilter === "completed") {
+        return r.status === "completed" || r.status === "ok";
+      }
+      if (historyFilter === "failed") {
+        return r.status !== "completed" && r.status !== "ok";
+      }
       if (historyFilter === "research") {
         return r.runType.toLowerCase().includes("research");
       }
@@ -210,12 +285,12 @@ export const AutomationPage: React.FC = () => {
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs text-[#5B6270]">
             <Bot className="h-3.5 w-3.5 text-[#2563EB]" />
-            <span>15s Background Worker · Asia/Phnom_Penh (ICT · UTC+7)</span>
+            <span>15s Background Worker · Auto-Gen Video &amp; Publishing (ICT)</span>
           </div>
           <h1 className="text-xl font-semibold tracking-tight text-[#14171F]">
-            Automation Policy
+            Automation &amp; Worker
             <span className="ml-2 text-sm font-normal text-[#6B7280]">
-              ស្វ័យប្រវត្តិកម្មផុសវីដេអូ
+              ស្វ័យប្រវត្តិកម្មបង្កើត &amp; ផុសវីដេអូ
             </span>
           </h1>
         </div>
@@ -282,6 +357,71 @@ export const AutomationPage: React.FC = () => {
         </div>
       )}
 
+      {/* Live Auto-Gen Progress Banner */}
+      {live && (live.running || live.step === "done" || live.step === "error") && (
+        <section
+          className={`rounded-lg border px-4 py-3.5 space-y-2.5 ${
+            live.running
+              ? "bg-[#EFF6FF] border-[#BFDBFE]"
+              : live.step === "error"
+                ? "bg-[#FEF2F2] border-[#FECACA]"
+                : "bg-[#F0FDF4] border-[#BBF7D0]"
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 text-xs">
+              {live.running ? (
+                <Loader2 className="h-4 w-4 animate-spin text-[#2563EB] shrink-0" />
+              ) : live.step === "error" ? (
+                <XCircle className="h-4 w-4 text-[#DC2626] shrink-0" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 text-[#16A34A] shrink-0" />
+              )}
+              <div>
+                <span className="font-semibold text-[#14171F] capitalize">
+                  Auto-Video Worker: {live.step || "running"}
+                </span>
+                {live.topic && (
+                  <span className="ml-2 text-[#374151]">· {live.topic}</span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 text-[11px]">
+              {live.projectSlug && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/projects/${live.projectSlug}`)}
+                  className="font-mono text-[#1D4ED8] hover:underline"
+                >
+                  {live.projectSlug}
+                </button>
+              )}
+              {jobLog && (
+                <button
+                  type="button"
+                  onClick={() => setShowLog((v) => !v)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#D1D5DB] bg-white text-[#374151]"
+                >
+                  <Terminal className="h-3 w-3" />
+                  {showLog ? "Hide Log" : "View Log"}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {live.lastError && (
+            <div className="text-xs text-[#991B1B]">{live.lastError}</div>
+          )}
+
+          {showLog && jobLog && (
+            <pre className="p-3 rounded-md bg-[#14171F] text-[#E5E7EB] text-[11px] font-mono max-h-48 overflow-auto whitespace-pre-wrap">
+              {jobLog}
+            </pre>
+          )}
+        </section>
+      )}
+
       {loading || !config ? (
         <div className="bg-white border border-[#E5E7EB] rounded-lg p-10 flex items-center justify-center gap-2 text-xs text-[#6B7280]">
           <Loader2 className="h-4 w-4 animate-spin" />
@@ -293,7 +433,7 @@ export const AutomationPage: React.FC = () => {
           <section className="bg-white border border-[#E5E7EB] rounded-lg grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#E5E7EB]">
             <div className="p-4">
               <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
-                Worker State
+                Background Worker
               </div>
               <div className="mt-1 flex items-center gap-2 text-sm font-semibold">
                 <span
@@ -302,28 +442,169 @@ export const AutomationPage: React.FC = () => {
                   }`}
                 />
                 <span className="text-[#14171F]">
-                  {config.enabled ? "Active · Publishing Due Jobs" : "Paused"}
+                  {config.enabled ? "Active · 15s Loop" : "Paused"}
                 </span>
               </div>
             </div>
             <div className="p-4">
               <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
-                Active Time Slots (ICT)
+                Auto-Generate Video
               </div>
-              <div className="mt-1 flex items-center gap-1.5 text-sm font-semibold font-mono text-[#14171F]">
-                <Clock className="h-3.5 w-3.5 text-[#2563EB]" />
-                {config.times.length > 0 ? config.times.join(" · ") : "Custom"}
+              <div className="mt-1 flex items-center gap-2 text-sm font-semibold text-[#14171F]">
+                <Clapperboard className="h-3.5 w-3.5 text-[#2563EB]" />
+                {config.autoGenEnabled
+                  ? `Enabled · ${config.autoGenDailyTarget || 1}/day`
+                  : "Manual Only"}
               </div>
             </div>
             <div className="p-4">
               <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
-                Approval Gate
+                Approval &amp; ICT Slots
               </div>
               <div className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-[#14171F]">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#2563EB]" />
-                {config.requireApproval
-                  ? "Manual Approval Required"
-                  : "Full Auto Publish"}
+                <span>
+                  {config.requireApproval ? "Manual Approval" : "Full Auto"} ·{" "}
+                  <span className="font-mono text-xs text-[#5B6270]">
+                    {config.times.join(", ")}
+                  </span>
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {/* Auto-Generate Video Worker Pipeline Settings */}
+          <section className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
+            <div className="px-4 py-3.5 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <Clapperboard className="h-4 w-4 text-[#2563EB]" />
+                  <h2 className="text-sm font-semibold text-[#14171F]">
+                    Auto-Generate Video Worker
+                  </h2>
+                </div>
+                <p className="text-[11px] text-[#6B7280]">
+                  Automatically researches a fresh Cambodia topic, renders an MP4 via your local studio agent, and queues it into the next ICT slot.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                disabled={triggering || Boolean(live?.running)}
+                onClick={() => void handleRunAutoGenNow()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {triggering || live?.running ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                {live?.running ? "Generating Video..." : "Run Auto-Gen Now"}
+              </button>
+            </div>
+
+            <div className="p-4 space-y-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#F3F4F6]">
+                <label className="inline-flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(config.autoGenEnabled)}
+                    onChange={(e) =>
+                      setConfig({ ...config, autoGenEnabled: e.target.checked })
+                    }
+                    className="h-4 w-4 rounded border-[#D1D5DB]"
+                  />
+                  <span>
+                    <strong className="text-[#14171F]">
+                      Enable daily autonomous video generation
+                    </strong>
+                    <span className="block text-[11px] text-[#6B7280]">
+                      Runs automatically when Background Worker is Active (respects weekday/weekend preset).
+                    </span>
+                  </span>
+                </label>
+
+                <label className="inline-flex items-center gap-2 cursor-pointer text-[#374151]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(config.autoGenScheduleAfter)}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        autoGenScheduleAfter: e.target.checked,
+                      })
+                    }
+                    className="rounded border-[#D1D5DB]"
+                  />
+                  <span>Auto-schedule rendered MP4 to next ICT slot</span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                <label className="md:col-span-6 block space-y-1">
+                  <span className="text-[11px] font-medium text-[#374151]">
+                    Cambodia Topic Niche
+                  </span>
+                  <input
+                    type="text"
+                    value={config.autoGenNiche || ""}
+                    onChange={(e) =>
+                      setConfig({ ...config, autoGenNiche: e.target.value })
+                    }
+                    placeholder="e.g. Khmer tech, AI tools, coding comedy & digital safety"
+                    className="w-full px-3 py-2 rounded-md border border-[#D1D5DB] focus:outline-none focus:border-[#2563EB]"
+                  />
+                </label>
+
+                <label className="md:col-span-3 block space-y-1">
+                  <span className="text-[11px] font-medium text-[#374151]">
+                    Visual Style
+                  </span>
+                  <select
+                    value={config.autoGenStyle || "AI recommendation"}
+                    onChange={(e) =>
+                      setConfig({ ...config, autoGenStyle: e.target.value })
+                    }
+                    className="w-full px-2.5 py-2 rounded-md border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#2563EB]"
+                  >
+                    {AUTO_GEN_STYLES.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="md:col-span-3 block space-y-1">
+                  <span className="text-[11px] font-medium text-[#374151]">
+                    Videos / Day &amp; Format
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <select
+                      value={config.autoGenDailyTarget || 1}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          autoGenDailyTarget: Number(e.target.value),
+                        })
+                      }
+                      className="px-2 py-2 rounded-md border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#2563EB]"
+                    >
+                      <option value={1}>1 / day</option>
+                      <option value={2}>2 / day</option>
+                    </select>
+                    <select
+                      value={config.autoGenFormat || "9:16"}
+                      onChange={(e) =>
+                        setConfig({ ...config, autoGenFormat: e.target.value })
+                      }
+                      className="px-2 py-2 rounded-md border border-[#D1D5DB] bg-white focus:outline-none focus:border-[#2563EB]"
+                    >
+                      <option value="9:16">9:16 Reel</option>
+                      <option value="16:9">16:9 Wide</option>
+                    </select>
+                  </div>
+                </label>
               </div>
             </div>
           </section>
@@ -339,7 +620,8 @@ export const AutomationPage: React.FC = () => {
                   Select a schedule rhythm aligned with Phnom Penh peak engagement hours.
                 </p>
               </div>
-              <span className="text-[11px] font-mono text-[#6B7280]">
+              <span className="text-[11px] font-mono text-[#6B7280] inline-flex items-center gap-1">
+                <Clock className="h-3 w-3" />
                 Asia/Phnom_Penh
               </span>
             </div>
@@ -449,27 +731,33 @@ export const AutomationPage: React.FC = () => {
                   Execution History
                 </h2>
                 <p className="text-[11px] text-[#6B7280]">
-                  Background worker runs and AI research logs recorded in SQLite.
+                  Auto-video runs, worker actions, and AI research logs recorded in SQLite.
                 </p>
               </div>
 
               <div className="inline-flex rounded-md border border-[#E5E7EB] p-0.5 bg-[#F9FAFB] text-[11px]">
-                {(["all", "completed", "failed", "research"] as const).map(
-                  (f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      onClick={() => setHistoryFilter(f)}
-                      className={`px-2.5 py-1 rounded capitalize font-medium ${
-                        historyFilter === f
-                          ? "bg-white text-[#14171F] shadow-2xs"
-                          : "text-[#6B7280] hover:text-[#14171F]"
-                      }`}
-                    >
-                      {f}
-                    </button>
-                  ),
-                )}
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "auto_video", label: "Auto Video" },
+                    { id: "research", label: "Research" },
+                    { id: "completed", label: "Success" },
+                    { id: "failed", label: "Failed" },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setHistoryFilter(f.id)}
+                    className={`px-2.5 py-1 rounded font-medium ${
+                      historyFilter === f.id
+                        ? "bg-white text-[#14171F] shadow-2xs"
+                        : "text-[#6B7280] hover:text-[#14171F]"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -480,7 +768,7 @@ export const AutomationPage: React.FC = () => {
             ) : (
               <div className="divide-y divide-[#F3F4F6]">
                 {filteredRuns.slice(0, 20).map((run) => {
-                  const ok = run.status === "completed";
+                  const ok = run.status === "completed" || run.status === "ok";
                   return (
                     <div
                       key={run.id}
@@ -494,6 +782,17 @@ export const AutomationPage: React.FC = () => {
                           <span className="font-medium text-[#14171F] truncate">
                             {run.topic || run.campaignId || "Scheduled run"}
                           </span>
+                          {run.projectSlug && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigate(`/projects/${run.projectSlug}`)
+                              }
+                              className="text-[11px] font-mono text-[#2563EB] hover:underline shrink-0"
+                            >
+                              {run.projectSlug}
+                            </button>
+                          )}
                         </div>
                         {run.errorMessage && (
                           <div className="text-[11px] text-[#B91C1C]">

@@ -92,6 +92,13 @@ type AutomationConfig struct {
 	Times                 []string `json:"times"` // e.g. ["19:30"] or ["12:00","19:30"]
 	DefaultGroupID        string   `json:"defaultGroupId"`
 	DefaultDestinationIDs []string `json:"defaultDestinationIds"`
+	AutoGenEnabled        bool     `json:"autoGenEnabled"`
+	AutoGenNiche          string   `json:"autoGenNiche"`
+	AutoGenStyle          string   `json:"autoGenStyle"`
+	AutoGenFormat         string   `json:"autoGenFormat"`
+	AutoGenDuration       string   `json:"autoGenDuration"`
+	AutoGenDailyTarget    int      `json:"autoGenDailyTarget"`
+	AutoGenScheduleAfter  bool     `json:"autoGenScheduleAfter"`
 	UpdatedAt             string   `json:"updatedAt"`
 }
 
@@ -256,6 +263,20 @@ CREATE TABLE IF NOT EXISTS analytics_snapshots (
 INSERT OR IGNORE INTO automation_config (id, preset, enabled, require_approval, timezone, times_json, default_group_id, default_destination_ids_json, updated_at)
 VALUES (1, 'one_per_day', 0, 1, 'Asia/Phnom_Penh', '["19:30"]', '', '[]', %s);
 `, sqlQuote(now)))
+
+	// Safe idempotent column migrations for auto-video-generation worker settings
+	migrations := []string{
+		"ALTER TABLE automation_config ADD COLUMN auto_gen_enabled INTEGER NOT NULL DEFAULT 0;",
+		"ALTER TABLE automation_config ADD COLUMN auto_gen_niche TEXT NOT NULL DEFAULT 'Khmer tech, AI tools, coding comedy & digital safety for Cambodia';",
+		"ALTER TABLE automation_config ADD COLUMN auto_gen_style TEXT NOT NULL DEFAULT 'AI recommendation';",
+		"ALTER TABLE automation_config ADD COLUMN auto_gen_format TEXT NOT NULL DEFAULT '9:16';",
+		"ALTER TABLE automation_config ADD COLUMN auto_gen_duration TEXT NOT NULL DEFAULT '45-60s';",
+		"ALTER TABLE automation_config ADD COLUMN auto_gen_daily_target INTEGER NOT NULL DEFAULT 1;",
+		"ALTER TABLE automation_config ADD COLUMN auto_gen_schedule_after INTEGER NOT NULL DEFAULT 1;",
+	}
+	for _, m := range migrations {
+		_ = db.execSQL(m)
+	}
 }
 
 // SeedEnvDestinations imports .env Facebook/YouTube credentials as initial destinations if DB is empty.
@@ -794,6 +815,13 @@ func (db *SocialDB) GetAutomationConfig() (AutomationConfig, error) {
 		Timezone:              "Asia/Phnom_Penh",
 		Times:                 []string{"19:30"},
 		DefaultDestinationIDs: []string{},
+		AutoGenEnabled:        false,
+		AutoGenNiche:          "Khmer tech, AI tools, coding comedy & digital safety for Cambodia",
+		AutoGenStyle:          "AI recommendation",
+		AutoGenFormat:         "9:16",
+		AutoGenDuration:       "45-60s",
+		AutoGenDailyTarget:    1,
+		AutoGenScheduleAfter:  true,
 	}
 	if db == nil || !db.ready {
 		return def, nil
@@ -804,7 +832,11 @@ func (db *SocialDB) GetAutomationConfig() (AutomationConfig, error) {
 	raw, err := db.queryJSON(`
 		SELECT preset, enabled AS enabledInt, require_approval AS requireApprovalInt,
 		       timezone, times_json AS timesJson, default_group_id AS defaultGroupId,
-		       default_destination_ids_json AS defaultDestinationIdsJson, updated_at AS updatedAt
+		       default_destination_ids_json AS defaultDestinationIdsJson,
+		       auto_gen_enabled AS autoGenEnabledInt, auto_gen_niche AS autoGenNiche,
+		       auto_gen_style AS autoGenStyle, auto_gen_format AS autoGenFormat,
+		       auto_gen_duration AS autoGenDuration, auto_gen_daily_target AS autoGenDailyTarget,
+		       auto_gen_schedule_after AS autoGenScheduleAfterInt, updated_at AS updatedAt
 		FROM automation_config WHERE id = 1 LIMIT 1;
 	`)
 	if err != nil {
@@ -818,6 +850,13 @@ func (db *SocialDB) GetAutomationConfig() (AutomationConfig, error) {
 		TimesJSON               string `json:"timesJson"`
 		DefaultGroupID          string `json:"defaultGroupId"`
 		DefaultDestinationIDsJS string `json:"defaultDestinationIdsJson"`
+		AutoGenEnabledInt       int    `json:"autoGenEnabledInt"`
+		AutoGenNiche            string `json:"autoGenNiche"`
+		AutoGenStyle            string `json:"autoGenStyle"`
+		AutoGenFormat           string `json:"autoGenFormat"`
+		AutoGenDuration         string `json:"autoGenDuration"`
+		AutoGenDailyTarget      int    `json:"autoGenDailyTarget"`
+		AutoGenScheduleAfterInt int    `json:"autoGenScheduleAfterInt"`
 		UpdatedAt               string `json:"updatedAt"`
 	}
 	if err := json.Unmarshal(raw, &rows); err != nil || len(rows) == 0 {
@@ -834,6 +873,21 @@ func (db *SocialDB) GetAutomationConfig() (AutomationConfig, error) {
 	if destIDs == nil {
 		destIDs = []string{}
 	}
+	if r.AutoGenNiche == "" {
+		r.AutoGenNiche = def.AutoGenNiche
+	}
+	if r.AutoGenStyle == "" {
+		r.AutoGenStyle = def.AutoGenStyle
+	}
+	if r.AutoGenFormat == "" {
+		r.AutoGenFormat = def.AutoGenFormat
+	}
+	if r.AutoGenDuration == "" {
+		r.AutoGenDuration = def.AutoGenDuration
+	}
+	if r.AutoGenDailyTarget <= 0 {
+		r.AutoGenDailyTarget = 1
+	}
 	return AutomationConfig{
 		Preset:                r.Preset,
 		Enabled:               r.EnabledInt != 0,
@@ -842,6 +896,13 @@ func (db *SocialDB) GetAutomationConfig() (AutomationConfig, error) {
 		Times:                 times,
 		DefaultGroupID:        r.DefaultGroupID,
 		DefaultDestinationIDs: destIDs,
+		AutoGenEnabled:        r.AutoGenEnabledInt != 0,
+		AutoGenNiche:          r.AutoGenNiche,
+		AutoGenStyle:          r.AutoGenStyle,
+		AutoGenFormat:         r.AutoGenFormat,
+		AutoGenDuration:       r.AutoGenDuration,
+		AutoGenDailyTarget:    r.AutoGenDailyTarget,
+		AutoGenScheduleAfter:  r.AutoGenScheduleAfterInt != 0,
 		UpdatedAt:             r.UpdatedAt,
 	}, nil
 }
@@ -860,20 +921,45 @@ func (db *SocialDB) SaveAutomationConfig(cfg AutomationConfig) error {
 	if len(cfg.Times) == 0 {
 		cfg.Times = []string{"19:30"}
 	}
+	if strings.TrimSpace(cfg.AutoGenNiche) == "" {
+		cfg.AutoGenNiche = "Khmer tech, AI tools, coding comedy & digital safety for Cambodia"
+	}
+	if strings.TrimSpace(cfg.AutoGenStyle) == "" {
+		cfg.AutoGenStyle = "AI recommendation"
+	}
+	if strings.TrimSpace(cfg.AutoGenFormat) == "" {
+		cfg.AutoGenFormat = "9:16"
+	}
+	if strings.TrimSpace(cfg.AutoGenDuration) == "" {
+		cfg.AutoGenDuration = "45-60s"
+	}
+	if cfg.AutoGenDailyTarget <= 0 {
+		cfg.AutoGenDailyTarget = 1
+	}
 	timesJSON, _ := json.Marshal(cfg.Times)
 	destJSON, _ := json.Marshal(cfg.DefaultDestinationIDs)
-	enInt, reqInt := 0, 0
+	enInt, reqInt, autoGenInt, schedAfterInt := 0, 0, 0, 0
 	if cfg.Enabled {
 		enInt = 1
 	}
 	if cfg.RequireApproval {
 		reqInt = 1
 	}
+	if cfg.AutoGenEnabled {
+		autoGenInt = 1
+	}
+	if cfg.AutoGenScheduleAfter {
+		schedAfterInt = 1
+	}
 	q := fmt.Sprintf(`
 INSERT OR REPLACE INTO automation_config
-(id, preset, enabled, require_approval, timezone, times_json, default_group_id, default_destination_ids_json, updated_at)
-VALUES (1, %s, %d, %d, %s, %s, %s, %s, %s);
-`, sqlQuote(cfg.Preset), enInt, reqInt, sqlQuote(cfg.Timezone), sqlQuote(string(timesJSON)), sqlQuote(cfg.DefaultGroupID), sqlQuote(string(destJSON)), sqlQuote(now))
+(id, preset, enabled, require_approval, timezone, times_json, default_group_id, default_destination_ids_json,
+ auto_gen_enabled, auto_gen_niche, auto_gen_style, auto_gen_format, auto_gen_duration, auto_gen_daily_target, auto_gen_schedule_after, updated_at)
+VALUES (1, %s, %d, %d, %s, %s, %s, %s, %d, %s, %s, %s, %s, %d, %d, %s);
+`,
+		sqlQuote(cfg.Preset), enInt, reqInt, sqlQuote(cfg.Timezone), sqlQuote(string(timesJSON)), sqlQuote(cfg.DefaultGroupID), sqlQuote(string(destJSON)),
+		autoGenInt, sqlQuote(cfg.AutoGenNiche), sqlQuote(cfg.AutoGenStyle), sqlQuote(cfg.AutoGenFormat), sqlQuote(cfg.AutoGenDuration), cfg.AutoGenDailyTarget, schedAfterInt, sqlQuote(now),
+	)
 	return db.execSQL(q)
 }
 

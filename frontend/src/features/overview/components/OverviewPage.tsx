@@ -2,18 +2,19 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
-  ArrowRight,
+  AlertTriangle,
+  ArrowUpRight,
   Bot,
-  CalendarDays,
+  CalendarClock,
   CheckCircle2,
   Clapperboard,
   Clock,
   ExternalLink,
   Film,
   Loader2,
+  Play,
   RefreshCw,
   Send,
-  ShieldAlert,
   Sparkles,
   Users,
 } from "lucide-react";
@@ -39,6 +40,8 @@ import {
   getDashboardSummary,
   listCampaigns,
   listDestinations,
+  runAutoGenNow,
+  type AutoGenLiveState,
   type AutomationConfig,
   type AutomationRun,
   type DashboardSummary,
@@ -60,7 +63,7 @@ interface UpcomingItem {
   isoTime: string;
   sortMs: number;
   platforms: Array<{ platform: SocialPlatform; accountName: string }>;
-  status: "scheduled" | "pending_approval" | "failed" | "published";
+  status: "scheduled" | "pending_approval" | "failed";
   thumbnailUrl?: string;
   externalUrl?: string;
 }
@@ -71,18 +74,17 @@ function getICTDateKey(iso?: string): string {
   return d.toLocaleDateString("en-CA", { timeZone: "Asia/Phnom_Penh" });
 }
 
-function formatICTDateTime(iso?: string): { date: string; time: string } {
-  if (!iso) return { date: "Immediate", time: "" };
+function formatICTShort(iso?: string): { day: string; time: string } {
+  if (!iso) return { day: "Now", time: "" };
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return { date: iso, time: "" };
+  if (Number.isNaN(d.getTime())) return { day: iso, time: "" };
   const todayKey = getICTDateKey();
   const itemKey = getICTDateKey(iso);
-  const date =
+  const day =
     itemKey === todayKey
       ? "Today"
       : d.toLocaleDateString("en-US", {
           timeZone: "Asia/Phnom_Penh",
-          weekday: "short",
           month: "short",
           day: "numeric",
         });
@@ -91,20 +93,7 @@ function formatICTDateTime(iso?: string): { date: string; time: string } {
     hour: "2-digit",
     minute: "2-digit",
   });
-  return { date, time };
-}
-
-function formatRelativeDate(iso?: string): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("en-US", {
-    timeZone: "Asia/Phnom_Penh",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return { day, time };
 }
 
 function toMs(iso?: string): number {
@@ -113,56 +102,37 @@ function toMs(iso?: string): number {
   return Number.isNaN(ms) ? 0 : ms;
 }
 
-const STATUS_BADGE: Record<
+const STATUS_PILL: Record<
   UpcomingItem["status"],
-  { label: string; className: string }
+  { label: string; dot: string; text: string }
 > = {
   scheduled: {
     label: "Scheduled",
-    className: "bg-[#EFF6FF] text-[#1D4ED8]",
+    dot: "bg-[#2563EB]",
+    text: "text-[#1D4ED8]",
   },
   pending_approval: {
-    label: "Pending Approval",
-    className: "bg-[#FEFCE8] text-[#A16207]",
+    label: "Pending",
+    dot: "bg-[#D97706]",
+    text: "text-[#B45309]",
   },
   failed: {
     label: "Failed",
-    className: "bg-[#FEF2F2] text-[#B91C1C]",
-  },
-  published: {
-    label: "Published",
-    className: "bg-[#F0FDF4] text-[#15803D]",
-  },
-};
-
-const ACCOUNT_STATUS_META: Record<
-  string,
-  { label: string; dot: string; text: string }
-> = {
-  connected: { label: "Connected", dot: "bg-[#16A34A]", text: "text-[#15803D]" },
-  unverified: { label: "Unverified", dot: "bg-[#D97706]", text: "text-[#B45309]" },
-  needs_reconnect: {
-    label: "Reconnect",
     dot: "bg-[#DC2626]",
     text: "text-[#B91C1C]",
   },
-  error: { label: "Error", dot: "bg-[#DC2626]", text: "text-[#B91C1C]" },
 };
 
-const PRESET_LABELS: Record<string, string> = {
-  one_per_day: "1 Video / Day (19:30 ICT)",
-  two_per_day: "2 Videos / Day (12:00 & 19:30 ICT)",
-  weekdays_only: "Weekdays Only (Mon–Fri)",
-  weekends_only: "Weekends Only (Sat–Sun)",
-  manual_approval: "Manual Approval Queue",
-  full_auto: "Full Auto Publishing",
+const ACCOUNT_DOT: Record<string, { label: string; dot: string }> = {
+  connected: { label: "Connected", dot: "bg-[#16A34A]" },
+  unverified: { label: "Unverified", dot: "bg-[#D97706]" },
+  needs_reconnect: { label: "Reconnect", dot: "bg-[#DC2626]" },
+  error: { label: "Error", dot: "bg-[#DC2626]" },
 };
 
 export const OverviewPage: React.FC<OverviewPageProps> = ({
-  config,
   projects,
   files,
-  memory,
 }) => {
   const navigate = useNavigate();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -171,10 +141,12 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const [ytVideos, setYtVideos] = useState<YouTubeVideoItem[]>([]);
   const [fbPosts, setFbPosts] = useState<FacebookScheduledPost[]>([]);
   const [autoConfig, setAutoConfig] = useState<AutomationConfig | null>(null);
+  const [autoGenLive, setAutoGenLive] = useState<AutoGenLiveState | null>(null);
   const [runs, setRuns] = useState<AutomationRun[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [checkingId, setCheckingId] = useState<string | null>(null);
+  const [startingAutoGen, setStartingAutoGen] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -203,12 +175,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       setDestinations(destList);
       setCampaigns(campaignList);
       setAutoConfig(autoState.config);
+      setAutoGenLive(autoState.autoGenLive ?? summaryRes.autoGenLive ?? null);
       setRuns(autoState.runs ?? []);
       setYtVideos(ytRes.videos ?? []);
       setFbPosts(fbRes.posts ?? []);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to load dashboard data.",
+        err instanceof Error ? err.message : "Failed to load studio overview.",
       );
     } finally {
       setLoading(false);
@@ -227,10 +200,27 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         prev.map((d) => (d.id === id ? res.destination : d)),
       );
     } catch {
-      // Errors are reflected in destination status after refresh
       void loadDashboard();
     } finally {
       setCheckingId(null);
+    }
+  };
+
+  const handleQuickAutoGen = async () => {
+    if (startingAutoGen || autoGenLive?.running) return;
+    setStartingAutoGen(true);
+    setError(null);
+    try {
+      const res = await runAutoGenNow();
+      setAutoGenLive(res.live);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not start auto video generation.",
+      );
+    } finally {
+      setStartingAutoGen(false);
     }
   };
 
@@ -241,8 +231,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     return map;
   }, [projects]);
 
-  // Unified timeline stats for Today (Asia/Phnom_Penh)
-  const { todayStats, upcomingItems } = useMemo(() => {
+  const { stats, upcoming } = useMemo(() => {
     const generatedToday = projects.filter(
       (p) =>
         p.hasVideo &&
@@ -254,12 +243,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     let publishedToday = 0;
     let failedToday = 0;
     const seenRemote = new Set<string>();
-    const upcoming: UpcomingItem[] = [];
+    const list: UpcomingItem[] = [];
     const nowMs = Date.now();
 
     for (const c of campaigns) {
       const iso = c.scheduledAt || c.createdAt;
-      const dayKey = getICTDateKey(iso);
       const hasFailed = c.jobs.some((j) => j.status === "failed");
       const allPublished =
         c.jobs.length > 0 && c.jobs.every((j) => j.status === "published");
@@ -268,21 +256,24 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
       for (const j of c.jobs) {
         if (j.remotePostId) seenRemote.add(`${j.platform}:${j.remotePostId}`);
-        if (j.status === "published" && getICTDateKey(j.publishedAt || j.updatedAt) === todayKey) {
+        if (
+          j.status === "published" &&
+          getICTDateKey(j.publishedAt || j.updatedAt) === todayKey
+        ) {
           publishedToday += 1;
         }
-        if (j.status === "failed" && getICTDateKey(j.updatedAt || j.createdAt) === todayKey) {
+        if (
+          j.status === "failed" &&
+          getICTDateKey(j.updatedAt || j.createdAt) === todayKey
+        ) {
           failedToday += 1;
         }
       }
 
-      if (!isCanceled && !allPublished && dayKey === todayKey) {
-        scheduledToday += 1;
-      }
-
       if (!isCanceled && !allPublished) {
+        if (getICTDateKey(iso) === todayKey) scheduledToday += 1;
         const proj = projectBySlug.get(c.projectSlug);
-        upcoming.push({
+        list.push({
           id: `cmp:${c.id}`,
           title: c.title || c.projectSlug,
           isoTime: iso,
@@ -308,7 +299,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       const isScheduled = Boolean(v.publishAt) && toMs(v.publishAt) > nowMs;
       if (isScheduled) {
         if (getICTDateKey(iso) === todayKey) scheduledToday += 1;
-        upcoming.push({
+        list.push({
           id: `yt:${v.id}`,
           title: v.title,
           isoTime: iso,
@@ -316,7 +307,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           platforms: [
             {
               platform: "youtube",
-              accountName: v.channelTitle || "YouTube Channel",
+              accountName: v.channelTitle || "YouTube",
             },
           ],
           status: "scheduled",
@@ -339,7 +330,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         p.scheduled_publish_time! * 1000 > nowMs;
       if (isScheduled) {
         if (getICTDateKey(iso) === todayKey) scheduledToday += 1;
-        upcoming.push({
+        list.push({
           id: `fb:${p.id}`,
           title: p.message || `Facebook Post (${p.id})`,
           isoTime: iso,
@@ -354,84 +345,112 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       }
     }
 
-    upcoming.sort((a, b) => a.sortMs - b.sortMs);
+    list.sort((a, b) => a.sortMs - b.sortMs);
 
     return {
-      todayStats: {
+      stats: {
         generatedToday,
         scheduledToday,
         publishedToday,
         failedToday,
       },
-      upcomingItems: upcoming.slice(0, 6),
+      upcoming: list.slice(0, 6),
     };
   }, [projects, campaigns, ytVideos, fbPosts, todayKey, projectBySlug]);
-
-  const researchRuns = useMemo(
-    () =>
-      runs
-        .filter((r) => r.runType.toLowerCase().includes("research"))
-        .slice(0, 5),
-    [runs],
-  );
 
   const renderedVideos = useMemo(
     () => projects.filter((p) => p.hasVideo),
     [projects],
   );
-  const activeRules = (memory?.learnedRules ?? []).filter((r) => r.enabled).length;
-  const totalFailed = summary?.failedJobs ?? 0;
+  const researchRuns = useMemo(
+    () =>
+      runs
+        .filter((r) => r.runType.toLowerCase().includes("research"))
+        .slice(0, 4),
+    [runs],
+  );
 
-  const todayFormatted = useMemo(
+  const todayLabel = useMemo(
     () =>
       new Date().toLocaleDateString("en-US", {
         timeZone: "Asia/Phnom_Penh",
         weekday: "long",
-        month: "short",
+        month: "long",
         day: "numeric",
       }),
     [],
   );
 
+  const totalFailed = summary?.failedJobs ?? 0;
+
   return (
-    <div className="space-y-6">
-      {/* Top Header & Quick Actions */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-[#E5E7EB] pb-4">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#5B6270]">
-            <span>{todayFormatted} · ICT</span>
-            <span className="text-[#D1D5DB]">•</span>
+    <div className="space-y-8 pb-6">
+      {/* Top Studio Header */}
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <p className="text-xs font-medium text-[#6B7280]">{todayLabel} · Phnom Penh</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#111827] mt-0.5">
+            Dashboard
+          </h1>
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
             <button
               type="button"
               onClick={() => navigate("/automation")}
-              className="inline-flex items-center gap-1.5 font-medium text-[#374151] hover:text-[#1D4ED8] transition-colors"
+              className="inline-flex items-center gap-1.5 text-[#374151] hover:text-[#1D4ED8] transition-colors"
             >
               <span
                 className={`h-2 w-2 rounded-full ${
                   summary?.automationEnabled ? "bg-[#16A34A]" : "bg-[#D97706]"
                 }`}
               />
-              Automation {summary?.automationEnabled ? "Active" : "Paused"}
+              <span>
+                Worker {summary?.automationEnabled ? "Active" : "Paused"}
+              </span>
+            </button>
+            <span className="text-[#D1D5DB]">/</span>
+            <button
+              type="button"
+              onClick={() => navigate("/automation")}
+              className="inline-flex items-center gap-1.5 text-[#374151] hover:text-[#1D4ED8] transition-colors"
+            >
+              <Bot className="h-3.5 w-3.5 text-[#2563EB]" />
+              <span>
+                Auto-Gen{" "}
+                {autoConfig?.autoGenEnabled
+                  ? `On (${autoConfig.autoGenDailyTarget || 1}/day)`
+                  : "Off"}
+              </span>
             </button>
           </div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#14171F]">
-            Studio Overview
-          </h1>
         </div>
 
+        {/* Clean Primary Actions */}
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => navigate("/video")}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#14171F] hover:bg-[#272B36] text-white text-xs font-medium transition-colors"
+            disabled={startingAutoGen || Boolean(autoGenLive?.running)}
+            onClick={() => void handleQuickAutoGen()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#111827] hover:bg-[#1F2937] text-white text-xs font-medium transition-colors disabled:opacity-55"
           >
-            <Clapperboard className="h-3.5 w-3.5" />
-            Generate Video
+            {startingAutoGen || autoGenLive?.running ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Bot className="h-3.5 w-3.5 text-[#60A5FA]" />
+            )}
+            {autoGenLive?.running ? "Auto-Generating..." : "Auto-Gen Video"}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("/video")}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#F9FAFB] border border-[#E5E7EB] text-[#111827] text-xs font-medium transition-colors"
+          >
+            <Clapperboard className="h-3.5 w-3.5 text-[#4B5563]" />
+            Video Studio
           </button>
           <button
             type="button"
             onClick={() => navigate("/research")}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-[#14171F] text-xs font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#F9FAFB] border border-[#E5E7EB] text-[#111827] text-xs font-medium transition-colors"
           >
             <Sparkles className="h-3.5 w-3.5 text-[#2563EB]" />
             AI Research
@@ -439,413 +458,265 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <button
             type="button"
             onClick={() => navigate("/publish")}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium transition-colors"
           >
             <Send className="h-3.5 w-3.5" />
-            Publish Content
+            Publish
           </button>
           <button
             type="button"
             onClick={() => void loadDashboard()}
             disabled={loading}
-            title="Refresh dashboard"
-            className="p-2 rounded-md border border-[#E5E7EB] bg-white hover:bg-[#F3F4F6] text-[#4B5563] transition-colors disabled:opacity-50"
+            title="Refresh"
+            className="p-2 rounded-lg bg-white hover:bg-[#F3F4F6] border border-[#E5E7EB] text-[#6B7280] disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Error State */}
-      {error && (
-        <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-md bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{error}</span>
+      {/* Live Auto-Gen Progress Notice */}
+      {autoGenLive?.running && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs">
+          <div className="flex items-center gap-2.5 text-[#1E3A8A]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#2563EB] shrink-0" />
+            <span>
+              <strong>Worker Auto-Generating Video</strong> ({autoGenLive.step})
+              {autoGenLive.topic ? ` — ${autoGenLive.topic}` : ""}
+            </span>
           </div>
           <button
             type="button"
+            onClick={() => navigate("/automation")}
+            className="font-semibold text-[#1D4ED8] hover:underline"
+          >
+            View Live Log →
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
+          <span className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            {error}
+          </span>
+          <button
+            type="button"
             onClick={() => void loadDashboard()}
-            className="font-semibold underline hover:no-underline shrink-0"
+            className="font-semibold underline"
           >
             Retry
           </button>
         </div>
       )}
 
-      {/* Today's Statistics Strip (Flat segmented metrics, no nested cards) */}
-      <section className="bg-white border border-[#E5E7EB] rounded-lg grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-[#E5E7EB]">
-        <button
-          type="button"
-          onClick={() => navigate("/projects")}
-          className="p-4 text-left hover:bg-[#FAFAF8] transition-colors group"
-        >
-          <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
-            Generated Today
-          </div>
-          <div className="mt-1.5 flex items-baseline gap-2">
-            <span className="text-2xl font-semibold tracking-tight text-[#14171F] tabular-nums">
-              {loading ? "—" : todayStats.generatedToday}
-            </span>
-            <span className="text-xs text-[#6B7280]">
-              / {renderedVideos.length} MP4s ready
-            </span>
-          </div>
-          <div className="mt-1 text-[11px] text-[#5B6270] flex items-center justify-between">
-            <span>{files.length} Khmer voice takes</span>
-            <ArrowRight className="h-3 w-3 opacity-0 group-hover:opacity-100 text-[#2563EB] transition-opacity" />
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate("/calendar")}
-          className="p-4 text-left hover:bg-[#FAFAF8] transition-colors group"
-        >
-          <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
-            Scheduled Today
-          </div>
-          <div className="mt-1.5 flex items-baseline gap-2">
-            <span className="text-2xl font-semibold tracking-tight text-[#1D4ED8] tabular-nums">
-              {loading ? "—" : todayStats.scheduledToday}
-            </span>
-            <span className="text-xs text-[#6B7280]">
-              / {upcomingItems.length} upcoming
-            </span>
-          </div>
-          <div className="mt-1 text-[11px] text-[#5B6270] flex items-center justify-between">
-            <span>{summary?.pendingApproval ?? 0} pending approval</span>
-            <ArrowRight className="h-3 w-3 opacity-0 group-hover:opacity-100 text-[#2563EB] transition-opacity" />
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate("/analytics")}
-          className="p-4 text-left hover:bg-[#FAFAF8] transition-colors group"
-        >
-          <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
-            Published Today
-          </div>
-          <div className="mt-1.5 flex items-baseline gap-2">
-            <span className="text-2xl font-semibold tracking-tight text-[#15803D] tabular-nums">
-              {loading ? "—" : todayStats.publishedToday}
-            </span>
-            <span className="text-xs text-[#6B7280]">
-              / {summary?.publishedJobs ?? 0} total jobs
-            </span>
-          </div>
-          <div className="mt-1 text-[11px] text-[#5B6270] flex items-center justify-between">
-            <span>Across {summary?.connectedPlatforms ?? 0} platforms</span>
-            <ArrowRight className="h-3 w-3 opacity-0 group-hover:opacity-100 text-[#2563EB] transition-opacity" />
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate("/calendar")}
-          className="p-4 text-left hover:bg-[#FAFAF8] transition-colors group"
-        >
-          <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
-            Failed Videos
-          </div>
-          <div className="mt-1.5 flex items-baseline gap-2">
-            <span
-              className={`text-2xl font-semibold tracking-tight tabular-nums ${
-                totalFailed > 0 ? "text-[#DC2626]" : "text-[#14171F]"
-              }`}
+      {/* Today's Metrics Row — Spacious, Quiet, High-Contrast */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          {
+            label: "Generated Today",
+            value: stats.generatedToday,
+            sub: `${renderedVideos.length} MP4s · ${files.length} voice takes`,
+            icon: Film,
+            iconClass: "text-[#4B5563] bg-[#F3F4F6]",
+            valueClass: "text-[#111827]",
+            to: "/projects",
+          },
+          {
+            label: "Scheduled Today",
+            value: stats.scheduledToday,
+            sub: `${upcoming.length} upcoming · ${summary?.pendingApproval ?? 0} pending`,
+            icon: CalendarClock,
+            iconClass: "text-[#1D4ED8] bg-[#EFF6FF]",
+            valueClass: "text-[#111827]",
+            to: "/calendar",
+          },
+          {
+            label: "Published Today",
+            value: stats.publishedToday,
+            sub: `${summary?.publishedJobs ?? 0} published across ${summary?.connectedPlatforms ?? 0} platforms`,
+            icon: CheckCircle2,
+            iconClass: "text-[#15803D] bg-[#F0FDF4]",
+            valueClass: "text-[#111827]",
+            to: "/analytics",
+          },
+          {
+            label: "Failed Videos",
+            value: stats.failedToday,
+            sub:
+              totalFailed > 0
+                ? `${totalFailed} failed job(s) need retry`
+                : "All publishing queues healthy",
+            icon: AlertTriangle,
+            iconClass:
+              totalFailed > 0
+                ? "text-[#DC2626] bg-[#FEF2F2]"
+                : "text-[#6B7280] bg-[#F3F4F6]",
+            valueClass: totalFailed > 0 ? "text-[#DC2626]" : "text-[#111827]",
+            to: "/calendar",
+          },
+        ].map((kpi) => {
+          const Icon = kpi.icon;
+          return (
+            <button
+              key={kpi.label}
+              type="button"
+              onClick={() => navigate(kpi.to)}
+              className="group bg-white rounded-xl border border-[#EAECEF] p-5 text-left hover:border-[#CBD5E1] transition-all"
             >
-              {loading ? "—" : todayStats.failedToday}
-            </span>
-            <span className="text-xs text-[#6B7280]">
-              / {totalFailed} total failed
-            </span>
-          </div>
-          <div className="mt-1 text-[11px] text-[#5B6270] flex items-center justify-between">
-            <span>
-              {totalFailed > 0 ? "Open Calendar to retry" : "All queues healthy"}
-            </span>
-            <ArrowRight className="h-3 w-3 opacity-0 group-hover:opacity-100 text-[#2563EB] transition-opacity" />
-          </div>
-        </button>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[#6B7280]">
+                  {kpi.label}
+                </span>
+                <span className={`p-1.5 rounded-lg ${kpi.iconClass}`}>
+                  <Icon className="h-4 w-4" />
+                </span>
+              </div>
+              <div
+                className={`mt-3 text-3xl font-semibold tracking-tight tabular-nums ${kpi.valueClass}`}
+              >
+                {loading ? "—" : kpi.value}
+              </div>
+              <div className="mt-1.5 text-[11px] text-[#6B7280] flex items-center justify-between gap-2">
+                <span className="truncate">{kpi.sub}</span>
+                <ArrowUpRight className="h-3.5 w-3.5 text-[#9CA3AF] group-hover:text-[#2563EB] shrink-0 transition-colors" />
+              </div>
+            </button>
+          );
+        })}
       </section>
 
-      {/* Main 12-column Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column (8 cols): Upcoming Schedule, AI Research Activity, Recent Videos */}
-        <div className="lg:col-span-8 space-y-6">
-          {/* Upcoming Publishing Schedule */}
-          <section className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <CalendarDays className="h-4 w-4 text-[#2563EB]" />
-                <h2 className="text-sm font-semibold text-[#14171F]">
-                  Upcoming Publishing Schedule
-                </h2>
-              </div>
+      {/* Main Operations Grid (7 / 5 split) */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left 7 cols: Upcoming Publishing Schedule */}
+        <div className="lg:col-span-7 bg-white rounded-xl border border-[#EAECEF] overflow-hidden">
+          <div className="px-5 py-4 flex items-center justify-between border-b border-[#F3F4F6]">
+            <div>
+              <h2 className="text-sm font-semibold text-[#111827]">
+                Upcoming Schedule
+              </h2>
+              <p className="text-xs text-[#6B7280] mt-0.5">
+                Next posts queued across YouTube, Facebook &amp; Hub
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/calendar")}
+              className="text-xs font-medium text-[#2563EB] hover:underline"
+            >
+              Open Calendar
+            </button>
+          </div>
+
+          {loading ? (
+            <div className="p-8 flex items-center justify-center gap-2 text-xs text-[#6B7280]">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Loading schedule...
+            </div>
+          ) : upcoming.length === 0 ? (
+            <div className="px-5 py-10 text-center space-y-2.5">
+              <p className="text-xs text-[#6B7280]">
+                No upcoming posts scheduled yet.
+              </p>
               <button
                 type="button"
-                onClick={() => navigate("/calendar")}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline"
+                onClick={() => navigate("/publish")}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-xs font-medium"
               >
-                Full Calendar <ArrowRight className="h-3.5 w-3.5" />
+                <Send className="h-3.5 w-3.5" />
+                Schedule a Video
               </button>
             </div>
-
-            {loading ? (
-              <div className="p-6 flex items-center justify-center gap-2 text-xs text-[#6B7280]">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Loading schedule...
-              </div>
-            ) : upcomingItems.length === 0 ? (
-              <div className="px-4 py-8 text-center space-y-2">
-                <p className="text-xs text-[#6B7280]">
-                  No upcoming posts scheduled across YouTube, Facebook, or Multi-Platform Hub.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => navigate("/publish")}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-xs font-medium"
-                >
-                  <Send className="h-3 w-3" />
-                  Schedule a Video
-                </button>
-              </div>
-            ) : (
-              <div className="divide-y divide-[#F3F4F6]">
-                {upcomingItems.map((item) => {
-                  const dt = formatICTDateTime(item.isoTime);
-                  const badge = STATUS_BADGE[item.status];
-                  return (
-                    <div
-                      key={item.id}
-                      className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAFAF8] transition-colors"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        {item.thumbnailUrl ? (
-                          <img
-                            src={item.thumbnailUrl}
-                            alt=""
-                            className="h-10 w-10 rounded object-cover border border-[#E5E7EB] shrink-0 bg-[#14171F]"
-                          />
-                        ) : (
-                          <div className="h-10 w-10 rounded bg-[#F3F4F6] text-[#6B7280] flex items-center justify-center shrink-0">
-                            <Film className="h-4 w-4" />
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <div className="text-xs font-medium text-[#14171F] truncate">
-                            {item.title}
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[#5B6270]">
-                            <span className="inline-flex items-center gap-1 font-mono text-[#374151]">
-                              <Clock className="h-3 w-3 text-[#9CA3AF]" />
-                              {dt.date} {dt.time}
-                            </span>
-                            <span className="inline-flex items-center gap-1.5">
-                              {item.platforms.map((pl, idx) => (
-                                <span
-                                  key={`${pl.platform}-${idx}`}
-                                  className="inline-flex items-center gap-1 text-[#4B5563]"
-                                >
-                                  <PlatformIcon platform={pl.platform} size={13} />
-                                  <span className="truncate max-w-[130px]">
-                                    {pl.accountName}
-                                  </span>
+          ) : (
+            <div className="divide-y divide-[#F3F4F6]">
+              {upcoming.map((item) => {
+                const dt = formatICTShort(item.isoTime);
+                const st = STATUS_PILL[item.status];
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => navigate("/calendar")}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") navigate("/calendar");
+                    }}
+                    className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-[#FAFAF8] transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      {item.thumbnailUrl ? (
+                        <img
+                          src={item.thumbnailUrl}
+                          alt=""
+                          className="h-11 w-11 rounded-lg object-cover bg-[#111827] shrink-0"
+                        />
+                      ) : (
+                        <div className="h-11 w-11 rounded-lg bg-[#F3F4F6] text-[#9CA3AF] flex items-center justify-center shrink-0">
+                          <Film className="h-4 w-4" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-medium text-[#111827] truncate">
+                          {item.title}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#6B7280]">
+                          <span className="inline-flex items-center gap-1 font-mono text-[#374151]">
+                            <Clock className="h-3 w-3 text-[#9CA3AF]" />
+                            {dt.day} · {dt.time}
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            {item.platforms.map((pl, idx) => (
+                              <span
+                                key={`${pl.platform}-${idx}`}
+                                className="inline-flex items-center gap-1"
+                              >
+                                <PlatformIcon platform={pl.platform} size={13} />
+                                <span className="truncate max-w-[110px]">
+                                  {pl.accountName}
                                 </span>
-                              ))}
-                            </span>
-                          </div>
+                              </span>
+                            ))}
+                          </span>
                         </div>
                       </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span
-                          className={`px-2 py-0.5 rounded text-[11px] font-medium ${badge.className}`}
-                        >
-                          {badge.label}
-                        </span>
-                        {item.externalUrl && (
-                          <a
-                            href={item.externalUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="p-1 text-[#6B7280] hover:text-[#1D4ED8]"
-                            title="Open on platform"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" />
-                          </a>
-                        )}
-                      </div>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
 
-          {/* Recent AI Research Activity */}
-          <section className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[#2563EB]" />
-                <h2 className="text-sm font-semibold text-[#14171F]">
-                  Recent AI Research Activity
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate("/research")}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline"
-              >
-                Open AI Research <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            {loading ? (
-              <div className="p-5 text-xs text-[#6B7280] text-center">
-                Loading research history...
-              </div>
-            ) : researchRuns.length === 0 ? (
-              <div className="px-4 py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <p className="text-xs text-[#6B7280]">
-                  No Cambodia AI topic research runs yet. Generate Khmer viral hooks and optimal Phnom Penh posting slots.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => navigate("/research")}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F9FAFB] text-xs font-medium text-[#14171F] shrink-0"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-[#2563EB]" />
-                  Start Research
-                </button>
-              </div>
-            ) : (
-              <div className="divide-y divide-[#F3F4F6]">
-                {researchRuns.map((run) => (
-                  <div
-                    key={run.id}
-                    className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs hover:bg-[#FAFAF8]"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-medium text-[#14171F] truncate">
-                        {run.topic || "Cambodia Topic Research"}
-                      </div>
-                      <div className="text-[11px] text-[#6B7280] font-mono">
-                        {formatRelativeDate(run.startedAt)} ICT
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2.5 shrink-0">
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-medium ${
-                          run.status === "completed"
-                            ? "bg-[#F0FDF4] text-[#15803D]"
-                            : "bg-[#FEF2F2] text-[#B91C1C]"
-                        }`}
+                        className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${st.text}`}
                       >
-                        {run.status}
+                        <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
+                        {st.label}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          navigate(`/research?niche=${encodeURIComponent(run.topic)}`)
-                        }
-                        className="text-[11px] font-medium text-[#2563EB] hover:underline"
-                      >
-                        Re-run
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Recent Rendered Projects */}
-          <section className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Film className="h-4 w-4 text-[#4B5563]" />
-                <h2 className="text-sm font-semibold text-[#14171F]">
-                  Recent Video Projects
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate("/projects")}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline"
-              >
-                All {projects.length} Projects <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            {projects.length === 0 ? (
-              <div className="px-4 py-6 text-center text-xs text-[#6B7280]">
-                No video projects found yet. Click <strong>Generate Video</strong> to render your first Khmer Reel.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:gap-px bg-[#F3F4F6]">
-                {projects.slice(0, 4).map((project) => (
-                  <div
-                    key={project.slug}
-                    className="bg-white p-3.5 flex items-center gap-3 hover:bg-[#FAFAF8] transition-colors"
-                  >
-                    {project.hasThumbnail && project.thumbnailUrl ? (
-                      <img
-                        src={project.thumbnailUrl}
-                        alt={project.slug}
-                        className="h-14 w-9 rounded object-cover bg-[#14171F] border border-[#E5E7EB] shrink-0"
-                      />
-                    ) : (
-                      <div className="h-14 w-9 rounded bg-[#14171F] text-[#9CA3AF] flex items-center justify-center shrink-0">
-                        <Film className="h-3.5 w-3.5" />
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-medium text-[#14171F] truncate">
-                        {project.name || project.slug}
-                      </div>
-                      <div className="text-[11px] text-[#6B7280] font-mono truncate mt-0.5">
-                        {project.hasVideo
-                          ? `MP4 · ${formatBytes(project.sizeBytes)}`
-                          : "Draft"}
-                        {project.series ? ` · ${project.series}` : ""}
-                      </div>
-                      <div className="flex items-center gap-3 mt-1.5 text-[11px] font-medium">
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/projects/${project.slug}`)}
-                          className="text-[#374151] hover:text-[#14171F] hover:underline"
+                      {item.externalUrl && (
+                        <a
+                          href={item.externalUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-[#9CA3AF] hover:text-[#2563EB]"
                         >
-                          Open
-                        </button>
-                        {project.hasVideo && (
-                          <button
-                            type="button"
-                            onClick={() => navigate("/publish")}
-                            className="text-[#2563EB] hover:underline"
-                          >
-                            Publish
-                          </button>
-                        )}
-                      </div>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      )}
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {/* Right Column (4 cols): Connected Social Accounts + Automation Summary */}
-        <div className="lg:col-span-4 space-y-6">
-          {/* Connected Social Accounts & Channel Status */}
-          <section className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
+        {/* Right 5 cols: Connected Accounts + Recent AI Research */}
+        <div className="lg:col-span-5 space-y-6">
+          {/* Connected Social Accounts */}
+          <div className="bg-white rounded-xl border border-[#EAECEF] overflow-hidden">
+            <div className="px-5 py-4 flex items-center justify-between border-b border-[#F3F4F6]">
               <div className="flex items-center gap-2">
-                <Users className="h-4 w-4 text-[#2563EB]" />
-                <h2 className="text-sm font-semibold text-[#14171F]">
-                  Connected Accounts
+                <Users className="h-4 w-4 text-[#4B5563]" />
+                <h2 className="text-sm font-semibold text-[#111827]">
+                  Connected Channels
                 </h2>
               </div>
               <button
@@ -857,19 +728,15 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               </button>
             </div>
 
-            {loading ? (
-              <div className="p-5 text-xs text-[#6B7280] text-center">
-                Checking channel status...
-              </div>
-            ) : destinations.length === 0 ? (
-              <div className="p-5 text-center space-y-2">
+            {destinations.length === 0 ? (
+              <div className="p-6 text-center space-y-2">
                 <p className="text-xs text-[#6B7280]">
-                  No social accounts connected yet.
+                  No social channels connected yet.
                 </p>
                 <button
                   type="button"
                   onClick={() => navigate("/accounts")}
-                  className="px-3 py-1.5 rounded-md bg-[#EFF6FF] text-[#1D4ED8] text-xs font-medium"
+                  className="px-3 py-1.5 rounded-lg bg-[#EFF6FF] text-[#1D4ED8] text-xs font-medium"
                 >
                   Connect Account
                 </button>
@@ -878,29 +745,23 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <div className="divide-y divide-[#F3F4F6]">
                 {destinations.map((dest) => {
                   const st =
-                    ACCOUNT_STATUS_META[dest.status] ??
-                    ACCOUNT_STATUS_META.unverified;
+                    ACCOUNT_DOT[dest.status] ?? ACCOUNT_DOT.unverified;
                   return (
                     <div
                       key={dest.id}
-                      className="px-4 py-3 flex items-center justify-between gap-2.5"
+                      className="px-5 py-3 flex items-center justify-between gap-3"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <PlatformIcon platform={dest.platform} size={18} />
+                      <div className="flex items-center gap-3 min-w-0">
+                        <PlatformIcon platform={dest.platform} size={20} />
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-medium text-[#14171F] truncate">
-                              {dest.name}
-                            </span>
-                            {!dest.enabled && (
-                              <span className="text-[10px] text-[#9CA3AF]">
-                                (Off)
-                              </span>
-                            )}
+                          <div className="text-xs font-medium text-[#111827] truncate">
+                            {dest.name}
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-[#6B7280] truncate">
-                            <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${st.dot}`} />
-                            <span className={st.text}>{st.label}</span>
+                          <div className="flex items-center gap-1.5 text-[11px] text-[#6B7280] mt-0.5">
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${st.dot}`}
+                            />
+                            <span>{st.label}</span>
                             {dest.handle && (
                               <span className="truncate">· {dest.handle}</span>
                             )}
@@ -912,7 +773,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                         type="button"
                         disabled={checkingId === dest.id}
                         onClick={() => void handleVerifyAccount(dest.id)}
-                        className="px-2 py-1 rounded border border-[#E5E7EB] hover:bg-[#F3F4F6] text-[11px] font-medium text-[#374151] shrink-0 disabled:opacity-50"
+                        className="px-2.5 py-1 rounded-md border border-[#E5E7EB] hover:bg-[#F3F4F6] text-[11px] font-medium text-[#374151] shrink-0 disabled:opacity-50"
                       >
                         {checkingId === dest.id ? "..." : "Verify"}
                       </button>
@@ -921,67 +782,154 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 })}
               </div>
             )}
-          </section>
+          </div>
 
-          {/* Automation & Studio Configuration Summary */}
-          <section className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
+          {/* Recent AI Research */}
+          <div className="bg-white rounded-xl border border-[#EAECEF] overflow-hidden">
+            <div className="px-5 py-4 flex items-center justify-between border-b border-[#F3F4F6]">
               <div className="flex items-center gap-2">
-                <Bot className="h-4 w-4 text-[#4B5563]" />
-                <h2 className="text-sm font-semibold text-[#14171F]">
-                  Automation Policy
+                <Sparkles className="h-4 w-4 text-[#2563EB]" />
+                <h2 className="text-sm font-semibold text-[#111827]">
+                  Recent AI Research
                 </h2>
               </div>
               <button
                 type="button"
-                onClick={() => navigate("/automation")}
+                onClick={() => navigate("/research")}
                 className="text-xs font-medium text-[#2563EB] hover:underline"
               >
-                Configure
+                New Research
               </button>
             </div>
 
-            <dl className="divide-y divide-[#F3F4F6] text-xs">
-              <div className="px-4 py-2.5 flex items-center justify-between gap-2">
-                <dt className="text-[#6B7280]">Worker Status</dt>
-                <dd className="font-medium flex items-center gap-1.5">
-                  {autoConfig?.enabled ? (
-                    <>
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#16A34A]" />
-                      <span className="text-[#15803D]">Active (15s loop)</span>
-                    </>
-                  ) : (
-                    <>
-                      <ShieldAlert className="h-3.5 w-3.5 text-[#D97706]" />
-                      <span className="text-[#B45309]">Paused</span>
-                    </>
-                  )}
-                </dd>
+            {researchRuns.length === 0 ? (
+              <div className="p-5 text-xs text-[#6B7280]">
+                No Cambodia topic research runs yet. Generate viral Khmer hooks and peak ICT slots in{" "}
+                <button
+                  type="button"
+                  onClick={() => navigate("/research")}
+                  className="text-[#2563EB] font-medium hover:underline"
+                >
+                  AI Research
+                </button>
+                .
               </div>
-              <div className="px-4 py-2.5 flex items-center justify-between gap-2">
-                <dt className="text-[#6B7280]">Preset</dt>
-                <dd className="font-medium text-[#14171F] text-right">
-                  {PRESET_LABELS[autoConfig?.preset ?? ""] ??
-                    autoConfig?.preset ??
-                    "—"}
-                </dd>
+            ) : (
+              <div className="divide-y divide-[#F3F4F6]">
+                {researchRuns.map((run) => (
+                  <div
+                    key={run.id}
+                    className="px-5 py-3 flex items-center justify-between gap-3 text-xs hover:bg-[#FAFAF8]"
+                  >
+                    <span className="font-medium text-[#111827] truncate">
+                      {run.topic || "Cambodia Topic Research"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate(
+                          `/research?niche=${encodeURIComponent(run.topic)}`,
+                        )
+                      }
+                      className="text-[11px] font-medium text-[#2563EB] hover:underline shrink-0"
+                    >
+                      Re-run
+                    </button>
+                  </div>
+                ))}
               </div>
-              <div className="px-4 py-2.5 flex items-center justify-between gap-2">
-                <dt className="text-[#6B7280]">Approval Mode</dt>
-                <dd className="font-medium text-[#14171F]">
-                  {autoConfig?.requireApproval ? "Manual Approval" : "Full Auto"}
-                </dd>
-              </div>
-              <div className="px-4 py-2.5 flex items-center justify-between gap-2">
-                <dt className="text-[#6B7280]">Voices &amp; Rules</dt>
-                <dd className="font-mono text-[#374151]">
-                  {config?.voices.length ?? 0} voices · {activeRules} rules
-                </dd>
-              </div>
-            </dl>
-          </section>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
+
+      {/* Visual Reels Shelf — Real 9:16 Video Posters */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-semibold text-[#111827]">
+              Ready to Publish ({renderedVideos.length})
+            </h2>
+            <p className="text-xs text-[#6B7280]">
+              Latest rendered Khmer Reels from your studio library
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate("/projects")}
+            className="text-xs font-medium text-[#2563EB] hover:underline"
+          >
+            View All Projects
+          </button>
+        </div>
+
+        {renderedVideos.length === 0 ? (
+          <div className="bg-white rounded-xl border border-[#EAECEF] p-8 text-center text-xs text-[#6B7280]">
+            No rendered MP4 videos yet. Click <strong>Auto-Gen Video</strong> or{" "}
+            <strong>Video Studio</strong> above to create your first Reel.
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+            {renderedVideos.slice(0, 6).map((project) => (
+              <div
+                key={project.slug}
+                className="group bg-white rounded-xl border border-[#EAECEF] overflow-hidden hover:border-[#CBD5E1] transition-all flex flex-col"
+              >
+                <div
+                  onClick={() => navigate(`/projects/${project.slug}`)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") navigate(`/projects/${project.slug}`);
+                  }}
+                  className="relative aspect-[9/14] bg-[#111827] overflow-hidden cursor-pointer"
+                >
+                  {project.hasThumbnail && project.thumbnailUrl ? (
+                    <img
+                      src={project.thumbnailUrl}
+                      alt={project.slug}
+                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-[#6B7280]">
+                      <Film className="h-6 w-6" />
+                    </div>
+                  )}
+                  <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/75 to-transparent" />
+                  <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded bg-black/60 text-white font-mono text-[10px]">
+                    {formatBytes(project.sizeBytes)}
+                  </span>
+                  <span className="absolute top-2 right-2 h-7 w-7 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Play className="h-3.5 w-3.5 fill-white ml-0.5" />
+                  </span>
+                </div>
+
+                <div className="p-2.5 flex-1 flex flex-col justify-between gap-2">
+                  <div className="text-xs font-medium text-[#111827] line-clamp-2 leading-snug">
+                    {project.name || project.slug}
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] font-medium pt-1 border-t border-[#F3F4F6]">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/projects/${project.slug}`)}
+                      className="text-[#4B5563] hover:text-[#111827]"
+                    >
+                      Open
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/publish")}
+                      className="text-[#2563EB] hover:underline"
+                    >
+                      Publish
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 };

@@ -34,9 +34,10 @@ func (s *Server) startCampaignWorker() {
 		defer ticker.Stop()
 		for range ticker.C {
 			s.tickScheduledCampaigns()
+			s.tickAutoVideoGeneration()
 		}
 	}()
-	log.Printf("Multi-platform campaign worker started (15s poll, Asia/Phnom_Penh aware)")
+	log.Printf("Multi-platform campaign & auto-video worker started (15s poll, Asia/Phnom_Penh aware)")
 }
 
 func (s *Server) tickScheduledCampaigns() {
