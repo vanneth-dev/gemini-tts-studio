@@ -40,24 +40,25 @@ interface NavItem {
   to: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  iconColor: string;
 }
 
 const CORE_MMO_NAV: NavItem[] = [
-  { id: "overview", to: "/", label: "Overview", icon: LayoutDashboard },
-  { id: "video", to: "/video", label: "Video Studio", icon: Clapperboard },
-  { id: "publish", to: "/publish", label: "Publish", icon: Share2 },
-  { id: "calendar", to: "/calendar", label: "Calendar", icon: CalendarDays },
-  { id: "automation", to: "/automation", label: "Autopilot", icon: Bot },
+  { id: "overview", to: "/", label: "Overview", icon: LayoutDashboard, iconColor: "text-[#4F46E5]" },
+  { id: "video", to: "/video", label: "Video Studio", icon: Clapperboard, iconColor: "text-[#7C3AED]" },
+  { id: "publish", to: "/publish", label: "Publish", icon: Share2, iconColor: "text-[#2563EB]" },
+  { id: "calendar", to: "/calendar", label: "Calendar", icon: CalendarDays, iconColor: "text-[#0284C7]" },
+  { id: "automation", to: "/automation", label: "Autopilot", icon: Bot, iconColor: "text-[#059669]" },
 ];
 
 const SECONDARY_TOOLS_NAV: NavItem[] = [
-  { id: "projects", to: "/projects", label: "Library", icon: FolderKanban },
-  { id: "accounts", to: "/accounts", label: "Channels", icon: Users },
-  { id: "research", to: "/research", label: "AI Research", icon: Sparkles },
-  { id: "voice", to: "/voice", label: "Voice TTS", icon: Mic },
-  { id: "analytics", to: "/analytics", label: "Analytics", icon: BarChart3 },
-  { id: "logs", to: "/logs", label: "Logs & Activity", icon: ScrollText },
-  { id: "memory", to: "/memory", label: "Memory Rules", icon: Brain },
+  { id: "projects", to: "/projects", label: "Library", icon: FolderKanban, iconColor: "text-[#D97706]" },
+  { id: "accounts", to: "/accounts", label: "Channels", icon: Users, iconColor: "text-[#0D9488]" },
+  { id: "research", to: "/research", label: "AI Research", icon: Sparkles, iconColor: "text-[#C026D3]" },
+  { id: "voice", to: "/voice", label: "Voice TTS", icon: Mic, iconColor: "text-[#E11D48]" },
+  { id: "analytics", to: "/analytics", label: "Analytics", icon: BarChart3, iconColor: "text-[#0891B2]" },
+  { id: "logs", to: "/logs", label: "Logs & Activity", icon: ScrollText, iconColor: "text-[#475569]" },
+  { id: "memory", to: "/memory", label: "Memory Rules", icon: Brain, iconColor: "text-[#EA580C]" },
 ];
 
 const ALL_NAV_ITEMS = [...CORE_MMO_NAV, ...SECONDARY_TOOLS_NAV];
@@ -173,17 +174,17 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
         className={({ isActive }) =>
           `h-8 flex items-center justify-between gap-2 px-2.5 rounded-[3px] text-[13px] transition-colors whitespace-nowrap ${
             isActive
-              ? "bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] font-semibold border border-[var(--studio-border)]"
+              ? "bg-[var(--studio-indigo-soft)] text-[var(--studio-indigo-ink)] font-semibold border border-[var(--studio-indigo-border)]"
               : "text-[var(--studio-secondary)] hover:bg-[var(--studio-surface-subtle)] hover:text-[var(--studio-ink)] border border-transparent"
           }`
         }
       >
         <span className="flex items-center gap-2.5 min-w-0">
-          <Icon className="h-4 w-4 shrink-0 text-[var(--studio-muted)]" />
+          <Icon className={`h-4 w-4 shrink-0 ${item.iconColor}`} />
           <span className="truncate">{item.label}</span>
         </span>
         {badge !== null && (
-          <span className="text-[11px] font-mono tabular-nums text-[var(--studio-muted)]">
+          <span className="text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded-[2px] bg-[var(--studio-surface-subtle)] text-[var(--studio-muted)]">
             {badge}
           </span>
         )}
@@ -298,7 +299,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 bg-[var(--studio-surface)] border-b border-[var(--studio-border)] px-4 md:px-6 h-12 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 bg-[var(--studio-surface)] border-t-2 border-t-[var(--studio-primary)] border-b border-[var(--studio-border)] px-4 md:px-6 h-12 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
