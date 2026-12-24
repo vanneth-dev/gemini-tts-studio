@@ -5,6 +5,8 @@ import {
   Bot,
   Brain,
   CalendarDays,
+  ChevronDown,
+  ChevronRight,
   Clapperboard,
   Clock,
   FolderKanban,
@@ -40,37 +42,25 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
-  {
-    title: "Publish & Grow",
-    items: [
-      { id: "overview", to: "/", label: "Dashboard", khmer: "ទិដ្ឋភាពទូទៅ", icon: LayoutDashboard },
-      { id: "calendar", to: "/calendar", label: "Calendar", khmer: "ប្រតិទិនផុស", icon: CalendarDays },
-      { id: "publish", to: "/publish", label: "Publishing Center", khmer: "ផុសច្រើនផេក & វីដេអូ", icon: Share2 },
-      { id: "automation", to: "/automation", label: "Automation", khmer: "គោលនយោបាយស្វ័យប្រវត្តិ", icon: Bot },
-      { id: "research", to: "/research", label: "AI Research", khmer: "ស្រាវជ្រាវប្រធានបទ AI", icon: Sparkles },
-      { id: "accounts", to: "/accounts", label: "Accounts", khmer: "គណនី & ផេកទាំងអស់", icon: Users },
-      { id: "analytics", to: "/analytics", label: "Analytics", khmer: "ស្ថិតិ & លទ្ធផល", icon: BarChart3 },
-    ],
-  },
-  {
-    title: "Create Studio",
-    items: [
-      { id: "video", to: "/video", label: "Video Studio", khmer: "បង្កើតវីដេអូ 10 Styles", icon: Clapperboard },
-      { id: "voice", to: "/voice", label: "Voice Studio", khmer: "សំឡេង Khmer TTS", icon: Mic },
-      { id: "projects", to: "/projects", label: "Projects", khmer: "គម្រោង & MP4", icon: FolderKanban },
-    ],
-  },
-  {
-    title: "System",
-    items: [
-      { id: "logs", to: "/logs", label: "Audit Logs", khmer: "កំណត់ត្រា SQLite", icon: ScrollText },
-      { id: "memory", to: "/memory", label: "Memory Rules", khmer: "ច្បាប់ស្វ័យប្រវត្តិ", icon: Brain },
-    ],
-  },
+const CORE_MMO_NAV: NavItem[] = [
+  { id: "overview", to: "/", label: "MMO Hub", khmer: "ផ្ទាំងគ្រប់គ្រងរហ័ស", icon: LayoutDashboard },
+  { id: "video", to: "/video", label: "Create Video", khmer: "បង្កើតវីដេអូ AI", icon: Clapperboard },
+  { id: "publish", to: "/publish", label: "Publish", khmer: "ផុស & កំណត់ម៉ោង", icon: Share2 },
+  { id: "calendar", to: "/calendar", label: "Calendar", khmer: "ប្រតិទិនផុស", icon: CalendarDays },
+  { id: "automation", to: "/automation", label: "Autopilot", khmer: "ស្វ័យប្រវត្តិ 24/7", icon: Bot },
 ];
 
-const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
+const SECONDARY_TOOLS_NAV: NavItem[] = [
+  { id: "research", to: "/research", label: "AI Research", khmer: "ស្វែងរកប្រធានបទ", icon: Sparkles },
+  { id: "accounts", to: "/accounts", label: "Channels", khmer: "គណនី & ផេក", icon: Users },
+  { id: "projects", to: "/projects", label: "Library", khmer: "គម្រោង MP4", icon: FolderKanban },
+  { id: "voice", to: "/voice", label: "Voice TTS", khmer: "សំឡេង Khmer", icon: Mic },
+  { id: "analytics", to: "/analytics", label: "Analytics", khmer: "ស្ថិតិ & លទ្ធផល", icon: BarChart3 },
+  { id: "logs", to: "/logs", label: "Audit Logs", khmer: "កំណត់ត្រា", icon: ScrollText },
+  { id: "memory", to: "/memory", label: "Memory Rules", khmer: "ច្បាប់ស្វ័យប្រវត្តិ", icon: Brain },
+];
+
+const ALL_NAV_ITEMS = [...CORE_MMO_NAV, ...SECONDARY_TOOLS_NAV];
 
 function usePhnomPenhClock(): string {
   const format = () =>
@@ -101,22 +91,89 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   const [mobileOpen, setMobileOpen] = useState(false);
   const ictTime = usePhnomPenhClock();
 
+  const isSecondaryActive = SECONDARY_TOOLS_NAV.some((item) =>
+    location.pathname.startsWith(item.to),
+  );
+  const [toolsExpanded, setToolsExpanded] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem("mmo_sidebar_tools_open");
+      if (saved !== null) return saved === "1";
+    } catch {
+      // Ignore storage error
+    }
+    return isSecondaryActive;
+  });
+
+  useEffect(() => {
+    if (isSecondaryActive) setToolsExpanded(true);
+  }, [isSecondaryActive]);
+
   useEffect(() => {
     setMobileOpen(false);
   }, [location.pathname]);
+
+  const toggleTools = () => {
+    setToolsExpanded((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("mmo_sidebar_tools_open", next ? "1" : "0");
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  };
 
   const activeNav =
     ALL_NAV_ITEMS.find((item) =>
       item.to === "/"
         ? location.pathname === "/"
         : location.pathname.startsWith(item.to),
-    ) ?? ALL_NAV_ITEMS[0];
+    ) ?? CORE_MMO_NAV[0];
 
   const getBadge = (id: DashboardSection): number | null => {
     if (id === "projects") return projectCount;
     if (id === "voice") return audioCount;
     if (id === "memory") return ruleCount;
     return null;
+  };
+
+  const renderNavItem = (item: NavItem, compact = false) => {
+    const Icon = item.icon;
+    const badge = getBadge(item.id);
+    return (
+      <NavLink
+        key={item.id}
+        to={item.to}
+        end={item.to === "/"}
+        className={({ isActive }) => {
+          const base = `flex items-center justify-between gap-2 px-2.5 ${
+            compact ? "py-1.5 text-[12.5px]" : "py-2 text-[13px]"
+          } rounded-lg text-left transition-colors whitespace-nowrap`;
+          if (isActive) {
+            return `${base} bg-[#EFF6FF] text-[#1D4ED8] font-semibold`;
+          }
+          return `${base} text-[#374151] hover:bg-[#F3F4F6]`;
+        }}
+      >
+        <span className="flex items-center gap-2.5 min-w-0">
+          <Icon className="h-4 w-4 shrink-0 opacity-85" />
+          <span className="min-w-0">
+            <span className="block leading-tight truncate">{item.label}</span>
+            {!compact && (
+              <span className="block text-[10.5px] text-[#6B7280] font-normal truncate mt-0.5">
+                {item.khmer}
+              </span>
+            )}
+          </span>
+        </span>
+        {badge !== null && (
+          <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-[#F3F4F6] text-[#4B5563]">
+            {badge}
+          </span>
+        )}
+      </NavLink>
+    );
   };
 
   const renderNavContent = () => (
@@ -129,12 +186,12 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
         >
           <img
             src="/favicon.svg"
-            alt="Khmer Video Studio"
+            alt="Khmer MMO Studio"
             className="h-8 w-8 rounded-lg shrink-0 shadow-xs"
           />
           <div className="min-w-0">
             <div className="text-[13px] font-semibold tracking-tight text-[#14171F] truncate">
-              Khmer Video Studio
+              Khmer MMO Studio
             </div>
             <div className="flex items-center gap-1.5 text-[11px] text-[#5B6270]">
               <span
@@ -142,7 +199,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
                   serverHealthy ? "bg-[#22C55E]" : "bg-[#EF4444]"
                 }`}
               />
-              <span>{serverHealthy ? "Studio Online" : "Backend Offline"}</span>
+              <span>{serverHealthy ? "Local Online" : "Offline"}</span>
             </div>
           </div>
         </button>
@@ -157,49 +214,34 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
         </button>
       </div>
 
-      {/* Grouped Navigation */}
+      {/* Streamlined 5-Tab Core MMO Workflow + Collapsible Studio Tools */}
       <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.title} className="space-y-0.5">
-            <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
-              {group.title}
-            </div>
-            {group.items.map((item) => {
-              const Icon = item.icon;
-              const badge = getBadge(item.id);
-              return (
-                <NavLink
-                  key={item.id}
-                  to={item.to}
-                  end={item.to === "/"}
-                  className={({ isActive }) => {
-                    const base =
-                      "flex items-center justify-between gap-2 px-2.5 py-2 rounded-[6px] text-left text-[13px] transition-colors whitespace-nowrap";
-                    if (isActive) {
-                      return `${base} bg-[#EFF6FF] text-[#1D4ED8] font-medium`;
-                    }
-                    return `${base} text-[#374151] hover:bg-[#F3F4F6]`;
-                  }}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <Icon className="h-4 w-4 shrink-0 opacity-85" />
-                    <span className="min-w-0">
-                      <span className="block leading-tight truncate">{item.label}</span>
-                      <span className="block text-[10.5px] text-[#6B7280] font-normal truncate mt-0.5">
-                        {item.khmer}
-                      </span>
-                    </span>
-                  </span>
-                  {badge !== null && (
-                    <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-[#F3F4F6] text-[#4B5563]">
-                      {badge}
-                    </span>
-                  )}
-                </NavLink>
-              );
-            })}
+        <div className="space-y-0.5">
+          <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
+            Core Workflow
           </div>
-        ))}
+          {CORE_MMO_NAV.map((item) => renderNavItem(item, false))}
+        </div>
+
+        <div className="pt-2 border-t border-[#ECEEEB] space-y-0.5">
+          <button
+            type="button"
+            onClick={toggleTools}
+            className="w-full flex items-center justify-between px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] hover:text-[#111827] rounded-md"
+          >
+            <span>Studio Tools ({SECONDARY_TOOLS_NAV.length})</span>
+            {toolsExpanded ? (
+              <ChevronDown className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5" />
+            )}
+          </button>
+          {toolsExpanded && (
+            <div className="space-y-0.5 pt-0.5">
+              {SECONDARY_TOOLS_NAV.map((item) => renderNavItem(item, true))}
+            </div>
+          )}
+        </div>
       </nav>
 
       {/* Bottom Sync Footer */}
@@ -263,7 +305,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
 
           <div className="flex items-center gap-2 shrink-0">
             <span
-              title="Cambodia Local Time (Asia/Phnom_Penh)"
+              title="Cambodia Local Time (Asia/Phnom_Penh) · YouTube & Facebook scheduled posts upload natively so your Mac can sleep"
               className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F6F6F3] border border-[#E5E7EB] text-[11px] font-mono text-[#374151]"
             >
               <Clock className="h-3 w-3 text-[#2563EB]" />

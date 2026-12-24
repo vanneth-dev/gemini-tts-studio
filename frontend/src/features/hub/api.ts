@@ -647,3 +647,52 @@ export async function editYouTubeVideo(
   );
   return data;
 }
+
+// --- MMO 1-Click Bulk Native Scheduling ---
+export interface MMOUnscheduledProject {
+  slug: string;
+  name: string;
+  series: string;
+  sizeBytes: number;
+  hasThumbnail: boolean;
+  thumbnailUrl?: string;
+  hasPost: boolean;
+}
+
+export async function getMMOUnscheduled(): Promise<{
+  totalVideos: number;
+  unscheduledCount: number;
+  projects: MMOUnscheduledProject[];
+}> {
+  const { data } = await publicApi.get<{
+    totalVideos: number;
+    unscheduledCount: number;
+    projects: MMOUnscheduledProject[];
+  }>("/mmo/unscheduled");
+  return {
+    totalVideos: data.totalVideos ?? 0,
+    unscheduledCount: data.unscheduledCount ?? 0,
+    projects: data.projects ?? [],
+  };
+}
+
+export async function mmoBulkSchedule(payload: {
+  destinationIds?: string[];
+  videosPerDay?: 1 | 2;
+  times?: string[];
+  maxVideos?: number;
+  projectSlugs?: string[];
+}): Promise<{
+  ok: boolean;
+  scheduled: number;
+  campaigns: PublishCampaign[];
+  message: string;
+}> {
+  const { data } = await publicApi.post<{
+    ok: boolean;
+    scheduled: number;
+    campaigns: PublishCampaign[];
+    message: string;
+  }>("/mmo/bulk-schedule", payload);
+  return data;
+}

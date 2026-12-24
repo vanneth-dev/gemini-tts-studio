@@ -80,6 +80,10 @@ func (s *Server) registerRoutes(mux *http.ServeMux, webRoot fs.FS) {
 	mux.HandleFunc("GET /api/analytics", s.handleGetAnalytics)
 	mux.HandleFunc("POST /api/analytics/sync", s.handleSyncAnalytics)
 
+	// MMO 1-Click Bulk Scheduling & Unscheduled Queue
+	mux.HandleFunc("GET /api/mmo/unscheduled", s.handleMMOUnscheduled)
+	mux.HandleFunc("POST /api/mmo/bulk-schedule", s.handleMMOBulkSchedule)
+
 	s.projects.Register(mux)
 	mux.Handle("GET /", http.FileServer(http.FS(webRoot)))
 }

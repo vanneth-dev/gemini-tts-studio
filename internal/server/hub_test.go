@@ -3,6 +3,7 @@ package server
 import (
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestHubCipherAndSQLite(t *testing.T) {
@@ -187,5 +188,27 @@ func TestHubCipherAndSQLite(t *testing.T) {
 	afterTopicStatus, err := db.ListResearchTopics(10)
 	if err != nil || len(afterTopicStatus) != 1 || afterTopicStatus[0].Status != "saved" {
 		t.Fatalf("expected topic status 'saved', got %+v (err=%v)", afterTopicStatus, err)
+	}
+}
+
+func TestMMOPostParserAndICTSlots(t *testing.T) {
+	raw := "Title: C++ Arrays Part 10 #Shorts\nFirst Comment: Comment យល់ច្បាស់!\nLearn C++ arrays fast.\n#KhmerDev"
+	title, cap, fc := parsePostTxtBackend(raw, "fallback")
+	if title != "C++ Arrays Part 10 #Shorts" || fc != "Comment យល់ច្បាស់!" || cap == "" {
+		t.Fatalf("unexpected parsePostTxtBackend result: title=%q cap=%q fc=%q", title, cap, fc)
+	}
+
+	ict := time.FixedZone("ICT", 7*3600)
+	now := time.Date(2026, 12, 24, 10, 0, 0, 0, ict)
+	occupied := []time.Time{time.Date(2026, 12, 24, 12, 0, 0, 0, ict).UTC()}
+	slots := computeNextICTSlots(3, []string{"12:00", "19:30"}, occupied, now)
+	if len(slots) != 3 {
+		t.Fatalf("expected 3 slots, got %d", len(slots))
+	}
+	if slots[0].In(ict).Format("2006-01-02 15:04") != "2026-12-24 19:30" {
+		t.Fatalf("expected first open slot to skip occupied 12:00 and pick 19:30, got %s", slots[0].In(ict).Format("2006-01-02 15:04"))
+	}
+	if slots[1].In(ict).Format("2006-01-02 15:04") != "2026-12-25 12:00" {
+		t.Fatalf("expected second open slot on Dec 25 12:00, got %s", slots[1].In(ict).Format("2006-01-02 15:04"))
 	}
 }

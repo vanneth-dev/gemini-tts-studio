@@ -40,6 +40,20 @@ func (s *Server) startCampaignWorker() {
 	log.Printf("Multi-platform campaign & auto-video worker started (15s poll, Asia/Phnom_Penh aware)")
 }
 
+// canScheduleNativelyNow reports whether a platform's API supports uploading the video
+// immediately right now with a native future scheduled publish time (so it sits on the
+// platform as "Scheduled" even if the local machine goes offline).
+func canScheduleNativelyNow(platform string, schedTime, now time.Time) bool {
+	switch strings.ToLower(strings.TrimSpace(platform)) {
+	case "youtube":
+		return schedTime.After(now.Add(5 * time.Minute))
+	case "facebook":
+		return schedTime.After(now.Add(10 * time.Minute))
+	default:
+		return false
+	}
+}
+
 func (s *Server) tickScheduledCampaigns() {
 	if s.socialDB == nil || !s.socialDB.ready {
 		return
@@ -56,17 +70,20 @@ func (s *Server) tickScheduledCampaigns() {
 			continue
 		}
 
-		// If campaign has a future scheduledAt, wait until due (unless it's immediate)
+		var schedTime time.Time
+		hasFutureSched := false
 		if c.ScheduledAt != "" {
-			if schedTime, err := time.Parse(time.RFC3339, c.ScheduledAt); err == nil {
-				if schedTime.After(now) {
-					continue
-				}
+			if parsed, err := time.Parse(time.RFC3339, c.ScheduledAt); err == nil && parsed.After(now) {
+				schedTime = parsed
+				hasFutureSched = true
 			}
 		}
 
 		hasRunnable := false
 		for _, j := range c.Jobs {
+			if hasFutureSched && !canScheduleNativelyNow(j.Platform, schedTime, now) {
+				continue
+			}
 			if j.Status == "queued" {
 				hasRunnable = true
 				break
@@ -119,16 +136,21 @@ func (s *Server) dispatchCampaign(campaignID string, onlyJobID string) {
 	}
 	thumbPath, _ := s.projects.ResolveThumbnailPath(target.ProjectSlug)
 
+	now := time.Now().UTC()
 	var schedPtr *time.Time
+	hasFutureSched := false
 	if target.ScheduledAt != "" {
-		if t, err := time.Parse(time.RFC3339, target.ScheduledAt); err == nil && t.After(time.Now().UTC().Add(2*time.Minute)) {
-			schedPtr = &t
+		if t, err := time.Parse(time.RFC3339, target.ScheduledAt); err == nil {
+			if t.After(now) {
+				hasFutureSched = true
+			}
+			if t.After(now.Add(2 * time.Minute)) {
+				schedPtr = &t
+			}
 		}
 	}
 
-	_ = s.socialDB.UpdateCampaignStatus(campaignID, "", "running")
-
-	var wg sync.WaitGroup
+	var toRun []CampaignJob
 	for _, job := range target.Jobs {
 		if onlyJobID != "" && job.ID != onlyJobID {
 			continue
@@ -137,7 +159,19 @@ func (s *Server) dispatchCampaign(campaignID string, onlyJobID string) {
 		if job.Status == "published" || job.Status == "scheduled_remote" || job.Status == "canceled" || job.Status == "publishing" {
 			continue
 		}
+		if hasFutureSched && schedPtr != nil && !canScheduleNativelyNow(job.Platform, *schedPtr, now) {
+			continue
+		}
+		toRun = append(toRun, job)
+	}
+	if len(toRun) == 0 {
+		return
+	}
 
+	_ = s.socialDB.UpdateCampaignStatus(campaignID, "", "running")
+
+	var wg sync.WaitGroup
+	for _, job := range toRun {
 		wg.Add(1)
 		go func(j CampaignJob) {
 			defer wg.Done()

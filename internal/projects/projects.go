@@ -317,15 +317,13 @@ func buildSummary(dir, slug, name, series string, entry os.DirEntry) Summary {
 	return item
 }
 
-func (h *Handler) HandleList(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) ListSummaries() ([]Summary, error) {
 	entries, err := os.ReadDir(h.RootDir)
 	if err != nil {
 		if os.IsNotExist(err) {
-			httpjson.Write(w, http.StatusOK, map[string]any{"projects": []Summary{}})
-			return
+			return []Summary{}, nil
 		}
-		httpjson.Error(w, http.StatusInternalServerError, "failed to read projects directory")
-		return
+		return nil, err
 	}
 
 	items := make([]Summary, 0, len(entries))
@@ -367,6 +365,15 @@ func (h *Handler) HandleList(w http.ResponseWriter, r *http.Request) {
 		return items[i].Slug < items[j].Slug
 	})
 
+	return items, nil
+}
+
+func (h *Handler) HandleList(w http.ResponseWriter, r *http.Request) {
+	items, err := h.ListSummaries()
+	if err != nil {
+		httpjson.Error(w, http.StatusInternalServerError, "failed to read projects directory")
+		return
+	}
 	httpjson.Write(w, http.StatusOK, map[string]any{"projects": items})
 }
 
@@ -389,6 +396,17 @@ func (h *Handler) ResolveThumbnailPath(slug string) (string, bool) {
 	parts := strings.Split(slug, "/")
 	dir := filepath.Join(append([]string{h.RootDir}, parts...)...)
 	target, _, ok := findProjectThumbnail(dir)
+	return target, ok
+}
+
+// ResolvePostPath validates a project slug and returns the path to its post.txt caption file.
+func (h *Handler) ResolvePostPath(slug string) (string, bool) {
+	if !isValidSlug(slug) {
+		return "", false
+	}
+	parts := strings.Split(slug, "/")
+	dir := filepath.Join(append([]string{h.RootDir}, parts...)...)
+	target, _, ok := findProjectPost(dir)
 	return target, ok
 }
 

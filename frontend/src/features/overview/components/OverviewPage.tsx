@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Clapperboard,
   Clock,
+  CloudUpload,
   ExternalLink,
   Film,
   Loader2,
@@ -17,6 +18,7 @@ import {
   Send,
   Sparkles,
   Users,
+  Zap,
 } from "lucide-react";
 import { PlatformIcon } from "../../../shared/components/PlatformIcon";
 import {
@@ -38,13 +40,15 @@ import {
   checkDestination,
   getAutomationState,
   getDashboardSummary,
+  getMMOUnscheduled,
   listCampaigns,
   listDestinations,
+  mmoBulkSchedule,
   runAutoGenNow,
   type AutoGenLiveState,
   type AutomationConfig,
-  type AutomationRun,
   type DashboardSummary,
+  type MMOUnscheduledProject,
   type PublishCampaign,
   type SocialDestination,
   type SocialPlatform,
@@ -67,6 +71,19 @@ interface UpcomingItem {
   thumbnailUrl?: string;
   externalUrl?: string;
 }
+
+const QUICK_STYLES = [
+  { id: "stickman", label: "Stickman Comedy" },
+  { id: "pixar-3d", label: "Pixar 3D Story" },
+  { id: "coding-tutorial", label: "Coding / AI" },
+  { id: "chibi-story", label: "Chibi 2D" },
+];
+
+const QUICK_NICHES = [
+  "កំហុស Git ដែល Developer ខ្មែរគ្រប់គ្នាធ្លាប់ជួប",
+  "ឧបករណ៍ AI ឥតគិតថ្លៃ ៣ សម្រាប់សិស្ស និងអ្នកធ្វើការ",
+  "វិធីការពារគណនី Telegram & Facebook ពី Link បោកប្រាស់",
+];
 
 function getICTDateKey(iso?: string): string {
   const d = iso ? new Date(iso) : new Date();
@@ -106,21 +123,9 @@ const STATUS_PILL: Record<
   UpcomingItem["status"],
   { label: string; dot: string; text: string }
 > = {
-  scheduled: {
-    label: "Scheduled",
-    dot: "bg-[#2563EB]",
-    text: "text-[#1D4ED8]",
-  },
-  pending_approval: {
-    label: "Pending",
-    dot: "bg-[#D97706]",
-    text: "text-[#B45309]",
-  },
-  failed: {
-    label: "Failed",
-    dot: "bg-[#DC2626]",
-    text: "text-[#B91C1C]",
-  },
+  scheduled: { label: "Scheduled", dot: "bg-[#2563EB]", text: "text-[#1D4ED8]" },
+  pending_approval: { label: "Pending", dot: "bg-[#D97706]", text: "text-[#B45309]" },
+  failed: { label: "Failed", dot: "bg-[#DC2626]", text: "text-[#B91C1C]" },
 };
 
 const ACCOUNT_DOT: Record<string, { label: string; dot: string }> = {
@@ -142,9 +147,20 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const [fbPosts, setFbPosts] = useState<FacebookScheduledPost[]>([]);
   const [autoConfig, setAutoConfig] = useState<AutomationConfig | null>(null);
   const [autoGenLive, setAutoGenLive] = useState<AutoGenLiveState | null>(null);
-  const [runs, setRuns] = useState<AutomationRun[]>([]);
+  const [unscheduled, setUnscheduled] = useState<MMOUnscheduledProject[]>([]);
+
+  // Quick MMO Factory state
+  const [quickTopic, setQuickTopic] = useState("");
+  const [quickStyle, setQuickStyle] = useState("stickman");
+
+  // 1-Click Bulk Schedule state
+  const [bulkPerDay, setBulkPerDay] = useState<1 | 2>(2);
+  const [bulkDestIds, setBulkDestIds] = useState<string[]>([]);
+  const [bulkRunning, setBulkRunning] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [startingAutoGen, setStartingAutoGen] = useState(false);
 
@@ -157,6 +173,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         destList,
         campaignList,
         autoState,
+        unschedRes,
         ytRes,
         fbRes,
       ] = await Promise.all([
@@ -164,6 +181,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         listDestinations(),
         listCampaigns(),
         getAutomationState(),
+        getMMOUnscheduled().catch(() => ({
+          totalVideos: 0,
+          unscheduledCount: 0,
+          projects: [] as MMOUnscheduledProject[],
+        })),
         listYouTubeScheduledVideosWithMeta(undefined, false).catch(() => ({
           videos: [] as YouTubeVideoItem[],
         })),
@@ -176,12 +198,19 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       setCampaigns(campaignList);
       setAutoConfig(autoState.config);
       setAutoGenLive(autoState.autoGenLive ?? summaryRes.autoGenLive ?? null);
-      setRuns(autoState.runs ?? []);
+      setUnscheduled(unschedRes.projects ?? []);
       setYtVideos(ytRes.videos ?? []);
       setFbPosts(fbRes.posts ?? []);
+
+      setBulkDestIds((prev) => {
+        if (prev.length > 0) return prev;
+        return destList
+          .filter((d) => d.enabled && d.status === "connected")
+          .map((d) => d.id);
+      });
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to load studio overview.",
+        err instanceof Error ? err.message : "Failed to load MMO Hub.",
       );
     } finally {
       setLoading(false);
@@ -206,13 +235,24 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     }
   };
 
+  const handleQuickCreate = () => {
+    const params = new URLSearchParams();
+    if (quickTopic.trim()) params.set("topic", quickTopic.trim());
+    if (quickStyle) params.set("style", quickStyle);
+    navigate(`/video?${params.toString()}`);
+  };
+
   const handleQuickAutoGen = async () => {
     if (startingAutoGen || autoGenLive?.running) return;
     setStartingAutoGen(true);
     setError(null);
     try {
-      const res = await runAutoGenNow();
+      const res = await runAutoGenNow({
+        niche: quickTopic.trim() || undefined,
+        style: quickStyle || undefined,
+      });
       setAutoGenLive(res.live);
+      setNotice("Auto-Gen Worker started: researching, rendering MP4 & scheduling.");
     } catch (err) {
       setError(
         err instanceof Error
@@ -224,6 +264,39 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     }
   };
 
+  const handleBulkSchedule = async () => {
+    if (bulkRunning || unscheduled.length === 0) return;
+    if (bulkDestIds.length === 0) {
+      setError("Select at least one connected channel for 1-Click Bulk Schedule.");
+      return;
+    }
+    setBulkRunning(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await mmoBulkSchedule({
+        destinationIds: bulkDestIds,
+        videosPerDay: bulkPerDay,
+        times: bulkPerDay === 2 ? ["12:00", "19:30"] : ["19:30"],
+        maxVideos: 10,
+      });
+      setNotice(res.message);
+      await loadDashboard();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Bulk scheduling failed.",
+      );
+    } finally {
+      setBulkRunning(false);
+    }
+  };
+
+  const toggleBulkDest = (id: string) => {
+    setBulkDestIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
   const todayKey = useMemo(() => getICTDateKey(), []);
   const projectBySlug = useMemo(() => {
     const map = new Map<string, StudioProject>();
@@ -232,14 +305,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   }, [projects]);
 
   const { stats, upcoming } = useMemo(() => {
-    const generatedToday = projects.filter(
-      (p) =>
-        p.hasVideo &&
-        (getICTDateKey(p.createdAt) === todayKey ||
-          getICTDateKey(p.updatedAt) === todayKey),
-    ).length;
-
-    let scheduledToday = 0;
+    let scheduledTotal = 0;
     let publishedToday = 0;
     let failedToday = 0;
     const seenRemote = new Set<string>();
@@ -271,7 +337,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       }
 
       if (!isCanceled && !allPublished) {
-        if (getICTDateKey(iso) === todayKey) scheduledToday += 1;
+        scheduledTotal += 1;
         const proj = projectBySlug.get(c.projectSlug);
         list.push({
           id: `cmp:${c.id}`,
@@ -298,18 +364,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       if (!iso) continue;
       const isScheduled = Boolean(v.publishAt) && toMs(v.publishAt) > nowMs;
       if (isScheduled) {
-        if (getICTDateKey(iso) === todayKey) scheduledToday += 1;
+        scheduledTotal += 1;
         list.push({
           id: `yt:${v.id}`,
           title: v.title,
           isoTime: iso,
           sortMs: toMs(iso),
-          platforms: [
-            {
-              platform: "youtube",
-              accountName: v.channelTitle || "YouTube",
-            },
-          ],
+          platforms: [{ platform: "youtube", accountName: v.channelTitle || "YouTube" }],
           status: "scheduled",
           thumbnailUrl: v.thumbnailUrl,
           externalUrl: v.watchUrl,
@@ -329,7 +390,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         Boolean(p.scheduled_publish_time) &&
         p.scheduled_publish_time! * 1000 > nowMs;
       if (isScheduled) {
-        if (getICTDateKey(iso) === todayKey) scheduledToday += 1;
+        scheduledTotal += 1;
         list.push({
           id: `fb:${p.id}`,
           title: p.message || `Facebook Post (${p.id})`,
@@ -349,119 +410,56 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
     return {
       stats: {
-        generatedToday,
-        scheduledToday,
+        scheduledTotal,
         publishedToday,
         failedToday,
       },
       upcoming: list.slice(0, 6),
     };
-  }, [projects, campaigns, ytVideos, fbPosts, todayKey, projectBySlug]);
+  }, [campaigns, ytVideos, fbPosts, todayKey, projectBySlug]);
 
   const renderedVideos = useMemo(
     () => projects.filter((p) => p.hasVideo),
     [projects],
   );
-  const researchRuns = useMemo(
-    () =>
-      runs
-        .filter((r) => r.runType.toLowerCase().includes("research"))
-        .slice(0, 4),
-    [runs],
+  const connectedDests = useMemo(
+    () => destinations.filter((d) => d.enabled && d.status !== "needs_reconnect" && d.status !== "error"),
+    [destinations],
   );
-
-  const todayLabel = useMemo(
-    () =>
-      new Date().toLocaleDateString("en-US", {
-        timeZone: "Asia/Phnom_Penh",
-        weekday: "long",
-        month: "long",
-        day: "numeric",
-      }),
-    [],
-  );
-
   const totalFailed = summary?.failedJobs ?? 0;
 
   return (
-    <div className="space-y-8 pb-6">
-      {/* Top Studio Header */}
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div className="space-y-6 pb-6">
+      {/* Compact Header */}
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-xs font-medium text-[#6B7280]">{todayLabel} · Phnom Penh</p>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#111827] mt-0.5">
-            Dashboard
+          <h1 className="text-2xl font-semibold tracking-tight text-[#111827]">
+            MMO Studio Hub
           </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
-            <button
-              type="button"
-              onClick={() => navigate("/automation")}
-              className="inline-flex items-center gap-1.5 text-[#374151] hover:text-[#1D4ED8] transition-colors"
-            >
+          <div className="mt-1 flex flex-wrap items-center gap-2.5 text-xs text-[#6B7280]">
+            <span className="inline-flex items-center gap-1.5">
               <span
                 className={`h-2 w-2 rounded-full ${
                   summary?.automationEnabled ? "bg-[#16A34A]" : "bg-[#D97706]"
                 }`}
               />
-              <span>
-                Worker {summary?.automationEnabled ? "Active" : "Paused"}
-              </span>
-            </button>
-            <span className="text-[#D1D5DB]">/</span>
-            <button
-              type="button"
-              onClick={() => navigate("/automation")}
-              className="inline-flex items-center gap-1.5 text-[#374151] hover:text-[#1D4ED8] transition-colors"
-            >
-              <Bot className="h-3.5 w-3.5 text-[#2563EB]" />
-              <span>
-                Auto-Gen{" "}
-                {autoConfig?.autoGenEnabled
-                  ? `On (${autoConfig.autoGenDailyTarget || 1}/day)`
-                  : "Off"}
-              </span>
-            </button>
+              Autopilot {summary?.automationEnabled ? "Active" : "Paused"}
+            </span>
+            <span>·</span>
+            <span>
+              YouTube &amp; Facebook upload natively so your Mac can sleep
+            </span>
           </div>
         </div>
 
-        {/* Clean Primary Actions */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={startingAutoGen || Boolean(autoGenLive?.running)}
-            onClick={() => void handleQuickAutoGen()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#111827] hover:bg-[#1F2937] text-white text-xs font-medium transition-colors disabled:opacity-55"
-          >
-            {startingAutoGen || autoGenLive?.running ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Bot className="h-3.5 w-3.5 text-[#60A5FA]" />
-            )}
-            {autoGenLive?.running ? "Auto-Generating..." : "Auto-Gen Video"}
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate("/video")}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#F9FAFB] border border-[#E5E7EB] text-[#111827] text-xs font-medium transition-colors"
-          >
-            <Clapperboard className="h-3.5 w-3.5 text-[#4B5563]" />
-            Video Studio
-          </button>
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => navigate("/research")}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#F9FAFB] border border-[#E5E7EB] text-[#111827] text-xs font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#F9FAFB] border border-[#E5E7EB] text-xs font-medium text-[#111827]"
           >
             <Sparkles className="h-3.5 w-3.5 text-[#2563EB]" />
-            AI Research
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate("/publish")}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium transition-colors"
-          >
-            <Send className="h-3.5 w-3.5" />
-            Publish
+            AI Ideas
           </button>
           <button
             type="button"
@@ -475,13 +473,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         </div>
       </header>
 
-      {/* Live Auto-Gen Progress Notice */}
+      {/* Live Alerts */}
       {autoGenLive?.running && (
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs">
           <div className="flex items-center gap-2.5 text-[#1E3A8A]">
             <Loader2 className="h-4 w-4 animate-spin text-[#2563EB] shrink-0" />
             <span>
-              <strong>Worker Auto-Generating Video</strong> ({autoGenLive.step})
+              <strong>Auto-Generating Video</strong> ({autoGenLive.step})
               {autoGenLive.topic ? ` — ${autoGenLive.topic}` : ""}
             </span>
           </div>
@@ -490,7 +488,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             onClick={() => navigate("/automation")}
             className="font-semibold text-[#1D4ED8] hover:underline"
           >
-            View Live Log →
+            View Log →
           </button>
         </div>
       )}
@@ -501,32 +499,261 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <AlertCircle className="h-4 w-4 shrink-0" />
             {error}
           </span>
-          <button
-            type="button"
-            onClick={() => void loadDashboard()}
-            className="font-semibold underline"
-          >
-            Retry
+          <button type="button" onClick={() => setError(null)} className="font-semibold underline">
+            Dismiss
           </button>
         </div>
       )}
 
-      {/* Today's Metrics Row — Spacious, Quiet, High-Contrast */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {notice && (
+        <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#166534]">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            {notice}
+          </span>
+          <button
+            type="button"
+            onClick={() => navigate("/publish?tab=queue")}
+            className="font-semibold underline shrink-0"
+          >
+            View Queue →
+          </button>
+        </div>
+      )}
+
+      {/* 2-Card 1-Screen MMO Factory: Quick Create + 1-Click Bulk Native Schedule */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Left: Quick Create Video */}
+        <div className="lg:col-span-6 bg-white rounded-xl border border-[#EAECEF] p-5 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="p-1.5 rounded-lg bg-[#111827] text-white">
+                  <Zap className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-semibold text-[#111827]">
+                    1. Quick Create Video
+                  </h2>
+                  <p className="text-[11px] text-[#6B7280]">
+                    Type an idea or tap a Khmer preset → generate MP4 &amp; captions
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate("/video")}
+                className="text-xs font-medium text-[#2563EB] hover:underline"
+              >
+                Full Studio
+              </button>
+            </div>
+
+            <input
+              type="text"
+              value={quickTopic}
+              onChange={(e) => setQuickTopic(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && quickTopic.trim()) handleQuickCreate();
+              }}
+              placeholder="e.g. កំហុស coding ១ ជួរដែលធ្វើឱ្យ server គាំង..."
+              className="w-full px-3.5 py-2.5 rounded-lg border border-[#D1D5DB] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+            />
+
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_NICHES.map((niche) => (
+                <button
+                  key={niche}
+                  type="button"
+                  onClick={() => setQuickTopic(niche)}
+                  className="px-2 py-1 rounded-md bg-[#F9FAFB] hover:bg-[#EFF6FF] border border-[#E5E7EB] hover:border-[#BFDBFE] text-[11px] text-[#374151] hover:text-[#1D4ED8] truncate max-w-full transition-colors"
+                >
+                  + {niche}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              {QUICK_STYLES.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setQuickStyle(st.id)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
+                    quickStyle === st.id
+                      ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD]"
+                      : "bg-white text-[#4B5563] border-[#E5E7EB] hover:bg-[#F9FAFB]"
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F3F4F6]">
+            <button
+              type="button"
+              onClick={handleQuickCreate}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#111827] hover:bg-[#1F2937] text-white text-xs font-semibold transition-colors"
+            >
+              <Clapperboard className="h-3.5 w-3.5" />
+              Create in Studio
+            </button>
+            <button
+              type="button"
+              disabled={startingAutoGen || Boolean(autoGenLive?.running)}
+              onClick={() => void handleQuickAutoGen()}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold transition-colors disabled:opacity-50"
+            >
+              {startingAutoGen || autoGenLive?.running ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Bot className="h-3.5 w-3.5" />
+              )}
+              1-Click Auto-Gen
+            </button>
+          </div>
+        </div>
+
+        {/* Right: 1-Click Bulk Native Schedule (Cloud-Safe for Local Mac) */}
+        <div className="lg:col-span-6 bg-white rounded-xl border border-[#EAECEF] p-5 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="p-1.5 rounded-lg bg-[#2563EB] text-white">
+                  <CloudUpload className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-semibold text-[#111827]">
+                    2. 1-Click Bulk Schedule (Cloud-Safe)
+                  </h2>
+                  <p className="text-[11px] text-[#6B7280]">
+                    Uploads all ready MP4s to YouTube &amp; Facebook now with future ICT dates
+                  </p>
+                </div>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-[#EFF6FF] text-[#1D4ED8] text-xs font-semibold tabular-nums">
+                {unscheduled.length} ready
+              </span>
+            </div>
+
+            {/* Cadence Toggle */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-[#4B5563] font-medium">Daily Pace (ICT):</span>
+              <div className="inline-flex rounded-lg border border-[#E5E7EB] p-0.5 bg-[#F9FAFB]">
+                <button
+                  type="button"
+                  onClick={() => setBulkPerDay(1)}
+                  className={`px-3 py-1 rounded-md text-xs font-medium ${
+                    bulkPerDay === 1
+                      ? "bg-white text-[#111827] shadow-2xs"
+                      : "text-[#6B7280]"
+                  }`}
+                >
+                  1 / day (7:30 PM)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBulkPerDay(2)}
+                  className={`px-3 py-1 rounded-md text-xs font-medium ${
+                    bulkPerDay === 2
+                      ? "bg-white text-[#111827] shadow-2xs"
+                      : "text-[#6B7280]"
+                  }`}
+                >
+                  2 / day (12:00 &amp; 7:30 PM)
+                </button>
+              </div>
+            </div>
+
+            {/* Target Channels Chips */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] text-[#6B7280]">
+                <span>Target Channels ({bulkDestIds.length} selected)</span>
+                <button
+                  type="button"
+                  onClick={() => navigate("/accounts")}
+                  className="text-[#2563EB] hover:underline font-medium"
+                >
+                  Manage Channels
+                </button>
+              </div>
+              {connectedDests.length === 0 ? (
+                <div className="p-2.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
+                  No connected channels yet. Connect YouTube or Facebook in Channels first.
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {connectedDests.map((d) => {
+                    const active = bulkDestIds.includes(d.id);
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => toggleBulkDest(d.id)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                          active
+                            ? "bg-[#EFF6FF] border-[#93C5FD] text-[#1D4ED8]"
+                            : "bg-white border-[#E5E7EB] text-[#4B5563] hover:bg-[#F9FAFB]"
+                        }`}
+                      >
+                        <PlatformIcon platform={d.platform} size={14} />
+                        <span className="truncate max-w-[140px]">{d.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F3F4F6]">
+            <button
+              type="button"
+              disabled={bulkRunning || unscheduled.length === 0 || bulkDestIds.length === 0}
+              onClick={() => void handleBulkSchedule()}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors disabled:opacity-45"
+            >
+              {bulkRunning ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <CloudUpload className="h-3.5 w-3.5" />
+              )}
+              {bulkRunning
+                ? "Scheduling & Uploading..."
+                : unscheduled.length === 0
+                  ? "All Videos Scheduled"
+                  : `Schedule ${Math.min(unscheduled.length, 10)} Video${unscheduled.length === 1 ? "" : "s"} (${bulkPerDay}/day)`}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/publish")}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] text-[#374151] text-xs font-semibold"
+            >
+              <Send className="h-3.5 w-3.5" />
+              Single Post
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Compact 4-Metric Bar */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {[
           {
-            label: "Generated Today",
-            value: stats.generatedToday,
-            sub: `${renderedVideos.length} MP4s · ${files.length} voice takes`,
+            label: "Unscheduled MP4s",
+            value: unscheduled.length,
+            sub: `${renderedVideos.length} total MP4s · ${files.length} voices`,
             icon: Film,
             iconClass: "text-[#4B5563] bg-[#F3F4F6]",
             valueClass: "text-[#111827]",
             to: "/projects",
           },
           {
-            label: "Scheduled Today",
-            value: stats.scheduledToday,
-            sub: `${upcoming.length} upcoming · ${summary?.pendingApproval ?? 0} pending`,
+            label: "Scheduled Queue",
+            value: stats.scheduledTotal,
+            sub: `${summary?.pendingApproval ?? 0} pending approval`,
             icon: CalendarClock,
             iconClass: "text-[#1D4ED8] bg-[#EFF6FF]",
             valueClass: "text-[#111827]",
@@ -535,26 +762,28 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           {
             label: "Published Today",
             value: stats.publishedToday,
-            sub: `${summary?.publishedJobs ?? 0} published across ${summary?.connectedPlatforms ?? 0} platforms`,
+            sub: `${summary?.publishedJobs ?? 0} total · ${summary?.connectedPlatforms ?? 0} platforms`,
             icon: CheckCircle2,
             iconClass: "text-[#15803D] bg-[#F0FDF4]",
             valueClass: "text-[#111827]",
             to: "/analytics",
           },
           {
-            label: "Failed Videos",
-            value: stats.failedToday,
+            label: "Needs Attention",
+            value: totalFailed,
             sub:
               totalFailed > 0
-                ? `${totalFailed} failed job(s) need retry`
-                : "All publishing queues healthy",
+                ? "Click to retry failed jobs"
+                : autoConfig?.autoGenEnabled
+                  ? `Autopilot ${autoConfig.autoGenDailyTarget || 1}/day`
+                  : "All queues healthy",
             icon: AlertTriangle,
             iconClass:
               totalFailed > 0
                 ? "text-[#DC2626] bg-[#FEF2F2]"
                 : "text-[#6B7280] bg-[#F3F4F6]",
             valueClass: totalFailed > 0 ? "text-[#DC2626]" : "text-[#111827]",
-            to: "/calendar",
+            to: totalFailed > 0 ? "/publish?tab=queue" : "/automation",
           },
         ].map((kpi) => {
           const Icon = kpi.icon;
@@ -563,41 +792,36 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               key={kpi.label}
               type="button"
               onClick={() => navigate(kpi.to)}
-              className="group bg-white rounded-xl border border-[#EAECEF] p-5 text-left hover:border-[#CBD5E1] transition-all"
+              className="group bg-white rounded-xl border border-[#EAECEF] p-4 text-left hover:border-[#CBD5E1] transition-all"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#6B7280]">
-                  {kpi.label}
-                </span>
+                <span className="text-xs font-medium text-[#6B7280]">{kpi.label}</span>
                 <span className={`p-1.5 rounded-lg ${kpi.iconClass}`}>
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-3.5 w-3.5" />
                 </span>
               </div>
-              <div
-                className={`mt-3 text-3xl font-semibold tracking-tight tabular-nums ${kpi.valueClass}`}
-              >
+              <div className={`mt-2 text-2xl font-semibold tracking-tight tabular-nums ${kpi.valueClass}`}>
                 {loading ? "—" : kpi.value}
               </div>
-              <div className="mt-1.5 text-[11px] text-[#6B7280] flex items-center justify-between gap-2">
+              <div className="mt-1 text-[11px] text-[#6B7280] flex items-center justify-between gap-2">
                 <span className="truncate">{kpi.sub}</span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-[#9CA3AF] group-hover:text-[#2563EB] shrink-0 transition-colors" />
+                <ArrowUpRight className="h-3.5 w-3.5 text-[#9CA3AF] group-hover:text-[#2563EB] shrink-0" />
               </div>
             </button>
           );
         })}
       </section>
 
-      {/* Main Operations Grid (7 / 5 split) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left 7 cols: Upcoming Publishing Schedule */}
+      {/* Upcoming Schedule + Connected Channels */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-7 bg-white rounded-xl border border-[#EAECEF] overflow-hidden">
-          <div className="px-5 py-4 flex items-center justify-between border-b border-[#F3F4F6]">
+          <div className="px-5 py-3.5 flex items-center justify-between border-b border-[#F3F4F6]">
             <div>
               <h2 className="text-sm font-semibold text-[#111827]">
                 Upcoming Schedule
               </h2>
-              <p className="text-xs text-[#6B7280] mt-0.5">
-                Next posts queued across YouTube, Facebook &amp; Hub
+              <p className="text-[11px] text-[#6B7280]">
+                Native cloud-scheduled &amp; queued posts (Asia/Phnom_Penh)
               </p>
             </div>
             <button
@@ -615,10 +839,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               Loading schedule...
             </div>
           ) : upcoming.length === 0 ? (
-            <div className="px-5 py-10 text-center space-y-2.5">
-              <p className="text-xs text-[#6B7280]">
-                No upcoming posts scheduled yet.
-              </p>
+            <div className="px-5 py-8 text-center space-y-2">
+              <p className="text-xs text-[#6B7280]">No upcoming posts scheduled yet.</p>
               <button
                 type="button"
                 onClick={() => navigate("/publish")}
@@ -642,17 +864,17 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                     onKeyDown={(e) => {
                       if (e.key === "Enter") navigate("/calendar");
                     }}
-                    className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-[#FAFAF8] transition-colors cursor-pointer"
+                    className="px-5 py-3 flex items-center justify-between gap-4 hover:bg-[#FAFAF8] transition-colors cursor-pointer"
                   >
-                    <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0">
                       {item.thumbnailUrl ? (
                         <img
                           src={item.thumbnailUrl}
                           alt=""
-                          className="h-11 w-11 rounded-lg object-cover bg-[#111827] shrink-0"
+                          className="h-10 w-10 rounded-lg object-cover bg-[#111827] shrink-0"
                         />
                       ) : (
-                        <div className="h-11 w-11 rounded-lg bg-[#F3F4F6] text-[#9CA3AF] flex items-center justify-center shrink-0">
+                        <div className="h-10 w-10 rounded-lg bg-[#F3F4F6] text-[#9CA3AF] flex items-center justify-center shrink-0">
                           <Film className="h-4 w-4" />
                         </div>
                       )}
@@ -660,21 +882,16 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                         <div className="text-[13px] font-medium text-[#111827] truncate">
                           {item.title}
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#6B7280]">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#6B7280]">
                           <span className="inline-flex items-center gap-1 font-mono text-[#374151]">
                             <Clock className="h-3 w-3 text-[#9CA3AF]" />
                             {dt.day} · {dt.time}
                           </span>
                           <span className="inline-flex items-center gap-1.5">
                             {item.platforms.map((pl, idx) => (
-                              <span
-                                key={`${pl.platform}-${idx}`}
-                                className="inline-flex items-center gap-1"
-                              >
+                              <span key={`${pl.platform}-${idx}`} className="inline-flex items-center gap-1">
                                 <PlatformIcon platform={pl.platform} size={13} />
-                                <span className="truncate max-w-[110px]">
-                                  {pl.accountName}
-                                </span>
+                                <span className="truncate max-w-[110px]">{pl.accountName}</span>
                               </span>
                             ))}
                           </span>
@@ -683,9 +900,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2.5 shrink-0">
-                      <span
-                        className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${st.text}`}
-                      >
+                      <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${st.text}`}>
                         <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
                         {st.label}
                       </span>
@@ -708,150 +923,83 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           )}
         </div>
 
-        {/* Right 5 cols: Connected Accounts + Recent AI Research */}
-        <div className="lg:col-span-5 space-y-6">
-          {/* Connected Social Accounts */}
-          <div className="bg-white rounded-xl border border-[#EAECEF] overflow-hidden">
-            <div className="px-5 py-4 flex items-center justify-between border-b border-[#F3F4F6]">
-              <div className="flex items-center gap-2">
-                <Users className="h-4 w-4 text-[#4B5563]" />
-                <h2 className="text-sm font-semibold text-[#111827]">
-                  Connected Channels
-                </h2>
-              </div>
+        {/* Connected Channels */}
+        <div className="lg:col-span-5 bg-white rounded-xl border border-[#EAECEF] overflow-hidden">
+          <div className="px-5 py-3.5 flex items-center justify-between border-b border-[#F3F4F6]">
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-[#4B5563]" />
+              <h2 className="text-sm font-semibold text-[#111827]">
+                Connected Channels
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/accounts")}
+              className="text-xs font-medium text-[#2563EB] hover:underline"
+            >
+              Manage
+            </button>
+          </div>
+
+          {destinations.length === 0 ? (
+            <div className="p-6 text-center space-y-2">
+              <p className="text-xs text-[#6B7280]">No social channels connected yet.</p>
               <button
                 type="button"
                 onClick={() => navigate("/accounts")}
-                className="text-xs font-medium text-[#2563EB] hover:underline"
+                className="px-3 py-1.5 rounded-lg bg-[#EFF6FF] text-[#1D4ED8] text-xs font-medium"
               >
-                Manage
+                Connect Account
               </button>
             </div>
-
-            {destinations.length === 0 ? (
-              <div className="p-6 text-center space-y-2">
-                <p className="text-xs text-[#6B7280]">
-                  No social channels connected yet.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => navigate("/accounts")}
-                  className="px-3 py-1.5 rounded-lg bg-[#EFF6FF] text-[#1D4ED8] text-xs font-medium"
-                >
-                  Connect Account
-                </button>
-              </div>
-            ) : (
-              <div className="divide-y divide-[#F3F4F6]">
-                {destinations.map((dest) => {
-                  const st =
-                    ACCOUNT_DOT[dest.status] ?? ACCOUNT_DOT.unverified;
-                  return (
-                    <div
-                      key={dest.id}
-                      className="px-5 py-3 flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <PlatformIcon platform={dest.platform} size={20} />
-                        <div className="min-w-0">
-                          <div className="text-xs font-medium text-[#111827] truncate">
-                            {dest.name}
-                          </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-[#6B7280] mt-0.5">
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${st.dot}`}
-                            />
-                            <span>{st.label}</span>
-                            {dest.handle && (
-                              <span className="truncate">· {dest.handle}</span>
-                            )}
-                          </div>
+          ) : (
+            <div className="divide-y divide-[#F3F4F6]">
+              {destinations.map((dest) => {
+                const st = ACCOUNT_DOT[dest.status] ?? ACCOUNT_DOT.unverified;
+                return (
+                  <div
+                    key={dest.id}
+                    className="px-5 py-3 flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <PlatformIcon platform={dest.platform} size={20} />
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-[#111827] truncate">
+                          {dest.name}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[11px] text-[#6B7280] mt-0.5">
+                          <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
+                          <span>{st.label}</span>
+                          {dest.handle && <span className="truncate">· {dest.handle}</span>}
                         </div>
                       </div>
-
-                      <button
-                        type="button"
-                        disabled={checkingId === dest.id}
-                        onClick={() => void handleVerifyAccount(dest.id)}
-                        className="px-2.5 py-1 rounded-md border border-[#E5E7EB] hover:bg-[#F3F4F6] text-[11px] font-medium text-[#374151] shrink-0 disabled:opacity-50"
-                      >
-                        {checkingId === dest.id ? "..." : "Verify"}
-                      </button>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
 
-          {/* Recent AI Research */}
-          <div className="bg-white rounded-xl border border-[#EAECEF] overflow-hidden">
-            <div className="px-5 py-4 flex items-center justify-between border-b border-[#F3F4F6]">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[#2563EB]" />
-                <h2 className="text-sm font-semibold text-[#111827]">
-                  Recent AI Research
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate("/research")}
-                className="text-xs font-medium text-[#2563EB] hover:underline"
-              >
-                New Research
-              </button>
-            </div>
-
-            {researchRuns.length === 0 ? (
-              <div className="p-5 text-xs text-[#6B7280]">
-                No Cambodia topic research runs yet. Generate viral Khmer hooks and peak ICT slots in{" "}
-                <button
-                  type="button"
-                  onClick={() => navigate("/research")}
-                  className="text-[#2563EB] font-medium hover:underline"
-                >
-                  AI Research
-                </button>
-                .
-              </div>
-            ) : (
-              <div className="divide-y divide-[#F3F4F6]">
-                {researchRuns.map((run) => (
-                  <div
-                    key={run.id}
-                    className="px-5 py-3 flex items-center justify-between gap-3 text-xs hover:bg-[#FAFAF8]"
-                  >
-                    <span className="font-medium text-[#111827] truncate">
-                      {run.topic || "Cambodia Topic Research"}
-                    </span>
                     <button
                       type="button"
-                      onClick={() =>
-                        navigate(
-                          `/research?niche=${encodeURIComponent(run.topic)}`,
-                        )
-                      }
-                      className="text-[11px] font-medium text-[#2563EB] hover:underline shrink-0"
+                      disabled={checkingId === dest.id}
+                      onClick={() => void handleVerifyAccount(dest.id)}
+                      className="px-2.5 py-1 rounded-md border border-[#E5E7EB] hover:bg-[#F3F4F6] text-[11px] font-medium text-[#374151] shrink-0 disabled:opacity-50"
                     >
-                      Re-run
+                      {checkingId === dest.id ? "..." : "Verify"}
                     </button>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 
-      {/* Visual Reels Shelf — Real 9:16 Video Posters */}
+      {/* Latest Ready Reels Shelf (1-Click Pre-Selected Publish) */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-sm font-semibold text-[#111827]">
-              Ready to Publish ({renderedVideos.length})
+              Ready Videos ({renderedVideos.length})
             </h2>
             <p className="text-xs text-[#6B7280]">
-              Latest rendered Khmer Reels from your studio library
+              Click Publish on any video to jump straight in with caption &amp; thumbnail loaded
             </p>
           </div>
           <button
@@ -859,14 +1007,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             onClick={() => navigate("/projects")}
             className="text-xs font-medium text-[#2563EB] hover:underline"
           >
-            View All Projects
+            View All Library
           </button>
         </div>
 
         {renderedVideos.length === 0 ? (
           <div className="bg-white rounded-xl border border-[#EAECEF] p-8 text-center text-xs text-[#6B7280]">
-            No rendered MP4 videos yet. Click <strong>Auto-Gen Video</strong> or{" "}
-            <strong>Video Studio</strong> above to create your first Reel.
+            No rendered MP4 videos yet. Use <strong>Quick Create Video</strong> above to make your first Reel.
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
@@ -918,7 +1065,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => navigate("/publish")}
+                      onClick={() =>
+                        navigate(`/publish?project=${encodeURIComponent(project.slug)}`)
+                      }
                       className="text-[#2563EB] hover:underline"
                     >
                       Publish
