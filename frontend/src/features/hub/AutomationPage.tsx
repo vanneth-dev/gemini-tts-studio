@@ -9,6 +9,7 @@ import {
   Clapperboard,
   Clock,
   Loader2,
+  OctagonAlert,
   Pause,
   Play,
   RefreshCw,
@@ -19,6 +20,7 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  emergencyStopAutomation,
   getAutoGenStatus,
   getAutomationState,
   listDestinationGroups,
@@ -133,6 +135,8 @@ export const AutomationPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState(false);
   const [triggering, setTriggering] = useState(false);
+  const [stoppingEmergency, setStoppingEmergency] = useState(false);
+  const [confirmEmergencyStop, setConfirmEmergencyStop] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [historyFilter, setHistoryFilter] = useState<
@@ -262,6 +266,24 @@ export const AutomationPage: React.FC = () => {
     }
   };
 
+  const handleEmergencyStop = async () => {
+    setStoppingEmergency(true);
+    setError(null);
+    try {
+      const res = await emergencyStopAutomation();
+      setConfig(res.config);
+      setConfirmEmergencyStop(false);
+      showNotice(res.detail);
+      void load();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Emergency stop request failed.",
+      );
+    } finally {
+      setStoppingEmergency(false);
+    }
+  };
+
   const filteredRuns = useMemo(() => {
     return runs.filter((r) => {
       if (historyFilter === "auto_video") return r.runType === "auto_video_gen";
@@ -330,6 +352,16 @@ export const AutomationPage: React.FC = () => {
               )}
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setConfirmEmergencyStop(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold transition-colors"
+            title="Immediately halt all automated jobs and video generation"
+          >
+            <OctagonAlert className="h-3.5 w-3.5" />
+            Emergency Stop
+          </button>
 
           <button
             type="button"
@@ -827,6 +859,70 @@ export const AutomationPage: React.FC = () => {
             )}
           </section>
         </>
+      )}
+
+      {/* Emergency Stop Confirmation Modal */}
+      {confirmEmergencyStop && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="emergency-stop-title"
+        >
+          <div className="w-full max-w-md rounded-lg bg-white border border-[#E5E7EB] shadow-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#FECACA] bg-[#FEF2F2] flex items-center gap-2.5">
+              <OctagonAlert className="h-5 w-5 text-[#DC2626] shrink-0" />
+              <div>
+                <h3
+                  id="emergency-stop-title"
+                  className="text-sm font-semibold text-[#991B1B]"
+                >
+                  Trigger Emergency Stop?
+                </h3>
+                <p className="text-[11px] text-[#B91C1C]">
+                  បញ្ឈប់ស្វ័យប្រវត្តិកម្មទាំងអស់ជាបន្ទាន់
+                </p>
+              </div>
+            </div>
+
+            <div className="px-5 py-4 space-y-2.5 text-xs text-[#374151]">
+              <p>This will immediately:</p>
+              <ul className="list-disc pl-5 space-y-1 text-[#4B5563]">
+                <li>Pause the 15s background publishing worker.</li>
+                <li>Disable daily autonomous video generation.</li>
+                <li>Cancel any currently running local video generation job.</li>
+                <li>Enforce manual approval for all future scheduled posts.</li>
+              </ul>
+              <p className="text-[11px] text-[#6B7280] pt-1">
+                Already published posts and saved projects will not be deleted.
+              </p>
+            </div>
+
+            <div className="px-5 py-3 bg-[#F9FAFB] border-t border-[#E5E7EB] flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={stoppingEmergency}
+                onClick={() => setConfirmEmergencyStop(false)}
+                className="px-3.5 py-1.5 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#374151] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={stoppingEmergency}
+                onClick={() => void handleEmergencyStop()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {stoppingEmergency ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <OctagonAlert className="h-3.5 w-3.5" />
+                )}
+                {stoppingEmergency ? "Stopping..." : "Confirm Emergency Stop"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -143,12 +143,21 @@ export interface AutomationRun {
 }
 
 export interface ResearchTopicIdea {
+  id?: string;
+  niche?: string;
   titleKhmer: string;
   category: string;
   hookKhmer: string;
+  summary?: string;
   recommendedSlot: string;
   suggestedStyle: string;
   whyCambodia: string;
+  sourceUrls?: string[];
+  relevanceScore?: number;
+  isDuplicate?: boolean;
+  status?: "new" | "saved" | "used" | "dismissed" | string;
+  sourceModel?: string;
+  researchedAt?: string;
 }
 
 export interface DashboardSummary {
@@ -384,6 +393,21 @@ export async function resumeAutomation(): Promise<AutomationConfig> {
   return data.config;
 }
 
+export async function emergencyStopAutomation(): Promise<{
+  ok: boolean;
+  config: AutomationConfig;
+  canceledJobId?: string;
+  detail: string;
+}> {
+  const { data } = await publicApi.post<{
+    ok: boolean;
+    config: AutomationConfig;
+    canceledJobId?: string;
+    detail: string;
+  }>("/automation/emergency-stop");
+  return data;
+}
+
 export async function researchCambodiaTopics(niche: string): Promise<{
   source: string;
   ideas: ResearchTopicIdea[];
@@ -393,6 +417,18 @@ export async function researchCambodiaTopics(niche: string): Promise<{
     { niche },
   );
   return { source: data.source, ideas: data.ideas ?? [] };
+}
+
+export async function listResearchTopics(): Promise<ResearchTopicIdea[]> {
+  const { data } = await publicApi.get<{ topics: ResearchTopicIdea[] }>("/research/topics");
+  return data.topics ?? [];
+}
+
+export async function updateResearchTopicStatus(
+  id: string,
+  status: "new" | "saved" | "used" | "dismissed",
+): Promise<void> {
+  await publicApi.patch(`/research/topics/${encodeURIComponent(id)}`, { status });
 }
 
 // --- Dashboard Summary & Analytics ---
