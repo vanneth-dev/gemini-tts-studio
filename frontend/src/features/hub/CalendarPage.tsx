@@ -4,6 +4,7 @@ import {
   AlertCircle,
   CalendarDays,
   CheckCircle2,
+  CheckSquare,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -213,6 +214,8 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
   const [editPrivacy, setEditPrivacy] = useState("public");
   const [savingEdit, setSavingEdit] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<SafeDeleteTarget | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
   const todayKey = useMemo(() => getTodayICTKey(), []);
 
@@ -260,12 +263,16 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
   const allPosts = useMemo<UnifiedPost[]>(() => {
     const posts: UnifiedPost[] = [];
     const seenRemoteIds = new Set<string>();
+    const fbCampaignKeys: Array<{ ms: number; titleNorm: string; captionNorm: string }> = [];
+    const ytCampaignKeys: Array<{ ms: number; titleNorm: string }> = [];
+    const norm = (s?: string) => (s || "").trim().toLowerCase().slice(0, 60);
     const nowMs = Date.now();
 
     for (const c of campaigns) {
       if (c.status === "canceled") continue;
       const iso = c.scheduledAt || c.createdAt;
       const dayKey = isoToICTDateKey(iso);
+      const cmpMs = toMs(iso);
       const hasFailed = c.jobs.some((j) => j.status === "failed");
       const allPublished =
         c.jobs.length > 0 && c.jobs.every((j) => j.status === "published");
@@ -278,7 +285,24 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
             : "scheduled";
 
       for (const j of c.jobs) {
-        if (j.remotePostId) seenRemoteIds.add(`${j.platform}:${j.remotePostId}`);
+        if (j.remotePostId) {
+          seenRemoteIds.add(`${j.platform}:${j.remotePostId}`);
+          const tail = j.remotePostId.split("_").pop();
+          if (tail) seenRemoteIds.add(`${j.platform}:${tail}`);
+        }
+      }
+      if (c.jobs.some((j) => j.platform === "facebook")) {
+        fbCampaignKeys.push({
+          ms: cmpMs,
+          titleNorm: norm(c.title),
+          captionNorm: norm(c.baseCaption),
+        });
+      }
+      if (c.jobs.some((j) => j.platform === "youtube")) {
+        ytCampaignKeys.push({
+          ms: cmpMs,
+          titleNorm: norm(c.title),
+        });
       }
 
       const proj = projectBySlug.get(c.projectSlug);
@@ -290,7 +314,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
         firstComment: c.firstComment,
         isoTime: iso,
         dayKey,
-        sortMs: toMs(iso),
+        sortMs: cmpMs,
         status,
         platforms: c.jobs.map((j) => ({
           platform: j.platform,
@@ -311,6 +335,19 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
       if (seenRemoteIds.has(`youtube:${v.id}`)) continue;
       const iso = v.publishAt || v.publishedAt || "";
       if (!iso) continue;
+      const vMs = toMs(iso);
+      const vTitle = norm(v.title);
+      if (
+        ytCampaignKeys.some(
+          (k) =>
+            Math.abs(k.ms - vMs) <= 120_000 &&
+            k.titleNorm &&
+            (vTitle.startsWith(k.titleNorm.slice(0, 24)) ||
+              k.titleNorm.startsWith(vTitle.slice(0, 24))),
+        )
+      ) {
+        continue;
+      }
       const isScheduled = Boolean(v.publishAt) && toMs(v.publishAt) > nowMs;
       posts.push({
         id: `yt:${v.id}`,
@@ -319,7 +356,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
         caption: v.description || "",
         isoTime: iso,
         dayKey: isoToICTDateKey(iso),
-        sortMs: toMs(iso),
+        sortMs: vMs,
         status: isScheduled ? "scheduled" : "published",
         platforms: [
           {
@@ -336,11 +373,31 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
     }
 
     for (const p of fbPosts) {
-      if (seenRemoteIds.has(`facebook:${p.id}`)) continue;
+      const idTail = p.id.split("_").pop();
+      if (
+        seenRemoteIds.has(`facebook:${p.id}`) ||
+        (idTail && seenRemoteIds.has(`facebook:${idTail}`))
+      ) {
+        continue;
+      }
       const iso = p.scheduled_publish_time
         ? new Date(p.scheduled_publish_time * 1000).toISOString()
         : p.created_time || "";
       if (!iso) continue;
+      const fbMs = toMs(iso);
+      const fbMsg = norm(p.message);
+      // Deduplicate Facebook Reels whose Graph API /scheduled_posts ID ({page}_{post}) differs from Reel video ID
+      if (
+        fbCampaignKeys.some(
+          (k) =>
+            Math.abs(k.ms - fbMs) <= 120_000 &&
+            ((k.titleNorm && fbMsg.includes(k.titleNorm.slice(0, 24))) ||
+              (k.captionNorm && fbMsg.startsWith(k.captionNorm.slice(0, 24))) ||
+              !fbMsg),
+        )
+      ) {
+        continue;
+      }
       const isScheduled =
         Boolean(p.scheduled_publish_time) &&
         p.scheduled_publish_time! * 1000 > nowMs;
@@ -351,7 +408,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
         caption: p.message || "",
         isoTime: iso,
         dayKey: isoToICTDateKey(iso),
-        sortMs: toMs(iso),
+        sortMs: fbMs,
         status: isScheduled ? "scheduled" : "published",
         platforms: [
           {
@@ -380,6 +437,21 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
       setSelectedPost(null);
     }
   }, [allPosts, selectedPost]);
+
+  // Drop stale selections when posts reload
+  useEffect(() => {
+    const validIds = new Set(allPosts.map((p) => p.id));
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      const next = new Set<string>();
+      for (const id of prev) {
+        if (validIds.has(id)) next.add(id);
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [allPosts]);
 
   const statusCounts = useMemo(() => {
     const counts = {
@@ -630,6 +702,101 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
 
   const dayPosts = postsByDay[anchorDate] ?? [];
 
+  const visiblePosts = useMemo(() => {
+    if (viewMode === "day") return dayPosts;
+    if (viewMode === "week") {
+      return weekDays.flatMap((d) => postsByDay[d.key] ?? []);
+    }
+    return monthCells.flatMap((c) => postsByDay[c.key] ?? []);
+  }, [viewMode, dayPosts, weekDays, monthCells, postsByDay]);
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const selectAllVisible = () => {
+    setSelectMode(true);
+    setSelectedIds(new Set(visiblePosts.map((p) => p.id)));
+  };
+
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+  };
+
+  const toggleSelectMode = () => {
+    setSelectMode((prev) => {
+      if (prev) setSelectedIds(new Set());
+      return !prev;
+    });
+  };
+
+  const requestBulkDelete = () => {
+    const selectedPosts = allPosts.filter((p) => selectedIds.has(p.id));
+    if (selectedPosts.length === 0) return;
+
+    const cmpCount = selectedPosts.filter((p) => p.kind === "campaign").length;
+    const ytCount = selectedPosts.filter((p) => p.kind === "youtube").length;
+    const fbCount = selectedPosts.filter((p) => p.kind === "facebook").length;
+    const parts = [
+      cmpCount > 0 ? `${cmpCount} campaign${cmpCount === 1 ? "" : "s"}` : "",
+      ytCount > 0 ? `${ytCount} YouTube video${ytCount === 1 ? "" : "s"}` : "",
+      fbCount > 0 ? `${fbCount} Facebook post${fbCount === 1 ? "" : "s"}` : "",
+    ].filter(Boolean);
+
+    setDeleteTarget({
+      scope: "scheduled_post",
+      title: `Delete ${selectedPosts.length} selected post${selectedPosts.length === 1 ? "" : "s"}?`,
+      itemName: parts.join(" · "),
+      consequences: [
+        "Deletes all selected campaigns from the publishing queue and/or deletes selected YouTube and Facebook posts from their platforms.",
+        "All deletions are recorded in studio/studio.db.",
+      ],
+      safeNotes: ["Your local studio MP4 video files are NOT deleted."],
+      onConfirm: async () => {
+        let succeeded = 0;
+        let failed = 0;
+        let firstError = "";
+        for (const post of selectedPosts) {
+          try {
+            if (post.kind === "campaign" && post.campaign) {
+              await deleteCampaign(post.campaign.id);
+            } else if (post.kind === "youtube" && post.ytVideo) {
+              await deleteYouTubeVideo(post.ytVideo.id);
+            } else if (post.kind === "facebook" && post.fbPost) {
+              await deleteFacebookScheduledPost(post.fbPost.id);
+            }
+            succeeded += 1;
+          } catch (err) {
+            failed += 1;
+            if (!firstError) {
+              firstError = err instanceof Error ? err.message : "Delete failed";
+            }
+          }
+        }
+        setSelectedIds(new Set());
+        setSelectMode(false);
+        if (selectedPost && selectedPosts.some((p) => p.id === selectedPost.id)) {
+          setSelectedPost(null);
+        }
+        if (failed > 0) {
+          setError(
+            `Deleted ${succeeded} of ${selectedPosts.length} posts (${failed} failed: ${firstError}).`,
+          );
+        } else {
+          showNotice(
+            `Deleted ${succeeded} post${succeeded === 1 ? "" : "s"}.`,
+          );
+        }
+        await load();
+      },
+    });
+  };
+
   return (
     <div className="space-y-4">
       {/* Header & Controls */}
@@ -694,6 +861,20 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            onClick={toggleSelectMode}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-colors ${
+              selectMode
+                ? "bg-[#14171F] text-white border-[#14171F]"
+                : "bg-white text-[#374151] border-[#D1D5DB] hover:bg-[#F3F4F6]"
+            }`}
+            title="Select multiple posts to delete"
+          >
+            <CheckSquare className="h-3.5 w-3.5" />
+            {selectMode ? "Done" : "Select"}
+          </button>
 
           <button
             type="button"
@@ -815,6 +996,52 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
         </div>
       )}
 
+      {/* Multi-Select Bulk Action Bar */}
+      {(selectMode || selectedIds.size > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-md bg-[#EFF6FF] border border-[#BFDBFE] text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-[#1E3A8A]">
+              {selectedIds.size} selected
+            </span>
+            <button
+              type="button"
+              onClick={selectAllVisible}
+              disabled={visiblePosts.length === 0}
+              className="px-2.5 py-1 rounded border border-[#93C5FD] bg-white hover:bg-[#DBEAFE] text-[#1D4ED8] font-medium disabled:opacity-40"
+            >
+              Select All ({visiblePosts.length})
+            </button>
+            {selectedIds.size > 0 && (
+              <button
+                type="button"
+                onClick={clearSelection}
+                className="px-2.5 py-1 rounded border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-[#374151] font-medium"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={requestBulkDelete}
+              disabled={selectedIds.size === 0}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#DC2626] hover:bg-[#B91C1C] text-white font-semibold disabled:opacity-40"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete Selected ({selectedIds.size})
+            </button>
+            <button
+              type="button"
+              onClick={toggleSelectMode}
+              className="px-2.5 py-1.5 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-[#374151] font-medium"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Calendar Views */}
       {loading ? (
         <div className="bg-white border border-[#E5E7EB] rounded-lg p-12 flex items-center justify-center gap-2 text-xs text-[#6B7280]">
@@ -867,17 +1094,43 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                   <div className="space-y-1 flex-1">
                     {items.slice(0, 3).map((post) => {
                       const st = STATUS_STYLE[post.status];
+                      const isSelected = selectedIds.has(post.id);
                       return (
                         <button
                           key={post.id}
                           type="button"
-                          onClick={() => setSelectedPost(post)}
-                          className={`w-full text-left px-1.5 py-1 rounded-sm border-l-2 ${st.border} bg-[#F9FAFB] hover:bg-[#EFF6FF] transition-colors flex items-center gap-1.5 min-w-0`}
+                          onClick={() =>
+                            selectMode
+                              ? toggleSelect(post.id)
+                              : setSelectedPost(post)
+                          }
+                          className={`w-full text-left px-1.5 py-1 rounded-sm border-l-2 ${st.border} transition-colors flex items-center gap-1.5 min-w-0 ${
+                            isSelected
+                              ? "bg-[#EFF6FF] ring-1 ring-[#2563EB]"
+                              : "bg-[#F9FAFB] hover:bg-[#EFF6FF]"
+                          }`}
                         >
-                          <PlatformIcon
-                            platform={post.platforms[0]?.platform ?? "youtube"}
-                            size={12}
-                          />
+                          {(selectMode || isSelected) && (
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleSelect(post.id)}
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={`Select ${post.title}`}
+                              className="h-3 w-3 rounded border-[#9CA3AF] text-[#2563EB] shrink-0 cursor-pointer"
+                            />
+                          )}
+                          <span className="inline-flex items-center gap-0.5 shrink-0">
+                            {Array.from(
+                              new Set(
+                                post.platforms.length > 0
+                                  ? post.platforms.map((pl) => pl.platform)
+                                  : (["youtube"] as SocialPlatform[]),
+                              ),
+                            ).map((pl) => (
+                              <PlatformIcon key={pl} platform={pl} size={12} />
+                            ))}
+                          </span>
                           <span className="text-[10px] font-mono text-[#6B7280] shrink-0 hidden sm:inline">
                             {formatICTTime(post.isoTime).replace(/ (AM|PM)/, "$1")}
                           </span>
@@ -952,21 +1205,41 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                     ) : (
                       items.map((post) => {
                         const st = STATUS_STYLE[post.status];
+                        const isSelected = selectedIds.has(post.id);
                         return (
                           <div
                             key={post.id}
-                            onClick={() => setSelectedPost(post)}
+                            onClick={() =>
+                              selectMode
+                                ? toggleSelect(post.id)
+                                : setSelectedPost(post)
+                            }
                             role="button"
                             tabIndex={0}
                             onKeyDown={(e) => {
                               if (e.key === "Enter" || e.key === " ") {
-                                setSelectedPost(post);
+                                if (selectMode) toggleSelect(post.id);
+                                else setSelectedPost(post);
                               }
                             }}
-                            className={`p-2 rounded border border-[#E5E7EB] border-l-2 ${st.border} bg-white hover:border-[#BFDBFE] transition-colors cursor-pointer space-y-1.5`}
+                            className={`p-2 rounded border border-l-2 ${st.border} transition-colors cursor-pointer space-y-1.5 ${
+                              isSelected
+                                ? "border-[#93C5FD] ring-2 ring-[#2563EB] bg-[#EFF6FF]/60"
+                                : "border-[#E5E7EB] bg-white hover:border-[#BFDBFE]"
+                            }`}
                           >
                             <div className="flex items-center justify-between gap-1 text-[10px]">
-                              <span className="font-mono text-[#374151] inline-flex items-center gap-1">
+                              <span className="font-mono text-[#374151] inline-flex items-center gap-1.5">
+                                {(selectMode || isSelected) && (
+                                  <input
+                                    type="checkbox"
+                                    checked={isSelected}
+                                    onChange={() => toggleSelect(post.id)}
+                                    onClick={(e) => e.stopPropagation()}
+                                    aria-label={`Select ${post.title}`}
+                                    className="h-3.5 w-3.5 rounded border-[#9CA3AF] text-[#2563EB] cursor-pointer"
+                                  />
+                                )}
                                 <Clock className="h-2.5 w-2.5 text-[#9CA3AF]" />
                                 {formatICTTime(post.isoTime)}
                               </span>
@@ -1047,20 +1320,42 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
             <div className="divide-y divide-[#E5E7EB]">
               {dayPosts.map((post) => {
                 const st = STATUS_STYLE[post.status];
+                const isSelected = selectedIds.has(post.id);
                 return (
                   <div
                     key={post.id}
-                    className={`p-4 border-l-4 ${st.border} flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#FAFAF8] transition-colors`}
+                    className={`p-4 border-l-4 ${st.border} flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
+                      isSelected
+                        ? "bg-[#EFF6FF]/60"
+                        : "hover:bg-[#FAFAF8]"
+                    }`}
                   >
                     <div
-                      onClick={() => setSelectedPost(post)}
+                      onClick={() =>
+                        selectMode
+                          ? toggleSelect(post.id)
+                          : setSelectedPost(post)
+                      }
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter") setSelectedPost(post);
+                        if (e.key === "Enter") {
+                          if (selectMode) toggleSelect(post.id);
+                          else setSelectedPost(post);
+                        }
                       }}
                       className="flex items-start gap-3.5 min-w-0 flex-1 cursor-pointer"
                     >
+                      {(selectMode || isSelected) && (
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleSelect(post.id)}
+                          onClick={(e) => e.stopPropagation()}
+                          aria-label={`Select ${post.title}`}
+                          className="mt-1 h-4 w-4 rounded border-[#9CA3AF] text-[#2563EB] shrink-0 cursor-pointer"
+                        />
+                      )}
                       {post.thumbnailUrl ? (
                         <img
                           src={post.thumbnailUrl}
