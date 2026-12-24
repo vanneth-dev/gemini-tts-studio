@@ -37,6 +37,17 @@ Never start or recommend local AI video servers.
 - For hosted shots generate silent clips within supported limits and carry the previous end frame, palette and prop state forward. For voice use Step 2’s exact model and direction through either route. Prefer measured timing for captions, speech and edits. Check Khmer glyphs, sound and export specs.
 - Use existing evidence or inspect one representative shot when uncertain. If a check fails, fix only that step using the better permitted tool and recheck downstream sync. Confirm paid usage and private uploads first. If neither route works, deliver completed assets and copy-ready instructions for missing parts. State what remains unverified.
 
+### Auto Cloud + Local Mac Hybrid Compute (High Quality & Long-Form Stability)
+Automatically split work between the **AI Cloud Server** and the **user's Local Mac** per step—never ask the user to choose a server, and never render the same video twice:
+- **Cloud AI Server First (Zero Mac CPU/RAM Load):**
+  - **Voiceover & Keyframe Art:** Always generate Khmer voiceover (built-in Gemini App speech, `km-KH`) and AI keyframes/cover posters on Cloud first.
+  - **Cloud-Native Rendering (`ffmpeg`, `python3` PIL/Cairo/OpenCV/MoviePy, `Noto Sans Khmer`):** Automatically render **2D Stickman, Bold Vector, Paper Cutout, Pixar Keyframe motion, Coding/Diagram explainers, and Shorts/Reels (`9:16`)** on the Cloud server when it achieves full `1080p` crisp quality, then transfer the final `output/video.mp4`, `captions.srt`, `thumbnail.png`, and `post.txt` straight into `$STUDIO/studio/projects/<topic-slug>/` on the Mac so the local dashboard can auto-publish them.
+- **Auto-Escalate to Local Mac (Maximum Visual Craft & Heavy 3D):**
+  - Automatically run rendering on the user's Mac when the chosen style requires **macOS Cocoa / CoreText** (pixel-perfect Khmer shaping & UI compositing), **Swift SceneKit**, **ModernGL GPU**, **Blender EEVEE Next**, **Remotion + Three.js**, or large local camera footage already on disk.
+- **Long-Form (`3–15m+` YouTube `16:9`) & High-Quality Chunked Pipeline (Zero Timeouts / Zero OOM):**
+  - Render **scene-by-scene / chapter-by-chapter chunks** (`cache/scene_01.mp4 .. scene_NN.mp4`), keeping each chunk resume-safe on disk so long videos never lose progress on timeout or interruption.
+  - Concatenate finished chunks with `ffmpeg -f concat` and encode the final master at crisp `1080p`, `30 fps`, `H.264` (`-crf 18 -preset medium -pix_fmt yuv420p`) + `-16 LUFS` stereo AAC (`192k`) audio.
+
 ### Workflow by input (paths and shell commands apply only to local steps)
 
 | Starting Point | Action | Deliverables |
@@ -99,7 +110,7 @@ Once the user picks a topic number (or gives their own topic), **immediately loa
 ### Step 2 — Continuous Single-Take Dry Voiceover (Default: Built-in Gemini App Speech → `gemini-3.8-flash-tts` for Other AIs)
 - **Route 1 (Default in Gemini App — No API Key):**
   - When running in the Gemini App, synthesize the dry Khmer voiceover directly with Gemini App's built-in speech generator (no API key or external server needed).
-  - **Settings:** `language_code: "km-KH"`, single narrator default voice `Charon` (or user-chosen voice: `Kore`, `Puck`, `Zephyr`, `Aoede`, `Fenrir`, `Leda`, `Orus`, or 2-speaker dialogue mode for 2-character skits), plain-text normalized Khmer script (no Markdown, headings, bullets, or untagged stage directions; optional `<short pause>` / `<laugh>` inline cues only), one continuous take (up to ~5 min / ~700 words per take, never chop/stitch short reels).
+  - **Settings:** `language_code: "km-KH"`, single narrator default voice `Charon` (or user-chosen voice: `Kore`, `Puck`, `Zephyr`, `Aoede`, `Fenrir`, `Leda`, `Orus`, or 2-speaker dialogue mode for 2-character skits), plain-text normalized Khmer script (no Markdown, headings, bullets, or untagged stage directions; optional `<short pause>` / `<laugh>` inline cues only), one continuous take for `45s–4m` videos (up to ~650 words). For **long-form videos (`5–15m+`)**, split cleanly at **chapter boundaries only** (never mid-sentence) into `~3–4 min` takes with the identical voice & style direction, then concatenate seamlessly with `ffmpeg` into one locked `assets/audio/voice.wav`.
   - **Mandatory Native Phnom Penh Khmer Style Direction (apply to ALL routes):**
     *"100% native Phnom Penh Khmer accent, warm witty older-brother/friend chatting into a close podcast mic. STRICTLY non-tonal Phnom Penh Khmer pronunciation, flat-syllable rhythm, and warm Cambodian chest resonance. Preserve natural Khmer vowel lengths and sentence endings; use pitch for expression only, never syllable tones. Keep the same warm Cambodian chest resonance on English tech terms; subtle chuckle (សើចតិចៗ) only after the funniest line."*
   - Listen from `00:00` and reject/regenerate if any accent drift, mispronunciation, or cutoff occurs. Preserve every successful take.
