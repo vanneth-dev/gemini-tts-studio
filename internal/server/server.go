@@ -43,6 +43,7 @@ func New(cfg AppConfig) *Server {
 		},
 	}
 	srv.seedEnvDestinations()
+	srv.reencryptLegacyDestinations()
 	srv.startCampaignWorker()
 	return srv
 }

@@ -43,6 +43,7 @@ func (s *Server) registerRoutes(mux *http.ServeMux, webRoot fs.FS) {
 
 	// Multi-Platform, Multi-Account Hub & Automation APIs
 	mux.HandleFunc("GET /api/destinations", s.handleListDestinations)
+	mux.HandleFunc("GET /api/destinations/{id}/credentials", s.handleGetDestinationCredentials)
 	mux.HandleFunc("POST /api/destinations", s.handleCreateDestination)
 	mux.HandleFunc("PUT /api/destinations/{id}", s.handleUpdateDestination)
 	mux.HandleFunc("DELETE /api/destinations/{id}", s.handleDeleteDestination)

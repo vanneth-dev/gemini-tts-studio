@@ -15,20 +15,37 @@ import (
 )
 
 // TokenCipher provides AES-256-GCM authenticated encryption for OAuth and API tokens stored in SQLite.
+// Primary key comes from STUDIO_ENCRYPTION_KEY in .env (generated via `openssl rand -base64 32`).
+// If a legacy studio/.secret.key file exists, it is retained as a read-only fallback so existing
+// SQLite rows can be transparently decrypted and auto-migrated to the .env key on startup.
 type TokenCipher struct {
-	key []byte
+	key       []byte
+	legacyKey []byte
+	source    string // "env" | "file" | "fallback"
 }
 
 func newTokenCipher(studioRoot string) *TokenCipher {
-	if envKey := strings.TrimSpace(os.Getenv("STUDIO_ENCRYPTION_KEY")); envKey != "" {
-		sum := sha256.Sum256([]byte(envKey))
-		return &TokenCipher{key: sum[:]}
+	keyPath := filepath.Join(studioRoot, "studio", ".secret.key")
+	var fileKey []byte
+	if raw, err := os.ReadFile(keyPath); err == nil && len(bytesTrimSpace(raw)) >= 16 {
+		sum := sha256.Sum256(bytesTrimSpace(raw))
+		fileKey = sum[:]
 	}
 
-	keyPath := filepath.Join(studioRoot, "studio", ".secret.key")
-	if raw, err := os.ReadFile(keyPath); err == nil && len(bytesTrimSpace(raw)) >= 32 {
-		sum := sha256.Sum256(bytesTrimSpace(raw))
-		return &TokenCipher{key: sum[:]}
+	if envKey := strings.TrimSpace(os.Getenv("STUDIO_ENCRYPTION_KEY")); envKey != "" {
+		sum := sha256.Sum256([]byte(envKey))
+		return &TokenCipher{
+			key:       sum[:],
+			legacyKey: fileKey,
+			source:    "env",
+		}
+	}
+
+	if len(fileKey) > 0 {
+		return &TokenCipher{
+			key:    fileKey,
+			source: "file",
+		}
 	}
 
 	randomBytes := make([]byte, 32)
@@ -37,12 +54,25 @@ func newTokenCipher(studioRoot string) *TokenCipher {
 		encoded := base64.StdEncoding.EncodeToString(randomBytes)
 		_ = os.WriteFile(keyPath, []byte(encoded+"\n"), 0o600)
 		sum := sha256.Sum256([]byte(encoded))
-		return &TokenCipher{key: sum[:]}
+		return &TokenCipher{
+			key:    sum[:],
+			source: "file",
+		}
 	}
 
 	// Deterministic fallback only if rand.Reader fails
 	sum := sha256.Sum256([]byte("gemini-tts-studio-local-fallback-key"))
-	return &TokenCipher{key: sum[:]}
+	return &TokenCipher{
+		key:    sum[:],
+		source: "fallback",
+	}
+}
+
+func (c *TokenCipher) Source() string {
+	if c == nil || c.source == "" {
+		return "unknown"
+	}
+	return c.source
 }
 
 func bytesTrimSpace(b []byte) []byte {
@@ -70,7 +100,7 @@ func (c *TokenCipher) EncryptMap(creds map[string]string) (string, error) {
 	return "enc:v1:" + base64.StdEncoding.EncodeToString(sealed), nil
 }
 
-func (c *TokenCipher) DecryptMap(encoded string) (map[string]string, error) {
+func decryptMapWithKey(encoded string, key []byte) (map[string]string, error) {
 	encoded = strings.TrimSpace(encoded)
 	if encoded == "" {
 		return map[string]string{}, nil
@@ -80,7 +110,7 @@ func (c *TokenCipher) DecryptMap(encoded string) (map[string]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid encrypted credentials encoding: %w", err)
 	}
-	block, err := aes.NewCipher(c.key)
+	block, err := aes.NewCipher(key)
 	if err != nil {
 		return nil, err
 	}
@@ -104,6 +134,33 @@ func (c *TokenCipher) DecryptMap(encoded string) (map[string]string, error) {
 		out = map[string]string{}
 	}
 	return out, nil
+}
+
+func (c *TokenCipher) DecryptMap(encoded string) (map[string]string, error) {
+	out, err := decryptMapWithKey(encoded, c.key)
+	if err == nil {
+		return out, nil
+	}
+	if len(c.legacyKey) > 0 {
+		if legacyOut, legacyErr := decryptMapWithKey(encoded, c.legacyKey); legacyErr == nil {
+			return legacyOut, nil
+		}
+	}
+	return nil, err
+}
+
+// NeedsMigration reports whether encoded ciphertext was encrypted with the legacy key
+// and should be re-encrypted with the active primary key (STUDIO_ENCRYPTION_KEY).
+func (c *TokenCipher) NeedsMigration(encoded string) bool {
+	encoded = strings.TrimSpace(encoded)
+	if encoded == "" || len(c.legacyKey) == 0 {
+		return false
+	}
+	if _, err := decryptMapWithKey(encoded, c.key); err == nil {
+		return false
+	}
+	_, legacyErr := decryptMapWithKey(encoded, c.legacyKey)
+	return legacyErr == nil
 }
 
 func maskSecret(s string) string {

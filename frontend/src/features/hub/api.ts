@@ -13,6 +13,8 @@ export interface SocialDestination {
   name: string;
   handle: string;
   accountIdentifier: string;
+  credentials?: Record<string, string>;
+  encryptionSource?: "env" | "file" | "fallback" | string;
   hasCredentials: boolean;
   credentialHint?: string;
   enabled: boolean;
@@ -241,8 +243,10 @@ export const PLATFORM_META: Record<
 };
 
 // --- Destinations ---
-export async function listDestinations(): Promise<SocialDestination[]> {
-  const { data } = await publicApi.get<{ destinations: SocialDestination[] }>("/destinations");
+export async function listDestinations(includeCredentials = false): Promise<SocialDestination[]> {
+  const { data } = await publicApi.get<{ destinations: SocialDestination[] }>("/destinations", {
+    params: includeCredentials ? { includeCredentials: "true" } : undefined,
+  });
   return data.destinations ?? [];
 }
 

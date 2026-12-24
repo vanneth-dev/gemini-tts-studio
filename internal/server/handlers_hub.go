@@ -17,9 +17,42 @@ func (s *Server) handleListDestinations(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	includeCreds := strings.EqualFold(r.URL.Query().Get("includeCredentials"), "true") ||
+		r.URL.Query().Get("decrypt") == "1"
+	src := s.cipher.Source()
+	for i := range items {
+		items[i].EncryptionSource = src
+		if includeCreds && strings.TrimSpace(items[i].EncryptedCreds) != "" {
+			if creds, err := s.cipher.DecryptMap(items[i].EncryptedCreds); err == nil {
+				items[i].Credentials = creds
+			}
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":           true,
-		"destinations": items,
+		"ok":               true,
+		"encryptionSource": src,
+		"destinations":     items,
+	})
+}
+
+func (s *Server) handleGetDestinationCredentials(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(r.PathValue("id"))
+	dest, err := s.socialDB.GetDestination(id)
+	if err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	creds, err := s.cipher.DecryptMap(dest.EncryptedCreds)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to decrypt credentials: "+err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":               true,
+		"id":               dest.ID,
+		"platform":         dest.Platform,
+		"encryptionSource": s.cipher.Source(),
+		"credentials":      creds,
 	})
 }
 
@@ -99,6 +132,8 @@ func (s *Server) handleCreateDestination(w http.ResponseWriter, r *http.Request)
 		Detail:          fmt.Sprintf("Connected %s destination (%s)", dest.Platform, dest.Name),
 	})
 
+	dest.Credentials = cleanCreds
+	dest.EncryptionSource = s.cipher.Source()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":          true,
 		"destination": dest,
@@ -173,6 +208,10 @@ func (s *Server) handleUpdateDestination(w http.ResponseWriter, r *http.Request)
 		Status:          "ok",
 		Detail:          fmt.Sprintf("Updated destination %s (enabled=%v)", existing.Name, existing.Enabled),
 	})
+	if creds, err := s.cipher.DecryptMap(existing.EncryptedCreds); err == nil {
+		existing.Credentials = creds
+	}
+	existing.EncryptionSource = s.cipher.Source()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":          true,
 		"destination": existing,

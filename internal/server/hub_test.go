@@ -212,3 +212,53 @@ func TestMMOPostParserAndICTSlots(t *testing.T) {
 		t.Fatalf("expected second open slot on Dec 25 12:00, got %s", slots[1].In(ict).Format("2006-01-02 15:04"))
 	}
 }
+
+func TestEnvKeyEncryptionAndLegacyMigration(t *testing.T) {
+	tmp := t.TempDir()
+
+	// 1. Encrypt with legacy studio/.secret.key (no STUDIO_ENCRYPTION_KEY in env)
+	t.Setenv("STUDIO_ENCRYPTION_KEY", "")
+	legacyCipher := newTokenCipher(tmp)
+	if legacyCipher.Source() != "file" {
+		t.Fatalf("expected file source when env key unset, got %q", legacyCipher.Source())
+	}
+	orig := map[string]string{
+		"clientId":     "123.apps.googleusercontent.com",
+		"clientSecret": "GOCSPX-super-secret",
+		"refreshToken": "1//0g-refresh-token",
+	}
+	legacyEnc, err := legacyCipher.EncryptMap(orig)
+	if err != nil {
+		t.Fatalf("legacy EncryptMap failed: %v", err)
+	}
+
+	// 2. Switch to STUDIO_ENCRYPTION_KEY (.env): should decrypt legacy ciphertext and flag NeedsMigration
+	t.Setenv("STUDIO_ENCRYPTION_KEY", "test-openssl-base64-key-32-bytes-long==")
+	envCipher := newTokenCipher(tmp)
+	if envCipher.Source() != "env" {
+		t.Fatalf("expected env source when STUDIO_ENCRYPTION_KEY is set, got %q", envCipher.Source())
+	}
+	if !envCipher.NeedsMigration(legacyEnc) {
+		t.Fatalf("expected legacy ciphertext to need migration to env key")
+	}
+	dec, err := envCipher.DecryptMap(legacyEnc)
+	if err != nil {
+		t.Fatalf("envCipher failed to decrypt legacy ciphertext: %v", err)
+	}
+	if dec["refreshToken"] != orig["refreshToken"] || dec["clientSecret"] != orig["clientSecret"] {
+		t.Fatalf("migrated decrypt mismatch: got %+v", dec)
+	}
+
+	// 3. Re-encrypt with env key: NeedsMigration becomes false and decrypts cleanly
+	reEnc, err := envCipher.EncryptMap(dec)
+	if err != nil {
+		t.Fatalf("re-encrypt failed: %v", err)
+	}
+	if envCipher.NeedsMigration(reEnc) {
+		t.Fatalf("expected freshly encrypted ciphertext not to need migration")
+	}
+	dec2, err := envCipher.DecryptMap(reEnc)
+	if err != nil || dec2["clientId"] != orig["clientId"] {
+		t.Fatalf("envCipher roundtrip failed: %v %+v", err, dec2)
+	}
+}

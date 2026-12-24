@@ -1,7 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  Check,
   CheckCircle2,
+  Copy,
+  Eye,
+  EyeOff,
   FolderPlus,
+  KeyRound,
   Layers,
   Plus,
   RefreshCw,
@@ -85,9 +90,11 @@ export const AccountsPage: React.FC = () => {
   const [savingDest, setSavingDest] = useState(false);
   const [checkingId, setCheckingId] = useState<string | null>(null);
 
-  // Reconnect inline state
+  // Reconnect inline state & decrypted key display controls
   const [reconnectId, setReconnectId] = useState<string | null>(null);
   const [reconnectCreds, setReconnectCreds] = useState<Record<string, string>>({});
+  const [hiddenCredsById, setHiddenCredsById] = useState<Record<string, boolean>>({});
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Destination Group Form
   const [groupName, setGroupName] = useState("");
@@ -96,10 +103,20 @@ export const AccountsPage: React.FC = () => {
   const [groupSelectedIds, setGroupSelectedIds] = useState<string[]>([]);
   const [savingGroup, setSavingGroup] = useState(false);
 
+  const handleCopySecret = async (copyId: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(copyId);
+      window.setTimeout(() => setCopiedKey((prev) => (prev === copyId ? null : prev)), 1600);
+    } catch {
+      // clipboard unavailable
+    }
+  };
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [d, g] = await Promise.all([listDestinations(), listDestinationGroups()]);
+      const [d, g] = await Promise.all([listDestinations(true), listDestinationGroups()]);
       setDestinations(d);
       setGroups(g);
     } catch (err) {
@@ -151,7 +168,13 @@ export const AccountsPage: React.FC = () => {
     setErrorMsg(null);
     try {
       const res = await checkDestination(id);
-      setDestinations((prev) => prev.map((d) => (d.id === id ? res.destination : d)));
+      setDestinations((prev) =>
+        prev.map((d) =>
+          d.id === id
+            ? { ...res.destination, credentials: d.credentials, encryptionSource: d.encryptionSource }
+            : d,
+        ),
+      );
       if (res.ok) {
         setSuccessMsg(`Verified "${res.destination.name}" — ready to publish.`);
       } else {
@@ -509,25 +532,92 @@ export const AccountsPage: React.FC = () => {
                   </p>
                 )}
 
+                {d.credentials && Object.keys(d.credentials).length > 0 && (
+                  <div className="rounded-[4px] border border-[#E5E7EB] bg-[#F9FAFB] p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#374151]">
+                        <KeyRound className="h-3 w-3 text-[#2563EB]" />
+                        Decrypted Keys
+                        <span className="font-normal text-[#6B7280]">
+                          · encrypted in DB ({d.encryptionSource === "env" ? ".env key" : "local key"})
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setHiddenCredsById((prev) => ({ ...prev, [d.id]: !prev[d.id] }))
+                        }
+                        className="inline-flex items-center gap-1 text-[10px] font-medium text-[#2563EB] hover:underline"
+                      >
+                        {hiddenCredsById[d.id] ? (
+                          <>
+                            <Eye className="h-3 w-3" /> Show
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff className="h-3 w-3" /> Hide
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <div className="space-y-1">
+                      {Object.entries(d.credentials).map(([k, val]) => {
+                        const fieldMeta = CREDENTIAL_FIELDS[d.platform]?.find((f) => f.key === k);
+                        const copyId = `${d.id}:${k}`;
+                        const isHidden = Boolean(hiddenCredsById[d.id]);
+                        return (
+                          <div
+                            key={k}
+                            className="flex items-center justify-between gap-2 rounded bg-white border border-[#E5E7EB] px-2 py-1"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[10px] font-medium text-[#6B7280]">
+                                {fieldMeta?.label ?? k}
+                              </div>
+                              <div className="font-mono text-[11px] text-[#111827] break-all select-all">
+                                {isHidden ? "••••••••••••••••••••••••" : val}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopySecret(copyId, val)}
+                              title="Copy decrypted value"
+                              className="p-1 rounded hover:bg-[#F3F4F6] text-[#6B7280] hover:text-[#111827] shrink-0"
+                            >
+                              {copiedKey === copyId ? (
+                                <Check className="h-3.5 w-3.5 text-[#16A34A]" />
+                              ) : (
+                                <Copy className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {reconnectId === d.id && (
                   <div className="p-2.5 rounded-[4px] bg-[#F9FAFB] border border-[#D1D5DB] space-y-2">
                     <div className="text-[11px] font-medium text-[#14171F]">
-                      Update Encrypted Tokens for {d.name}
+                      Edit &amp; Re-Encrypt Keys for {d.name}
                     </div>
                     {CREDENTIAL_FIELDS[d.platform].map((f) => (
-                      <input
-                        key={f.key}
-                        type={f.secret ? "password" : "text"}
-                        placeholder={f.label}
-                        value={reconnectCreds[f.key] ?? ""}
-                        onChange={(e) =>
-                          setReconnectCreds((prev) => ({
-                            ...prev,
-                            [f.key]: e.target.value,
-                          }))
-                        }
-                        className="w-full px-2 py-1 rounded-md border border-[#D8DCE6] bg-white font-mono text-[11px]"
-                      />
+                      <label key={f.key} className="block space-y-0.5">
+                        <span className="text-[10px] font-medium text-[#4B5563]">{f.label}</span>
+                        <input
+                          type="text"
+                          placeholder={f.placeholder}
+                          value={reconnectCreds[f.key] ?? ""}
+                          onChange={(e) =>
+                            setReconnectCreds((prev) => ({
+                              ...prev,
+                              [f.key]: e.target.value,
+                            }))
+                          }
+                          className="w-full px-2 py-1 rounded-md border border-[#D8DCE6] bg-white font-mono text-[11px]"
+                        />
+                      </label>
                     ))}
                     <div className="flex justify-end gap-1.5">
                       <button
@@ -542,7 +632,7 @@ export const AccountsPage: React.FC = () => {
                         onClick={() => void handleSaveReconnect(d)}
                         className="px-2.5 py-1 rounded-[3px] bg-[#3B82F6] text-white text-[11px] font-medium"
                       >
-                        Save Tokens
+                        Save &amp; Encrypt
                       </button>
                     </div>
                   </div>
@@ -562,12 +652,17 @@ export const AccountsPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        setReconnectId(reconnectId === d.id ? null : d.id);
-                        setReconnectCreds({});
+                        if (reconnectId === d.id) {
+                          setReconnectId(null);
+                          setReconnectCreds({});
+                        } else {
+                          setReconnectId(d.id);
+                          setReconnectCreds({ ...(d.credentials ?? {}) });
+                        }
                       }}
                       className="px-2 py-1 rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F9FAFB] text-[11px] text-[#374151]"
                     >
-                      Reconnect
+                      Edit Keys
                     </button>
                   </div>
                   <button

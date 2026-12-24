@@ -13,21 +13,23 @@ import (
 // --- Multi-Platform & Automation Domain Models ---
 
 type SocialDestination struct {
-	ID                 string `json:"id"`
-	Platform           string `json:"platform"` // facebook | youtube | telegram | tiktok | instagram
-	Name               string `json:"name"`
-	Handle             string `json:"handle"`
-	AccountIdentifier  string `json:"accountIdentifier"` // Page ID, Channel ID, Chat ID, IG User ID, TikTok Open ID
-	EncryptedCreds     string `json:"-"`
-	HasCredentials     bool   `json:"hasCredentials"`
-	CredentialHint     string `json:"credentialHint,omitempty"`
-	Enabled            bool   `json:"enabled"`
-	Status             string `json:"status"` // connected | unverified | needs_reconnect | error
-	PermissionsSummary string `json:"permissionsSummary"`
-	LastCheckedAt      string `json:"lastCheckedAt"`
-	LastError          string `json:"lastError"`
-	CreatedAt          string `json:"createdAt"`
-	UpdatedAt          string `json:"updatedAt"`
+	ID                 string            `json:"id"`
+	Platform           string            `json:"platform"` // facebook | youtube | telegram | tiktok | instagram
+	Name               string            `json:"name"`
+	Handle             string            `json:"handle"`
+	AccountIdentifier  string            `json:"accountIdentifier"` // Page ID, Channel ID, Chat ID, IG User ID, TikTok Open ID
+	EncryptedCreds     string            `json:"-"`
+	Credentials        map[string]string `json:"credentials,omitempty"` // Decrypted on demand for UI display; never stored plaintext in SQLite
+	EncryptionSource   string            `json:"encryptionSource,omitempty"`
+	HasCredentials     bool              `json:"hasCredentials"`
+	CredentialHint     string            `json:"credentialHint,omitempty"`
+	Enabled            bool              `json:"enabled"`
+	Status             string            `json:"status"` // connected | unverified | needs_reconnect | error
+	PermissionsSummary string            `json:"permissionsSummary"`
+	LastCheckedAt      string            `json:"lastCheckedAt"`
+	LastError          string            `json:"lastError"`
+	CreatedAt          string            `json:"createdAt"`
+	UpdatedAt          string            `json:"updatedAt"`
 }
 
 type DestinationGroup struct {
@@ -335,6 +337,39 @@ func (s *Server) seedEnvDestinations() {
 				UpdatedAt:          now,
 			})
 		}
+	}
+}
+
+// reencryptLegacyDestinations automatically re-encrypts any SQLite destination rows
+// that were encrypted with the legacy studio/.secret.key using the active STUDIO_ENCRYPTION_KEY.
+func (s *Server) reencryptLegacyDestinations() {
+	if s.socialDB == nil || !s.socialDB.ready || s.cipher == nil {
+		return
+	}
+	dests, err := s.socialDB.ListDestinations()
+	if err != nil {
+		return
+	}
+	migrated := 0
+	for _, d := range dests {
+		if !s.cipher.NeedsMigration(d.EncryptedCreds) {
+			continue
+		}
+		creds, err := s.cipher.DecryptMap(d.EncryptedCreds)
+		if err != nil {
+			continue
+		}
+		newEnc, err := s.cipher.EncryptMap(creds)
+		if err != nil {
+			continue
+		}
+		d.EncryptedCreds = newEnc
+		if err := s.socialDB.UpsertDestination(d); err == nil {
+			migrated++
+		}
+	}
+	if migrated > 0 {
+		log.Printf("Re-encrypted %d destination credential record(s) in studio/studio.db with STUDIO_ENCRYPTION_KEY (.env)", migrated)
 	}
 }
 
