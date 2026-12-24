@@ -299,7 +299,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 bg-[var(--studio-surface)] border-t-2 border-t-[var(--studio-primary)] border-b border-[var(--studio-border)] px-4 md:px-6 h-12 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 bg-[var(--studio-surface)] border-b border-[var(--studio-border)] px-4 md:px-6 h-12 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"

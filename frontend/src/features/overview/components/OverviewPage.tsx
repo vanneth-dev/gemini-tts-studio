@@ -701,7 +701,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             value: unscheduled.length,
             sub: `${renderedVideos.length} rendered · ${files.length} voices`,
             valueClass: "text-[#4F46E5]",
-            accentBar: "border-t-2 border-t-[#4F46E5]",
             to: "/projects",
           },
           {
@@ -709,7 +708,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             value: stats.scheduledTotal,
             sub: `${summary?.pendingApproval ?? 0} pending approval`,
             valueClass: "text-[#0284C7]",
-            accentBar: "border-t-2 border-t-[#0284C7]",
             to: "/calendar",
           },
           {
@@ -717,7 +715,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             value: stats.publishedToday,
             sub: `${summary?.publishedJobs ?? 0} total · ${summary?.connectedPlatforms ?? 0} platforms`,
             valueClass: "text-[#059669]",
-            accentBar: "border-t-2 border-t-[#059669]",
             to: "/analytics",
           },
           {
@@ -733,10 +730,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               totalFailed > 0
                 ? "text-[#E11D48]"
                 : "text-[#D97706]",
-            accentBar:
-              totalFailed > 0
-                ? "border-t-2 border-t-[#E11D48]"
-                : "border-t-2 border-t-[#D97706]",
             to: totalFailed > 0 ? "/publish?tab=queue" : "/automation",
           },
         ].map((kpi) => (
@@ -744,7 +737,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             key={kpi.label}
             type="button"
             onClick={() => navigate(kpi.to)}
-            className={`group p-4 text-left hover:bg-[var(--studio-surface-subtle)] transition-colors ${kpi.accentBar}`}
+            className="group p-4 text-left hover:bg-[var(--studio-surface-subtle)] transition-colors"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-[var(--studio-muted)]">
@@ -769,7 +762,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       </section>
 
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div className="lg:col-span-5 studio-card border-t-2 border-t-[#7C3AED] flex flex-col justify-between">
+        <div className="lg:col-span-5 studio-card flex flex-col justify-between">
           <div className="p-4 space-y-4">
             <div className="flex items-start justify-between gap-2 pb-3 border-b border-[var(--studio-border)]">
               <div>
@@ -875,7 +868,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           </div>
         </div>
 
-        <div className="lg:col-span-7 studio-card border-t-2 border-t-[#2563EB] flex flex-col justify-between">
+        <div className="lg:col-span-7 studio-card flex flex-col justify-between">
           <div className="p-4 space-y-4">
             <div className="flex items-start justify-between gap-2 pb-3 border-b border-[var(--studio-border)]">
               <div>
