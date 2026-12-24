@@ -1,15 +1,27 @@
 @import "tailwindcss";
 
+@theme {
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --radius-3xl: 4px;
+}
+
 @layer base {
   :root {
-    --studio-bg: #f6f6f3;
+    --studio-bg: #fafafa;
     --studio-surface: #ffffff;
-    --studio-surface-subtle: #f9fafb;
-    --studio-ink: #111827;
-    --studio-secondary: #374151;
-    --studio-muted: #525866;
-    --studio-border: #e5e7eb;
-    --studio-border-strong: #d1d5db;
+    --studio-surface-subtle: #f4f4f5;
+    --studio-ink: #09090b;
+    --studio-secondary: #3f3f46;
+    --studio-muted: #52525b;
+    --studio-border: #e4e4e7;
+    --studio-border-strong: #d4d4d8;
+    --studio-primary: #18181b;
+    --studio-primary-hover: #27272a;
     --studio-accent: #1d4ed8;
     --studio-accent-hover: #1e40af;
     --studio-accent-soft: #eff6ff;
@@ -65,16 +77,16 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #d1d5db;
-    border-radius: 9999px;
+    background: #d4d4d8;
+    border-radius: 2px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #9ca3af;
+    background: #a1a1aa;
   }
 }
 
 @layer components {
   .studio-card {
-    @apply bg-[var(--studio-surface)] border border-[var(--studio-border)] rounded-lg shadow-[0_1px_2px_rgba(17,24,39,0.04)];
+    @apply bg-[var(--studio-surface)] border border-[var(--studio-border)] rounded-[3px];
   }
 }

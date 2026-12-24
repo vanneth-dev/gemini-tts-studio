@@ -29,22 +29,26 @@ const SCOPE_META: Record<
 > = {
   scheduled_post: {
     badge: "Scheduled Post (Not Yet Published)",
-    badgeClass: "bg-[#FEFCE8] text-[#A16207] border-[#FEF08A]",
+    badgeClass:
+      "bg-[var(--studio-warning-bg)] text-[var(--studio-warning-ink)] border-[var(--studio-warning-border)]",
     defaultRequireTyped: false,
   },
   local_video: {
     badge: "Local Studio Video / File",
-    badgeClass: "bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]",
+    badgeClass:
+      "bg-[var(--studio-warning-bg)] text-[var(--studio-warning-ink)] border-[var(--studio-warning-border)]",
     defaultRequireTyped: true,
   },
   social_post: {
     badge: "Live Social Platform Post (Permanent)",
-    badgeClass: "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]",
+    badgeClass:
+      "bg-[var(--studio-danger-bg)] text-[var(--studio-danger-ink)] border-[var(--studio-danger-border)]",
     defaultRequireTyped: true,
   },
   account: {
     badge: "Connected Account / Group",
-    badgeClass: "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]",
+    badgeClass:
+      "bg-[var(--studio-danger-bg)] text-[var(--studio-danger-ink)] border-[var(--studio-danger-border)]",
     defaultRequireTyped: false,
   },
 };
@@ -66,6 +70,15 @@ export const SafeDeleteModal: React.FC<SafeDeleteModalProps> = ({
     setSubmitting(false);
     setError(null);
   }, [target]);
+
+  useEffect(() => {
+    if (!target) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !submitting) onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [target, submitting, onClose]);
 
   if (!target) return null;
 
@@ -90,53 +103,56 @@ export const SafeDeleteModal: React.FC<SafeDeleteModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="safe-delete-title"
     >
-      <div className="w-full max-w-md bg-white border border-[#E2E5EC] rounded-xl shadow-2xl overflow-hidden">
-        {/* Header */}
-        <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between gap-2 bg-[#F9FAFB]">
+      <div className="w-full max-w-md bg-[var(--studio-surface)] border border-[var(--studio-border-strong)] rounded-[3px] overflow-hidden">
+        <div className="px-4 py-3 border-b border-[var(--studio-border)] flex items-center justify-between gap-2 bg-[var(--studio-surface-subtle)]">
           <div className="flex items-center gap-2 min-w-0">
             {step === 1 ? (
-              <AlertTriangle className="h-4 w-4 text-[#D97706] shrink-0" />
+              <AlertTriangle className="h-4 w-4 text-[var(--studio-warning-ink)] shrink-0" />
             ) : (
-              <ShieldAlert className="h-4 w-4 text-[#DC2626] shrink-0" />
+              <ShieldAlert className="h-4 w-4 text-[var(--studio-danger-ink)] shrink-0" />
             )}
-            <h2 className="text-xs font-semibold text-[#14171F] truncate">
+            <h2
+              id="safe-delete-title"
+              className="text-xs font-semibold text-[var(--studio-ink)] truncate"
+            >
               {step === 1
-                ? `Step 1 of 2 · Review Deletion`
-                : `Step 2 of 2 · Final Permanent Approval`}
+                ? "Step 1 of 2 · Review Deletion"
+                : "Step 2 of 2 · Final Permanent Approval"}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="text-[#6B7280] hover:text-[#14171F] p-0.5"
+            aria-label="Close modal"
+            className="h-7 w-7 flex items-center justify-center rounded-[3px] text-[var(--studio-muted)] hover:bg-[var(--studio-border)] hover:text-[var(--studio-ink)] disabled:opacity-50"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Body */}
         <div className="p-4 space-y-3 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className={`text-[10px] font-semibold px-2 py-0.5 rounded-[3px] border ${meta.badgeClass}`}
+              className={`text-xs font-medium px-2 py-0.5 rounded-[2px] border ${meta.badgeClass}`}
             >
               {meta.badge}
             </span>
             {target.platformLabel && (
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-[3px] bg-[#F3F4F6] text-[#374151]">
+              <span className="text-xs font-mono px-2 py-0.5 rounded-[2px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-[var(--studio-secondary)]">
                 {target.platformLabel}
               </span>
             )}
           </div>
 
           <div>
-            <div className="font-semibold text-[#14171F]">{target.title}</div>
-            <div className="mt-1 p-2 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] font-mono text-[11px] text-[#374151] break-words">
+            <div className="font-semibold text-[var(--studio-ink)]">{target.title}</div>
+            <div className="mt-1.5 p-2.5 rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] font-mono text-xs text-[var(--studio-secondary)] break-words">
               {target.itemName}
             </div>
           </div>
@@ -144,10 +160,10 @@ export const SafeDeleteModal: React.FC<SafeDeleteModalProps> = ({
           {step === 1 ? (
             <>
               <div className="space-y-1">
-                <div className="text-[11px] font-semibold text-[#991B1B]">
+                <div className="text-xs font-semibold text-[var(--studio-danger-ink)]">
                   What will happen:
                 </div>
-                <ul className="list-disc pl-4 space-y-1 text-[11px] text-[#374151]">
+                <ul className="list-disc pl-4 space-y-1 text-xs text-[var(--studio-secondary)]">
                   {target.consequences.map((line, idx) => (
                     <li key={idx}>{line}</li>
                   ))}
@@ -155,25 +171,26 @@ export const SafeDeleteModal: React.FC<SafeDeleteModalProps> = ({
               </div>
 
               {target.safeNotes && target.safeNotes.length > 0 && (
-                <div className="p-2 rounded-[4px] bg-[#F0FDF4] border border-[#BBF7D0] text-[11px] text-[#166534] space-y-0.5">
+                <div className="p-2.5 rounded-[3px] bg-[var(--studio-success-bg)] border border-[var(--studio-success-border)] text-xs text-[var(--studio-success-ink)] space-y-0.5">
                   {target.safeNotes.map((note, idx) => (
-                    <div key={idx}>✓ {note}</div>
+                    <div key={idx}>{note}</div>
                   ))}
                 </div>
               )}
             </>
           ) : (
             <div className="space-y-3">
-              <div className="p-2.5 rounded-[4px] bg-[#FEF2F2] border border-[#FECACA] text-[11px] text-[#991B1B]">
-                This action is permanent and will be recorded in the SQLite audit log (<code>studio/studio.db</code>).
+              <div className="p-2.5 rounded-[3px] bg-[var(--studio-danger-bg)] border border-[var(--studio-danger-border)] text-xs text-[var(--studio-danger-ink)]">
+                This action is permanent and will be recorded in the SQLite audit log (
+                <code>studio/studio.db</code>).
               </div>
 
-              <label className="flex items-start gap-2 text-xs text-[#14171F] cursor-pointer">
+              <label className="flex items-start gap-2 text-xs text-[var(--studio-ink)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={acknowledged}
                   onChange={(e) => setAcknowledged(e.target.checked)}
-                  className="mt-0.5"
+                  className="mt-0.5 rounded-[2px]"
                 />
                 <span>
                   I understand what is being deleted and confirm I want to proceed.
@@ -182,8 +199,8 @@ export const SafeDeleteModal: React.FC<SafeDeleteModalProps> = ({
 
               {needsTyped && (
                 <label className="block">
-                  <span className="text-[11px] font-medium text-[#374151]">
-                    Type <code className="font-mono font-bold text-[#DC2626]">DELETE</code> to unlock permanent deletion:
+                  <span className="text-xs font-medium text-[var(--studio-secondary)]">
+                    Type <code className="font-mono font-bold text-[var(--studio-danger-ink)]">DELETE</code> to unlock permanent deletion:
                   </span>
                   <input
                     type="text"
@@ -191,7 +208,7 @@ export const SafeDeleteModal: React.FC<SafeDeleteModalProps> = ({
                     onChange={(e) => setTypedConfirm(e.target.value)}
                     placeholder="DELETE"
                     autoFocus
-                    className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] font-mono text-xs focus:outline-none focus:border-[#DC2626]"
+                    className="mt-1.5 w-full h-9 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white font-mono text-xs text-[var(--studio-ink)]"
                   />
                 </label>
               )}
@@ -199,19 +216,21 @@ export const SafeDeleteModal: React.FC<SafeDeleteModalProps> = ({
           )}
 
           {error && (
-            <div className="p-2 rounded-[4px] bg-[#FEF2F2] border border-[#FECACA] text-[11px] text-[#991B1B]">
+            <div
+              role="alert"
+              className="p-2.5 rounded-[3px] bg-[var(--studio-danger-bg)] border border-[var(--studio-danger-border)] text-xs text-[var(--studio-danger-ink)]"
+            >
               {error}
             </div>
           )}
         </div>
 
-        {/* Footer */}
-        <div className="px-4 py-2.5 border-t border-[#E5E7EB] bg-[#F9FAFB] flex items-center justify-between gap-2">
+        <div className="px-4 py-3 border-t border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={step === 2 ? () => setStep(1) : onClose}
             disabled={submitting}
-            className="px-3 py-1.5 rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#374151]"
+            className="h-8 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)] disabled:opacity-50"
           >
             {step === 2 ? "Back" : "Cancel"}
           </button>
@@ -220,16 +239,16 @@ export const SafeDeleteModal: React.FC<SafeDeleteModalProps> = ({
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="px-3.5 py-1.5 rounded-[4px] bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-semibold"
+              className="h-8 px-3.5 rounded-[3px] bg-[var(--studio-warning-ink)] hover:bg-[#78350F] text-white text-xs font-medium"
             >
-              Continue to Final Approval →
+              Continue to Final Approval
             </button>
           ) : (
             <button
               type="button"
               disabled={!canFinalConfirm || submitting}
               onClick={() => void handleFinalDelete()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[4px] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold disabled:opacity-40"
+              className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-[3px] bg-[var(--studio-danger-ink)] hover:bg-[#7F1D1D] text-white text-xs font-medium disabled:opacity-40"
             >
               <Trash2 className="h-3.5 w-3.5" />
               {submitting ? "Deleting..." : "Confirm Permanent Delete"}

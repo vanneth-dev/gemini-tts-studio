@@ -1648,7 +1648,7 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form
             onSubmit={(e) => void handleSaveCampaignEdit(e)}
-            className="w-full max-w-md bg-white border border-[#E2E5EC] rounded-xl shadow-2xl overflow-hidden"
+            className="w-full max-w-md bg-white border border-[var(--studio-border)] rounded-[3px] overflow-hidden"
           >
             <div className="px-4 py-2.5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F9FAFB]">
               <span className="text-xs font-semibold text-[#14171F]">
@@ -1722,7 +1722,7 @@ export const MultiPublishPanel: React.FC<MultiPublishPanelProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form
             onSubmit={(e) => void handleSaveJobEdit(e)}
-            className="w-full max-w-md bg-white border border-[#E2E5EC] rounded-xl shadow-2xl overflow-hidden"
+            className="w-full max-w-md bg-white border border-[var(--studio-border)] rounded-[3px] overflow-hidden"
           >
             <div className="px-4 py-2.5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F9FAFB]">
               <span className="text-xs font-semibold text-[#14171F]">

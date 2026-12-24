@@ -1,38 +1,63 @@
+# Secrets & environment variables
 .env
 .env.*
 !.env.example
+*.key
+*.pem
+.secret.key
+studio/.secret.key
+
+# Databases (SQLite & WAL/SHM files)
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+/studio/studio.db*
+
+# Compiled binaries, caches & logs
 gemini-tts-studio
 gemini-tts-studio.exe
 *.log
-
+/logs/
+/tmp/
+/.cache/
 __pycache__/
 *.pyc
+.venv/
+node_modules/
+/frontend/dist/
+/.vscode/
+.DS_Store
 
-# Personal studio data and generated projects
+# Personal studio data, media & generated projects
 .video-template/
 /memory.json
 /memory.json.tmp
+/data/
 /audio/
 /reels/*
 !/reels/go.mod
 /reel/
 /output/
-/.vscode/
-.DS_Store
 
-# Reels video engine
-.venv/
-node_modules/
+# Studio runtime data & exports
 /studio/audio/
 /studio/raw-videos/
 /studio/style-reference/
+/studio/export/
+/studio/uploads/
+/studio/tmp/
+/studio/logs/
+/studio/backups/
 /studio/projects/*
 !/studio/projects/go.mod
-/studio/export/*.mp4
 /studio/cartoon-shorts-kit/public/
 /studio/cartoon-shorts-kit/out/
 /studio/cartoon-shorts-kit/logs/
 /studio/cartoon-shorts-kit/shorts/
 /studio/animation-engine/stories/
 /studio/animation-engine/out/
-/frontend/dist/

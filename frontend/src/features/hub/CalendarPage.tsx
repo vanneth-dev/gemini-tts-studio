@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
-  CalendarDays,
   CheckCircle2,
   CheckSquare,
   ChevronLeft,
@@ -70,7 +69,7 @@ interface UnifiedPost {
   caption: string;
   firstComment?: string;
   isoTime: string;
-  dayKey: string; // YYYY-MM-DD in Asia/Phnom_Penh
+  dayKey: string;
   sortMs: number;
   status: PostStatus;
   platforms: Array<{
@@ -107,7 +106,6 @@ function isoToICTDateKey(iso?: string): string {
 }
 
 function parseDateKey(key: string): Date {
-  // Noon UTC avoids any timezone date-shift when adding/subtracting days
   return new Date(`${key}T12:00:00Z`);
 }
 
@@ -172,27 +170,27 @@ const STATUS_STYLE: Record<
 > = {
   scheduled: {
     label: "Scheduled",
-    dot: "bg-[#2563EB]",
-    badge: "bg-[#EFF6FF] text-[#1D4ED8]",
-    border: "border-l-[#2563EB]",
+    dot: "bg-[#1D4ED8]",
+    badge: "bg-[var(--studio-accent-soft)] text-[var(--studio-accent)] border-[#BFDBFE]",
+    border: "border-l-[#1D4ED8]",
   },
   published: {
     label: "Published",
-    dot: "bg-[#16A34A]",
-    badge: "bg-[#F0FDF4] text-[#15803D]",
-    border: "border-l-[#16A34A]",
+    dot: "bg-[#15803D]",
+    badge: "bg-[var(--studio-success-bg)] text-[var(--studio-success-ink)] border-[var(--studio-success-border)]",
+    border: "border-l-[#15803D]",
   },
   pending_approval: {
     label: "Pending Approval",
-    dot: "bg-[#D97706]",
-    badge: "bg-[#FEFCE8] text-[#A16207]",
-    border: "border-l-[#D97706]",
+    dot: "bg-[#B45309]",
+    badge: "bg-[var(--studio-warning-bg)] text-[var(--studio-warning-ink)] border-[var(--studio-warning-border)]",
+    border: "border-l-[#B45309]",
   },
   failed: {
     label: "Failed",
-    dot: "bg-[#DC2626]",
-    badge: "bg-[#FEF2F2] text-[#B91C1C]",
-    border: "border-l-[#DC2626]",
+    dot: "bg-[#B91C1C]",
+    badge: "bg-[var(--studio-danger-bg)] text-[var(--studio-danger-ink)] border-[var(--studio-danger-border)]",
+    border: "border-l-[#B91C1C]",
   },
 };
 
@@ -262,12 +260,25 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (!editingPost && !selectedPost) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (editingPost) {
+        setEditingPost(null);
+      } else if (selectedPost) {
+        setSelectedPost(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editingPost, selectedPost]);
+
   const showNotice = (msg: string) => {
     setNotice(msg);
     window.setTimeout(() => setNotice(null), 3500);
   };
 
-  // Merge campaigns + YouTube + Facebook into unified posts
   const allPosts = useMemo<UnifiedPost[]>(() => {
     const posts: UnifiedPost[] = [];
     const seenRemoteIds = new Set<string>();
@@ -394,7 +405,6 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
       if (!iso) continue;
       const fbMs = toMs(iso);
       const fbMsg = norm(p.message);
-      // Deduplicate Facebook Reels whose Graph API /scheduled_posts ID ({page}_{post}) differs from Reel video ID
       if (
         fbCampaignKeys.some(
           (k) =>
@@ -435,7 +445,6 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
     return posts.sort((a, b) => a.sortMs - b.sortMs);
   }, [campaigns, ytVideos, fbPosts, projectBySlug]);
 
-  // Keep selectedPost synced after reloads
   useEffect(() => {
     if (!selectedPost) return;
     const updated = allPosts.find((p) => p.id === selectedPost.id);
@@ -446,7 +455,6 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
     }
   }, [allPosts, selectedPost]);
 
-  // Drop stale selections when posts reload
   useEffect(() => {
     const validIds = new Set(allPosts.map((p) => p.id));
     setSelectedIds((prev) => {
@@ -496,7 +504,6 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
     return map;
   }, [filteredPosts]);
 
-  // Date navigation helpers
   const stepPeriod = (dir: -1 | 1) => {
     if (viewMode === "day") {
       setAnchorDate((prev) => addDaysToKey(prev, dir));
@@ -510,10 +517,9 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
     }
   };
 
-  // Compute week days (Monday -> Sunday containing anchorDate)
   const weekDays = useMemo(() => {
     const d = parseDateKey(anchorDate);
-    const dow = d.getUTCDay(); // 0=Sun..6=Sat
+    const dow = d.getUTCDay();
     const mondayOffset = dow === 0 ? -6 : 1 - dow;
     const mondayKey = addDaysToKey(anchorDate, mondayOffset);
     return Array.from({ length: 7 }, (_, i) => {
@@ -534,7 +540,6 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
     });
   }, [anchorDate]);
 
-  // Compute month grid cells (Monday-aligned 5 or 6 weeks)
   const monthCells = useMemo(() => {
     const d = parseDateKey(anchorDate);
     const year = d.getUTCFullYear();
@@ -582,7 +587,6 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
     });
   }, [anchorDate, viewMode, weekDays]);
 
-  // Edit / Reschedule handlers
   const openEditModal = (post: UnifiedPost) => {
     setEditingPost(post);
     setEditTitle(post.title);
@@ -846,32 +850,30 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
 
   return (
     <div className="space-y-5 pb-6">
-      {/* Header & Primary Actions */}
-      <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-3">
-          <span className="p-2.5 rounded-xl bg-[#2563EB] text-white shadow-2xs shrink-0">
-            <CalendarDays className="h-5 w-5" />
-          </span>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight text-[#111827]">
-                Publishing Calendar
-              </h1>
-              <span className="px-2 py-0.5 rounded-full bg-[#F3F4F6] border border-[#E5E7EB] text-[11px] text-[#4B5563] font-mono">
-                ICT (UTC+7)
-              </span>
-            </div>
-            <p className="text-xs text-[#6B7280] mt-0.5">
-              Schedule, preview, edit, and manage posts across Multi-Platform Hub, YouTube, and Facebook.
-            </p>
+      <div className="sr-only" role="status" aria-live="polite">
+        {notice || ""}
+      </div>
+
+      <header className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl font-semibold tracking-tight text-[var(--studio-ink)]">
+              Publishing Calendar
+            </h1>
+            <span className="px-2 py-0.5 rounded-[2px] bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[11px] text-[var(--studio-muted)] font-mono">
+              ICT (UTC+7)
+            </span>
           </div>
+          <p className="text-[13px] text-[var(--studio-muted)] mt-0.5">
+            Schedule, preview, edit, and manage posts across Multi-Platform Hub, YouTube, and Facebook.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => openPlaylistsModal([])}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] text-xs font-medium text-[#374151] shadow-2xs transition-colors"
+            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-[var(--studio-surface)] hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)] transition-colors"
             title="Create or manage YouTube playlists"
           >
             <ListVideo className="h-3.5 w-3.5 text-[#DC2626]" />
@@ -881,10 +883,10 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
           <button
             type="button"
             onClick={toggleSelectMode}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-medium shadow-2xs transition-colors ${
+            className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] border text-xs font-medium transition-colors ${
               selectMode
-                ? "bg-[#111827] text-white border-[#111827]"
-                : "bg-white text-[#374151] border-[#E5E7EB] hover:bg-[#F9FAFB]"
+                ? "bg-[var(--studio-primary)] text-white border-[var(--studio-primary)]"
+                : "bg-[var(--studio-surface)] text-[var(--studio-ink)] border-[var(--studio-border-strong)] hover:bg-[var(--studio-surface-subtle)]"
             }`}
             title="Select multiple posts"
           >
@@ -896,33 +898,32 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
             type="button"
             onClick={() => void load()}
             disabled={loading}
-            className="p-2 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] text-[#374151] shadow-2xs disabled:opacity-50 transition-colors"
+            className="h-8 w-8 inline-flex items-center justify-center rounded-[3px] border border-[var(--studio-border-strong)] bg-[var(--studio-surface)] hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-secondary)] disabled:opacity-50 transition-colors"
             title="Refresh calendar"
+            aria-label="Refresh calendar"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
 
           <button
             type="button"
             onClick={() => navigate("/publish")}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-2xs transition-colors"
+            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] bg-[var(--studio-primary)] hover:bg-[var(--studio-primary-hover)] text-white text-xs font-medium transition-colors"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             Schedule Post
           </button>
         </div>
       </header>
 
-      {/* Unified Toolbar Card: Period Nav + View Switcher + Status & Platform Filters */}
-      <section className="bg-white rounded-2xl border border-[#EAECEF] shadow-2xs p-3.5 space-y-3">
+      <section className="studio-card p-3.5 space-y-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap items-center gap-3">
-            {/* Period Navigator */}
-            <div className="inline-flex items-center border border-[#E5E7EB] rounded-xl bg-[#F9FAFB] divide-x divide-[#E5E7EB] text-xs overflow-hidden">
+            <div className="inline-flex items-center border border-[var(--studio-border-strong)] rounded-[3px] bg-[var(--studio-surface-subtle)] divide-x divide-[var(--studio-border)] text-xs overflow-hidden">
               <button
                 type="button"
                 onClick={() => stepPeriod(-1)}
-                className="p-2 hover:bg-white text-[#374151] transition-colors"
+                className="h-8 w-8 inline-flex items-center justify-center hover:bg-white text-[var(--studio-secondary)] transition-colors"
                 aria-label="Previous period"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -930,36 +931,41 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
               <button
                 type="button"
                 onClick={() => setAnchorDate(todayKey)}
-                className="px-3 py-2 font-semibold text-[#111827] hover:bg-white transition-colors"
+                className="h-8 px-3 font-medium text-[var(--studio-ink)] hover:bg-white transition-colors"
               >
                 Today
               </button>
               <button
                 type="button"
                 onClick={() => stepPeriod(1)}
-                className="p-2 hover:bg-white text-[#374151] transition-colors"
+                className="h-8 w-8 inline-flex items-center justify-center hover:bg-white text-[var(--studio-secondary)] transition-colors"
                 aria-label="Next period"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="text-base font-semibold tracking-tight text-[#111827]">
+            <div className="text-sm font-semibold tracking-tight text-[var(--studio-ink)]">
               {periodLabel}
             </div>
           </div>
 
-          {/* Day / Week / Month Switcher */}
-          <div className="inline-flex rounded-xl border border-[#E5E7EB] p-1 bg-[#F9FAFB] text-xs self-start md:self-auto">
+          <div
+            role="tablist"
+            aria-label="Calendar view mode"
+            className="inline-flex rounded-[3px] border border-[var(--studio-border)] p-0.5 bg-[var(--studio-surface-subtle)] text-xs self-start md:self-auto"
+          >
             {(["day", "week", "month"] as ViewMode[]).map((mode) => (
               <button
                 key={mode}
                 type="button"
+                role="tab"
+                aria-selected={viewMode === mode}
                 onClick={() => setViewMode(mode)}
-                className={`px-3.5 py-1.5 rounded-lg font-medium capitalize transition-all ${
+                className={`h-7 px-3 rounded-[2px] font-medium capitalize transition-colors ${
                   viewMode === mode
-                    ? "bg-[#111827] text-white shadow-2xs"
-                    : "text-[#6B7280] hover:text-[#111827]"
+                    ? "bg-[var(--studio-primary)] text-white"
+                    : "text-[var(--studio-secondary)] hover:text-[var(--studio-ink)]"
                 }`}
               >
                 {mode}
@@ -968,8 +974,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
           </div>
         </div>
 
-        <div className="pt-2.5 border-t border-[#F3F4F6] flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
-          {/* Status Filter Pills */}
+        <div className="pt-2.5 border-t border-[var(--studio-border)] flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             {(
               [
@@ -990,23 +995,23 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                   key={tab.id}
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all ${
+                  className={`h-7 inline-flex items-center gap-1.5 px-2.5 rounded-[2px] border text-xs font-medium transition-colors ${
                     active
-                      ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD] shadow-2xs"
-                      : "bg-white text-[#4B5563] border-[#E5E7EB] hover:bg-[#F9FAFB]"
+                      ? "bg-[var(--studio-accent-soft)] text-[var(--studio-accent)] border-[#93C5FD]"
+                      : "bg-white text-[var(--studio-secondary)] border-[var(--studio-border)] hover:bg-[var(--studio-surface-subtle)]"
                   }`}
                 >
                   {tab.id !== "all" && (
                     <span
-                      className={`h-2 w-2 rounded-full ${STATUS_STYLE[tab.id].dot}`}
+                      className={`h-1.5 w-1.5 rounded-full ${STATUS_STYLE[tab.id].dot}`}
                     />
                   )}
                   <span>{tab.label}</span>
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-semibold tabular-nums ${
+                    className={`px-1 py-0 rounded-[2px] text-[10px] font-mono font-semibold tabular-nums ${
                       active
-                        ? "bg-white text-[#1D4ED8]"
-                        : "bg-[#F3F4F6] text-[#6B7280]"
+                        ? "bg-white text-[var(--studio-accent)]"
+                        : "bg-[var(--studio-surface-subtle)] text-[var(--studio-muted)]"
                     }`}
                   >
                     {tab.count}
@@ -1016,16 +1021,17 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
             })}
           </div>
 
-          {/* Platform Filter */}
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-medium text-[#6B7280]">Platform:</span>
+            <label htmlFor="calendar-platform-filter" className="text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)]">
+              Platform
+            </label>
             <select
+              id="calendar-platform-filter"
               value={platformFilter}
               onChange={(e) =>
                 setPlatformFilter(e.target.value as SocialPlatform | "all")
               }
-              aria-label="Filter by platform"
-              className="px-3 py-1.5 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] hover:bg-white text-xs font-medium text-[#374151] focus:outline-none focus:border-[#2563EB] transition-colors"
+              className="h-8 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs font-medium text-[var(--studio-ink)]"
             >
               <option value="all">All Platforms</option>
               <option value="youtube">YouTube</option>
@@ -1038,16 +1044,19 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
         </div>
       </section>
 
-      {/* Feedback Banners */}
       {error && (
-        <div className="flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
-          <span className="flex items-center gap-2">
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 px-4 py-3 rounded-[3px] bg-[var(--studio-danger-bg)] border border-[var(--studio-danger-border)] text-xs text-[var(--studio-danger-ink)]"
+        >
+          <span className="flex items-center gap-2 font-medium">
             <AlertCircle className="h-4 w-4 shrink-0" />
             {error}
           </span>
           <button
             type="button"
             onClick={() => setError(null)}
+            aria-label="Dismiss error"
             className="p-0.5 hover:opacity-70"
           >
             <X className="h-3.5 w-3.5" />
@@ -1055,14 +1064,15 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
         </div>
       )}
       {notice && (
-        <div className="flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#166534]">
-          <span className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 rounded-[3px] bg-[var(--studio-success-bg)] border border-[var(--studio-success-border)] text-xs text-[var(--studio-success-ink)]">
+          <span className="flex items-center gap-2 font-medium">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             {notice}
           </span>
           <button
             type="button"
             onClick={() => setNotice(null)}
+            aria-label="Dismiss notice"
             className="p-0.5 hover:opacity-70"
           >
             <X className="h-3.5 w-3.5" />
@@ -1070,18 +1080,17 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
         </div>
       )}
 
-      {/* Multi-Select Bulk Action Bar */}
       {(selectMode || selectedIds.size > 0) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-[3px] bg-[var(--studio-accent-soft)] border border-[#BFDBFE] text-xs">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-1 rounded-full bg-[#2563EB] text-white font-semibold tabular-nums">
+            <span className="px-2 py-0.5 rounded-[2px] bg-[var(--studio-accent)] text-white font-semibold tabular-nums">
               {selectedIds.size} selected
             </span>
             <button
               type="button"
               onClick={selectAllVisible}
               disabled={visiblePosts.length === 0}
-              className="px-3 py-1.5 rounded-lg border border-[#93C5FD] bg-white hover:bg-[#DBEAFE] text-[#1D4ED8] font-medium disabled:opacity-40 transition-colors"
+              className="h-7 px-2.5 rounded-[2px] border border-[#93C5FD] bg-white hover:bg-[#DBEAFE] text-[var(--studio-accent)] font-medium disabled:opacity-40 transition-colors"
             >
               Select All ({visiblePosts.length})
             </button>
@@ -1089,7 +1098,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
               <button
                 type="button"
                 onClick={clearSelection}
-                className="px-3 py-1.5 rounded-lg border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-[#374151] font-medium transition-colors"
+                className="h-7 px-2.5 rounded-[2px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] font-medium transition-colors"
               >
                 Clear
               </button>
@@ -1100,7 +1109,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
               <button
                 type="button"
                 onClick={() => openPlaylistsModal(selectedYouTubeVideos)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold transition-colors"
+                className="h-7 inline-flex items-center gap-1.5 px-3 rounded-[2px] bg-[var(--studio-accent)] hover:bg-[#1E40AF] text-white font-medium transition-colors"
               >
                 <ListPlus className="h-3.5 w-3.5" />
                 Add to Playlist ({selectedYouTubeVideos.length})
@@ -1110,7 +1119,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
               type="button"
               onClick={requestBulkDelete}
               disabled={selectedIds.size === 0}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white font-semibold disabled:opacity-40 transition-colors"
+              className="h-7 inline-flex items-center gap-1.5 px-3 rounded-[2px] bg-[var(--studio-danger-ink)] hover:bg-[#7F1D1D] text-white font-medium disabled:opacity-40 transition-colors"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Delete Selected ({selectedIds.size})
@@ -1118,7 +1127,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
             <button
               type="button"
               onClick={toggleSelectMode}
-              className="px-3 py-1.5 rounded-lg border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-[#374151] font-medium transition-colors"
+              className="h-7 px-2.5 rounded-[2px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] font-medium transition-colors"
             >
               Cancel
             </button>
@@ -1126,35 +1135,38 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
         </div>
       )}
 
-      {/* Calendar Views */}
       {loading ? (
-        <div className="bg-white border border-[#EAECEF] rounded-2xl p-16 flex items-center justify-center gap-2.5 text-xs text-[#6B7280] shadow-2xs">
-          <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" />
-          Loading publishing calendar...
+        <div className="studio-card p-6 grid grid-cols-1 md:grid-cols-7 gap-3 animate-pulse">
+          {Array.from({ length: 7 }).map((_, i) => (
+            <div key={i} className="space-y-2.5">
+              <div className="h-8 bg-[#E4E4E7] rounded-[2px]" />
+              <div className="h-24 bg-[#F4F4F5] rounded-[2px]" />
+              <div className="h-20 bg-[#F4F4F5] rounded-[2px]" />
+            </div>
+          ))}
         </div>
       ) : viewMode === "month" ? (
-        /* MONTHLY VIEW */
-        <div className="bg-white border border-[#EAECEF] rounded-2xl overflow-hidden shadow-2xs">
-          <div className="grid grid-cols-7 border-b border-[#EAECEF] bg-[#F9FAFB] text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+        <div className="studio-card overflow-hidden">
+          <div className="grid grid-cols-7 border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] text-[11px] font-semibold uppercase tracking-wider text-[var(--studio-muted)]">
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-              <div key={d} className="px-3 py-2.5 text-center sm:text-left">
+              <div key={d} className="px-3 py-2 text-center sm:text-left">
                 {d}
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-7 divide-x divide-y divide-[#EAECEF]">
+          <div className="grid grid-cols-7 divide-x divide-y divide-[var(--studio-border)]">
             {monthCells.map((cell) => {
               const items = postsByDay[cell.key] ?? [];
               const isToday = cell.key === todayKey;
               return (
                 <div
                   key={cell.key}
-                  className={`min-h-[148px] p-2 sm:p-2.5 flex flex-col gap-1.5 transition-colors ${
+                  className={`min-h-[144px] p-2 flex flex-col gap-1.5 transition-colors ${
                     isToday
                       ? "bg-[#F8FAFF]"
                       : cell.inMonth
                         ? "bg-white"
-                        : "bg-[#FAFAF8] text-[#9CA3AF]"
+                        : "bg-[var(--studio-surface-subtle)] text-[var(--studio-muted)]"
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -1164,38 +1176,32 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                         setAnchorDate(cell.key);
                         setViewMode("day");
                       }}
-                      className={`h-7 w-7 rounded-full text-xs font-semibold flex items-center justify-center transition-colors ${
+                      className={`h-6 w-6 rounded-[2px] text-xs font-semibold tabular-nums flex items-center justify-center transition-colors ${
                         isToday
-                          ? "bg-[#2563EB] text-white shadow-2xs"
-                          : "hover:bg-[#F3F4F6] text-[#111827]"
+                          ? "bg-[var(--studio-primary)] text-white"
+                          : "hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)]"
                       }`}
                     >
                       {cell.dayNum}
                     </button>
                     {items.length > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-[#EFF6FF] text-[#1D4ED8] text-[10px] font-mono font-semibold">
+                      <span className="px-1.5 py-0 rounded-[2px] bg-[var(--studio-accent-soft)] text-[var(--studio-accent)] text-[10px] font-mono font-semibold tabular-nums">
                         {items.length}
                       </span>
                     )}
                   </div>
 
-                  <div className="space-y-1.5 flex-1">
+                  <div className="space-y-1 flex-1">
                     {items.slice(0, 4).map((post) => {
                       const st = STATUS_STYLE[post.status];
                       const isSelected = selectedIds.has(post.id);
                       return (
-                        <button
+                        <div
                           key={post.id}
-                          type="button"
-                          onClick={() =>
-                            selectMode
-                              ? toggleSelect(post.id)
-                              : setSelectedPost(post)
-                          }
-                          className={`w-full text-left px-2 py-1.5 rounded-lg border border-l-[3px] ${st.border} transition-all flex items-center gap-1.5 min-w-0 ${
+                          className={`flex items-center gap-1 rounded-[2px] border border-l-[3px] ${st.border} transition-colors min-w-0 ${
                             isSelected
-                              ? "bg-[#EFF6FF] border-[#93C5FD] ring-1 ring-[#2563EB]"
-                              : "bg-[#F9FAFB] border-[#EAECEF] hover:bg-[#EFF6FF] hover:border-[#BFDBFE]"
+                              ? "bg-[var(--studio-accent-soft)] border-[#93C5FD]"
+                              : "bg-[var(--studio-surface-subtle)] border-[var(--studio-border)] hover:bg-[var(--studio-accent-soft)] hover:border-[#BFDBFE]"
                           }`}
                         >
                           {(selectMode || isSelected) && (
@@ -1203,29 +1209,38 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                               type="checkbox"
                               checked={isSelected}
                               onChange={() => toggleSelect(post.id)}
-                              onClick={(e) => e.stopPropagation()}
                               aria-label={`Select ${post.title}`}
-                              className="h-3.5 w-3.5 rounded border-[#9CA3AF] text-[#2563EB] shrink-0 cursor-pointer"
+                              className="ml-1.5 h-3.5 w-3.5 rounded-[2px] border-[#A1A1AA] text-[var(--studio-accent)] shrink-0 cursor-pointer"
                             />
                           )}
-                          <span className="inline-flex items-center gap-0.5 shrink-0">
-                            {Array.from(
-                              new Set(
-                                post.platforms.length > 0
-                                  ? post.platforms.map((pl) => pl.platform)
-                                  : (["youtube"] as SocialPlatform[]),
-                              ),
-                            ).map((pl) => (
-                              <PlatformIcon key={pl} platform={pl} size={13} />
-                            ))}
-                          </span>
-                          <span className="text-[10px] font-mono text-[#6B7280] shrink-0 hidden sm:inline">
-                            {formatICTTime(post.isoTime).replace(/ (AM|PM)/, "$1")}
-                          </span>
-                          <span className="text-[11px] font-medium text-[#111827] truncate">
-                            {post.title}
-                          </span>
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              selectMode
+                                ? toggleSelect(post.id)
+                                : setSelectedPost(post)
+                            }
+                            className="flex-1 min-w-0 text-left px-1.5 py-1 flex items-center gap-1"
+                          >
+                            <span className="inline-flex items-center gap-0.5 shrink-0">
+                              {Array.from(
+                                new Set(
+                                  post.platforms.length > 0
+                                    ? post.platforms.map((pl) => pl.platform)
+                                    : (["youtube"] as SocialPlatform[]),
+                                ),
+                              ).map((pl) => (
+                                <PlatformIcon key={pl} platform={pl} size={12} />
+                              ))}
+                            </span>
+                            <span className="text-[10px] font-mono text-[var(--studio-muted)] shrink-0 hidden sm:inline tabular-nums">
+                              {formatICTTime(post.isoTime).replace(/ (AM|PM)/, "$1")}
+                            </span>
+                            <span className="text-[11px] font-medium text-[var(--studio-ink)] truncate">
+                              {post.title}
+                            </span>
+                          </button>
+                        </div>
                       );
                     })}
                     {items.length > 4 && (
@@ -1235,7 +1250,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                           setAnchorDate(cell.key);
                           setViewMode("day");
                         }}
-                        className="w-full text-left px-2 py-0.5 text-[11px] font-semibold text-[#2563EB] hover:underline"
+                        className="w-full text-left px-1.5 py-0.5 text-[11px] font-medium text-[var(--studio-accent)] hover:underline"
                       >
                         +{items.length - 4} more
                       </button>
@@ -1247,17 +1262,16 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
           </div>
         </div>
       ) : viewMode === "week" ? (
-        /* WEEKLY VIEW — Tall, Spacious Columns & High-Clarity Post Cards */
-        <div className="bg-white border border-[#EAECEF] rounded-2xl overflow-hidden shadow-2xs">
-          <div className="grid grid-cols-1 md:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-[#EAECEF]">
+        <div className="studio-card overflow-hidden">
+          <div className="grid grid-cols-1 md:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-[var(--studio-border)]">
             {weekDays.map((day) => {
               const items = postsByDay[day.key] ?? [];
               const isToday = day.key === todayKey;
               return (
                 <div
                   key={day.key}
-                  className={`min-h-[540px] flex flex-col ${
-                    isToday ? "bg-[#F8FAFF]/80" : "bg-white"
+                  className={`min-h-[520px] flex flex-col ${
+                    isToday ? "bg-[#F8FAFF]/60" : "bg-white"
                   }`}
                 >
                   <button
@@ -1266,46 +1280,46 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                       setAnchorDate(day.key);
                       setViewMode("day");
                     }}
-                    className={`px-3.5 py-3 border-b border-[#EAECEF] flex items-center justify-between text-left transition-colors ${
+                    className={`px-3 py-2.5 border-b border-[var(--studio-border)] flex items-center justify-between text-left transition-colors ${
                       isToday
-                        ? "bg-[#EFF6FF]/75 hover:bg-[#DBEAFE]/60"
-                        : "bg-[#FAFAFA] hover:bg-[#F3F4F6]"
+                        ? "bg-[var(--studio-accent-soft)] hover:bg-[#DBEAFE]"
+                        : "bg-[var(--studio-surface-subtle)] hover:bg-[#EFEFEF]"
                     }`}
                   >
                     <div>
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--studio-muted)]">
                         {day.weekday}
                       </div>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <span
-                          className={`text-sm font-semibold ${
-                            isToday ? "text-[#2563EB]" : "text-[#111827]"
+                          className={`text-[13px] font-semibold tabular-nums ${
+                            isToday ? "text-[var(--studio-accent)]" : "text-[var(--studio-ink)]"
                           }`}
                         >
                           {day.monthShort} {day.dayNum}
                         </span>
                         {isToday && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-[#2563EB] text-white text-[9px] font-semibold uppercase">
+                          <span className="px-1.5 py-0 rounded-[2px] bg-[var(--studio-primary)] text-white text-[9px] font-semibold uppercase">
                             Today
                           </span>
                         )}
                       </div>
                     </div>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold ${
+                      className={`px-1.5 py-0.5 rounded-[2px] text-[11px] font-mono font-semibold tabular-nums ${
                         items.length > 0
-                          ? "bg-[#EFF6FF] text-[#1D4ED8] border border-[#DBEAFE]"
-                          : "bg-[#F3F4F6] text-[#9CA3AF]"
+                          ? "bg-[var(--studio-accent-soft)] text-[var(--studio-accent)] border border-[#BFDBFE]"
+                          : "bg-white border border-[var(--studio-border)] text-[var(--studio-muted)]"
                       }`}
                     >
                       {items.length}
                     </span>
                   </button>
 
-                  <div className="p-2.5 space-y-2.5 flex-1">
+                  <div className="p-2 space-y-2 flex-1">
                     {items.length === 0 ? (
-                      <div className="h-full min-h-[120px] flex flex-col items-center justify-center text-center gap-1.5 text-[11px] text-[#9CA3AF]">
-                        <span>No posts</span>
+                      <div className="h-full min-h-[120px] flex items-center justify-center text-center text-[11px] text-[var(--studio-muted)]">
+                        No posts
                       </div>
                     ) : (
                       items.map((post) => {
@@ -1314,74 +1328,70 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                         return (
                           <div
                             key={post.id}
-                            onClick={() =>
-                              selectMode
-                                ? toggleSelect(post.id)
-                                : setSelectedPost(post)
-                            }
-                            role="button"
-                            tabIndex={0}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                if (selectMode) toggleSelect(post.id);
-                                else setSelectedPost(post);
-                              }
-                            }}
-                            className={`group p-2.5 rounded-xl border border-l-[3px] ${st.border} transition-all cursor-pointer space-y-2 ${
+                            className={`rounded-[3px] border border-l-[3px] ${st.border} transition-colors ${
                               isSelected
-                                ? "border-[#93C5FD] ring-2 ring-[#2563EB] bg-[#EFF6FF]/70 shadow-xs"
-                                : "border-[#EAECEF] bg-white hover:border-[#93C5FD] hover:shadow-sm"
+                                ? "border-[#93C5FD] bg-[var(--studio-accent-soft)]"
+                                : "border-[var(--studio-border)] bg-white hover:border-[var(--studio-border-strong)]"
                             }`}
                           >
-                            <div className="flex items-center justify-between gap-1.5 text-[11px]">
-                              <span className="font-mono font-medium text-[#374151] inline-flex items-center gap-1.5">
+                            <div className="px-2.5 pt-2 flex items-center justify-between gap-1.5 text-[11px]">
+                              <span className="font-mono font-medium text-[var(--studio-secondary)] inline-flex items-center gap-1.5 tabular-nums">
                                 {(selectMode || isSelected) && (
                                   <input
                                     type="checkbox"
                                     checked={isSelected}
                                     onChange={() => toggleSelect(post.id)}
-                                    onClick={(e) => e.stopPropagation()}
                                     aria-label={`Select ${post.title}`}
-                                    className="h-3.5 w-3.5 rounded border-[#9CA3AF] text-[#2563EB] cursor-pointer"
+                                    className="h-3.5 w-3.5 rounded-[2px] border-[#A1A1AA] text-[var(--studio-accent)] cursor-pointer"
                                   />
                                 )}
-                                <Clock className="h-3 w-3 text-[#9CA3AF]" />
+                                <Clock className="h-3 w-3 text-[var(--studio-muted)]" />
                                 {formatICTTime(post.isoTime)}
                               </span>
                               <span
-                                className={`h-2.5 w-2.5 rounded-full shrink-0 ${st.dot}`}
+                                className={`h-2 w-2 rounded-full shrink-0 ${st.dot}`}
                                 title={st.label}
                               />
                             </div>
 
-                            {post.thumbnailUrl && (
-                              <div className="relative overflow-hidden rounded-lg bg-[#111827] border border-black/10">
-                                <img
-                                  src={post.thumbnailUrl}
-                                  alt=""
-                                  className="w-full h-24 object-cover group-hover:scale-[1.03] transition-transform duration-200"
-                                />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                selectMode
+                                  ? toggleSelect(post.id)
+                                  : setSelectedPost(post)
+                              }
+                              className="w-full text-left p-2.5 pt-1.5 space-y-2"
+                            >
+                              {post.thumbnailUrl && (
+                                <div className="relative overflow-hidden rounded-[2px] bg-[#18181B] border border-[var(--studio-border)]">
+                                  <img
+                                    src={post.thumbnailUrl}
+                                    alt=""
+                                    className="w-full h-24 object-cover"
+                                  />
+                                </div>
+                              )}
+
+                              <div className="text-xs font-semibold text-[var(--studio-ink)] line-clamp-2 leading-snug">
+                                {post.title}
                               </div>
-                            )}
 
-                            <div className="text-[12.5px] font-semibold text-[#111827] line-clamp-2 leading-snug">
-                              {post.title}
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                              {post.platforms.map((pl, idx) => (
-                                <span
-                                  key={`${pl.platform}-${idx}`}
-                                  title={`${pl.accountName} (${pl.jobStatus || post.status})`}
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#F9FAFB] border border-[#EAECEF] text-[10px] font-medium text-[#4B5563]"
-                                >
-                                  <PlatformIcon platform={pl.platform} size={12} />
-                                  <span className="truncate max-w-[92px]">
-                                    {pl.accountName}
+                              <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                                {post.platforms.map((pl, idx) => (
+                                  <span
+                                    key={`${pl.platform}-${idx}`}
+                                    title={`${pl.accountName} (${pl.jobStatus || post.status})`}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-[10px] font-medium text-[var(--studio-secondary)]"
+                                  >
+                                    <PlatformIcon platform={pl.platform} size={11} />
+                                    <span className="truncate max-w-[92px]">
+                                      {pl.accountName}
+                                    </span>
                                   </span>
-                                </span>
-                              ))}
-                            </div>
+                                ))}
+                              </div>
+                            </button>
                           </div>
                         );
                       })
@@ -1393,138 +1403,131 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
           </div>
         </div>
       ) : (
-        /* DAILY VIEW — Spacious Timeline Cards */
-        <div className="bg-white border border-[#EAECEF] rounded-2xl overflow-hidden shadow-2xs">
-          <div className="px-5 py-3.5 border-b border-[#EAECEF] bg-[#F9FAFB] flex items-center justify-between">
+        <div className="studio-card overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-[#111827]">
+              <span className="text-xs font-semibold text-[var(--studio-ink)] tabular-nums">
                 {dayPosts.length} post{dayPosts.length === 1 ? "" : "s"}
               </span>
-              <span className="text-xs text-[#6B7280] font-mono">
+              <span className="text-xs text-[var(--studio-muted)] font-mono">
                 {anchorDate}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setViewMode("week")}
-              className="text-xs font-medium text-[#2563EB] hover:underline"
+              className="text-xs font-medium text-[var(--studio-accent)] hover:underline"
             >
               ← Back to Week
             </button>
           </div>
 
           {dayPosts.length === 0 ? (
-            <div className="p-14 text-center space-y-3">
-              <p className="text-sm text-[#6B7280]">
+            <div className="p-12 text-center space-y-3">
+              <p className="text-sm text-[var(--studio-muted)]">
                 No posts scheduled or published on this day.
               </p>
               <button
                 type="button"
                 onClick={() => navigate("/publish")}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold transition-colors"
+                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] bg-[var(--studio-primary)] hover:bg-[var(--studio-primary-hover)] text-white text-xs font-medium transition-colors"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Schedule for this day
               </button>
             </div>
           ) : (
-            <div className="p-4 space-y-3 bg-[#F8F9FA]">
+            <div className="divide-y divide-[var(--studio-border)]">
               {dayPosts.map((post) => {
                 const st = STATUS_STYLE[post.status];
                 const isSelected = selectedIds.has(post.id);
                 return (
                   <div
                     key={post.id}
-                    className={`p-4 rounded-xl border border-l-4 ${st.border} flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all ${
+                    className={`p-4 border-l-[3px] ${st.border} flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
                       isSelected
-                        ? "bg-[#EFF6FF]/85 border-[#93C5FD] shadow-xs"
-                        : "bg-white border-[#EAECEF] hover:border-[#CBD5E1] hover:shadow-xs"
+                        ? "bg-[var(--studio-accent-soft)]"
+                        : "bg-white hover:bg-[var(--studio-surface-subtle)]"
                     }`}
                   >
-                    <div
-                      onClick={() =>
-                        selectMode
-                          ? toggleSelect(post.id)
-                          : setSelectedPost(post)
-                      }
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          if (selectMode) toggleSelect(post.id);
-                          else setSelectedPost(post);
-                        }
-                      }}
-                      className="flex items-start gap-4 min-w-0 flex-1 cursor-pointer"
-                    >
+                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
                       {(selectMode || isSelected) && (
                         <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleSelect(post.id)}
-                          onClick={(e) => e.stopPropagation()}
                           aria-label={`Select ${post.title}`}
-                          className="mt-1.5 h-4 w-4 rounded border-[#9CA3AF] text-[#2563EB] shrink-0 cursor-pointer"
+                          className="mt-1.5 h-4 w-4 rounded-[2px] border-[#A1A1AA] text-[var(--studio-accent)] shrink-0 cursor-pointer"
                         />
                       )}
-                      {post.thumbnailUrl ? (
-                        <img
-                          src={post.thumbnailUrl}
-                          alt=""
-                          className="h-20 w-14 rounded-lg object-cover bg-[#111827] border border-black/10 shrink-0"
-                        />
-                      ) : (
-                        <div className="h-20 w-14 rounded-lg bg-[#F3F4F6] text-[#9CA3AF] flex items-center justify-center shrink-0">
-                          <Film className="h-5 w-5" />
-                        </div>
-                      )}
-
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F3F4F6] font-mono font-semibold text-[#111827]">
-                            <Clock className="h-3 w-3 text-[#6B7280]" />
-                            {formatICTTime(post.isoTime)} ICT
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${st.badge}`}
-                          >
-                            {st.label}
-                          </span>
-                        </div>
-                        <div className="text-sm font-semibold text-[#111827] line-clamp-2 leading-snug">
-                          {post.title}
-                        </div>
-                        {post.caption && (
-                          <div className="text-xs text-[#6B7280] line-clamp-1">
-                            {post.caption}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          selectMode
+                            ? toggleSelect(post.id)
+                            : setSelectedPost(post)
+                        }
+                        className="flex items-start gap-3.5 min-w-0 flex-1 text-left"
+                      >
+                        {post.thumbnailUrl ? (
+                          <img
+                            src={post.thumbnailUrl}
+                            alt=""
+                            className="h-20 w-14 rounded-[2px] object-cover bg-[#18181B] border border-[var(--studio-border)] shrink-0"
+                          />
+                        ) : (
+                          <div className="h-20 w-14 rounded-[2px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-[var(--studio-muted)] flex items-center justify-center shrink-0">
+                            <Film className="h-5 w-5" />
                           </div>
                         )}
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                          {post.platforms.map((pl, idx) => (
-                            <span
-                              key={`${pl.platform}-${idx}`}
-                              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#F9FAFB] border border-[#EAECEF] text-[11px] font-medium text-[#4B5563]"
-                            >
-                              <PlatformIcon platform={pl.platform} size={13} />
-                              <span>{pl.accountName}</span>
+
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] font-mono font-medium text-[var(--studio-ink)] tabular-nums">
+                              <Clock className="h-3 w-3 text-[var(--studio-muted)]" />
+                              {formatICTTime(post.isoTime)} ICT
                             </span>
-                          ))}
+                            <span
+                              className={`px-2 py-0.5 rounded-[2px] border text-[11px] font-medium ${st.badge}`}
+                            >
+                              {st.label}
+                            </span>
+                          </div>
+                          <div className="text-sm font-semibold text-[var(--studio-ink)] line-clamp-2 leading-snug">
+                            {post.title}
+                          </div>
+                          {post.caption && (
+                            <div className="text-xs text-[var(--studio-muted)] line-clamp-1">
+                              {post.caption}
+                            </div>
+                          )}
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            {post.platforms.map((pl, idx) => (
+                              <span
+                                key={`${pl.platform}-${idx}`}
+                                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-[11px] font-medium text-[var(--studio-secondary)]"
+                              >
+                                <PlatformIcon platform={pl.platform} size={12} />
+                                <span>{pl.accountName}</span>
+                              </span>
+                            ))}
+                          </div>
                         </div>
-                      </div>
+                      </button>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => setSelectedPost(post)}
-                        className="px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] text-xs font-medium text-[#374151] transition-colors"
+                        className="h-8 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)] transition-colors"
                       >
                         Preview
                       </button>
                       <button
                         type="button"
                         onClick={() => openEditModal(post)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] text-xs font-medium text-[#374151] transition-colors"
+                        className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)] transition-colors"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                         Edit
@@ -1533,7 +1536,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                         <button
                           type="button"
                           onClick={() => void handleApprove(post.campaign!.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-medium transition-colors"
+                          className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-[3px] bg-[#15803D] hover:bg-[#166534] text-white text-xs font-medium transition-colors"
                         >
                           <ShieldCheck className="h-3.5 w-3.5" />
                           Approve
@@ -1543,7 +1546,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                         <button
                           type="button"
                           onClick={() => void handleRetry(post.campaign!.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium transition-colors"
+                          className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-[3px] bg-[var(--studio-accent)] hover:bg-[#1E40AF] text-white text-xs font-medium transition-colors"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
                           Retry
@@ -1552,10 +1555,11 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                       <button
                         type="button"
                         onClick={() => requestDelete(post)}
-                        className="p-2 rounded-lg border border-[#E5E7EB] text-[#6B7280] hover:text-[#DC2626] hover:border-[#FECACA] hover:bg-[#FEF2F2] transition-colors"
+                        className="h-8 w-8 inline-flex items-center justify-center rounded-[3px] border border-[var(--studio-border)] text-[var(--studio-muted)] hover:text-[var(--studio-danger-ink)] hover:border-[var(--studio-danger-border)] hover:bg-[var(--studio-danger-bg)] transition-colors"
                         title="Delete post"
+                        aria-label={`Delete ${post.title}`}
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </div>
@@ -1566,40 +1570,39 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
         </div>
       )}
 
-      {/* Slide-Over Video Preview & Publishing Details Drawer */}
       {selectedPost && (
-        <div className="fixed inset-0 z-40 flex justify-end">
+        <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label="Post details">
           <div
             className="fixed inset-0 bg-black/35"
             onClick={() => setSelectedPost(null)}
           />
-          <aside className="relative z-10 w-full max-w-md bg-white h-full border-l border-[#E5E7EB] shadow-2xl flex flex-col">
-            <div className="px-4 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
+          <aside className="relative z-10 w-full max-w-md bg-white h-full border-l border-[var(--studio-border)] flex flex-col">
+            <div className="px-4 py-3 border-b border-[var(--studio-border)] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <span
-                  className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                  className={`px-2 py-0.5 rounded-[2px] border text-[11px] font-medium ${
                     STATUS_STYLE[selectedPost.status].badge
                   }`}
                 >
                   {STATUS_STYLE[selectedPost.status].label}
                 </span>
-                <span className="text-xs font-mono text-[#6B7280] truncate">
+                <span className="text-xs font-mono text-[var(--studio-muted)] truncate tabular-nums">
                   {formatICTFull(selectedPost.isoTime)}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedPost(null)}
-                className="p-1 rounded hover:bg-[#F3F4F6] text-[#6B7280]"
+                aria-label="Close post details"
+                className="p-1 rounded-[2px] hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-muted)]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              {/* Video / Thumbnail Preview */}
               {selectedPost.videoUrl ? (
-                <div className="rounded-md overflow-hidden bg-black border border-[#E5E7EB] flex justify-center">
+                <div className="rounded-[3px] overflow-hidden bg-black border border-[var(--studio-border)] flex justify-center">
                   <video
                     src={selectedPost.videoUrl}
                     poster={selectedPost.thumbnailUrl}
@@ -1608,7 +1611,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                   />
                 </div>
               ) : selectedPost.thumbnailUrl ? (
-                <div className="rounded-md overflow-hidden bg-[#14171F] border border-[#E5E7EB]">
+                <div className="rounded-[3px] overflow-hidden bg-[#18181B] border border-[var(--studio-border)]">
                   <img
                     src={selectedPost.thumbnailUrl}
                     alt={selectedPost.title}
@@ -1616,25 +1619,24 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                   />
                 </div>
               ) : (
-                <div className="h-36 rounded-md bg-[#F9FAFB] border border-[#E5E7EB] flex flex-col items-center justify-center gap-1.5 text-xs text-[#6B7280]">
-                  <Film className="h-6 w-6 text-[#9CA3AF]" />
+                <div className="h-36 rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] flex flex-col items-center justify-center gap-1.5 text-xs text-[var(--studio-muted)]">
+                  <Film className="h-6 w-6 text-[var(--studio-muted)]" />
                   <span>No local preview available</span>
                 </div>
               )}
 
-              {/* Title & Caption */}
               <div className="space-y-1.5">
-                <h2 className="text-sm font-semibold text-[#14171F] leading-snug">
+                <h2 className="text-sm font-semibold text-[var(--studio-ink)] leading-snug">
                   {selectedPost.title}
                 </h2>
                 {selectedPost.caption && (
-                  <p className="text-xs text-[#4B5563] whitespace-pre-wrap leading-relaxed bg-[#FAFAF8] p-3 rounded border border-[#ECEEEB]">
+                  <p className="text-xs text-[var(--studio-secondary)] whitespace-pre-wrap leading-relaxed bg-[var(--studio-surface-subtle)] p-3 rounded-[3px] border border-[var(--studio-border)]">
                     {selectedPost.caption}
                   </p>
                 )}
                 {selectedPost.firstComment && (
-                  <div className="text-xs text-[#5B6270] pt-1">
-                    <span className="font-semibold text-[#374151]">
+                  <div className="text-xs text-[var(--studio-secondary)] pt-1">
+                    <span className="font-semibold text-[var(--studio-ink)]">
                       First Comment:{" "}
                     </span>
                     {selectedPost.firstComment}
@@ -1642,12 +1644,11 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                 )}
               </div>
 
-              {/* Destination Accounts & Job Breakdown */}
               <div className="space-y-2">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--studio-muted)]">
                   Destinations ({selectedPost.platforms.length})
                 </div>
-                <div className="border border-[#E5E7EB] rounded-md divide-y divide-[#F3F4F6]">
+                <div className="border border-[var(--studio-border)] rounded-[3px] divide-y divide-[var(--studio-border)]">
                   {selectedPost.platforms.map((pl, idx) => (
                     <div
                       key={`${pl.platform}-${idx}`}
@@ -1660,14 +1661,14 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                           className="mt-0.5"
                         />
                         <div className="min-w-0">
-                          <div className="font-medium text-[#14171F] truncate">
+                          <div className="font-medium text-[var(--studio-ink)] truncate">
                             {pl.accountName}
                           </div>
-                          <div className="text-[11px] text-[#6B7280] capitalize">
+                          <div className="text-[11px] text-[var(--studio-muted)] capitalize">
                             {pl.jobStatus || selectedPost.status}
                           </div>
                           {pl.errorMessage && (
-                            <div className="mt-1 text-[11px] text-[#B91C1C]">
+                            <div className="mt-1 text-[11px] text-[var(--studio-danger-ink)]">
                               {pl.errorMessage}
                             </div>
                           )}
@@ -1678,7 +1679,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                           href={pl.remoteUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2563EB] hover:underline shrink-0"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--studio-accent)] hover:underline shrink-0"
                         >
                           Open <ExternalLink className="h-3 w-3" />
                         </a>
@@ -1689,13 +1690,12 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
               </div>
             </div>
 
-            {/* Drawer Footer Actions */}
-            <div className="p-4 border-t border-[#E5E7EB] bg-[#FAFAF8] flex flex-wrap items-center justify-between gap-2">
+            <div className="p-4 border-t border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => openEditModal(selectedPost)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#14171F]"
+                  className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)]"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                   {selectedPost.kind === "campaign"
@@ -1714,7 +1714,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                           { videoId: ytId, title: selectedPost.title },
                         ])
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#14171F]"
+                      className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)]"
                     >
                       <ListPlus className="h-3.5 w-3.5 text-[#DC2626]" />
                       Add to Playlist
@@ -1729,7 +1729,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                       onClick={() =>
                         void handleApprove(selectedPost.campaign!.id)
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-medium"
+                      className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] bg-[#15803D] hover:bg-[#166534] text-white text-xs font-medium"
                     >
                       <ShieldCheck className="h-3.5 w-3.5" />
                       Approve
@@ -1740,7 +1740,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                   <button
                     type="button"
                     onClick={() => void handleRetry(selectedPost.campaign!.id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium"
+                    className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] bg-[var(--studio-accent)] hover:bg-[#1E40AF] text-white text-xs font-medium"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Retry Failed
@@ -1751,7 +1751,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
               <button
                 type="button"
                 onClick={() => requestDelete(selectedPost)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-[#DC2626] hover:bg-[#FEF2F2]"
+                className="h-8 inline-flex items-center gap-1 px-2.5 rounded-[3px] text-xs font-medium text-[var(--studio-danger-ink)] hover:bg-[var(--studio-danger-bg)]"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Delete
@@ -1761,19 +1761,19 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
         </div>
       )}
 
-      {/* Edit & Reschedule Modal */}
       {editingPost && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
           role="dialog"
           aria-modal="true"
+          aria-labelledby="calendar-edit-title"
         >
           <form
             onSubmit={(e) => void handleSaveEdit(e)}
-            className="w-full max-w-lg bg-white border border-[#E5E7EB] rounded-lg shadow-2xl overflow-hidden"
+            className="w-full max-w-lg studio-card overflow-hidden"
           >
-            <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between bg-[#FAFAF8]">
-              <h3 className="text-sm font-semibold text-[#14171F]">
+            <div className="px-4 py-3 border-b border-[var(--studio-border)] flex items-center justify-between bg-[var(--studio-surface-subtle)]">
+              <h3 id="calendar-edit-title" className="text-sm font-semibold text-[var(--studio-ink)]">
                 {editingPost.kind === "campaign"
                   ? "Edit & Reschedule Post"
                   : editingPost.kind === "youtube"
@@ -1783,7 +1783,8 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
               <button
                 type="button"
                 onClick={() => setEditingPost(null)}
-                className="p-1 text-[#6B7280] hover:text-[#14171F]"
+                aria-label="Close modal"
+                className="p-1 rounded-[2px] text-[var(--studio-muted)] hover:text-[var(--studio-ink)]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1792,64 +1793,64 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
             <div className="p-4 space-y-3 text-xs">
               {editingPost.kind !== "facebook" && (
                 <label className="block space-y-1">
-                  <span className="font-medium text-[#374151]">Title</span>
+                  <span className="font-medium text-[var(--studio-secondary)]">Title</span>
                   <input
                     type="text"
                     required
                     value={editTitle}
                     onChange={(e) => setEditTitle(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md border border-[#D1D5DB] focus:outline-none focus:border-[#2563EB]"
+                    className="w-full h-9 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-[var(--studio-ink)]"
                   />
                 </label>
               )}
 
               <label className="block space-y-1">
-                <span className="font-medium text-[#374151]">
+                <span className="font-medium text-[var(--studio-secondary)]">
                   {editingPost.kind === "youtube" ? "Description" : "Caption"}
                 </span>
                 <textarea
                   rows={4}
                   value={editCaption}
                   onChange={(e) => setEditCaption(e.target.value)}
-                  className="w-full px-3 py-2 rounded-md border border-[#D1D5DB] focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-[var(--studio-ink)]"
                 />
               </label>
 
               {editingPost.kind === "campaign" && (
                 <>
                   <label className="block space-y-1">
-                    <span className="font-medium text-[#374151]">
+                    <span className="font-medium text-[var(--studio-secondary)]">
                       First Comment (Optional)
                     </span>
                     <input
                       type="text"
                       value={editFirstComment}
                       onChange={(e) => setEditFirstComment(e.target.value)}
-                      className="w-full px-3 py-2 rounded-md border border-[#D1D5DB] focus:outline-none focus:border-[#2563EB]"
+                      className="w-full h-9 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-[var(--studio-ink)]"
                     />
                   </label>
 
                   <div className="grid grid-cols-2 gap-3 pt-1">
                     <label className="block space-y-1">
-                      <span className="font-medium text-[#374151]">
+                      <span className="font-medium text-[var(--studio-secondary)]">
                         Date (Phnom Penh ICT)
                       </span>
                       <input
                         type="date"
                         value={editDate}
                         onChange={(e) => setEditDate(e.target.value)}
-                        className="w-full px-3 py-2 rounded-md border border-[#D1D5DB] font-mono focus:outline-none focus:border-[#2563EB]"
+                        className="w-full h-9 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white font-mono text-[var(--studio-ink)]"
                       />
                     </label>
                     <label className="block space-y-1">
-                      <span className="font-medium text-[#374151]">
+                      <span className="font-medium text-[var(--studio-secondary)]">
                         Time (ICT)
                       </span>
                       <input
                         type="time"
                         value={editTime}
                         onChange={(e) => setEditTime(e.target.value)}
-                        className="w-full px-3 py-2 rounded-md border border-[#D1D5DB] font-mono focus:outline-none focus:border-[#2563EB]"
+                        className="w-full h-9 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white font-mono text-[var(--studio-ink)]"
                       />
                     </label>
                   </div>
@@ -1858,13 +1859,13 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
 
               {editingPost.kind === "youtube" && (
                 <label className="block space-y-1">
-                  <span className="font-medium text-[#374151]">
+                  <span className="font-medium text-[var(--studio-secondary)]">
                     Privacy Status
                   </span>
                   <select
                     value={editPrivacy}
                     onChange={(e) => setEditPrivacy(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md border border-[#D1D5DB] focus:outline-none focus:border-[#2563EB]"
+                    className="w-full h-9 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-[var(--studio-ink)]"
                   >
                     <option value="public">Public</option>
                     <option value="unlisted">Unlisted</option>
@@ -1874,18 +1875,18 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
               )}
             </div>
 
-            <div className="px-4 py-3 border-t border-[#E5E7EB] bg-[#FAFAF8] flex items-center justify-end gap-2">
+            <div className="px-4 py-3 border-t border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setEditingPost(null)}
-                className="px-3 py-1.5 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#374151]"
+                className="h-8 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingEdit}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold disabled:opacity-50"
+                className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-[3px] bg-[var(--studio-primary)] hover:bg-[var(--studio-primary-hover)] text-white text-xs font-medium disabled:opacity-50"
               >
                 {savingEdit && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 Save Changes

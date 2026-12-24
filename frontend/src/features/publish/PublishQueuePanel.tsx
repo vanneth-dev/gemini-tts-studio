@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -85,44 +85,44 @@ function statusMeta(status: string): { label: string; cls: string } {
     case "completed":
       return {
         label: status === "completed" ? "Completed" : "Published",
-        cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        cls: "bg-[var(--studio-success-bg)] text-[var(--studio-success-ink)] border-[var(--studio-success-border)]",
       };
     case "scheduled_remote":
       return {
         label: "Scheduled",
-        cls: "bg-blue-50 text-blue-700 border-blue-200",
+        cls: "bg-[var(--studio-accent-soft)] text-[var(--studio-accent)] border-[#BFDBFE]",
       };
     case "publishing":
     case "running":
       return {
         label: "Publishing",
-        cls: "bg-indigo-50 text-indigo-700 border-indigo-200",
+        cls: "bg-[var(--studio-accent-soft)] text-[var(--studio-accent)] border-[#BFDBFE]",
       };
     case "queued":
     case "pending":
       return {
         label: "Queued",
-        cls: "bg-slate-100 text-slate-700 border-slate-200",
+        cls: "bg-[var(--studio-surface-subtle)] text-[var(--studio-secondary)] border-[var(--studio-border)]",
       };
     case "partial_failed":
       return {
         label: "Partial Failure",
-        cls: "bg-amber-50 text-amber-800 border-amber-200",
+        cls: "bg-[var(--studio-warning-bg)] text-[var(--studio-warning-ink)] border-[var(--studio-warning-border)]",
       };
     case "failed":
       return {
         label: "Failed",
-        cls: "bg-red-50 text-red-700 border-red-200",
+        cls: "bg-[var(--studio-danger-bg)] text-[var(--studio-danger-ink)] border-[var(--studio-danger-border)]",
       };
     case "canceled":
       return {
         label: "Canceled",
-        cls: "bg-slate-100 text-slate-500 border-slate-200",
+        cls: "bg-[var(--studio-surface-subtle)] text-[var(--studio-muted)] border-[var(--studio-border)]",
       };
     default:
       return {
         label: status,
-        cls: "bg-slate-100 text-slate-700 border-slate-200",
+        cls: "bg-[var(--studio-surface-subtle)] text-[var(--studio-secondary)] border-[var(--studio-border)]",
       };
   }
 }
@@ -141,14 +141,12 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SafeDeleteTarget | null>(null);
 
-  // Edit scheduled campaign modal
   const [editingCampaign, setEditingCampaign] = useState<PublishCampaign | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editCaption, setEditCaption] = useState("");
   const [editSchedule, setEditSchedule] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
-  // Edit remote job modal
   const [editingJob, setEditingJob] = useState<{
     campaign: PublishCampaign;
     job: CampaignJob;
@@ -156,12 +154,23 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
   const [editJobTitle, setEditJobTitle] = useState("");
   const [editJobCaption, setEditJobCaption] = useState("");
 
+  useEffect(() => {
+    if (!editingCampaign && !editingJob) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !savingEdit) {
+        setEditingCampaign(null);
+        setEditingJob(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editingCampaign, editingJob, savingEdit]);
+
   const safeCampaigns = useMemo(
     () => (campaigns ?? []).map((c) => ({ ...c, jobs: c.jobs ?? [] })),
     [campaigns],
   );
 
-  // Synced remote YouTube & Facebook items not already linked to a local campaign
   const remoteItems = useMemo<RemoteQueueItem[]>(() => {
     const seen = new Set<string>();
     for (const c of safeCampaigns) {
@@ -440,16 +449,17 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
     });
   };
 
+  const hasFilters = filter !== "all" || search.trim() !== "";
+
   return (
     <div className="space-y-4">
-      {/* Filter & Search Toolbar */}
-      <div className="bg-white border border-slate-200 rounded-lg p-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="studio-card p-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1">
           {(
             [
               ["all", "All", counts.all],
               ["scheduled", "Scheduled", counts.scheduled],
-              ["pending_approval", "Pending Approval", counts.pendingApproval],
+              ["pending_approval", "Pending", counts.pendingApproval],
               ["published", "Published", counts.published],
               ["failed", "Failed", counts.failed],
             ] as const
@@ -458,16 +468,16 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
               key={key}
               type="button"
               onClick={() => setFilter(key)}
-              className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              className={`h-8 px-2.5 rounded-[3px] text-xs font-medium border transition-colors ${
                 filter === key
-                  ? "bg-slate-900 text-white"
-                  : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                  ? "bg-[var(--studio-primary)] text-white border-[var(--studio-primary)]"
+                  : "bg-white text-[var(--studio-secondary)] border-[var(--studio-border)] hover:bg-[var(--studio-surface-subtle)]"
               }`}
             >
               {label}
               <span
-                className={`ml-1.5 text-[11px] font-mono ${
-                  filter === key ? "text-slate-300" : "text-slate-400"
+                className={`ml-1.5 font-mono tabular-nums ${
+                  filter === key ? "text-white/75" : "text-[var(--studio-muted)]"
                 }`}
               >
                 {count}
@@ -477,21 +487,35 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-56">
-            <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <div className="relative flex-1 sm:w-60">
+            <label htmlFor="queue-search" className="sr-only">
+              Search queue
+            </label>
+            <Search className="h-3.5 w-3.5 text-[var(--studio-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
-              type="text"
+              id="queue-search"
+              type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search title, video, or account..."
-              className="w-full pl-8 pr-3 py-1.5 rounded-md border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-blue-500"
+              className="w-full h-8 pl-8 pr-7 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)] placeholder:text-[var(--studio-muted)]"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--studio-muted)] hover:text-[var(--studio-ink)]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
           <button
             type="button"
             onClick={() => void onRefresh()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 disabled:opacity-50 shrink-0"
+            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)] disabled:opacity-50 shrink-0"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
@@ -499,19 +523,41 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
         </div>
       </div>
 
-      {/* Campaign & Remote Synced Queue List */}
       {loading && safeCampaigns.length === 0 && remoteItems.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-lg p-10 text-center text-xs text-slate-500 flex flex-col items-center gap-2">
-          <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
-          Loading publishing queue...
+        <div className="studio-card divide-y divide-[var(--studio-border)]">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="p-4 flex items-center gap-3 animate-pulse">
+              <div className="h-10 w-10 rounded-[2px] bg-[#E4E4E7] shrink-0" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3.5 w-1/2 bg-[#E4E4E7] rounded-[2px]" />
+                <div className="h-3 w-1/3 bg-[#F4F4F5] rounded-[2px]" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : filtered.length === 0 && filteredRemote.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-lg p-10 text-center space-y-1.5">
-          <Clock className="h-6 w-6 mx-auto text-slate-300" />
-          <p className="text-sm font-medium text-slate-700">No publishing jobs match this view</p>
-          <p className="text-xs text-slate-500">
-            Use Guided Publish or 1-Click Bulk Schedule on the Overview page to schedule videos.
+        <div className="studio-card p-10 text-center space-y-2">
+          <Clock className="h-6 w-6 mx-auto text-[var(--studio-muted)]" />
+          <p className="text-sm font-medium text-[var(--studio-ink)]">
+            No publishing jobs match this view
           </p>
+          <p className="text-xs text-[var(--studio-muted)]">
+            {hasFilters
+              ? "Clear your active filter or search term to see all scheduled and published items."
+              : "Use Guided Publish or 1-Click Bulk Schedule on Overview to queue videos."}
+          </p>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setFilter("all");
+                setSearch("");
+              }}
+              className="mt-2 h-8 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)]"
+            >
+              Clear Filters
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-3">
@@ -522,33 +568,27 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
             const hasFailed = c.jobs.some((j) => j.status === "failed");
 
             return (
-              <div
-                key={c.id}
-                className="bg-white border border-slate-200 rounded-lg overflow-hidden"
-              >
-                {/* Campaign Header */}
-                <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-start justify-between gap-3">
+              <article key={c.id} className="studio-card overflow-hidden">
+                <div className="px-4 py-3 border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm font-semibold text-slate-900 truncate">
+                      <h3 className="text-sm font-semibold text-[var(--studio-ink)] truncate">
                         {c.title || c.projectSlug}
                       </h3>
                       <span
-                        className={`text-[11px] font-medium px-2 py-0.5 rounded border ${cMeta.cls}`}
+                        className={`text-xs font-medium px-2 py-0.5 rounded-[2px] border ${cMeta.cls}`}
                       >
                         {cMeta.label}
                       </span>
                       {c.approvalStatus === "pending_approval" && (
-                        <span className="text-[11px] font-medium px-2 py-0.5 rounded border bg-amber-50 text-amber-800 border-amber-200">
+                        <span className="text-xs font-medium px-2 py-0.5 rounded-[2px] border bg-[var(--studio-warning-bg)] text-[var(--studio-warning-ink)] border-[var(--studio-warning-border)]">
                           Awaiting Approval
                         </span>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                      <span className="font-mono text-[11px] text-slate-600">
-                        {c.projectSlug}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--studio-muted)]">
+                      <span className="font-mono">{c.projectSlug}</span>
+                      <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                         <Clock className="h-3 w-3" />
                         {formatICT(c.scheduledAt)}
                       </span>
@@ -558,14 +598,13 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
                     </div>
                   </div>
 
-                  {/* Campaign-level Actions */}
                   <div className="flex flex-wrap items-center gap-1.5">
                     {c.approvalStatus === "pending_approval" && (
                       <button
                         type="button"
                         disabled={busyId === c.id}
                         onClick={() => void handleApprove(c)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium disabled:opacity-50"
+                        className="h-7 inline-flex items-center gap-1 px-2.5 rounded-[3px] bg-[var(--studio-success-ink)] hover:bg-[#14532D] text-white text-xs font-medium disabled:opacity-50"
                       >
                         <ShieldCheck className="h-3.5 w-3.5" />
                         Approve
@@ -576,7 +615,7 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
                         type="button"
                         disabled={busyId === c.id}
                         onClick={() => void handleRetry(c.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-medium disabled:opacity-50"
+                        className="h-7 inline-flex items-center gap-1 px-2.5 rounded-[3px] border border-[var(--studio-warning-border)] bg-[var(--studio-warning-bg)] text-[var(--studio-warning-ink)] text-xs font-medium disabled:opacity-50"
                       >
                         <RotateCcw className="h-3 w-3" />
                         Retry Failed
@@ -586,7 +625,7 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
                       <button
                         type="button"
                         onClick={() => openCampaignEdit(c)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium"
+                        className="h-7 inline-flex items-center gap-1 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] text-xs font-medium"
                       >
                         <Pencil className="h-3 w-3" />
                         Edit
@@ -595,46 +634,45 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
                     <button
                       type="button"
                       onClick={() => requestDeleteCampaign(c)}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-slate-500 text-xs"
-                      title="Delete campaign"
+                      className="h-7 w-7 inline-flex items-center justify-center rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-danger-bg)] hover:text-[var(--studio-danger-ink)] hover:border-[var(--studio-danger-border)] text-[var(--studio-muted)]"
+                      aria-label="Delete campaign"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
 
-                {/* Per-Destination Jobs */}
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-[var(--studio-border)]">
                   {c.jobs.map((job) => {
                     const jMeta = statusMeta(job.status);
                     const caps = getJobCapabilities(job);
                     return (
                       <div
                         key={job.id}
-                        className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-slate-50/70"
+                        className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-[var(--studio-surface-subtle)]"
                       >
                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           <PlatformIcon platform={job.platform} size={16} />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-medium text-slate-800 truncate">
+                              <span className="font-medium text-[var(--studio-ink)] truncate">
                                 {job.destinationName}
                               </span>
                               <span
-                                className={`text-[10px] font-medium px-1.5 py-0.5 rounded border ${jMeta.cls}`}
+                                className={`text-xs font-medium px-1.5 py-0.5 rounded-[2px] border ${jMeta.cls}`}
                               >
                                 {jMeta.label}
                               </span>
                               {job.status === "publishing" && (
-                                <Loader2 className="h-3 w-3 animate-spin text-indigo-600" />
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--studio-accent)]" />
                               )}
                               {job.status === "published" && (
-                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                <CheckCircle2 className="h-3.5 w-3.5 text-[var(--studio-success-ink)]" />
                               )}
                             </div>
                             {job.errorMessage && (
-                              <p className="mt-0.5 text-[11px] text-red-600 flex items-start gap-1">
-                                <AlertCircle className="h-3 w-3 shrink-0 mt-0.5" />
+                              <p className="mt-1 text-xs text-[var(--studio-danger-ink)] flex items-start gap-1">
+                                <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                                 <span className="break-words">{job.errorMessage}</span>
                               </p>
                             )}
@@ -647,7 +685,7 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
                               href={job.remoteUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 text-[11px] text-blue-600 font-medium"
+                              className="h-7 inline-flex items-center gap-1 px-2 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs text-[var(--studio-accent)] font-medium"
                             >
                               View <ExternalLink className="h-3 w-3" />
                             </a>
@@ -657,7 +695,7 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
                               type="button"
                               disabled={busyId === job.id}
                               onClick={() => void handleRetry(c.id, job.id)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded border border-amber-200 bg-amber-50 hover:bg-amber-100 text-[11px] text-amber-800 font-medium disabled:opacity-50"
+                              className="h-7 inline-flex items-center gap-1 px-2 rounded-[3px] border border-[var(--studio-warning-border)] bg-[var(--studio-warning-bg)] text-xs text-[var(--studio-warning-ink)] font-medium disabled:opacity-50"
                             >
                               <RotateCcw className="h-3 w-3" />
                               Retry
@@ -668,8 +706,8 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
                               type="button"
                               disabled={busyId === job.id}
                               onClick={() => void handleRefreshJob(c.id, job)}
-                              className="p-1 rounded text-slate-500 hover:text-blue-600 hover:bg-blue-50"
-                              title="Check live status from platform API"
+                              className="h-7 w-7 inline-flex items-center justify-center rounded-[3px] text-[var(--studio-muted)] hover:text-[var(--studio-accent)] hover:bg-[var(--studio-accent-soft)]"
+                              aria-label="Refresh live status"
                             >
                               <RefreshCw
                                 className={`h-3.5 w-3.5 ${busyId === job.id ? "animate-spin" : ""}`}
@@ -684,8 +722,8 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
                                 setEditJobTitle(c.title);
                                 setEditJobCaption(c.baseCaption);
                               }}
-                              className="p-1 rounded text-slate-500 hover:text-blue-600 hover:bg-blue-50"
-                              title="Edit live post on platform"
+                              className="h-7 w-7 inline-flex items-center justify-center rounded-[3px] text-[var(--studio-muted)] hover:text-[var(--studio-accent)] hover:bg-[var(--studio-accent-soft)]"
+                              aria-label="Edit live post"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -694,8 +732,8 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
                             <button
                               type="button"
                               onClick={() => requestDeleteJob(c, job)}
-                              className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50"
-                              title="Remove / delete destination post"
+                              className="h-7 w-7 inline-flex items-center justify-center rounded-[3px] text-[var(--studio-muted)] hover:text-[var(--studio-danger-ink)] hover:bg-[var(--studio-danger-bg)]"
+                              aria-label="Delete destination post"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -705,21 +743,21 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
                     );
                   })}
                 </div>
-              </div>
+              </article>
             );
           })}
 
           {filteredRemote.length > 0 && (
-            <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-800">
+            <section className="studio-card overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex items-center justify-between">
+                <span className="text-xs font-semibold text-[var(--studio-ink)]">
                   Synced Platform Posts ({filteredRemote.length})
                 </span>
-                <span className="text-[11px] text-slate-500">
-                  Live on YouTube &amp; Facebook (cloud-scheduled / published)
+                <span className="text-xs text-[var(--studio-muted)]">
+                  YouTube &amp; Facebook cloud-scheduled / published
                 </span>
               </div>
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-[var(--studio-border)]">
                 {filteredRemote.map((item) => {
                   const meta =
                     item.status === "scheduled"
@@ -728,38 +766,38 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
                   return (
                     <div
                       key={item.id}
-                      className="px-4 py-3 flex items-center justify-between gap-3 text-xs hover:bg-slate-50/70"
+                      className="px-4 py-3 flex items-center justify-between gap-3 text-xs hover:bg-[var(--studio-surface-subtle)]"
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         {item.thumbnailUrl ? (
                           <img
                             src={item.thumbnailUrl}
                             alt=""
-                            className="h-10 w-10 rounded object-cover bg-slate-900 shrink-0"
+                            className="h-10 w-10 rounded-[2px] object-cover bg-[#18181B] border border-[var(--studio-border)] shrink-0"
                           />
                         ) : (
-                          <div className="h-10 w-10 rounded bg-slate-100 flex items-center justify-center shrink-0">
+                          <div className="h-10 w-10 rounded-[2px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] flex items-center justify-center shrink-0">
                             <PlatformIcon platform={item.platform} size={18} />
                           </div>
                         )}
                         <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-slate-900 truncate">
+                            <span className="font-semibold text-[var(--studio-ink)] truncate">
                               {item.title}
                             </span>
                             <span
-                              className={`text-[10px] font-medium px-1.5 py-0.5 rounded border ${meta.cls}`}
+                              className={`text-xs font-medium px-1.5 py-0.5 rounded-[2px] border ${meta.cls}`}
                             >
                               {meta.label}
                             </span>
                           </div>
-                          <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+                          <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--studio-muted)]">
                             <span className="inline-flex items-center gap-1">
                               <PlatformIcon platform={item.platform} size={13} />
                               {item.accountName}
                             </span>
                             {item.isoTime && (
-                              <span className="inline-flex items-center gap-1 font-mono">
+                              <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                                 <Clock className="h-3 w-3" />
                                 {formatICT(item.isoTime)}
                               </span>
@@ -772,7 +810,7 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
                           href={item.externalUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 text-[11px] text-blue-600 font-medium shrink-0"
+                          className="h-7 inline-flex items-center gap-1 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs text-[var(--studio-accent)] font-medium shrink-0"
                         >
                           View <ExternalLink className="h-3 w-3" />
                         </a>
@@ -781,74 +819,79 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
                   );
                 })}
               </div>
-            </div>
+            </section>
           )}
         </div>
       )}
 
-      {/* Edit Scheduled Campaign Modal */}
       {editingCampaign && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-campaign-title"
+        >
           <form
             onSubmit={(e) => void handleSaveCampaignEdit(e)}
-            className="w-full max-w-md bg-white border border-slate-200 rounded-lg shadow-xl overflow-hidden"
+            className="w-full max-w-md bg-[var(--studio-surface)] border border-[var(--studio-border-strong)] rounded-[3px] overflow-hidden"
           >
-            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <span className="text-xs font-semibold text-slate-900">
+            <div className="px-4 py-3 border-b border-[var(--studio-border)] flex items-center justify-between bg-[var(--studio-surface-subtle)]">
+              <h2 id="edit-campaign-title" className="text-xs font-semibold text-[var(--studio-ink)]">
                 Edit Scheduled Post
-              </span>
+              </h2>
               <button
                 type="button"
                 onClick={() => setEditingCampaign(null)}
-                className="text-slate-400 hover:text-slate-700"
+                aria-label="Close modal"
+                className="h-7 w-7 flex items-center justify-center rounded-[3px] text-[var(--studio-muted)] hover:bg-[var(--studio-border)]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="p-4 space-y-3 text-xs">
               <label className="block">
-                <span className="font-medium text-slate-700">Title</span>
+                <span className="font-medium text-[var(--studio-secondary)]">Title</span>
                 <input
                   type="text"
                   maxLength={100}
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-md border border-slate-200 focus:outline-none focus:border-blue-500"
+                  className="mt-1 w-full h-9 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
                 />
               </label>
               <label className="block">
-                <span className="font-medium text-slate-700">Caption</span>
+                <span className="font-medium text-[var(--studio-secondary)]">Caption</span>
                 <textarea
                   rows={4}
                   value={editCaption}
                   onChange={(e) => setEditCaption(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-md border border-slate-200 focus:outline-none focus:border-blue-500"
+                  className="mt-1 w-full px-3 py-2 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
                 />
               </label>
               <label className="block">
-                <span className="font-medium text-slate-700">
+                <span className="font-medium text-[var(--studio-secondary)]">
                   Scheduled Time (ICT · Asia/Phnom_Penh)
                 </span>
                 <input
                   type="datetime-local"
                   value={editSchedule}
                   onChange={(e) => setEditSchedule(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-md border border-slate-200 focus:outline-none focus:border-blue-500"
+                  className="mt-1 w-full h-9 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white font-mono text-xs text-[var(--studio-ink)]"
                 />
               </label>
             </div>
-            <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+            <div className="px-4 py-3 border-t border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setEditingCampaign(null)}
-                className="px-3 py-1.5 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700"
+                className="h-8 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs font-medium text-[var(--studio-ink)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingEdit}
-                className="px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-50"
+                className="h-8 px-3.5 rounded-[3px] bg-[var(--studio-accent)] hover:bg-[var(--studio-accent-hover)] text-white text-xs font-medium disabled:opacity-50"
               >
                 {savingEdit ? "Saving..." : "Save Changes"}
               </button>
@@ -857,24 +900,29 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
         </div>
       )}
 
-      {/* Edit Live Platform Post Modal */}
       {editingJob && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-job-title"
+        >
           <form
             onSubmit={(e) => void handleSaveJobEdit(e)}
-            className="w-full max-w-md bg-white border border-slate-200 rounded-lg shadow-xl overflow-hidden"
+            className="w-full max-w-md bg-[var(--studio-surface)] border border-[var(--studio-border-strong)] rounded-[3px] overflow-hidden"
           >
-            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+            <div className="px-4 py-3 border-b border-[var(--studio-border)] flex items-center justify-between bg-[var(--studio-surface-subtle)]">
               <div className="flex items-center gap-2">
                 <PlatformIcon platform={editingJob.job.platform} size={16} />
-                <span className="text-xs font-semibold text-slate-900">
+                <h2 id="edit-job-title" className="text-xs font-semibold text-[var(--studio-ink)]">
                   Edit Post on {editingJob.job.destinationName}
-                </span>
+                </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingJob(null)}
-                className="text-slate-400 hover:text-slate-700"
+                aria-label="Close modal"
+                className="h-7 w-7 flex items-center justify-center rounded-[3px] text-[var(--studio-muted)] hover:bg-[var(--studio-border)]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -882,39 +930,43 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
             <div className="p-4 space-y-3 text-xs">
               {editingJob.job.platform === "youtube" && (
                 <label className="block">
-                  <span className="font-medium text-slate-700">YouTube Title</span>
+                  <span className="font-medium text-[var(--studio-secondary)]">
+                    YouTube Title
+                  </span>
                   <input
                     type="text"
                     maxLength={100}
                     required
                     value={editJobTitle}
                     onChange={(e) => setEditJobTitle(e.target.value)}
-                    className="mt-1 w-full px-3 py-2 rounded-md border border-slate-200 focus:outline-none focus:border-blue-500"
+                    className="mt-1 w-full h-9 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
                   />
                 </label>
               )}
               <label className="block">
-                <span className="font-medium text-slate-700">Caption / Description</span>
+                <span className="font-medium text-[var(--studio-secondary)]">
+                  Caption / Description
+                </span>
                 <textarea
                   rows={5}
                   value={editJobCaption}
                   onChange={(e) => setEditJobCaption(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-md border border-slate-200 focus:outline-none focus:border-blue-500"
+                  className="mt-1 w-full px-3 py-2 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
                 />
               </label>
             </div>
-            <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+            <div className="px-4 py-3 border-t border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setEditingJob(null)}
-                className="px-3 py-1.5 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700"
+                className="h-8 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs font-medium text-[var(--studio-ink)]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingEdit}
-                className="px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-50"
+                className="h-8 px-3.5 rounded-[3px] bg-[var(--studio-accent)] hover:bg-[var(--studio-accent-hover)] text-white text-xs font-medium disabled:opacity-50"
               >
                 {savingEdit ? "Updating..." : "Update on Platform"}
               </button>

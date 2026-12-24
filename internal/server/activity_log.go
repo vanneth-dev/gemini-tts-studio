@@ -500,7 +500,7 @@ func buildAgentMarkdownReport(days int, totalEvents int, stats []FeatureUsageSta
 		window = fmt.Sprintf("Last %d Days", days)
 	}
 	var b strings.Builder
-	b.WriteString(fmt.Sprintf("# Khmer MMO Studio — Feature Usage & Pruning Brief (%s)\n", window))
+	b.WriteString(fmt.Sprintf("# Khmer Reel Studio — Feature Usage & Pruning Brief (%s)\n", window))
 	b.WriteString(fmt.Sprintf("Generated: %s | Total Tracked Events: %d\n\n", time.Now().UTC().Format(time.RFC3339), totalEvents))
 
 	b.WriteString("## Feature Usage Breakdown\n")

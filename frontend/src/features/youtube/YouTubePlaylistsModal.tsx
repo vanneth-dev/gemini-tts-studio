@@ -159,7 +159,7 @@ export const YouTubePlaylistsModal: React.FC<YouTubePlaylistsModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-2xl bg-white border border-[#E5E7EB] rounded-lg shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div className="w-full max-w-2xl bg-white border border-[var(--studio-border)] rounded-[3px] overflow-hidden flex flex-col max-h-[88vh]">
         {/* Header */}
         <div className="px-4 py-3 border-b border-[#E5E7EB] bg-[#FAFAF8] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">

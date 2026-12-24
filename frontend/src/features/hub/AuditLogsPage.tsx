@@ -64,12 +64,12 @@ function getRecommendationMeta(rec: string): { label: string; cls: string } {
     case "unused_delete_candidate":
       return {
         label: "0 Usage · Prune",
-        cls: "bg-[#F3F4F6] text-[#374151] border-[#D1D5DB]",
+        cls: "bg-[var(--studio-surface-subtle)] text-[var(--studio-secondary)] border-[var(--studio-border-strong)]",
       };
     default:
       return {
         label: rec,
-        cls: "bg-[#F3F4F6] text-[#374151] border-[#D1D5DB]",
+        cls: "bg-[var(--studio-surface-subtle)] text-[var(--studio-secondary)] border-[var(--studio-border-strong)]",
       };
   }
 }
@@ -81,7 +81,7 @@ function TableSkeleton({ cols, rows = 5 }: { cols: number; rows?: number }) {
         <tr key={rowIdx} className="animate-pulse">
           {Array.from({ length: cols }).map((__, colIdx) => (
             <td key={colIdx} className="px-4 py-3">
-              <div className="h-3.5 rounded bg-[#E5E7EB] w-3/4" />
+              <div className="h-3.5 rounded-[2px] bg-[#E4E4E7] w-3/4" />
             </td>
           ))}
         </tr>
@@ -259,22 +259,22 @@ export const AuditLogsPage: React.FC = () => {
   const errorHotspots = features.filter((f) => f.recommendation === "fix_errors").length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="sr-only" role="status" aria-live="polite">
         {statusMessage}
       </div>
 
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-semibold tracking-tight text-[var(--studio-ink)]">
               Logs &amp; Activity Intelligence
             </h1>
-            <span className="hidden sm:inline-block px-2 py-0.5 rounded-md bg-[var(--studio-surface)] border border-[var(--studio-border)] text-xs font-mono text-[var(--studio-muted)]">
+            <span className="hidden sm:inline-block px-2 py-0.5 rounded-[2px] bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[11px] font-mono text-[var(--studio-muted)]">
               {dbPath}
             </span>
           </div>
-          <p className="text-sm text-[var(--studio-muted)] max-w-2xl">
+          <p className="text-[13px] text-[var(--studio-muted)] max-w-2xl">
             Track feature adoption across browser sessions and AI agents to decide what to keep, improve, or retire.
           </p>
         </div>
@@ -289,7 +289,7 @@ export const AuditLogsPage: React.FC = () => {
                 id="activity-window"
                 value={days}
                 onChange={(e) => setDays(Number(e.target.value))}
-                className="h-9 px-3 rounded-md border border-[var(--studio-border-strong)] bg-[var(--studio-surface)] text-xs font-medium text-[var(--studio-ink)] hover:border-[#9CA3AF] transition-colors"
+                className="h-8 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-[var(--studio-surface)] text-xs font-medium text-[var(--studio-ink)] hover:border-[#A1A1AA] transition-colors"
               >
                 <option value={7}>Last 7 days</option>
                 <option value={14}>Last 14 days</option>
@@ -303,7 +303,7 @@ export const AuditLogsPage: React.FC = () => {
             type="button"
             onClick={() => void load()}
             disabled={loading}
-            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-md border border-[var(--studio-border-strong)] bg-[var(--studio-surface)] hover:bg-[var(--studio-surface-subtle)] active:bg-[#F3F4F6] text-xs font-medium text-[var(--studio-ink)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-[var(--studio-surface)] hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
@@ -314,7 +314,7 @@ export const AuditLogsPage: React.FC = () => {
               type="button"
               onClick={() => void handleCopyBrief()}
               disabled={!agentBrief}
-              className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-md bg-[var(--studio-ink)] hover:bg-[#1F2937] active:bg-[#030712] text-white text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] bg-[var(--studio-primary)] hover:bg-[var(--studio-primary-hover)] text-white text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {copiedBrief ? (
                 <>
@@ -336,7 +336,7 @@ export const AuditLogsPage: React.FC = () => {
         <div
           role="tablist"
           aria-label="Log views"
-          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[var(--studio-surface)] border border-[var(--studio-border)]"
+          className="inline-flex flex-wrap items-center gap-1 p-0.5 rounded-[3px] bg-[var(--studio-surface)] border border-[var(--studio-border)]"
         >
           {TABS.map((t, idx) => {
             const Icon = t.icon;
@@ -355,9 +355,9 @@ export const AuditLogsPage: React.FC = () => {
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setTab(t.id)}
                 onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-md text-xs font-medium transition-colors ${
+                className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-[2px] text-xs font-medium transition-colors ${
                   selected
-                    ? "bg-[var(--studio-accent-soft)] text-[var(--studio-accent)]"
+                    ? "bg-[var(--studio-primary)] text-white"
                     : "text-[var(--studio-secondary)] hover:bg-[var(--studio-surface-subtle)] hover:text-[var(--studio-ink)]"
                 }`}
               >
@@ -372,7 +372,7 @@ export const AuditLogsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setConfirmResetOpen(true)}
-            className="h-8 self-start sm:self-auto inline-flex items-center gap-1.5 px-3 rounded-md border border-[var(--studio-border)] bg-[var(--studio-surface)] hover:bg-[var(--studio-danger-bg)] hover:text-[var(--studio-danger-ink)] hover:border-[var(--studio-danger-border)] text-xs font-medium text-[var(--studio-muted)] transition-colors"
+            className="h-8 self-start sm:self-auto inline-flex items-center gap-1.5 px-3 rounded-[3px] border border-[var(--studio-border)] bg-[var(--studio-surface)] hover:bg-[var(--studio-danger-bg)] hover:text-[var(--studio-danger-ink)] hover:border-[var(--studio-danger-border)] text-xs font-medium text-[var(--studio-muted)] transition-colors"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Reset Activity Stats
@@ -383,7 +383,7 @@ export const AuditLogsPage: React.FC = () => {
       {errorMsg && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg bg-[var(--studio-danger-bg)] border border-[var(--studio-danger-border)] text-xs text-[var(--studio-danger-ink)]"
+          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-[3px] bg-[var(--studio-danger-bg)] border border-[var(--studio-danger-border)] text-xs text-[var(--studio-danger-ink)]"
         >
           <span className="flex items-center gap-2 font-medium">
             <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -392,7 +392,7 @@ export const AuditLogsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => void load()}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-[var(--studio-danger-border)] text-[var(--studio-danger-ink)] hover:bg-[#FEE2E2] font-medium transition-colors"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] bg-white border border-[var(--studio-danger-border)] text-[var(--studio-danger-ink)] hover:bg-[#FEE2E2] font-medium transition-colors"
           >
             <RotateCcw className="h-3 w-3" />
             Retry
@@ -405,61 +405,61 @@ export const AuditLogsPage: React.FC = () => {
           id="panel-usage"
           role="tabpanel"
           aria-labelledby="tab-usage"
-          className="space-y-6"
+          className="space-y-5"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <article className="studio-card p-4">
-              <p className="text-xs font-medium text-[var(--studio-muted)]">
+          <div className="studio-card grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--studio-border)] overflow-hidden">
+            <article className="p-4">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)]">
                 Total Tracked Events
               </p>
-              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[var(--studio-ink)] tabular-nums">
-                {totalEvents.toLocaleString()}
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--studio-ink)] tabular-nums">
+                {loading ? "—" : totalEvents.toLocaleString()}
               </p>
-              <p className="mt-1 text-xs text-[var(--studio-muted)]">
+              <p className="mt-0.5 text-xs text-[var(--studio-muted)]">
                 Browser visits &amp; API requests
               </p>
             </article>
 
-            <article className="studio-card p-4">
-              <p className="text-xs font-medium text-[var(--studio-muted)]">
-                High Usage (Improve)
+            <article className="p-4">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)]">
+                High Usage · Improve
               </p>
-              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[var(--studio-accent)] tabular-nums">
-                {highUsageCount}
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--studio-accent)] tabular-nums">
+                {loading ? "—" : highUsageCount}
               </p>
-              <p className="mt-1 text-xs text-[var(--studio-muted)]">
+              <p className="mt-0.5 text-xs text-[var(--studio-muted)]">
                 Core workflows to invest in
               </p>
             </article>
 
-            <article className="studio-card p-4">
-              <p className="text-xs font-medium text-[var(--studio-muted)]">
-                Low / Zero Usage (Prune)
+            <article className="p-4">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)]">
+                Low / Zero Usage · Prune
               </p>
-              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[var(--studio-warning-ink)] tabular-nums">
-                {unusedCount}
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--studio-warning-ink)] tabular-nums">
+                {loading ? "—" : unusedCount}
               </p>
-              <p className="mt-1 text-xs text-[var(--studio-muted)]">
+              <p className="mt-0.5 text-xs text-[var(--studio-muted)]">
                 Candidates to simplify or remove
               </p>
             </article>
 
-            <article className="studio-card p-4">
-              <p className="text-xs font-medium text-[var(--studio-muted)]">
+            <article className="p-4">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)]">
                 Error Hotspots
               </p>
-              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[var(--studio-danger-ink)] tabular-nums">
-                {errorHotspots}
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--studio-danger-ink)] tabular-nums">
+                {loading ? "—" : errorHotspots}
               </p>
-              <p className="mt-1 text-xs text-[var(--studio-muted)]">
+              <p className="mt-0.5 text-xs text-[var(--studio-muted)]">
                 Features with 25%+ error rate
               </p>
             </article>
           </div>
 
           <div className="studio-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[var(--studio-ink)]">
+            <div className="px-4 py-2.5 border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex items-center justify-between">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--studio-secondary)]">
                 Feature Adoption Matrix
               </h2>
               <span className="text-xs text-[var(--studio-muted)] tabular-nums">
@@ -468,7 +468,7 @@ export const AuditLogsPage: React.FC = () => {
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[780px] text-left text-[13px]">
-                <thead className="bg-[var(--studio-surface-subtle)] border-b border-[var(--studio-border)] text-xs font-medium text-[var(--studio-muted)]">
+                <thead className="bg-[var(--studio-surface-subtle)] border-b border-[var(--studio-border)] text-[11px] uppercase tracking-wider font-medium text-[var(--studio-muted)]">
                   <tr>
                     <th scope="col" className="px-4 py-2.5">Feature</th>
                     <th scope="col" className="px-4 py-2.5 text-right">Total</th>
@@ -491,7 +491,7 @@ export const AuditLogsPage: React.FC = () => {
                           key={f.feature}
                           className="hover:bg-[var(--studio-surface-subtle)] transition-colors"
                         >
-                          <td className="px-4 py-3">
+                          <td className="px-4 py-2.5">
                             <div className="font-medium text-[var(--studio-ink)]">
                               {f.label}
                             </div>
@@ -504,19 +504,19 @@ export const AuditLogsPage: React.FC = () => {
                               )}
                             </div>
                           </td>
-                          <td className="px-4 py-3 text-right font-mono font-semibold text-[var(--studio-ink)] tabular-nums">
+                          <td className="px-4 py-2.5 text-right font-mono font-semibold text-[var(--studio-ink)] tabular-nums">
                             {f.totalEvents}
                           </td>
-                          <td className="px-4 py-3 text-right font-mono text-[var(--studio-secondary)] tabular-nums">
+                          <td className="px-4 py-2.5 text-right font-mono text-[var(--studio-secondary)] tabular-nums">
                             {f.pageViews}
                           </td>
-                          <td className="px-4 py-3 text-right font-mono text-[var(--studio-secondary)] tabular-nums">
+                          <td className="px-4 py-2.5 text-right font-mono text-[var(--studio-secondary)] tabular-nums">
                             {f.apiCalls}
                           </td>
-                          <td className="px-4 py-3 text-right font-mono text-[var(--studio-secondary)] tabular-nums">
+                          <td className="px-4 py-2.5 text-right font-mono text-[var(--studio-secondary)] tabular-nums">
                             {f.userEvents} / {f.agentEvents}
                           </td>
-                          <td className="px-4 py-3 text-right font-mono tabular-nums">
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums">
                             {f.errorCount > 0 ? (
                               <span className="inline-flex items-center justify-end gap-1 text-[var(--studio-danger-ink)] font-semibold">
                                 <AlertTriangle className="h-3.5 w-3.5" />
@@ -526,14 +526,14 @@ export const AuditLogsPage: React.FC = () => {
                               <span className="text-[var(--studio-muted)]">0</span>
                             )}
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
+                          <td className="px-4 py-2.5 whitespace-nowrap">
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-medium ${badge.cls}`}
+                              className={`inline-flex items-center px-2 py-0.5 rounded-[2px] border text-[11px] font-medium ${badge.cls}`}
                             >
                               {badge.label}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-xs text-[var(--studio-secondary)] max-w-[280px]">
+                          <td className="px-4 py-2.5 text-xs text-[var(--studio-secondary)] max-w-[280px]">
                             {f.reason}
                           </td>
                         </tr>
@@ -546,14 +546,14 @@ export const AuditLogsPage: React.FC = () => {
           </div>
 
           <section className="studio-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex flex-wrap items-center justify-between gap-2">
+            <div className="px-4 py-2.5 border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold text-[var(--studio-ink)]">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--studio-secondary)]">
                   AI Agent Decision Brief
                 </h2>
                 <p className="text-xs text-[var(--studio-muted)] mt-0.5">
                   Copy into any coding agent or fetch directly from{" "}
-                  <code className="px-1.5 py-0.5 rounded bg-white border border-[var(--studio-border)] font-mono text-xs text-[var(--studio-ink)]">
+                  <code className="px-1.5 py-0.5 rounded-[2px] bg-white border border-[var(--studio-border)] font-mono text-[11px] text-[var(--studio-ink)]">
                     GET /api/activity/summary?days={days}
                   </code>
                 </p>
@@ -562,7 +562,7 @@ export const AuditLogsPage: React.FC = () => {
                 type="button"
                 onClick={() => void handleCopyBrief()}
                 disabled={!agentBrief}
-                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-md border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)] disabled:opacity-50 transition-colors"
+                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)] disabled:opacity-50 transition-colors"
               >
                 {copiedBrief ? (
                   <Check className="h-3.5 w-3.5 text-[var(--studio-success-ink)]" />
@@ -586,33 +586,33 @@ export const AuditLogsPage: React.FC = () => {
           aria-labelledby="tab-activity"
           className="space-y-4"
         >
-          <div className="studio-card p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="studio-card p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div className="sm:col-span-2">
-              <label htmlFor="act-search" className="block text-xs font-medium text-[var(--studio-secondary)] mb-1">
+              <label htmlFor="act-search" className="block text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)] mb-1">
                 Search Events
               </label>
               <div className="relative">
-                <Search className="h-3.5 w-3.5 text-[var(--studio-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="h-3.5 w-3.5 text-[var(--studio-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="act-search"
                   type="search"
                   value={actQuery}
                   onChange={(e) => setActQuery(e.target.value)}
                   placeholder="Action, endpoint, or route..."
-                  className="w-full h-9 pl-9 pr-3 rounded-md border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)] placeholder:text-[var(--studio-muted)]"
+                  className="w-full h-8 pl-8 pr-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)] placeholder:text-[var(--studio-muted)]"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="act-feature" className="block text-xs font-medium text-[var(--studio-secondary)] mb-1">
+              <label htmlFor="act-feature" className="block text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)] mb-1">
                 Feature
               </label>
               <select
                 id="act-feature"
                 value={actFeature}
                 onChange={(e) => setActFeature(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
+                className="w-full h-8 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
               >
                 <option value="all">All Features</option>
                 <option value="overview">MMO Hub (Overview)</option>
@@ -631,14 +631,14 @@ export const AuditLogsPage: React.FC = () => {
             </div>
 
             <div>
-              <label htmlFor="act-actor" className="block text-xs font-medium text-[var(--studio-secondary)] mb-1">
+              <label htmlFor="act-actor" className="block text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)] mb-1">
                 Actor
               </label>
               <select
                 id="act-actor"
                 value={actActor}
                 onChange={(e) => setActActor(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
+                className="w-full h-8 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
               >
                 <option value="all">All Actors</option>
                 <option value="user">You (Browser)</option>
@@ -647,14 +647,14 @@ export const AuditLogsPage: React.FC = () => {
             </div>
 
             <div>
-              <label htmlFor="act-type" className="block text-xs font-medium text-[var(--studio-secondary)] mb-1">
+              <label htmlFor="act-type" className="block text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)] mb-1">
                 Event Type
               </label>
               <select
                 id="act-type"
                 value={actEventType}
                 onChange={(e) => setActEventType(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
+                className="w-full h-8 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
               >
                 <option value="all">All Types</option>
                 <option value="page_view">Page Views</option>
@@ -667,7 +667,7 @@ export const AuditLogsPage: React.FC = () => {
           <div className="studio-card overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-left text-[13px]">
-                <thead className="bg-[var(--studio-surface-subtle)] border-b border-[var(--studio-border)] text-xs font-medium text-[var(--studio-muted)]">
+                <thead className="bg-[var(--studio-surface-subtle)] border-b border-[var(--studio-border)] text-[11px] uppercase tracking-wider font-medium text-[var(--studio-muted)]">
                   <tr>
                     <th scope="col" className="px-4 py-2.5">Timestamp</th>
                     <th scope="col" className="px-4 py-2.5">Actor</th>
@@ -695,7 +695,7 @@ export const AuditLogsPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={resetActivityFilters}
-                            className="mt-3 h-8 px-3 rounded-md border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)]"
+                            className="mt-3 h-8 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)]"
                           >
                             Clear Filters
                           </button>
@@ -713,17 +713,17 @@ export const AuditLogsPage: React.FC = () => {
                         </td>
                         <td className="px-4 py-2.5 whitespace-nowrap">
                           {item.actor === "ai_agent" ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#E9D5FF] bg-[#FAF5FF] text-[#6B21A8] text-xs font-medium">
-                              <Bot className="h-3.5 w-3.5" /> AI Agent
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] border border-[#E9D5FF] bg-[#FAF5FF] text-[#6B21A8] text-[11px] font-medium">
+                              <Bot className="h-3 w-3" /> AI Agent
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#BFDBFE] bg-[var(--studio-accent-soft)] text-[var(--studio-accent)] text-xs font-medium">
-                              <User className="h-3.5 w-3.5" /> You
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] border border-[#BFDBFE] bg-[var(--studio-accent-soft)] text-[var(--studio-accent)] text-[11px] font-medium">
+                              <User className="h-3 w-3" /> You
                             </span>
                           )}
                         </td>
                         <td className="px-4 py-2.5 whitespace-nowrap">
-                          <span className="px-2 py-0.5 rounded-md bg-[#F3F4F6] text-[var(--studio-secondary)] text-xs font-medium">
+                          <span className="px-2 py-0.5 rounded-[2px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-[var(--studio-secondary)] text-[11px] font-medium">
                             {item.feature}
                           </span>
                         </td>
@@ -766,33 +766,33 @@ export const AuditLogsPage: React.FC = () => {
           aria-labelledby="tab-publish"
           className="space-y-4"
         >
-          <div className="studio-card p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="studio-card p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div className="sm:col-span-2">
-              <label htmlFor="pub-search" className="block text-xs font-medium text-[var(--studio-secondary)] mb-1">
+              <label htmlFor="pub-search" className="block text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)] mb-1">
                 Search Audit Records
               </label>
               <div className="relative">
-                <Search className="h-3.5 w-3.5 text-[var(--studio-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="h-3.5 w-3.5 text-[var(--studio-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="pub-search"
                   type="search"
                   value={pubQuery}
                   onChange={(e) => setPubQuery(e.target.value)}
                   placeholder="Destination, project slug, remote ID, or error..."
-                  className="w-full h-9 pl-9 pr-3 rounded-md border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)] placeholder:text-[var(--studio-muted)]"
+                  className="w-full h-8 pl-8 pr-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)] placeholder:text-[var(--studio-muted)]"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="pub-platform" className="block text-xs font-medium text-[var(--studio-secondary)] mb-1">
+              <label htmlFor="pub-platform" className="block text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)] mb-1">
                 Platform
               </label>
               <select
                 id="pub-platform"
                 value={pubPlatform}
                 onChange={(e) => setPubPlatform(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
+                className="w-full h-8 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
               >
                 <option value="all">All Platforms</option>
                 <option value="facebook">Facebook</option>
@@ -806,14 +806,14 @@ export const AuditLogsPage: React.FC = () => {
             </div>
 
             <div>
-              <label htmlFor="pub-action" className="block text-xs font-medium text-[var(--studio-secondary)] mb-1">
+              <label htmlFor="pub-action" className="block text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)] mb-1">
                 Action
               </label>
               <select
                 id="pub-action"
                 value={pubAction}
                 onChange={(e) => setPubAction(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
+                className="w-full h-8 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
               >
                 <option value="all">All Actions</option>
                 <option value="publish">Publish</option>
@@ -827,14 +827,14 @@ export const AuditLogsPage: React.FC = () => {
             </div>
 
             <div>
-              <label htmlFor="pub-status" className="block text-xs font-medium text-[var(--studio-secondary)] mb-1">
+              <label htmlFor="pub-status" className="block text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)] mb-1">
                 Status
               </label>
               <select
                 id="pub-status"
                 value={pubStatus}
                 onChange={(e) => setPubStatus(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-md border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
+                className="w-full h-8 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
               >
                 <option value="all">All Statuses</option>
                 <option value="ok">Success</option>
@@ -846,7 +846,7 @@ export const AuditLogsPage: React.FC = () => {
           <div className="studio-card overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[780px] text-left text-[13px]">
-                <thead className="bg-[var(--studio-surface-subtle)] border-b border-[var(--studio-border)] text-xs font-medium text-[var(--studio-muted)]">
+                <thead className="bg-[var(--studio-surface-subtle)] border-b border-[var(--studio-border)] text-[11px] uppercase tracking-wider font-medium text-[var(--studio-muted)]">
                   <tr>
                     <th scope="col" className="px-4 py-2.5">Timestamp</th>
                     <th scope="col" className="px-4 py-2.5">Status</th>
@@ -869,7 +869,7 @@ export const AuditLogsPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={resetPublishFilters}
-                            className="mt-3 h-8 px-3 rounded-md border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)]"
+                            className="mt-3 h-8 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)]"
                           >
                             Clear Filters
                           </button>
@@ -882,29 +882,29 @@ export const AuditLogsPage: React.FC = () => {
                         key={item.id}
                         className="hover:bg-[var(--studio-surface-subtle)] align-top transition-colors"
                       >
-                        <td className="px-4 py-3 font-mono text-xs text-[var(--studio-muted)] whitespace-nowrap tabular-nums">
+                        <td className="px-4 py-2.5 font-mono text-xs text-[var(--studio-muted)] whitespace-nowrap tabular-nums">
                           {new Date(item.createdAt).toLocaleString()}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        <td className="px-4 py-2.5 whitespace-nowrap">
                           {item.status === "ok" ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--studio-success-border)] bg-[var(--studio-success-bg)] text-[var(--studio-success-ink)] text-xs font-medium">
-                              <CheckCircle2 className="h-3.5 w-3.5" /> ok
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] border border-[var(--studio-success-border)] bg-[var(--studio-success-bg)] text-[var(--studio-success-ink)] text-[11px] font-medium">
+                              <CheckCircle2 className="h-3 w-3" /> ok
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--studio-danger-border)] bg-[var(--studio-danger-bg)] text-[var(--studio-danger-ink)] text-xs font-medium">
-                              <XCircle className="h-3.5 w-3.5" /> error
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] border border-[var(--studio-danger-border)] bg-[var(--studio-danger-bg)] text-[var(--studio-danger-ink)] text-[11px] font-medium">
+                              <XCircle className="h-3 w-3" /> error
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <span className="px-2 py-0.5 rounded-md bg-[#F3F4F6] text-[var(--studio-secondary)] text-xs font-medium uppercase">
+                        <td className="px-4 py-2.5 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded-[2px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-[var(--studio-secondary)] text-[11px] font-medium uppercase">
                             {item.platform}
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-mono text-xs text-[var(--studio-ink)] whitespace-nowrap">
+                        <td className="px-4 py-2.5 font-mono text-xs text-[var(--studio-ink)] whitespace-nowrap">
                           {item.action}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-2.5">
                           <div className="font-medium text-[var(--studio-ink)]">
                             {item.destinationName || item.projectSlug || "—"}
                           </div>
@@ -914,7 +914,7 @@ export const AuditLogsPage: React.FC = () => {
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3 max-w-[380px]">
+                        <td className="px-4 py-2.5 max-w-[380px]">
                           {item.title && (
                             <div className="font-medium text-[var(--studio-ink)] truncate">
                               {item.title}
@@ -958,12 +958,12 @@ export const AuditLogsPage: React.FC = () => {
                 type="button"
                 onClick={() => setConfirmResetOpen(false)}
                 aria-label="Close dialog"
-                className="p-1 rounded-md text-[var(--studio-muted)] hover:bg-[var(--studio-surface-subtle)] hover:text-[var(--studio-ink)]"
+                className="p-1 rounded-[2px] text-[var(--studio-muted)] hover:bg-[var(--studio-surface-subtle)] hover:text-[var(--studio-ink)]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p id="reset-dialog-desc" className="p-4 text-sm text-[var(--studio-secondary)]">
+            <p id="reset-dialog-desc" className="p-4 text-[13px] text-[var(--studio-secondary)]">
               This clears tracked page views and API usage counts from{" "}
               <code className="font-mono text-xs">{dbPath}</code>. Your publish audit logs and scheduled campaigns will not be affected.
             </p>
@@ -973,7 +973,7 @@ export const AuditLogsPage: React.FC = () => {
                 type="button"
                 onClick={() => setConfirmResetOpen(false)}
                 disabled={resetting}
-                className="h-9 px-3 rounded-md border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)] disabled:opacity-50"
+                className="h-8 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)] disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -981,7 +981,7 @@ export const AuditLogsPage: React.FC = () => {
                 type="button"
                 onClick={() => void handleConfirmReset()}
                 disabled={resetting}
-                className="h-9 px-3.5 rounded-md bg-[var(--studio-danger-ink)] hover:bg-[#7F1D1D] text-white text-xs font-medium disabled:opacity-50"
+                className="h-8 px-3.5 rounded-[3px] bg-[var(--studio-danger-ink)] hover:bg-[#7F1D1D] text-white text-xs font-medium disabled:opacity-50"
               >
                 {resetting ? "Resetting..." : "Reset Activity"}
               </button>

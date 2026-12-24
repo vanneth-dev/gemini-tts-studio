@@ -2,10 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
-  AlertTriangle,
   ArrowUpRight,
   Bot,
-  CalendarClock,
   CheckCircle2,
   Clapperboard,
   Clock,
@@ -15,14 +13,12 @@ import {
   Loader2,
   Maximize2,
   Minimize2,
-  Play,
   RefreshCw,
+  RotateCcw,
   Search,
   Send,
   Sparkles,
-  Users,
   X,
-  Zap,
 } from "lucide-react";
 import { PlatformIcon } from "../../../shared/components/PlatformIcon";
 import {
@@ -124,13 +120,13 @@ function toMs(iso?: string): number {
   return Number.isNaN(ms) ? 0 : ms;
 }
 
-const STATUS_PILL: Record<
+const STATUS_META: Record<
   UpcomingItem["status"],
   { label: string; dot: string; text: string }
 > = {
-  scheduled: { label: "Scheduled", dot: "bg-[#2563EB]", text: "text-[#1D4ED8]" },
-  pending_approval: { label: "Pending", dot: "bg-[#D97706]", text: "text-[#B45309]" },
-  failed: { label: "Failed", dot: "bg-[#DC2626]", text: "text-[#B91C1C]" },
+  scheduled: { label: "Scheduled", dot: "bg-[#1D4ED8]", text: "text-[#1D4ED8]" },
+  pending_approval: { label: "Pending", dot: "bg-[#B45309]", text: "text-[#92400E]" },
+  failed: { label: "Failed", dot: "bg-[#B91C1C]", text: "text-[#991B1B]" },
 };
 
 const ACCOUNT_DOT: Record<string, { label: string; dot: string }> = {
@@ -155,11 +151,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const [allMMOVideos, setAllMMOVideos] = useState<MMOUnscheduledProject[]>([]);
   const [showPostedPreview, setShowPostedPreview] = useState(false);
 
-  // Quick MMO Factory state
   const [quickTopic, setQuickTopic] = useState("");
   const [quickStyle, setQuickStyle] = useState("stickman");
 
-  // 1-Click Bulk Schedule state
   const [bulkPerDay, setBulkPerDay] = useState<1 | 2>(1);
   const [bulkDestIds, setBulkDestIds] = useState<string[]>([]);
   const [bulkSelectedSlugs, setBulkSelectedSlugs] = useState<string[]>([]);
@@ -175,7 +169,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const [startingAutoGen, setStartingAutoGen] = useState(false);
 
   const connectedDests = useMemo(
-    () => destinations.filter((d) => d.enabled && d.status !== "needs_reconnect" && d.status !== "error"),
+    () =>
+      destinations.filter(
+        (d) => d.enabled && d.status !== "needs_reconnect" && d.status !== "error",
+      ),
     [destinations],
   );
 
@@ -223,6 +220,15 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       return unscheduled.slice(0, 10).map((p) => p.slug);
     });
   }, [unscheduled]);
+
+  useEffect(() => {
+    if (!confirmBulkModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !bulkRunning) setConfirmBulkModal(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [confirmBulkModal, bulkRunning]);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -272,9 +278,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           .map((d) => d.id);
       });
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to load MMO Hub.",
-      );
+      setError(err instanceof Error ? err.message : "Failed to load MMO Hub.");
     } finally {
       setLoading(false);
     }
@@ -315,7 +319,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         style: quickStyle || undefined,
       });
       setAutoGenLive(res.live);
-      setNotice("Auto-Gen Worker started: researching, rendering MP4 & scheduling.");
+      setNotice("Auto-Gen Worker started: researching, rendering MP4, and scheduling.");
     } catch (err) {
       setError(
         err instanceof Error
@@ -353,9 +357,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       await loadDashboard();
     } catch (err) {
       setConfirmBulkModal(false);
-      setError(
-        err instanceof Error ? err.message : "Bulk scheduling failed.",
-      );
+      setError(err instanceof Error ? err.message : "Bulk scheduling failed.");
     } finally {
       setBulkRunning(false);
     }
@@ -529,7 +531,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       if (!iso) continue;
       const fbMs = toMs(iso);
       const fbMsg = norm(p.message);
-      // Deduplicate Facebook Reels whose Graph API /scheduled_posts ID ({page}_{post}) differs from Reel video ID
       if (
         fbCampaignKeys.some(
           (k) =>
@@ -580,15 +581,18 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const totalFailed = summary?.failedJobs ?? 0;
 
   return (
-    <div className="space-y-6 pb-6">
-      {/* Compact Header */}
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6 pb-8">
+      <div className="sr-only" role="status" aria-live="polite">
+        {notice ?? ""}
+      </div>
+
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#111827]">
-            MMO Studio Hub
+          <h1 className="text-xl font-semibold tracking-tight text-[var(--studio-ink)]">
+            MMO Studio Overview
           </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2.5 text-xs text-[#6B7280]">
-            <span className="inline-flex items-center gap-1.5">
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--studio-muted)]">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--studio-secondary)]">
               <span
                 className={`h-2 w-2 rounded-full ${
                   summary?.automationEnabled ? "bg-[#16A34A]" : "bg-[#D97706]"
@@ -596,10 +600,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               />
               Autopilot {summary?.automationEnabled ? "Active" : "Paused"}
             </span>
-            <span>·</span>
-            <span>
-              YouTube &amp; Facebook upload natively so your Mac can sleep
-            </span>
+            <span aria-hidden="true">·</span>
+            <span>Native cloud scheduling for YouTube &amp; Facebook (Asia/Phnom_Penh)</span>
           </div>
         </div>
 
@@ -607,28 +609,27 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <button
             type="button"
             onClick={() => navigate("/research")}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#F9FAFB] border border-[#E5E7EB] text-xs font-medium text-[#111827]"
+            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] bg-[var(--studio-surface)] hover:bg-[var(--studio-surface-subtle)] border border-[var(--studio-border-strong)] text-xs font-medium text-[var(--studio-ink)] transition-colors"
           >
-            <Sparkles className="h-3.5 w-3.5 text-[#2563EB]" />
+            <Sparkles className="h-3.5 w-3.5 text-[var(--studio-accent)]" />
             AI Ideas
           </button>
           <button
             type="button"
             onClick={() => void loadDashboard()}
             disabled={loading}
-            title="Refresh"
-            className="p-2 rounded-lg bg-white hover:bg-[#F3F4F6] border border-[#E5E7EB] text-[#6B7280] disabled:opacity-50"
+            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] bg-[var(--studio-surface)] hover:bg-[var(--studio-surface-subtle)] border border-[var(--studio-border-strong)] text-xs font-medium text-[var(--studio-ink)] disabled:opacity-50 transition-colors"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            Refresh
           </button>
         </div>
       </header>
 
-      {/* Live Alerts */}
       {autoGenLive?.running && (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs">
-          <div className="flex items-center gap-2.5 text-[#1E3A8A]">
-            <Loader2 className="h-4 w-4 animate-spin text-[#2563EB] shrink-0" />
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-[3px] bg-[var(--studio-accent-soft)] border border-[#BFDBFE] text-xs">
+          <div className="flex items-center gap-2 text-[#1E3A8A]">
+            <Loader2 className="h-4 w-4 animate-spin text-[var(--studio-accent)] shrink-0" />
             <span>
               <strong>Auto-Generating Video</strong> ({autoGenLive.step})
               {autoGenLive.topic ? ` — ${autoGenLive.topic}` : ""}
@@ -637,116 +638,216 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <button
             type="button"
             onClick={() => navigate("/automation")}
-            className="font-semibold text-[#1D4ED8] hover:underline"
+            className="font-medium text-[var(--studio-accent)] hover:underline"
           >
-            View Log →
+            View Log
           </button>
         </div>
       )}
 
       {error && (
-        <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
-          <span className="flex items-center gap-2">
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-[3px] bg-[var(--studio-danger-bg)] border border-[var(--studio-danger-border)] text-xs text-[var(--studio-danger-ink)]"
+        >
+          <span className="flex items-center gap-2 font-medium">
             <AlertCircle className="h-4 w-4 shrink-0" />
             {error}
           </span>
-          <button type="button" onClick={() => setError(null)} className="font-semibold underline">
-            Dismiss
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void loadDashboard()}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] bg-white border border-[var(--studio-danger-border)] text-xs font-medium text-[var(--studio-danger-ink)] hover:bg-[#FEE2E2]"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              aria-label="Dismiss error"
+              className="p-1 text-[var(--studio-danger-ink)] hover:opacity-75"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
       {notice && (
-        <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#166534]">
-          <span className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-[3px] bg-[var(--studio-success-bg)] border border-[var(--studio-success-border)] text-xs text-[var(--studio-success-ink)]">
+          <span className="flex items-center gap-2 font-medium">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             {notice}
           </span>
           <button
             type="button"
             onClick={() => navigate("/publish?tab=queue")}
-            className="font-semibold underline shrink-0"
+            className="font-medium underline shrink-0"
           >
-            View Queue →
+            Open Queue
           </button>
         </div>
       )}
 
-      {/* 2-Card 1-Screen MMO Factory: Quick Create + 1-Click Bulk Native Schedule */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* Left: Quick Create Video */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#EAECEF] shadow-2xs p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-3">
+      <section
+        aria-label="Studio metrics"
+        className="studio-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--studio-border)] overflow-hidden"
+      >
+        {[
+          {
+            label: "Unscheduled MP4s",
+            value: unscheduled.length,
+            sub: `${renderedVideos.length} rendered · ${files.length} voices`,
+            valueClass: "text-[var(--studio-ink)]",
+            to: "/projects",
+          },
+          {
+            label: "Scheduled Queue",
+            value: stats.scheduledTotal,
+            sub: `${summary?.pendingApproval ?? 0} pending approval`,
+            valueClass: "text-[var(--studio-accent)]",
+            to: "/calendar",
+          },
+          {
+            label: "Published Today",
+            value: stats.publishedToday,
+            sub: `${summary?.publishedJobs ?? 0} total · ${summary?.connectedPlatforms ?? 0} platforms`,
+            valueClass: "text-[var(--studio-success-ink)]",
+            to: "/analytics",
+          },
+          {
+            label: "Needs Attention",
+            value: totalFailed,
+            sub:
+              totalFailed > 0
+                ? "Click to inspect failed jobs"
+                : autoConfig?.autoGenEnabled
+                  ? `Autopilot ${autoConfig.autoGenDailyTarget || 1}/day`
+                  : "All queues healthy",
+            valueClass:
+              totalFailed > 0
+                ? "text-[var(--studio-danger-ink)]"
+                : "text-[var(--studio-ink)]",
+            to: totalFailed > 0 ? "/publish?tab=queue" : "/automation",
+          },
+        ].map((kpi) => (
+          <button
+            key={kpi.label}
+            type="button"
+            onClick={() => navigate(kpi.to)}
+            className="group p-4 text-left hover:bg-[var(--studio-surface-subtle)] transition-colors"
+          >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="p-2 rounded-xl bg-[#111827] text-white shadow-2xs">
-                  <Zap className="h-4 w-4" />
-                </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-[#111827]">
-                    1. Quick Create Video
-                  </h2>
-                  <p className="text-[11px] text-[#6B7280]">
-                    Type an idea or tap a Khmer preset → generate MP4 &amp; captions
-                  </p>
-                </div>
+              <span className="text-xs font-medium text-[var(--studio-muted)]">
+                {kpi.label}
+              </span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-[var(--studio-muted)] group-hover:text-[var(--studio-ink)] shrink-0" />
+            </div>
+            {loading ? (
+              <div className="mt-2 h-7 w-14 rounded-[2px] bg-[#E4E4E7] animate-pulse" />
+            ) : (
+              <div
+                className={`mt-1.5 text-2xl font-semibold tracking-tight font-mono tabular-nums ${kpi.valueClass}`}
+              >
+                {kpi.value}
+              </div>
+            )}
+            <div className="mt-1 text-xs text-[var(--studio-muted)] truncate">
+              {kpi.sub}
+            </div>
+          </button>
+        ))}
+      </section>
+
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="lg:col-span-5 studio-card flex flex-col justify-between">
+          <div className="p-4 space-y-4">
+            <div className="flex items-start justify-between gap-2 pb-3 border-b border-[var(--studio-border)]">
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--studio-ink)]">
+                  1. Quick Create Video
+                </h2>
+                <p className="text-xs text-[var(--studio-muted)] mt-0.5">
+                  Enter a Khmer topic or pick a preset to generate MP4 &amp; captions.
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => navigate("/video")}
-                className="text-xs font-medium text-[#2563EB] hover:underline"
+                className="text-xs font-medium text-[var(--studio-accent)] hover:underline shrink-0"
               >
                 Full Studio
               </button>
             </div>
 
-            <input
-              type="text"
-              value={quickTopic}
-              onChange={(e) => setQuickTopic(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && quickTopic.trim()) handleQuickCreate();
-              }}
-              placeholder="e.g. កំហុស coding ១ ជួរដែលធ្វើឱ្យ server គាំង..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
-            />
-
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_NICHES.map((niche) => (
-                <button
-                  key={niche}
-                  type="button"
-                  onClick={() => setQuickTopic(niche)}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#F9FAFB] hover:bg-[#EFF6FF] border border-[#E5E7EB] hover:border-[#BFDBFE] text-[11px] text-[#374151] hover:text-[#1D4ED8] truncate max-w-full transition-colors"
-                >
-                  + {niche}
-                </button>
-              ))}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="quick-video-topic"
+                className="block text-xs font-medium text-[var(--studio-secondary)]"
+              >
+                Video Topic
+              </label>
+              <input
+                id="quick-video-topic"
+                type="text"
+                value={quickTopic}
+                onChange={(e) => setQuickTopic(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && quickTopic.trim()) handleQuickCreate();
+                }}
+                placeholder="e.g. កំហុស coding ១ ជួរដែលធ្វើឱ្យ server គាំង..."
+                className="w-full h-9 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)] placeholder:text-[var(--studio-muted)]"
+              />
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              {QUICK_STYLES.map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => setQuickStyle(st.id)}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition-colors ${
-                    quickStyle === st.id
-                      ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD]"
-                      : "bg-white text-[#4B5563] border-[#E5E7EB] hover:bg-[#F9FAFB]"
-                  }`}
-                >
-                  {st.label}
-                </button>
-              ))}
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-[var(--studio-secondary)]">
+                Quick Ideas
+              </span>
+              <div className="flex flex-col gap-1.5">
+                {QUICK_NICHES.map((niche) => (
+                  <button
+                    key={niche}
+                    type="button"
+                    onClick={() => setQuickTopic(niche)}
+                    className="w-full text-left px-2.5 py-1.5 rounded-[3px] bg-[var(--studio-surface-subtle)] hover:bg-[var(--studio-accent-soft)] border border-[var(--studio-border)] hover:border-[#BFDBFE] text-xs text-[var(--studio-secondary)] hover:text-[var(--studio-accent)] truncate transition-colors"
+                  >
+                    + {niche}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-[var(--studio-secondary)]">
+                Visual Style
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {QUICK_STYLES.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setQuickStyle(st.id)}
+                    className={`h-8 px-2.5 rounded-[3px] text-xs font-medium border text-left transition-colors ${
+                      quickStyle === st.id
+                        ? "bg-[var(--studio-accent-soft)] text-[var(--studio-accent)] border-[#93C5FD]"
+                        : "bg-white text-[var(--studio-secondary)] border-[var(--studio-border-strong)] hover:bg-[var(--studio-surface-subtle)]"
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#F3F4F6]">
+          <div className="p-4 border-t border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleQuickCreate}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#111827] hover:bg-[#1F2937] text-white text-xs font-semibold transition-colors"
+              className="flex-1 h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-[3px] bg-[var(--studio-primary)] hover:bg-[var(--studio-primary-hover)] text-white text-xs font-medium transition-colors"
             >
               <Clapperboard className="h-3.5 w-3.5" />
               Create in Studio
@@ -755,7 +856,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               type="button"
               disabled={startingAutoGen || Boolean(autoGenLive?.running)}
               onClick={() => void handleQuickAutoGen()}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold transition-colors disabled:opacity-50"
+              className="h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] text-xs font-medium transition-colors disabled:opacity-50"
             >
               {startingAutoGen || autoGenLive?.running ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -767,42 +868,35 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           </div>
         </div>
 
-        {/* Right: 1-Click Bulk Native Schedule (Cloud-Safe for Local Mac) */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-[#EAECEF] shadow-2xs p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="p-2 rounded-xl bg-[#2563EB] text-white shadow-2xs">
-                  <CloudUpload className="h-4 w-4" />
-                </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-[#111827]">
-                    2. 1-Click Bulk Schedule (Cloud-Safe)
-                  </h2>
-                  <p className="text-[11px] text-[#6B7280]">
-                    Uploads selected MP4s to YouTube &amp; Facebook now with future ICT dates
-                  </p>
-                </div>
+        <div className="lg:col-span-7 studio-card flex flex-col justify-between">
+          <div className="p-4 space-y-4">
+            <div className="flex items-start justify-between gap-2 pb-3 border-b border-[var(--studio-border)]">
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--studio-ink)]">
+                  2. 1-Click Bulk Schedule (Cloud-Safe)
+                </h2>
+                <p className="text-xs text-[var(--studio-muted)] mt-0.5">
+                  Upload selected MP4s now with native future ICT publish dates.
+                </p>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold tabular-nums">
+              <span className="px-2 py-0.5 rounded-[2px] bg-[var(--studio-accent-soft)] border border-[#BFDBFE] text-[var(--studio-accent)] text-xs font-mono font-semibold tabular-nums shrink-0">
                 {unscheduled.length} ready
               </span>
             </div>
 
-            {/* Cadence & Target Channels Controls */}
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 p-3 rounded-xl bg-[#F9FAFB] border border-[#EAECEF]">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 p-3 rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)]">
               <div className="space-y-1.5">
-                <span className="text-[11px] font-medium text-[#4B5563] block">
+                <span className="text-xs font-medium text-[var(--studio-secondary)] block">
                   Daily Pace (ICT)
                 </span>
-                <div className="inline-flex rounded-lg border border-[#E5E7EB] p-0.5 bg-white">
+                <div className="inline-flex rounded-[3px] border border-[var(--studio-border-strong)] bg-white p-0.5">
                   <button
                     type="button"
                     onClick={() => setBulkPerDay(1)}
-                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                    className={`h-7 px-2.5 rounded-[2px] text-xs font-medium transition-colors ${
                       bulkPerDay === 1
-                        ? "bg-[#111827] text-white shadow-2xs"
-                        : "text-[#6B7280] hover:text-[#111827]"
+                        ? "bg-[var(--studio-primary)] text-white"
+                        : "text-[var(--studio-secondary)] hover:text-[var(--studio-ink)]"
                     }`}
                   >
                     1 / day (7:30 PM)
@@ -810,10 +904,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setBulkPerDay(2)}
-                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                    className={`h-7 px-2.5 rounded-[2px] text-xs font-medium transition-colors ${
                       bulkPerDay === 2
-                        ? "bg-[#111827] text-white shadow-2xs"
-                        : "text-[#6B7280] hover:text-[#111827]"
+                        ? "bg-[var(--studio-primary)] text-white"
+                        : "text-[var(--studio-secondary)] hover:text-[var(--studio-ink)]"
                     }`}
                   >
                     2 / day (12 &amp; 7:30 PM)
@@ -822,20 +916,20 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-medium text-[#4B5563]">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-[var(--studio-secondary)]">
                     Target Channels ({bulkDestIds.length})
                   </span>
                   <button
                     type="button"
                     onClick={() => navigate("/accounts")}
-                    className="text-[#2563EB] hover:underline font-medium"
+                    className="text-[var(--studio-accent)] hover:underline font-medium"
                   >
                     Manage
                   </button>
                 </div>
                 {connectedDests.length === 0 ? (
-                  <div className="p-2 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[11px] text-[#991B1B]">
+                  <div className="p-2 rounded-[3px] bg-[var(--studio-danger-bg)] border border-[var(--studio-danger-border)] text-xs text-[var(--studio-danger-ink)]">
                     No connected channels yet.
                   </div>
                 ) : (
@@ -847,10 +941,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                           key={d.id}
                           type="button"
                           onClick={() => toggleBulkDest(d.id)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-all ${
+                          aria-pressed={active}
+                          className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-[3px] border text-xs font-medium transition-colors ${
                             active
-                              ? "bg-[#EFF6FF] border-[#93C5FD] text-[#1D4ED8] shadow-2xs"
-                              : "bg-white border-[#E5E7EB] text-[#4B5563] hover:bg-[#F3F4F6]"
+                              ? "bg-[var(--studio-accent-soft)] border-[#93C5FD] text-[var(--studio-accent)]"
+                              : "bg-white border-[var(--studio-border-strong)] text-[var(--studio-secondary)] hover:bg-[var(--studio-surface-subtle)]"
                           }`}
                         >
                           <PlatformIcon platform={d.platform} size={14} />
@@ -863,26 +958,25 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               </div>
             </div>
 
-            {/* Video Selector Checklist — Spacious & Easy to Scan */}
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-semibold text-[#111827]">
+                  <span className="font-semibold text-[var(--studio-ink)]">
                     Select Videos
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#1D4ED8] text-[11px] font-semibold tabular-nums">
+                  <span className="px-1.5 py-0.5 rounded-[2px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-[var(--studio-ink)] font-mono tabular-nums">
                     {bulkSelectedSlugs.length} / {unscheduled.length}
                   </span>
-                  <span className="text-[11px] text-[#6B7280]">
-                    Oldest 1st → Latest Last
+                  <span className="text-[var(--studio-muted)]">
+                    Oldest first
                   </span>
                 </div>
                 {unscheduled.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-1 text-xs">
                     <button
                       type="button"
                       onClick={selectAllBulkVideos}
-                      className="px-2 py-1 rounded-md bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] font-medium transition-colors"
+                      className="h-7 px-2 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] font-medium"
                     >
                       All
                     </button>
@@ -890,7 +984,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                       <button
                         type="button"
                         onClick={() => selectFirstNBulkVideos(5)}
-                        className="px-2 py-1 rounded-md bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#374151] font-medium transition-colors"
+                        className="h-7 px-2 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] font-medium"
                       >
                         First 5
                       </button>
@@ -898,15 +992,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                     <button
                       type="button"
                       onClick={clearBulkVideos}
-                      className="px-2 py-1 rounded-md bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#6B7280] hover:text-[#111827] font-medium transition-colors"
+                      className="h-7 px-2 rounded-[3px] border border-[var(--studio-border)] bg-white hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-muted)] font-medium"
                     >
                       Clear
                     </button>
                     <button
                       type="button"
                       onClick={() => setBulkListExpanded((v) => !v)}
-                      title={bulkListExpanded ? "Compact height" : "Expand video list"}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] text-[#374151] font-medium transition-colors"
+                      className="h-7 inline-flex items-center gap-1 px-2 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] font-medium"
                     >
                       {bulkListExpanded ? (
                         <>
@@ -926,19 +1019,23 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
               {unscheduled.length > 4 && (
                 <div className="relative">
-                  <Search className="h-3.5 w-3.5 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <label htmlFor="bulk-video-search" className="sr-only">
+                    Filter videos by title or slug
+                  </label>
+                  <Search className="h-3.5 w-3.5 text-[var(--studio-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
-                    type="text"
+                    id="bulk-video-search"
+                    type="search"
                     value={bulkSearch}
                     onChange={(e) => setBulkSearch(e.target.value)}
                     placeholder="Filter videos by title or slug..."
-                    className="w-full pl-8 pr-8 py-2 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] focus:bg-white text-xs text-[#111827] focus:outline-none focus:border-[#2563EB] transition-colors"
+                    className="w-full h-9 pl-9 pr-8 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)] placeholder:text-[var(--studio-muted)]"
                   />
                   {bulkSearch && (
                     <button
                       type="button"
                       onClick={() => setBulkSearch("")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9CA3AF] hover:text-[#374151]"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--studio-muted)] hover:text-[var(--studio-ink)]"
                       aria-label="Clear search"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -948,18 +1045,25 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               )}
 
               {unscheduled.length === 0 ? (
-                <div className="p-5 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] text-center text-xs text-[#6B7280]">
+                <div className="p-6 rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-center text-xs text-[var(--studio-muted)]">
                   All rendered videos are already scheduled or published.
                 </div>
               ) : filteredUnscheduled.length === 0 ? (
-                <div className="p-5 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] text-center text-xs text-[#6B7280]">
-                  No videos match &ldquo;{bulkSearch}&rdquo;.
+                <div className="p-6 rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-center space-y-2 text-xs text-[var(--studio-muted)]">
+                  <p>No videos match &ldquo;{bulkSearch}&rdquo;.</p>
+                  <button
+                    type="button"
+                    onClick={() => setBulkSearch("")}
+                    className="h-7 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-[var(--studio-ink)] font-medium"
+                  >
+                    Clear Search
+                  </button>
                 </div>
               ) : (
                 <div
                   className={`${
-                    bulkListExpanded ? "max-h-[680px]" : "max-h-[420px]"
-                  } overflow-y-auto rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-2 space-y-2 transition-all`}
+                    bulkListExpanded ? "max-h-[640px]" : "max-h-[380px]"
+                  } overflow-y-auto rounded-[3px] border border-[var(--studio-border)] divide-y divide-[var(--studio-border)] bg-white`}
                 >
                   {(() => {
                     const orderMap = new Map<string, number>();
@@ -980,24 +1084,24 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                       return (
                         <label
                           key={proj.slug}
-                          className={`flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition-all ${
+                          className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors ${
                             checked
-                              ? "bg-[#EFF6FF]/85 border-[#93C5FD] shadow-2xs"
-                              : "bg-white border-[#EAECEF] hover:border-[#CBD5E1] hover:bg-[#FAFAF8]"
+                              ? "bg-[var(--studio-accent-soft)]/60"
+                              : "hover:bg-[var(--studio-surface-subtle)]"
                           }`}
                         >
                           <input
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleBulkVideo(proj.slug)}
-                            className="h-4 w-4 rounded border-[#CBD5E1] text-[#2563EB] focus:ring-[#2563EB] shrink-0 cursor-pointer"
+                            className="h-4 w-4 rounded-[2px] border-[var(--studio-border-strong)] shrink-0"
                           />
 
                           <span
-                            className={`w-7 h-6 rounded-md text-[11px] font-mono font-semibold flex items-center justify-center shrink-0 ${
+                            className={`w-7 h-6 rounded-[2px] text-xs font-mono font-semibold flex items-center justify-center shrink-0 tabular-nums ${
                               orderIdx
-                                ? "bg-[#2563EB] text-white"
-                                : "bg-[#F3F4F6] text-[#9CA3AF]"
+                                ? "bg-[var(--studio-primary)] text-white"
+                                : "bg-[var(--studio-surface-subtle)] text-[var(--studio-muted)]"
                             }`}
                           >
                             {orderIdx ? `#${orderIdx}` : "—"}
@@ -1007,36 +1111,36 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                             <img
                               src={proj.thumbnailUrl}
                               alt=""
-                              className="h-14 w-10 rounded-lg object-cover bg-[#111827] border border-black/10 shrink-0"
+                              className="h-12 w-9 rounded-[2px] object-cover bg-[#18181B] border border-[var(--studio-border)] shrink-0"
                             />
                           ) : (
-                            <div className="h-14 w-10 rounded-lg bg-[#F3F4F6] text-[#9CA3AF] flex items-center justify-center shrink-0">
+                            <div className="h-12 w-9 rounded-[2px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-[var(--studio-muted)] flex items-center justify-center shrink-0">
                               <Film className="h-4 w-4" />
                             </div>
                           )}
 
                           <div className="min-w-0 flex-1 space-y-1">
-                            <div className="text-[13px] font-semibold text-[#111827] line-clamp-2 leading-snug">
+                            <div className="text-[13px] font-medium text-[var(--studio-ink)] line-clamp-1">
                               {proj.name || proj.slug}
                             </div>
-                            <div className="text-[11px] text-[#6B7280] flex flex-wrap items-center gap-1.5">
-                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F3F4F6] text-[#4B5563]">
+                            <div className="text-xs text-[var(--studio-muted)] flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono tabular-nums">
                                 {formatBytes(proj.sizeBytes)}
                               </span>
                               {daySlot && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-[#BFDBFE] text-[#1D4ED8] font-medium text-[10px]">
-                                  <Clock className="h-2.5 w-2.5" />
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-white border border-[#BFDBFE] text-[var(--studio-accent)] font-medium text-xs">
+                                  <Clock className="h-3 w-3" />
                                   {daySlot}
                                 </span>
                               )}
                               {proj.hasPost && (
-                                <span className="px-1.5 py-0.5 rounded bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] font-medium text-[10px]">
+                                <span className="px-1.5 py-0.5 rounded-[2px] bg-[var(--studio-success-bg)] border border-[var(--studio-success-border)] text-[var(--studio-success-ink)] font-medium text-xs">
                                   post.txt
                                 </span>
                               )}
                               {proj.postedPlatforms && proj.postedPlatforms.length > 0 && (
-                                <span className="px-1.5 py-0.5 rounded bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] font-medium text-[10px]">
-                                  ✓ {proj.postedPlatforms.join(", ")}
+                                <span className="px-1.5 py-0.5 rounded-[2px] bg-[var(--studio-success-bg)] border border-[var(--studio-success-border)] text-[var(--studio-success-ink)] font-medium text-xs">
+                                  Posted: {proj.postedPlatforms.join(", ")}
                                   {(() => {
                                     const rem = selectedBulkPlatforms.filter(
                                       (pl) => !proj.postedPlatforms?.includes(pl),
@@ -1059,27 +1163,27 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowPostedPreview((v) => !v)}
-                    className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#15803D] hover:underline"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--studio-success-ink)] hover:underline"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     {alreadyPosted.length} already posted on selected channel
-                    {selectedBulkPlatforms.length === 1 ? "" : "s"} (hidden to prevent duplicates)
-                    <span className="text-[#6B7280] font-normal">
+                    {selectedBulkPlatforms.length === 1 ? "" : "s"} (hidden)
+                    <span className="text-[var(--studio-muted)] font-normal">
                       {showPostedPreview ? "· Hide" : "· View"}
                     </span>
                   </button>
                   {showPostedPreview && (
-                    <div className="max-h-48 overflow-y-auto rounded-xl border border-[#BBF7D0] bg-[#F0FDF4]/60 divide-y divide-[#DCFCE7]">
+                    <div className="max-h-44 overflow-y-auto rounded-[3px] border border-[var(--studio-success-border)] bg-[var(--studio-success-bg)] divide-y divide-[#DCFCE7]">
                       {alreadyPosted.map((p) => (
                         <div
                           key={p.slug}
                           className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
                         >
-                          <span className="inline-flex items-center gap-1.5 text-[#166534] truncate">
-                            <CheckCircle2 className="h-3.5 w-3.5 text-[#16A34A] shrink-0" />
+                          <span className="inline-flex items-center gap-1.5 text-[var(--studio-success-ink)] truncate">
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                             <span className="truncate font-medium">{p.name || p.slug}</span>
                           </span>
-                          <span className="shrink-0 px-2 py-0.5 rounded-md bg-white border border-[#BBF7D0] text-[10px] font-medium text-[#15803D] capitalize">
+                          <span className="shrink-0 px-1.5 py-0.5 rounded-[2px] bg-white border border-[var(--studio-success-border)] text-xs font-medium text-[var(--studio-success-ink)] capitalize">
                             {p.status} · {p.platforms.join(", ") || "posted"}
                           </span>
                         </div>
@@ -1091,12 +1195,12 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F3F4F6]">
+          <div className="p-4 border-t border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={bulkRunning || bulkSelectedSlugs.length === 0 || bulkDestIds.length === 0}
               onClick={() => setConfirmBulkModal(true)}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors disabled:opacity-45"
+              className="flex-1 h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-[3px] bg-[var(--studio-accent)] hover:bg-[var(--studio-accent-hover)] text-white text-xs font-medium transition-colors disabled:opacity-45"
             >
               {bulkRunning ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1114,7 +1218,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <button
               type="button"
               onClick={() => navigate("/publish")}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] text-[#374151] text-xs font-semibold"
+              className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] text-xs font-medium"
             >
               <Send className="h-3.5 w-3.5" />
               Single Post
@@ -1123,158 +1227,93 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         </div>
       </section>
 
-      {/* Compact 4-Metric Bar */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {[
-          {
-            label: "Unscheduled MP4s",
-            value: unscheduled.length,
-            sub: `${renderedVideos.length} total MP4s · ${files.length} voices`,
-            icon: Film,
-            iconClass: "text-[#4B5563] bg-[#F3F4F6]",
-            valueClass: "text-[#111827]",
-            to: "/projects",
-          },
-          {
-            label: "Scheduled Queue",
-            value: stats.scheduledTotal,
-            sub: `${summary?.pendingApproval ?? 0} pending approval`,
-            icon: CalendarClock,
-            iconClass: "text-[#1D4ED8] bg-[#EFF6FF]",
-            valueClass: "text-[#111827]",
-            to: "/calendar",
-          },
-          {
-            label: "Published Today",
-            value: stats.publishedToday,
-            sub: `${summary?.publishedJobs ?? 0} total · ${summary?.connectedPlatforms ?? 0} platforms`,
-            icon: CheckCircle2,
-            iconClass: "text-[#15803D] bg-[#F0FDF4]",
-            valueClass: "text-[#111827]",
-            to: "/analytics",
-          },
-          {
-            label: "Needs Attention",
-            value: totalFailed,
-            sub:
-              totalFailed > 0
-                ? "Click to retry failed jobs"
-                : autoConfig?.autoGenEnabled
-                  ? `Autopilot ${autoConfig.autoGenDailyTarget || 1}/day`
-                  : "All queues healthy",
-            icon: AlertTriangle,
-            iconClass:
-              totalFailed > 0
-                ? "text-[#DC2626] bg-[#FEF2F2]"
-                : "text-[#6B7280] bg-[#F3F4F6]",
-            valueClass: totalFailed > 0 ? "text-[#DC2626]" : "text-[#111827]",
-            to: totalFailed > 0 ? "/publish?tab=queue" : "/automation",
-          },
-        ].map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <button
-              key={kpi.label}
-              type="button"
-              onClick={() => navigate(kpi.to)}
-              className="group bg-white rounded-xl border border-[#EAECEF] p-4 text-left hover:border-[#CBD5E1] transition-all"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#6B7280]">{kpi.label}</span>
-                <span className={`p-1.5 rounded-lg ${kpi.iconClass}`}>
-                  <Icon className="h-3.5 w-3.5" />
-                </span>
-              </div>
-              <div className={`mt-2 text-2xl font-semibold tracking-tight tabular-nums ${kpi.valueClass}`}>
-                {loading ? "—" : kpi.value}
-              </div>
-              <div className="mt-1 text-[11px] text-[#6B7280] flex items-center justify-between gap-2">
-                <span className="truncate">{kpi.sub}</span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-[#9CA3AF] group-hover:text-[#2563EB] shrink-0" />
-              </div>
-            </button>
-          );
-        })}
-      </section>
-
-      {/* Upcoming Schedule + Connected Channels */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-7 bg-white rounded-xl border border-[#EAECEF] overflow-hidden">
-          <div className="px-5 py-3.5 flex items-center justify-between border-b border-[#F3F4F6]">
+        <div className="lg:col-span-7 studio-card overflow-hidden">
+          <div className="px-4 py-3 flex items-center justify-between border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)]">
             <div>
-              <h2 className="text-sm font-semibold text-[#111827]">
+              <h2 className="text-sm font-semibold text-[var(--studio-ink)]">
                 Upcoming Schedule
               </h2>
-              <p className="text-[11px] text-[#6B7280]">
-                Native cloud-scheduled &amp; queued posts (Asia/Phnom_Penh)
+              <p className="text-xs text-[var(--studio-muted)]">
+                Cloud-scheduled &amp; queued posts (ICT)
               </p>
             </div>
             <button
               type="button"
               onClick={() => navigate("/calendar")}
-              className="text-xs font-medium text-[#2563EB] hover:underline"
+              className="text-xs font-medium text-[var(--studio-accent)] hover:underline"
             >
               Open Calendar
             </button>
           </div>
 
           {loading ? (
-            <div className="p-8 flex items-center justify-center gap-2 text-xs text-[#6B7280]">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Loading schedule...
+            <div className="divide-y divide-[var(--studio-border)]">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="px-4 py-3 flex items-center gap-3 animate-pulse">
+                  <div className="h-9 w-9 rounded-[2px] bg-[#E4E4E7] shrink-0" />
+                  <div className="flex-1 space-y-1.5">
+                    <div className="h-3.5 w-2/3 bg-[#E4E4E7] rounded-[2px]" />
+                    <div className="h-3 w-1/3 bg-[#F4F4F5] rounded-[2px]" />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : upcoming.length === 0 ? (
-            <div className="px-5 py-8 text-center space-y-2">
-              <p className="text-xs text-[#6B7280]">No upcoming posts scheduled yet.</p>
+            <div className="px-4 py-10 text-center space-y-2">
+              <p className="text-xs text-[var(--studio-muted)]">
+                No upcoming posts scheduled yet.
+              </p>
               <button
                 type="button"
                 onClick={() => navigate("/publish")}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-xs font-medium"
+                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] text-xs font-medium"
               >
                 <Send className="h-3.5 w-3.5" />
                 Schedule a Video
               </button>
             </div>
           ) : (
-            <div className="divide-y divide-[#F3F4F6]">
+            <div className="divide-y divide-[var(--studio-border)]">
               {upcoming.map((item) => {
                 const dt = formatICTShort(item.isoTime);
-                const st = STATUS_PILL[item.status];
+                const st = STATUS_META[item.status];
                 return (
                   <div
                     key={item.id}
-                    onClick={() => navigate("/calendar")}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") navigate("/calendar");
-                    }}
-                    className="px-5 py-3 flex items-center justify-between gap-4 hover:bg-[#FAFAF8] transition-colors cursor-pointer"
+                    className="px-4 py-3 flex items-center justify-between gap-4 hover:bg-[var(--studio-surface-subtle)] transition-colors"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => navigate("/calendar")}
+                      className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                    >
                       {item.thumbnailUrl ? (
                         <img
                           src={item.thumbnailUrl}
                           alt=""
-                          className="h-10 w-10 rounded-lg object-cover bg-[#111827] shrink-0"
+                          className="h-9 w-9 rounded-[2px] object-cover bg-[#18181B] border border-[var(--studio-border)] shrink-0"
                         />
                       ) : (
-                        <div className="h-10 w-10 rounded-lg bg-[#F3F4F6] text-[#9CA3AF] flex items-center justify-center shrink-0">
+                        <div className="h-9 w-9 rounded-[2px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-[var(--studio-muted)] flex items-center justify-center shrink-0">
                           <Film className="h-4 w-4" />
                         </div>
                       )}
                       <div className="min-w-0">
-                        <div className="text-[13px] font-medium text-[#111827] truncate">
+                        <div className="text-[13px] font-medium text-[var(--studio-ink)] truncate">
                           {item.title}
                         </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#6B7280]">
-                          <span className="inline-flex items-center gap-1 font-mono text-[#374151]">
-                            <Clock className="h-3 w-3 text-[#9CA3AF]" />
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--studio-muted)]">
+                          <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--studio-secondary)]">
+                            <Clock className="h-3 w-3" />
                             {dt.day} · {dt.time}
                           </span>
                           <span className="inline-flex items-center gap-1.5">
                             {item.platforms.map((pl, idx) => (
-                              <span key={`${pl.platform}-${idx}`} className="inline-flex items-center gap-1">
+                              <span
+                                key={`${pl.platform}-${idx}`}
+                                className="inline-flex items-center gap-1"
+                              >
                                 <PlatformIcon platform={pl.platform} size={13} />
                                 <span className="truncate max-w-[110px]">{pl.accountName}</span>
                               </span>
@@ -1282,10 +1321,12 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                           </span>
                         </div>
                       </div>
-                    </div>
+                    </button>
 
                     <div className="flex items-center gap-2.5 shrink-0">
-                      <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${st.text}`}>
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-xs font-medium ${st.text}`}
+                      >
                         <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
                         {st.label}
                       </span>
@@ -1294,8 +1335,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                           href={item.externalUrl}
                           target="_blank"
                           rel="noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="text-[#9CA3AF] hover:text-[#2563EB]"
+                          aria-label={`Open ${item.title}`}
+                          className="p-1 text-[var(--studio-muted)] hover:text-[var(--studio-accent)]"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
@@ -1308,19 +1349,15 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           )}
         </div>
 
-        {/* Connected Channels */}
-        <div className="lg:col-span-5 bg-white rounded-xl border border-[#EAECEF] overflow-hidden">
-          <div className="px-5 py-3.5 flex items-center justify-between border-b border-[#F3F4F6]">
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-[#4B5563]" />
-              <h2 className="text-sm font-semibold text-[#111827]">
-                Connected Channels
-              </h2>
-            </div>
+        <div className="lg:col-span-5 studio-card overflow-hidden">
+          <div className="px-4 py-3 flex items-center justify-between border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)]">
+            <h2 className="text-sm font-semibold text-[var(--studio-ink)]">
+              Connected Channels
+            </h2>
             <button
               type="button"
               onClick={() => navigate("/accounts")}
-              className="text-xs font-medium text-[#2563EB] hover:underline"
+              className="text-xs font-medium text-[var(--studio-accent)] hover:underline"
             >
               Manage
             </button>
@@ -1328,31 +1365,33 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
           {destinations.length === 0 ? (
             <div className="p-6 text-center space-y-2">
-              <p className="text-xs text-[#6B7280]">No social channels connected yet.</p>
+              <p className="text-xs text-[var(--studio-muted)]">
+                No social channels connected yet.
+              </p>
               <button
                 type="button"
                 onClick={() => navigate("/accounts")}
-                className="px-3 py-1.5 rounded-lg bg-[#EFF6FF] text-[#1D4ED8] text-xs font-medium"
+                className="h-8 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] text-xs font-medium"
               >
                 Connect Account
               </button>
             </div>
           ) : (
-            <div className="divide-y divide-[#F3F4F6]">
+            <div className="divide-y divide-[var(--studio-border)]">
               {destinations.map((dest) => {
                 const st = ACCOUNT_DOT[dest.status] ?? ACCOUNT_DOT.unverified;
                 return (
                   <div
                     key={dest.id}
-                    className="px-5 py-3 flex items-center justify-between gap-3"
+                    className="px-4 py-3 flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <PlatformIcon platform={dest.platform} size={20} />
+                      <PlatformIcon platform={dest.platform} size={18} />
                       <div className="min-w-0">
-                        <div className="text-xs font-medium text-[#111827] truncate">
+                        <div className="text-xs font-semibold text-[var(--studio-ink)] truncate">
                           {dest.name}
                         </div>
-                        <div className="flex items-center gap-1.5 text-[11px] text-[#6B7280] mt-0.5">
+                        <div className="flex items-center gap-1.5 text-xs text-[var(--studio-muted)] mt-0.5">
                           <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
                           <span>{st.label}</span>
                           {dest.handle && <span className="truncate">· {dest.handle}</span>}
@@ -1364,9 +1403,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                       type="button"
                       disabled={checkingId === dest.id}
                       onClick={() => void handleVerifyAccount(dest.id)}
-                      className="px-2.5 py-1 rounded-md border border-[#E5E7EB] hover:bg-[#F3F4F6] text-[11px] font-medium text-[#374151] shrink-0 disabled:opacity-50"
+                      className="h-7 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)] shrink-0 disabled:opacity-50"
                     >
-                      {checkingId === dest.id ? "..." : "Verify"}
+                      {checkingId === dest.id ? "Checking..." : "Verify"}
                     </button>
                   </div>
                 );
@@ -1376,75 +1415,66 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         </div>
       </section>
 
-      {/* Latest Ready Reels Shelf (1-Click Pre-Selected Publish) */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-sm font-semibold text-[#111827]">
+            <h2 className="text-sm font-semibold text-[var(--studio-ink)]">
               Ready Videos ({renderedVideos.length})
             </h2>
-            <p className="text-xs text-[#6B7280]">
-              Click Publish on any video to jump straight in with caption &amp; thumbnail loaded
+            <p className="text-xs text-[var(--studio-muted)]">
+              Jump directly to publish with caption and cover thumbnail preloaded.
             </p>
           </div>
           <button
             type="button"
             onClick={() => navigate("/projects")}
-            className="text-xs font-medium text-[#2563EB] hover:underline"
+            className="text-xs font-medium text-[var(--studio-accent)] hover:underline"
           >
             View All Library
           </button>
         </div>
 
         {renderedVideos.length === 0 ? (
-          <div className="bg-white rounded-xl border border-[#EAECEF] p-8 text-center text-xs text-[#6B7280]">
-            No rendered MP4 videos yet. Use <strong>Quick Create Video</strong> above to make your first Reel.
+          <div className="studio-card p-8 text-center text-xs text-[var(--studio-muted)]">
+            No rendered MP4 videos yet. Use <strong>Quick Create Video</strong> above to generate your first Reel.
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {renderedVideos.slice(0, 6).map((project) => (
-              <div
+              <article
                 key={project.slug}
-                className="group bg-white rounded-xl border border-[#EAECEF] overflow-hidden hover:border-[#CBD5E1] transition-all flex flex-col"
+                className="studio-card overflow-hidden flex flex-col"
               >
-                <div
+                <button
+                  type="button"
                   onClick={() => navigate(`/projects/${project.slug}`)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") navigate(`/projects/${project.slug}`);
-                  }}
-                  className="relative aspect-[9/14] bg-[#111827] overflow-hidden cursor-pointer"
+                  className="relative aspect-[9/14] bg-[#18181B] overflow-hidden text-left group"
                 >
                   {project.hasThumbnail && project.thumbnailUrl ? (
                     <img
                       src={project.thumbnailUrl}
-                      alt={project.slug}
-                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                      alt={project.name || project.slug}
+                      className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[#6B7280]">
+                    <div className="w-full h-full flex items-center justify-center text-[#A1A1AA]">
                       <Film className="h-6 w-6" />
                     </div>
                   )}
-                  <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/75 to-transparent" />
-                  <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded bg-black/60 text-white font-mono text-[10px]">
+                  <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-[2px] bg-black/75 text-white font-mono text-[11px] tabular-nums">
                     {formatBytes(project.sizeBytes)}
                   </span>
-                  <span className="absolute top-2 right-2 h-7 w-7 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Play className="h-3.5 w-3.5 fill-white ml-0.5" />
-                  </span>
-                </div>
+                </button>
 
                 <div className="p-2.5 flex-1 flex flex-col justify-between gap-2">
-                  <div className="text-xs font-medium text-[#111827] line-clamp-2 leading-snug">
+                  <div className="text-xs font-medium text-[var(--studio-ink)] line-clamp-2 leading-snug">
                     {project.name || project.slug}
                   </div>
-                  <div className="flex items-center justify-between text-[11px] font-medium pt-1 border-t border-[#F3F4F6]">
+                  <div className="flex items-center justify-between text-xs font-medium pt-2 border-t border-[var(--studio-border)]">
                     <button
                       type="button"
                       onClick={() => navigate(`/projects/${project.slug}`)}
-                      className="text-[#4B5563] hover:text-[#111827]"
+                      className="text-[var(--studio-secondary)] hover:text-[var(--studio-ink)]"
                     >
                       Open
                     </button>
@@ -1453,65 +1483,59 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                       onClick={() =>
                         navigate(`/publish?project=${encodeURIComponent(project.slug)}`)
                       }
-                      className="text-[#2563EB] hover:underline"
+                      className="text-[var(--studio-accent)] hover:underline"
                     >
                       Publish
                     </button>
                   </div>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         )}
       </section>
 
-      {/* Bulk Schedule Confirmation Modal */}
       {confirmBulkModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="bulk-confirm-title"
         >
-          <div className="w-full max-w-md rounded-2xl bg-white border border-[#E5E7EB] shadow-xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#F3F4F6] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="p-1.5 rounded-lg bg-[#EFF6FF] text-[#2563EB]">
-                  <CloudUpload className="h-4 w-4" />
-                </span>
-                <h3 id="bulk-confirm-title" className="text-sm font-semibold text-[#111827]">
-                  Confirm Bulk Schedule
-                </h3>
-              </div>
+          <div className="w-full max-w-md rounded-[3px] bg-[var(--studio-surface)] border border-[var(--studio-border-strong)] overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex items-center justify-between">
+              <h3 id="bulk-confirm-title" className="text-sm font-semibold text-[var(--studio-ink)]">
+                Confirm Bulk Schedule
+              </h3>
               <button
                 type="button"
                 disabled={bulkRunning}
                 onClick={() => setConfirmBulkModal(false)}
-                className="p-1 rounded-lg text-[#6B7280] hover:bg-[#F3F4F6] disabled:opacity-50"
-                aria-label="Close"
+                className="h-7 w-7 flex items-center justify-center rounded-[3px] text-[var(--studio-muted)] hover:bg-[var(--studio-border)] disabled:opacity-50"
+                aria-label="Close modal"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="px-5 py-4 space-y-3.5 text-xs">
+            <div className="p-4 space-y-3.5 text-xs">
               <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded-lg bg-[#F9FAFB] border border-[#E5E7EB] p-2.5">
-                  <div className="text-[11px] text-[#6B7280]">Selected Videos</div>
-                  <div className="mt-0.5 text-sm font-semibold text-[#111827] tabular-nums">
+                <div className="rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] p-2.5">
+                  <div className="text-xs text-[var(--studio-muted)]">Selected Videos</div>
+                  <div className="mt-0.5 text-sm font-semibold text-[var(--studio-ink)] font-mono tabular-nums">
                     {bulkSelectedSlugs.length} video{bulkSelectedSlugs.length === 1 ? "" : "s"}
                   </div>
                 </div>
-                <div className="rounded-lg bg-[#F9FAFB] border border-[#E5E7EB] p-2.5">
-                  <div className="text-[11px] text-[#6B7280]">Daily Pace (ICT)</div>
-                  <div className="mt-0.5 text-sm font-semibold text-[#111827]">
+                <div className="rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] p-2.5">
+                  <div className="text-xs text-[var(--studio-muted)]">Daily Pace (ICT)</div>
+                  <div className="mt-0.5 text-sm font-semibold text-[var(--studio-ink)]">
                     {bulkPerDay === 1 ? "1 / day · 7:30 PM" : "2 / day · 12 & 7:30 PM"}
                   </div>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <div className="text-[11px] font-medium text-[#4B5563]">
+                <div className="text-xs font-medium text-[var(--studio-secondary)]">
                   Target Channels ({bulkDestIds.length})
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -1520,7 +1544,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                     .map((d) => (
                       <span
                         key={d.id}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8] text-[11px] font-medium"
+                        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[2px] bg-[var(--studio-accent-soft)] border border-[#BFDBFE] text-[var(--studio-accent)] text-xs font-medium"
                       >
                         <PlatformIcon platform={d.platform} size={13} />
                         {d.name}
@@ -1530,10 +1554,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <div className="text-[11px] font-medium text-[#4B5563]">
+                <div className="text-xs font-medium text-[var(--studio-secondary)]">
                   Videos to Schedule
                 </div>
-                <div className="max-h-64 overflow-y-auto rounded-xl border border-[#E5E7EB] divide-y divide-[#F3F4F6]">
+                <div className="max-h-56 overflow-y-auto rounded-[3px] border border-[var(--studio-border)] divide-y divide-[var(--studio-border)]">
                   {unscheduled
                     .filter((p) => bulkSelectedSlugs.includes(p.slug))
                     .map((p, idx) => {
@@ -1543,16 +1567,16 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                       return (
                         <div
                           key={p.slug}
-                          className="px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-[#111827]"
+                          className="px-3 py-2 flex items-center justify-between gap-2 text-xs text-[var(--studio-ink)]"
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="font-mono text-[#6B7280] w-4 shrink-0">
+                            <span className="font-mono text-[var(--studio-muted)] w-5 shrink-0 tabular-nums">
                               {idx + 1}.
                             </span>
                             <span className="truncate font-medium">{p.name || p.slug}</span>
                           </div>
                           {alreadyOnSelected.length > 0 && (
-                            <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#F0FDF4] border border-[#BBF7D0] text-[10px] font-medium text-[#15803D]">
+                            <span className="shrink-0 px-1.5 py-0.5 rounded-[2px] bg-[var(--studio-success-bg)] border border-[var(--studio-success-border)] text-xs font-medium text-[var(--studio-success-ink)]">
                               skips {alreadyOnSelected.join(", ")}
                             </span>
                           )}
@@ -1562,17 +1586,17 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 </div>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[11px] text-[#1E3A8A]">
-                YouTube &amp; Facebook will upload immediately with native future publish dates so your Mac can sleep safely.
+              <div className="p-2.5 rounded-[3px] bg-[var(--studio-accent-soft)] border border-[#BFDBFE] text-xs text-[#1E3A8A]">
+                YouTube &amp; Facebook upload immediately with native future publish dates so your Mac can sleep safely.
               </div>
             </div>
 
-            <div className="px-5 py-3.5 bg-[#F9FAFB] border-t border-[#F3F4F6] flex items-center justify-end gap-2">
+            <div className="px-4 py-3 bg-[var(--studio-surface-subtle)] border-t border-[var(--studio-border)] flex items-center justify-end gap-2">
               <button
                 type="button"
                 disabled={bulkRunning}
                 onClick={() => setConfirmBulkModal(false)}
-                className="px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#374151] disabled:opacity-50"
+                className="h-8 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)] disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -1580,7 +1604,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 type="button"
                 disabled={bulkRunning}
                 onClick={() => void handleBulkSchedule()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold disabled:opacity-50"
+                className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-[3px] bg-[var(--studio-accent)] hover:bg-[var(--studio-accent-hover)] text-white text-xs font-medium disabled:opacity-50"
               >
                 {bulkRunning ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -39,26 +39,25 @@ interface NavItem {
   id: DashboardSection;
   to: string;
   label: string;
-  khmer: string;
   icon: React.ComponentType<{ className?: string }>;
 }
 
 const CORE_MMO_NAV: NavItem[] = [
-  { id: "overview", to: "/", label: "MMO Hub", khmer: "ផ្ទាំងគ្រប់គ្រងរហ័ស", icon: LayoutDashboard },
-  { id: "video", to: "/video", label: "Create Video", khmer: "បង្កើតវីដេអូ AI", icon: Clapperboard },
-  { id: "publish", to: "/publish", label: "Publish", khmer: "ផុស & កំណត់ម៉ោង", icon: Share2 },
-  { id: "calendar", to: "/calendar", label: "Calendar", khmer: "ប្រតិទិនផុស", icon: CalendarDays },
-  { id: "automation", to: "/automation", label: "Autopilot", khmer: "ស្វ័យប្រវត្តិ 24/7", icon: Bot },
+  { id: "overview", to: "/", label: "Overview", icon: LayoutDashboard },
+  { id: "video", to: "/video", label: "Video Studio", icon: Clapperboard },
+  { id: "publish", to: "/publish", label: "Publish", icon: Share2 },
+  { id: "calendar", to: "/calendar", label: "Calendar", icon: CalendarDays },
+  { id: "automation", to: "/automation", label: "Autopilot", icon: Bot },
 ];
 
 const SECONDARY_TOOLS_NAV: NavItem[] = [
-  { id: "research", to: "/research", label: "AI Research", khmer: "ស្វែងរកប្រធានបទ", icon: Sparkles },
-  { id: "accounts", to: "/accounts", label: "Channels", khmer: "គណនី & ផេក", icon: Users },
-  { id: "projects", to: "/projects", label: "Library", khmer: "គម្រោង MP4", icon: FolderKanban },
-  { id: "voice", to: "/voice", label: "Voice TTS", khmer: "សំឡេង Khmer", icon: Mic },
-  { id: "analytics", to: "/analytics", label: "Analytics", khmer: "ស្ថិតិ & លទ្ធផល", icon: BarChart3 },
-  { id: "logs", to: "/logs", label: "Logs & Activity", khmer: "កំណត់ត្រា & ការប្រើប្រាស់", icon: ScrollText },
-  { id: "memory", to: "/memory", label: "Memory Rules", khmer: "ច្បាប់ស្វ័យប្រវត្តិ", icon: Brain },
+  { id: "projects", to: "/projects", label: "Library", icon: FolderKanban },
+  { id: "accounts", to: "/accounts", label: "Channels", icon: Users },
+  { id: "research", to: "/research", label: "AI Research", icon: Sparkles },
+  { id: "voice", to: "/voice", label: "Voice TTS", icon: Mic },
+  { id: "analytics", to: "/analytics", label: "Analytics", icon: BarChart3 },
+  { id: "logs", to: "/logs", label: "Logs & Activity", icon: ScrollText },
+  { id: "memory", to: "/memory", label: "Memory Rules", icon: Brain },
 ];
 
 const ALL_NAV_ITEMS = [...CORE_MMO_NAV, ...SECONDARY_TOOLS_NAV];
@@ -100,7 +99,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
       const saved = localStorage.getItem("mmo_sidebar_tools_open");
       if (saved !== null) return saved === "1";
     } catch {
-      // Ignore storage error
+      return isSecondaryActive;
     }
     return isSecondaryActive;
   });
@@ -112,6 +111,15 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   useEffect(() => {
     setMobileOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen]);
 
   useEffect(() => {
     const matched =
@@ -134,7 +142,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
       try {
         localStorage.setItem("mmo_sidebar_tools_open", next ? "1" : "0");
       } catch {
-        // Ignore
+        return next;
       }
       return next;
     });
@@ -154,7 +162,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
     return null;
   };
 
-  const renderNavItem = (item: NavItem, compact = false) => {
+  const renderNavItem = (item: NavItem) => {
     const Icon = item.icon;
     const badge = getBadge(item.id);
     return (
@@ -162,29 +170,20 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
         key={item.id}
         to={item.to}
         end={item.to === "/"}
-        className={({ isActive }) => {
-          const base = `flex items-center justify-between gap-2 px-2.5 ${
-            compact ? "py-1.5 text-[12.5px]" : "py-2 text-[13px]"
-          } rounded-lg text-left transition-colors whitespace-nowrap`;
-          if (isActive) {
-            return `${base} bg-[#EFF6FF] text-[#1D4ED8] font-semibold`;
-          }
-          return `${base} text-[#374151] hover:bg-[#F3F4F6]`;
-        }}
+        className={({ isActive }) =>
+          `h-8 flex items-center justify-between gap-2 px-2.5 rounded-[3px] text-[13px] transition-colors whitespace-nowrap ${
+            isActive
+              ? "bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] font-semibold border border-[var(--studio-border)]"
+              : "text-[var(--studio-secondary)] hover:bg-[var(--studio-surface-subtle)] hover:text-[var(--studio-ink)] border border-transparent"
+          }`
+        }
       >
         <span className="flex items-center gap-2.5 min-w-0">
-          <Icon className="h-4 w-4 shrink-0 opacity-85" />
-          <span className="min-w-0">
-            <span className="block leading-tight truncate">{item.label}</span>
-            {!compact && (
-              <span className="block text-[10.5px] text-[#6B7280] font-normal truncate mt-0.5">
-                {item.khmer}
-              </span>
-            )}
-          </span>
+          <Icon className="h-4 w-4 shrink-0 text-[var(--studio-muted)]" />
+          <span className="truncate">{item.label}</span>
         </span>
         {badge !== null && (
-          <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-[#F3F4F6] text-[#4B5563]">
+          <span className="text-[11px] font-mono tabular-nums text-[var(--studio-muted)]">
             {badge}
           </span>
         )}
@@ -194,58 +193,57 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
 
   const renderNavContent = () => (
     <>
-      <div className="px-4 py-3.5 border-b border-[#ECEEEB] flex items-center justify-between gap-2">
+      <div className="h-12 px-3.5 border-b border-[var(--studio-border)] flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => navigate("/")}
-          className="flex items-center gap-2.5 text-left min-w-0"
+          className="flex items-center gap-2 text-left min-w-0"
         >
           <img
             src="/favicon.svg"
-            alt="Khmer MMO Studio"
-            className="h-8 w-8 rounded-lg shrink-0 shadow-xs"
+            alt=""
+            className="h-6 w-6 rounded-[3px] shrink-0 border border-[var(--studio-border)]"
           />
           <div className="min-w-0">
-            <div className="text-[13px] font-semibold tracking-tight text-[#14171F] truncate">
-              Khmer MMO Studio
-            </div>
-            <div className="flex items-center gap-1.5 text-[11px] text-[#5B6270]">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  serverHealthy ? "bg-[#22C55E]" : "bg-[#EF4444]"
-                }`}
-              />
-              <span>{serverHealthy ? "Local Online" : "Offline"}</span>
+            <div className="text-[13px] font-semibold tracking-tight text-[var(--studio-ink)] truncate">
+              Khmer Reel Studio
             </div>
           </div>
         </button>
 
+        <span
+          title={serverHealthy ? "Local server online" : "Local server offline"}
+          className={`hidden md:inline-block h-2 w-2 rounded-full shrink-0 ${
+            serverHealthy ? "bg-[#16A34A]" : "bg-[#DC2626]"
+          }`}
+        />
+
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="md:hidden p-1.5 rounded-md text-[#6B7280] hover:bg-[#F3F4F6]"
+          className="md:hidden h-7 w-7 flex items-center justify-center rounded-[3px] text-[var(--studio-muted)] hover:bg-[var(--studio-surface-subtle)]"
           aria-label="Close navigation"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Streamlined 5-Tab Core MMO Workflow + Collapsible Studio Tools */}
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
+      <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
         <div className="space-y-0.5">
-          <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
-            Core Workflow
+          <div className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)]">
+            Workspace
           </div>
-          {CORE_MMO_NAV.map((item) => renderNavItem(item, false))}
+          {CORE_MMO_NAV.map((item) => renderNavItem(item))}
         </div>
 
-        <div className="pt-2 border-t border-[#ECEEEB] space-y-0.5">
+        <div className="pt-3 border-t border-[var(--studio-border)] space-y-0.5">
           <button
             type="button"
             onClick={toggleTools}
-            className="w-full flex items-center justify-between px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] hover:text-[#111827] rounded-md"
+            aria-expanded={toolsExpanded}
+            className="w-full h-7 flex items-center justify-between px-2.5 text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)] hover:text-[var(--studio-ink)] rounded-[3px]"
           >
-            <span>Studio Tools ({SECONDARY_TOOLS_NAV.length})</span>
+            <span>Tools ({SECONDARY_TOOLS_NAV.length})</span>
             {toolsExpanded ? (
               <ChevronDown className="h-3.5 w-3.5" />
             ) : (
@@ -254,19 +252,18 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           </button>
           {toolsExpanded && (
             <div className="space-y-0.5 pt-0.5">
-              {SECONDARY_TOOLS_NAV.map((item) => renderNavItem(item, true))}
+              {SECONDARY_TOOLS_NAV.map((item) => renderNavItem(item))}
             </div>
           )}
         </div>
       </nav>
 
-      {/* Bottom Sync Footer */}
-      <div className="p-3 border-t border-[#ECEEEB]">
+      <div className="p-2.5 border-t border-[var(--studio-border)]">
         <button
           type="button"
           onClick={onRefresh}
           disabled={refreshing}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium rounded-md border border-[#E5E7EB] bg-[#F9FAFB] hover:bg-[#F3F4F6] text-[#374151] transition-colors disabled:opacity-60"
+          className="w-full h-8 flex items-center justify-center gap-2 px-3 text-xs font-medium rounded-[3px] border border-[var(--studio-border-strong)] bg-[var(--studio-surface)] hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] transition-colors disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
           Sync Studio Data
@@ -276,62 +273,59 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   );
 
   return (
-    <div className="min-h-screen flex bg-[#F6F6F3] text-[#14171F]">
-      {/* Desktop Sticky Sidebar */}
-      <aside className="hidden md:flex md:w-60 shrink-0 bg-white border-r border-[#E5E7EB] flex-col sticky top-0 h-screen">
+    <div className="min-h-screen flex bg-[var(--studio-bg)] text-[var(--studio-ink)]">
+      <a
+        href="#studio-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-1.5 focus:rounded-[3px] focus:bg-[var(--studio-primary)] focus:text-white focus:text-xs"
+      >
+        Skip to main content
+      </a>
+
+      <aside className="hidden md:flex md:w-56 shrink-0 bg-[var(--studio-surface)] border-r border-[var(--studio-border)] flex-col sticky top-0 h-screen">
         {renderNavContent()}
       </aside>
 
-      {/* Mobile Slide-Over Sidebar */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex">
+        <div className="fixed inset-0 z-50 md:hidden flex" role="dialog" aria-modal="true" aria-label="Navigation menu">
           <div
-            className="fixed inset-0 bg-black/40"
+            className="fixed inset-0 bg-black/35"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative w-64 max-w-[82vw] bg-white h-full flex flex-col shadow-2xl z-10">
+          <aside className="relative w-60 max-w-[82vw] bg-[var(--studio-surface)] border-r border-[var(--studio-border)] h-full flex flex-col z-10">
             {renderNavContent()}
           </aside>
         </div>
       )}
 
-      {/* Main Content Area + Sticky Top Command Bar */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-[#E5E7EB] px-4 md:px-6 h-14 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-30 bg-[var(--studio-surface)] border-b border-[var(--studio-border)] px-4 md:px-6 h-12 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="md:hidden p-1.5 rounded-md border border-[#E5E7EB] text-[#374151] hover:bg-[#F3F4F6]"
-              aria-label="Open menu"
+              className="md:hidden h-8 w-8 flex items-center justify-center rounded-[3px] border border-[var(--studio-border-strong)] text-[var(--studio-ink)] hover:bg-[var(--studio-surface-subtle)]"
+              aria-label="Open navigation menu"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-[#14171F] truncate">
-                  {activeNav.label}
-                </span>
-                <span className="hidden sm:inline text-xs text-[#6B7280] truncate">
-                  · {activeNav.khmer}
-                </span>
-              </div>
-            </div>
+            <span className="text-[13px] font-semibold text-[var(--studio-ink)] truncate">
+              {activeNav.label}
+            </span>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <span
-              title="Cambodia Local Time (Asia/Phnom_Penh) · YouTube & Facebook scheduled posts upload natively so your Mac can sleep"
-              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F6F6F3] border border-[#E5E7EB] text-[11px] font-mono text-[#374151]"
+              title="Cambodia Local Time (Asia/Phnom_Penh)"
+              className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-xs font-mono tabular-nums text-[var(--studio-secondary)]"
             >
-              <Clock className="h-3 w-3 text-[#2563EB]" />
-              Phnom Penh {ictTime}
+              <Clock className="h-3.5 w-3.5 text-[var(--studio-muted)]" />
+              ICT {ictTime}
             </span>
 
             <button
               type="button"
               onClick={() => navigate("/publish")}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold transition-colors"
+              className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-[var(--studio-surface)] hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] text-xs font-medium transition-colors"
             >
               <Send className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Publish</span>
@@ -340,7 +334,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
             <button
               type="button"
               onClick={() => navigate("/video")}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#14171F] hover:bg-[#272B36] text-white text-xs font-semibold transition-colors"
+              className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] bg-[var(--studio-primary)] hover:bg-[var(--studio-primary-hover)] text-white text-xs font-medium transition-colors"
             >
               <Plus className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">New Video</span>
@@ -348,7 +342,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           </div>
         </header>
 
-        <main className="flex-1 min-w-0 w-full px-4 py-5 md:px-6 md:py-6">
+        <main id="studio-main" className="flex-1 min-w-0 w-full px-4 py-6 md:px-6">
           <div className="max-w-7xl mx-auto">{children}</div>
         </main>
       </div>

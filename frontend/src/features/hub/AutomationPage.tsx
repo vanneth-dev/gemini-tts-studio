@@ -869,7 +869,7 @@ export const AutomationPage: React.FC = () => {
           aria-modal="true"
           aria-labelledby="emergency-stop-title"
         >
-          <div className="w-full max-w-md rounded-lg bg-white border border-[#E5E7EB] shadow-xl overflow-hidden">
+          <div className="w-full max-w-md rounded-[3px] bg-white border border-[var(--studio-border)] overflow-hidden">
             <div className="px-5 py-4 border-b border-[#FECACA] bg-[#FEF2F2] flex items-center gap-2.5">
               <OctagonAlert className="h-5 w-5 text-[#DC2626] shrink-0" />
               <div>
