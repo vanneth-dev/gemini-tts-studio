@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"gemini-tts-studio/internal/httpjson"
+	"gemini-tts-studio/go/internal/httpjson"
 )
 
 type Summary struct {

@@ -1,3 +1,3 @@
-module gemini-tts-studio
+module gemini-tts-studio/go
 
 go 1.24

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"gemini-tts-studio/internal/projects"
+	"gemini-tts-studio/go/internal/projects"
 )
 
 // sortProjectsOldestFirst orders studio projects chronologically (oldest/first created first, latest/newest last).

@@ -3,7 +3,7 @@ package main
 import (
 	"embed"
 
-	"gemini-tts-studio/internal/server"
+	"gemini-tts-studio/go/internal/server"
 )
 
 //go:embed web/*

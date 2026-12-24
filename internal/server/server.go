@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"gemini-tts-studio/internal/httpjson"
-	"gemini-tts-studio/internal/projects"
+	"gemini-tts-studio/go/internal/httpjson"
+	"gemini-tts-studio/go/internal/projects"
 )
 
 type Server struct {
