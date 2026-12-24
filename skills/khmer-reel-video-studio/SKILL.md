@@ -21,6 +21,7 @@ All shared rules (Khmer voiceover, vowel lip-sync, `verify_sync.py` sync QA, `9:
 | **8** | **Khmer Voice Only + SRT** | Stay in Step 2 + alignment below |
 | **9** | **2D Card-in-3D World Cartoon** (`storyboard.json` + Three.js 3D set + 2D card characters + Remotion) | [cartoon-3d-world.md](references/cartoon-3d-world.md) (`scripts/render_cartoon3d.py`) |
 | **10** | **Stylized 3D ModernGL Cartoon** (`storyboard.json` or `scene.py` + Python ModernGL 3D characters, rim light & particles) | [moderngl-3d-cartoon.md](references/moderngl-3d-cartoon.md) (`scripts/render_moderngl3d.py`) |
+| **11** | **Blender 3D Cinema / Hybrid 3D Hook** (Headless EEVEE Next / Blender MCP — use ONLY when true 3D PBR lighting/camera upgrades quality; else keep existing engines) | [blender-3d-production.md](references/blender-3d-production.md) |
 
 **Standalone first.** These instructions work alone. Use linked resources only when available. Without tools, skip local operations, give copy-ready outputs in chat and identify unverified steps.
 
@@ -67,8 +68,11 @@ Ask `បងចង់ធ្វើវីដេអូ Style ណាថ្ងៃន�
 8. **Khmer Voice Only** (`បង្កើតតែសំឡេង + SRT`) → run Step 2 + alignment
 9. **2D Card-in-3D World Cartoon** (`តុក្កតា 2D Card ក្នុងពិភព 3D — Three.js + Remotion បែប cartoon-shorts-kit`) → read `references/cartoon-3d-world.md`
 10. **Stylized 3D ModernGL Cartoon** (`តុក្កតា 3D ModernGL Python — លឿន មាន Rim Light និង 3D Cast បែប animation-engine`) → read `references/moderngl-3d-cartoon.md`
+11. **Blender 3D Cinema / Hybrid 3D Hook** (`ឈុត 3D Blender EEVEE / PBR Studio Lighting — ប្រើតែពេល 3D ពិតធ្វើឱ្យវីដេអូស្អាតជាង បើអត់ចាំបាច់គឺប្រើ Engine ដើម`) → read `references/blender-3d-production.md`
 
-> **Smart Auto-Routing Rule:** If any requested video needs realistic **hands, finger gestures, fluid body acting, or complex physics** that local code cannot animate cleanly, recommend or route those shots to `references/khmer-omni-video.md` (Gemini Omni) and composite Khmer voice + captions locally.
+> **Smart Auto-Routing Rule:**
+> - **Blender 3D Upgrade Gate:** Route to `references/blender-3d-production.md` (via Blender MCP or headless `blender -b`) **only when true 3D PBR lighting, hardware/product models, or cinematic 3D camera moves genuinely make the video better** (including Hybrid 3D opening hooks spliced before crisp Cocoa 2D code scenes). For clean code tutorials, UI/UX comparisons, and 2D stories — or if Blender is not open/accessible — **keep the existing skill engines** automatically without blocking.
+> - **Gemini Omni Gate:** If any requested video needs realistic **hands, finger gestures, fluid body acting, or complex physics** that local code cannot animate cleanly, recommend or route those shots to `references/khmer-omni-video.md` (Gemini Omni) and composite Khmer voice + captions locally.
 
 ### Choice 2 — Pick Topic (Then AUTO ALL!)
 Once Choice 1 is picked (and no topic is fixed), compare accessible `studio/projects/` and `slides/` to avoid repeats and offer **5–10** numbered Khmer topic ideas tailored to that style (5 normally, 10 for What-If), starring the best fit with a 1-line reason.

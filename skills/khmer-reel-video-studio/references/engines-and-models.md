@@ -29,9 +29,10 @@ Apply the [quality criteria](../SKILL.md) before choosing a renderer. Treat rank
 
 | Priority | Engine | Best For | Reference / Script |
 | --- | --- | --- | --- |
-| **1** | **Pixar 3D Character-Locked Keyframes + Cinematic Cocoa Motion** | For shots that require a consistent approved character and controlled camera movement without video generation credits. | [pixar-keyframes-motion.md](pixar-keyframes-motion.md) · `scripts/render_pixar.m` |
-| **2** | **Code-Driven 3D Motion Graphics** | Precision camera moves, procedural 3D, or developer stories without AI video APIs (Swift SceneKit `Chibi.swift` / `CartoonLead.swift` / `AnimeLead.swift`, or Remotion + Three.js). | [camera-production.md](camera-production.md) · `references/Chibi.swift` |
-| **3** | **3D Gen Lively Video (Veo 3.1 / Gemini Omni)** | Real moving cloud AI-generated 3D/cinematic video clips when requested or best for the shot (do NOT install or use local AI video servers like Phosphene, WanGP, or ComfyUI). Never silently substitute stills/2D when the user chooses this mode. | [veo-3d-scene-to-scene.md](veo-3d-scene-to-scene.md) · `scripts/generate_ai_video.py` |
+| **1** | **Blender 3D Cinema / Hybrid 3D Hook (Blender MCP / EEVEE Next)** | Use **only when true 3D makes the video noticeably better** (3D hardware/RAM/server metaphors, 3D product showcases, PBR studio lighting, depth-of-field, or a cinematic 3D opening hook spliced into a Cocoa 2D tutorial). Composite Khmer captions outside Blender (never Blender 3D Khmer text). If Blender isn't needed or unavailable, keep existing engines below. | [blender-3d-production.md](blender-3d-production.md) · Blender MCP / `blender -b` |
+| **2** | **Pixar 3D Character-Locked Keyframes + Cinematic Cocoa Motion** | For shots that require a consistent approved character and controlled camera movement without video generation credits. | [pixar-keyframes-motion.md](pixar-keyframes-motion.md) · `scripts/render_pixar.m` |
+| **3** | **Code-Driven 3D Motion Graphics** | Precision camera moves, procedural 3D, or developer stories without AI video APIs (Swift SceneKit `Chibi.swift` / `CartoonLead.swift` / `AnimeLead.swift`, or Remotion + Three.js). | [camera-production.md](camera-production.md) · `references/Chibi.swift` |
+| **4** | **3D Gen Lively Video (Veo 3.1 / Gemini Omni)** | Real moving cloud AI-generated 3D/cinematic video clips when requested or best for the shot (do NOT install or use local AI video servers like Phosphene, WanGP, or ComfyUI). Never silently substitute stills/2D when the user chooses this mode. | [veo-3d-scene-to-scene.md](veo-3d-scene-to-scene.md) · `scripts/generate_ai_video.py` |
 
 ### Guided Mode Khmer Prompt for 3D Customization
 
