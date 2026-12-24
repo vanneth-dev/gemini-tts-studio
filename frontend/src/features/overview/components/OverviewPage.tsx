@@ -18,6 +18,7 @@ import {
   Send,
   Sparkles,
   Users,
+  X,
   Zap,
 } from "lucide-react";
 import { PlatformIcon } from "../../../shared/components/PlatformIcon";
@@ -154,8 +155,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const [quickStyle, setQuickStyle] = useState("stickman");
 
   // 1-Click Bulk Schedule state
-  const [bulkPerDay, setBulkPerDay] = useState<1 | 2>(2);
+  const [bulkPerDay, setBulkPerDay] = useState<1 | 2>(1);
   const [bulkDestIds, setBulkDestIds] = useState<string[]>([]);
+  const [bulkSelectedSlugs, setBulkSelectedSlugs] = useState<string[]>([]);
+  const [confirmBulkModal, setConfirmBulkModal] = useState(false);
   const [bulkRunning, setBulkRunning] = useState(false);
 
   const [loading, setLoading] = useState(true);
@@ -198,9 +201,17 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       setCampaigns(campaignList);
       setAutoConfig(autoState.config);
       setAutoGenLive(autoState.autoGenLive ?? summaryRes.autoGenLive ?? null);
-      setUnscheduled(unschedRes.projects ?? []);
+      const nextUnscheduled = unschedRes.projects ?? [];
+      setUnscheduled(nextUnscheduled);
       setYtVideos(ytRes.videos ?? []);
       setFbPosts(fbRes.posts ?? []);
+
+      setBulkSelectedSlugs((prev) => {
+        const validSet = new Set(nextUnscheduled.map((p) => p.slug));
+        const kept = prev.filter((slug) => validSet.has(slug));
+        if (kept.length > 0) return kept;
+        return nextUnscheduled.slice(0, 10).map((p) => p.slug);
+      });
 
       setBulkDestIds((prev) => {
         if (prev.length > 0) return prev;
@@ -265,7 +276,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   };
 
   const handleBulkSchedule = async () => {
-    if (bulkRunning || unscheduled.length === 0) return;
+    if (bulkRunning || bulkSelectedSlugs.length === 0) return;
     if (bulkDestIds.length === 0) {
       setError("Select at least one connected channel for 1-Click Bulk Schedule.");
       return;
@@ -276,13 +287,17 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     try {
       const res = await mmoBulkSchedule({
         destinationIds: bulkDestIds,
+        projectSlugs: bulkSelectedSlugs,
         videosPerDay: bulkPerDay,
         times: bulkPerDay === 2 ? ["12:00", "19:30"] : ["19:30"],
-        maxVideos: 10,
+        maxVideos: bulkSelectedSlugs.length,
       });
+      setConfirmBulkModal(false);
+      setBulkSelectedSlugs([]);
       setNotice(res.message);
       await loadDashboard();
     } catch (err) {
+      setConfirmBulkModal(false);
       setError(
         err instanceof Error ? err.message : "Bulk scheduling failed.",
       );
@@ -295,6 +310,20 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     setBulkDestIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
+  };
+
+  const toggleBulkVideo = (slug: string) => {
+    setBulkSelectedSlugs((prev) =>
+      prev.includes(slug) ? prev.filter((s) => s !== slug) : [...prev, slug],
+    );
+  };
+
+  const selectAllBulkVideos = () => {
+    setBulkSelectedSlugs(unscheduled.map((p) => p.slug));
+  };
+
+  const clearBulkVideos = () => {
+    setBulkSelectedSlugs([]);
   };
 
   const todayKey = useMemo(() => getICTDateKey(), []);
@@ -629,7 +658,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                     2. 1-Click Bulk Schedule (Cloud-Safe)
                   </h2>
                   <p className="text-[11px] text-[#6B7280]">
-                    Uploads all ready MP4s to YouTube &amp; Facebook now with future ICT dates
+                    Uploads selected MP4s to YouTube &amp; Facebook now with future ICT dates
                   </p>
                 </div>
               </div>
@@ -665,6 +694,82 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   2 / day (12:00 &amp; 7:30 PM)
                 </button>
               </div>
+            </div>
+
+            {/* Video Selector Checklist */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] text-[#6B7280]">
+                <span>
+                  Select Videos ({bulkSelectedSlugs.length} / {unscheduled.length} selected)
+                </span>
+                {unscheduled.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={selectAllBulkVideos}
+                      className="text-[#2563EB] hover:underline font-medium"
+                    >
+                      Select All
+                    </button>
+                    <span className="text-[#D1D5DB]">·</span>
+                    <button
+                      type="button"
+                      onClick={clearBulkVideos}
+                      className="text-[#6B7280] hover:text-[#111827] font-medium"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                )}
+              </div>
+              {unscheduled.length === 0 ? (
+                <div className="p-2.5 rounded-lg bg-[#F9FAFB] border border-[#E5E7EB] text-xs text-[#6B7280]">
+                  All rendered videos are already scheduled or published.
+                </div>
+              ) : (
+                <div className="max-h-36 overflow-y-auto rounded-lg border border-[#E5E7EB] divide-y divide-[#F3F4F6] bg-[#FAFAFA]">
+                  {unscheduled.map((proj) => {
+                    const checked = bulkSelectedSlugs.includes(proj.slug);
+                    return (
+                      <label
+                        key={proj.slug}
+                        className={`flex items-center gap-2.5 px-2.5 py-2 cursor-pointer transition-colors ${
+                          checked ? "bg-[#EFF6FF]/60" : "bg-white hover:bg-[#F9FAFB]"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleBulkVideo(proj.slug)}
+                          className="h-3.5 w-3.5 rounded border-[#D1D5DB] text-[#2563EB] focus:ring-[#2563EB] shrink-0"
+                        />
+                        {proj.hasThumbnail && proj.thumbnailUrl ? (
+                          <img
+                            src={proj.thumbnailUrl}
+                            alt=""
+                            className="h-7 w-7 rounded object-cover bg-[#111827] shrink-0"
+                          />
+                        ) : (
+                          <div className="h-7 w-7 rounded bg-[#F3F4F6] text-[#9CA3AF] flex items-center justify-center shrink-0">
+                            <Film className="h-3.5 w-3.5" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-medium text-[#111827] truncate">
+                            {proj.name || proj.slug}
+                          </div>
+                          <div className="text-[10px] text-[#6B7280] flex items-center gap-1.5">
+                            <span>{formatBytes(proj.sizeBytes)}</span>
+                            {proj.hasPost && (
+                              <span className="text-[#15803D] font-medium">· post.txt</span>
+                            )}
+                          </div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Target Channels Chips */}
@@ -711,8 +816,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F3F4F6]">
             <button
               type="button"
-              disabled={bulkRunning || unscheduled.length === 0 || bulkDestIds.length === 0}
-              onClick={() => void handleBulkSchedule()}
+              disabled={bulkRunning || bulkSelectedSlugs.length === 0 || bulkDestIds.length === 0}
+              onClick={() => setConfirmBulkModal(true)}
               className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors disabled:opacity-45"
             >
               {bulkRunning ? (
@@ -724,7 +829,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 ? "Scheduling & Uploading..."
                 : unscheduled.length === 0
                   ? "All Videos Scheduled"
-                  : `Schedule ${Math.min(unscheduled.length, 10)} Video${unscheduled.length === 1 ? "" : "s"} (${bulkPerDay}/day)`}
+                  : bulkSelectedSlugs.length === 0
+                    ? "Select Videos to Schedule"
+                    : `Schedule ${bulkSelectedSlugs.length} Video${bulkSelectedSlugs.length === 1 ? "" : "s"} (${bulkPerDay}/day)`}
             </button>
             <button
               type="button"
@@ -1079,6 +1186,123 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           </div>
         )}
       </section>
+
+      {/* Bulk Schedule Confirmation Modal */}
+      {confirmBulkModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="bulk-confirm-title"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white border border-[#E5E7EB] shadow-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#F3F4F6] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="p-1.5 rounded-lg bg-[#EFF6FF] text-[#2563EB]">
+                  <CloudUpload className="h-4 w-4" />
+                </span>
+                <h3 id="bulk-confirm-title" className="text-sm font-semibold text-[#111827]">
+                  Confirm Bulk Schedule
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={bulkRunning}
+                onClick={() => setConfirmBulkModal(false)}
+                className="p-1 rounded-lg text-[#6B7280] hover:bg-[#F3F4F6] disabled:opacity-50"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="px-5 py-4 space-y-3.5 text-xs">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-lg bg-[#F9FAFB] border border-[#E5E7EB] p-2.5">
+                  <div className="text-[11px] text-[#6B7280]">Selected Videos</div>
+                  <div className="mt-0.5 text-sm font-semibold text-[#111827] tabular-nums">
+                    {bulkSelectedSlugs.length} video{bulkSelectedSlugs.length === 1 ? "" : "s"}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-[#F9FAFB] border border-[#E5E7EB] p-2.5">
+                  <div className="text-[11px] text-[#6B7280]">Daily Pace (ICT)</div>
+                  <div className="mt-0.5 text-sm font-semibold text-[#111827]">
+                    {bulkPerDay === 1 ? "1 / day · 7:30 PM" : "2 / day · 12 & 7:30 PM"}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-medium text-[#4B5563]">
+                  Target Channels ({bulkDestIds.length})
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {connectedDests
+                    .filter((d) => bulkDestIds.includes(d.id))
+                    .map((d) => (
+                      <span
+                        key={d.id}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8] text-[11px] font-medium"
+                      >
+                        <PlatformIcon platform={d.platform} size={13} />
+                        {d.name}
+                      </span>
+                    ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-medium text-[#4B5563]">
+                  Videos to Schedule
+                </div>
+                <div className="max-h-36 overflow-y-auto rounded-lg border border-[#E5E7EB] divide-y divide-[#F3F4F6]">
+                  {unscheduled
+                    .filter((p) => bulkSelectedSlugs.includes(p.slug))
+                    .map((p, idx) => (
+                      <div
+                        key={p.slug}
+                        className="px-3 py-2 flex items-center gap-2 text-[11px] text-[#111827]"
+                      >
+                        <span className="font-mono text-[#6B7280] w-4 shrink-0">
+                          {idx + 1}.
+                        </span>
+                        <span className="truncate font-medium">{p.name || p.slug}</span>
+                      </div>
+                    ))}
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[11px] text-[#1E3A8A]">
+                YouTube &amp; Facebook will upload immediately with native future publish dates so your Mac can sleep safely.
+              </div>
+            </div>
+
+            <div className="px-5 py-3.5 bg-[#F9FAFB] border-t border-[#F3F4F6] flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={bulkRunning}
+                onClick={() => setConfirmBulkModal(false)}
+                className="px-3.5 py-2 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#374151] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={bulkRunning}
+                onClick={() => void handleBulkSchedule()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {bulkRunning ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <CloudUpload className="h-3.5 w-3.5" />
+                )}
+                {bulkRunning ? "Scheduling & Uploading..." : "Confirm & Schedule"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
