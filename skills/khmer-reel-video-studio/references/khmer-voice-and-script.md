@@ -4,26 +4,27 @@ Load this reference during **Step 1 (Script)** and **Step 2 (Voiceover)**.
 
 ---
 
-## 1. Strict 100% Native Phnom Penh Khmer Voice Rule (Applies to ALL Voices: `Charon`, `Piseth`, `Sreymom`, `Orus`, `Puck`)
+## 1. Strict 100% Native Phnom Penh Khmer Voice Rule (Applies to ALL Voices: `Charon`, `Kore`, `Puck`, `Orus`, `Zephyr`, `Aoede`, `Fenrir`, `Leda`)
 
-- **MANDATORY MODEL (`gemini-3.8-flash-tts` ONLY):** Always use **`gemini-3.8-flash-tts`**, speed `1.0x`, dry audio (`enableSfx: false`).
-- **Native Khmer accent:** Never use `gemini-2.5-flash-preview-tts` or a tonal TTS model for Khmer. Prepend the direction below for every voice. Listen from `00:00` before locking `timings.json`. Reject and regenerate any take with accent drift, imposed syllable tones or exaggerated endings.
-- **Default Voice:** **`Charon`** (proven 100% non-tonal Phnom Penh voice in `.video-template/voice_learnings.json`). Let the user switch to `Piseth`, `Sreymom`, `Puck`, `Orus`, or their own recording in Guided Mode.
+- **PRIMARY DEFAULT (Built-in Gemini App Speech — No API Key Required):** Always generate the dry Khmer voiceover directly using **Gemini App's built-in speech generator** (`language_code: "km-KH"`, plain-text normalized Khmer script, one continuous single take, up to ~5 min / ~700 words per take). Do **not** require an external TTS API key or `localhost:8787` unless explicitly requested.
+- **Native Khmer accent:** Never use a tonal TTS model for Khmer. Always pass the Phnom Penh style direction below in `style` for every voice. Listen from `00:00` before locking `timings.json`. Reject and regenerate any take with accent drift, imposed syllable tones, mispronounced names, or exaggerated endings.
+- **Default Voice:** **`Charon`** (proven 100% non-tonal Phnom Penh voice in `.video-template/voice_learnings.json`). Let the user switch to `Kore`, `Puck`, `Orus`, `Zephyr`, `Aoede`, `Fenrir`, `Leda`, two-speaker dialogue mode, local Edge TTS (`Piseth` / `Sreymom`), or their own recording in Guided Mode.
 - **Take Preservation:** Always preserve the first successful take before retrying. Store each take as a distinct file; never overwrite a chosen take silently.
 - **Alternative Voices:** Never auto-substitute voices—let the user pick from the table below.
 
-### Best Voice Options for Khmer (All Use `gemini-3.8-flash-tts` + Strict Phnom Penh Direction)
+### Best Voice Options for Khmer (Built-in Gemini App Speech `km-KH` + Strict Phnom Penh Direction)
 
 | Option | Voice / Source | Best For | Why |
 | --- | --- | --- | --- |
-| **1. Proven Default (Phnom Penh Bro)** | **`Charon`** (`gemini-3.8-flash-tts`) | Most reels, coding tips, **2D fun dev skits**, everyday stories | Proven 100% non-tonal native Phnom Penh older-brother chest resonance (matches `.video-template/voice_learnings.json`) |
-| **2. Default Alt (Khmer Male)** | **`Piseth`** (`gemini-3.8-flash-tts`) | **2D stories**, dev skits, everyday explainers | Clean Cambodian male voice; MUST pair with the strict non-tonal Phnom Penh direction below to maintain natural Khmer intonation |
-| **3. Warm Story / Female Lead** | **`Sreymom`** (`gemini-3.8-flash-tts`) | **2D real-life stories**, lifestyle, folktales, gentle explainers | Friendly, clear Cambodian female tone (strict non-tonal Phnom Penh rhythm) |
-| **4. Punchy / Energetic** | **`Puck`** (`gemini-3.8-flash-tts`) | Short comedy hooks, fast viral tips, myth-busting | Higher energy and snappy rhythm for punchlines (strict non-tonal Phnom Penh direction) |
-| **5. Calm Authority** | **`Orus`** (`gemini-3.8-flash-tts`) | Serious tech deep dives, security warnings, documentary | Steady, composed delivery without jokes |
-| **6. Your Own Voice / Clone** | **User Recording** (`.wav` / `.mp3` — or external clone like ElevenLabs) | Personal brand, authentic founder/creator stories | Uses your real voice untouched and auto-syncs scenes, captions, and SFX to it |
+| **1. Proven Default (Phnom Penh Bro)** | **`Charon`** (Built-in Gemini App, `km-KH`) | Most reels, coding tips, **2D fun dev skits**, everyday stories | Proven 100% non-tonal native Phnom Penh older-brother chest resonance (matches `.video-template/voice_learnings.json`) |
+| **2. Warm / Clear Lead** | **`Kore`** or **`Aoede`** (Built-in Gemini App, `km-KH`) | **2D real-life stories**, lifestyle, folktales, gentle explainers | Friendly, clear, natural Phnom Penh conversational tone |
+| **3. Punchy / Energetic** | **`Puck`** or **`Fenrir`** (Built-in Gemini App, `km-KH`) | Short comedy hooks, fast viral tips, myth-busting | Higher energy and snappy rhythm for punchlines (strict non-tonal Phnom Penh direction) |
+| **4. Calm Authority** | **`Orus`** (Built-in Gemini App, `km-KH`) | Serious tech deep dives, security warnings, documentary | Steady, composed delivery without jokes |
+| **5. 2-Speaker Dialogue** | **Two voices** (e.g. `Charon` + `Puck` or `Charon` + `Kore`) | Dev skits, Junior vs Senior, Q&A reels | Native single-take two-speaker dialogue using `Speaker:` lines |
+| **6. Free Local Fallback (`edge-tts`)** | **`km-KH-PisethNeural`** / **`km-KH-SreymomNeural`** | Offline/CLI fallback when built-in Gemini App speech is unavailable | Free neural Khmer voices without API key |
+| **7. Your Own Voice / Clone** | **User Recording** (`.wav` / `.mp3`) | Personal brand, authentic founder/creator stories | Uses your real voice untouched and auto-syncs scenes, captions, and SFX to it |
 
-> **Guided Mode prompt:** `បងចង់ប្រើសំឡេង Khmer Native Phnom Penh មួយណា?` → show `Charon (Proven Phnom Penh Default)`, `Piseth`, `Sreymom`, `Puck`, `Orus`, or `សំឡេងផ្ទាល់ខ្លួន / Recording`.
+> **Guided Mode prompt:** `បងចង់ប្រើសំឡេង Khmer Native Phnom Penh មួយណា?` → show `Charon (Proven Phnom Penh Default)`, `Kore`, `Puck`, `Orus`, `2-Speaker Dialogue`, or `សំឡេងផ្ទាល់ខ្លួន / Recording`.
 
 ### Mandatory Native Phnom Penh Khmer Style Direction (Apply to EVERY Voice)
 
@@ -35,7 +36,7 @@ Load this reference during **Step 1 (Script)** and **Step 2 (Voiceover)**.
 - **Natural Micro-Dynamics:** Soft breaths between clauses; slightly quicker on casual setup (`និយាយទៅ`, `អ៊ីចឹងណា`, `ដឹងអត់`), slightly slower on key takeaways and punchlines.
 - **Same-Voice Code-Switching:** Keep English tech terms (`Docker`, `Git`, `A P I`, `Server`) in the exact same warm Cambodian chest resonance—no abrupt American announcer switch.
 - **Relaxed Sentence-Final Particles:** Let Phnom Penh particles (`ហ្មង`, `តើ`, `ណា`, `ហ្នឹង`, `មែនអត់`, `អ៊ីចឹង`) flow naturally instead of stiff textbook syllable-by-syllable reading.
-- **Chuckle Discipline:** Include the subtle chuckle (`សើចតិចៗ`) only for *Playful Comedy / Funny Bro* or witty *Myth-Buster* styles. Switch to crisp, no-laugh delivery for *Calm Pro*, *Documentary*, or serious topics. Never write laughter tags or `"ហាហា"` in scripts/captions, and never layer fake laugh tracks.
+- **Chuckle Discipline:** Include the subtle chuckle (`សើចតិចៗ`) only for *Playful Comedy / Funny Bro* or witty *Myth-Buster* styles (or use inline `<laugh>` / `<short pause>` vocal cues sparingly in Gemini App speech). Switch to crisp, no-laugh delivery for *Calm Pro*, *Documentary*, or serious topics. Never write `"ហាហា"` in scripts/captions, and never layer fake laugh tracks.
 
 ---
 
@@ -78,15 +79,27 @@ Apply these rules to the **spoken TTS text** (`assets/script.txt`) while keeping
 
 ## 4. Generating the Dry Voiceover (One Continuous Single-Take Rule)
 
-**CRITICAL:** Always generate the entire 45–90s script in **one single continuous TTS call**. Never split and stitch multiple TTS requests (splitting shifts pitch/tone and sounds like multiple speakers).
+**CRITICAL:** Always generate the entire 45–90s script in **one single continuous take**. Never split and stitch short reels (splitting shifts pitch/tone and sounds like multiple speakers).
 
-### Option A (Recommended): Local Gemini TTS Studio (`http://127.0.0.1:8787/`)
+### Option A (Default — No API Key): Built-in Gemini App Speech Generation
 
-1. Check `GET /api/config` for available models, voices, and `keyCount` (never expose API keys).
-2. Call `POST /api/generate` with a unique filename, `model: "gemini-3.8-flash-tts"`, `voice: "Charon"` (or user-selected voice), adapted style direction, approved normalized script, `speed: 1.0`, and `enableSfx: false`.
-3. Verify the returned WAV exists on disk, check duration with `ffprobe`, and stage at `assets/audio/voice.wav`.
+1. Prepare the normalized plain-text Khmer script (no Markdown, headings, bullets, or untagged stage directions; optional `<short pause>` / `<laugh>` inline cues only).
+2. Synthesize directly with Gemini App's built-in speech generator using:
+   - `language_code`: `"km-KH"`
+   - `voice`: `"Charon"` (or user-selected prebuilt voice, or `speakers` for 2-speaker dialogue)
+   - `style`: Mandatory Native Phnom Penh Khmer Style Direction above
+   - `script`: exact normalized Khmer script
+3. Listen to verify natural Phnom Penh Khmer pronunciation and zero cutoff.
+4. For local rendering, convert/stage the 24 kHz WAV to 48 kHz mono PCM at `assets/audio/voice.wav` (`ffmpeg -y -i <generated.wav> -ar 48000 -ac 1 assets/audio/voice.wav`) and verify duration with `ffprobe`. For Voice-Only / standalone chat, deliver the `.wav` file directly in chat.
 
-### Option B: External AI App (Google AI Studio / ElevenLabs / User Recording)
+### Option B (For Non-Gemini AIs like ChatGPT / Claude / Codex / Local CLI): Local Studio (`gemini-3.8-flash-tts`)
 
-1. Print two copy-ready code blocks: **Voice Style Direction** + **TTS-Ready Spoken Script**.
-2. When the user supplies the `.wav`/`.mp3` file, verify it exists and check `ffprobe` duration, preserve the original untouched, and decode/stage PCM WAV at `assets/audio/voice.wav`.
+1. Use automatically whenever built-in Gemini App speech generation is not available (e.g., ChatGPT, Claude, Codex, or CLI agents) or when the user explicitly requests `gemini-3.8-flash-tts`.
+2. Against Local Studio on `127.0.0.1:8787`, check `GET /api/config` for available models, voices, and `keyCount` (never expose API keys).
+3. Call `POST /api/generate` with a unique filename, `model: "gemini-3.8-flash-tts"` (ONLY — never `gemini-2.5-flash-preview-tts`), `voice: "Charon"` (or user-selected voice), the Mandatory Native Phnom Penh Khmer Style Direction above, normalized script, `speed: 1.0`, and `enableSfx: false`.
+4. Verify the returned WAV exists on disk, check duration with `ffprobe`, and stage at `assets/audio/voice.wav`. If Local Studio is unreachable, print two copy-ready code blocks: **Voice Style Direction** + **TTS-Ready Spoken Script**.
+
+### Option C (Free Offline Fallback / User Recording): `edge-tts` or Recording
+
+1. When the user asks for `Piseth` / `Sreymom` Edge TTS or neither built-in Gemini App speech nor `gemini-3.8-flash-tts` is available, run `.venv/bin/edge-tts --voice km-KH-PisethNeural --file assets/script.txt --write-media assets/audio/voice.mp3 --write-subtitles assets/subtitles/edge.vtt && ffmpeg -y -i assets/audio/voice.mp3 -ar 48000 -ac 1 assets/audio/voice.wav`.
+2. When the user supplies their own `.wav`/`.mp3` recording, preserve the original untouched and decode/stage PCM WAV at `assets/audio/voice.wav`.
