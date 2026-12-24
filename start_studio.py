@@ -33,7 +33,7 @@ def build_backend(force: bool) -> None:
     if BIN_PATH.exists() and not force:
         return
     if not shutil.which("go"):
-        raise RuntimeError("Go is not installed on PATH. Install Go 1.24+ first.")
+        raise RuntimeError("Go is not installed on PATH. Install Go 1.27+ first.")
     print(f"Building {BIN_NAME}...")
     subprocess.run(["go", "build", "-o", str(BIN_PATH), "."], cwd=str(ROOT), check=True)
 
