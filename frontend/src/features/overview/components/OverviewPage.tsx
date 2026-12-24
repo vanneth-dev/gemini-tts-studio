@@ -49,6 +49,7 @@ import {
   type AutoGenLiveState,
   type AutomationConfig,
   type DashboardSummary,
+  type MMOAlreadyPostedProject,
   type MMOUnscheduledProject,
   type PublishCampaign,
   type SocialDestination,
@@ -149,6 +150,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const [autoConfig, setAutoConfig] = useState<AutomationConfig | null>(null);
   const [autoGenLive, setAutoGenLive] = useState<AutoGenLiveState | null>(null);
   const [unscheduled, setUnscheduled] = useState<MMOUnscheduledProject[]>([]);
+  const [alreadyPosted, setAlreadyPosted] = useState<MMOAlreadyPostedProject[]>([]);
+  const [showPostedPreview, setShowPostedPreview] = useState(false);
 
   // Quick MMO Factory state
   const [quickTopic, setQuickTopic] = useState("");
@@ -187,7 +190,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         getMMOUnscheduled().catch(() => ({
           totalVideos: 0,
           unscheduledCount: 0,
+          alreadyPostedCount: 0,
           projects: [] as MMOUnscheduledProject[],
+          alreadyPosted: [] as MMOAlreadyPostedProject[],
         })),
         listYouTubeScheduledVideosWithMeta(undefined, false).catch(() => ({
           videos: [] as YouTubeVideoItem[],
@@ -203,6 +208,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       setAutoGenLive(autoState.autoGenLive ?? summaryRes.autoGenLive ?? null);
       const nextUnscheduled = unschedRes.projects ?? [];
       setUnscheduled(nextUnscheduled);
+      setAlreadyPosted(unschedRes.alreadyPosted ?? []);
       setYtVideos(ytRes.videos ?? []);
       setFbPosts(fbRes.posts ?? []);
 
@@ -276,7 +282,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   };
 
   const handleBulkSchedule = async () => {
-    if (bulkRunning || bulkSelectedSlugs.length === 0) return;
+    const orderedSelectedSlugs = unscheduled
+      .filter((p) => bulkSelectedSlugs.includes(p.slug))
+      .map((p) => p.slug);
+    if (bulkRunning || orderedSelectedSlugs.length === 0) return;
     if (bulkDestIds.length === 0) {
       setError("Select at least one connected channel for 1-Click Bulk Schedule.");
       return;
@@ -287,10 +296,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     try {
       const res = await mmoBulkSchedule({
         destinationIds: bulkDestIds,
-        projectSlugs: bulkSelectedSlugs,
+        projectSlugs: orderedSelectedSlugs,
         videosPerDay: bulkPerDay,
         times: bulkPerDay === 2 ? ["12:00", "19:30"] : ["19:30"],
-        maxVideos: bulkSelectedSlugs.length,
+        maxVideos: orderedSelectedSlugs.length,
       });
       setConfirmBulkModal(false);
       setBulkSelectedSlugs([]);
@@ -700,7 +709,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[11px] text-[#6B7280]">
                 <span>
-                  Select Videos ({bulkSelectedSlugs.length} / {unscheduled.length} selected)
+                  Select Videos ({bulkSelectedSlugs.length} / {unscheduled.length}) ·{" "}
+                  <span className="text-[#374151] font-medium">Oldest 1st → Latest Last</span>
                 </span>
                 {unscheduled.length > 0 && (
                   <div className="flex items-center gap-2">
@@ -728,46 +738,87 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 </div>
               ) : (
                 <div className="max-h-36 overflow-y-auto rounded-lg border border-[#E5E7EB] divide-y divide-[#F3F4F6] bg-[#FAFAFA]">
-                  {unscheduled.map((proj) => {
-                    const checked = bulkSelectedSlugs.includes(proj.slug);
-                    return (
-                      <label
-                        key={proj.slug}
-                        className={`flex items-center gap-2.5 px-2.5 py-2 cursor-pointer transition-colors ${
-                          checked ? "bg-[#EFF6FF]/60" : "bg-white hover:bg-[#F9FAFB]"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleBulkVideo(proj.slug)}
-                          className="h-3.5 w-3.5 rounded border-[#D1D5DB] text-[#2563EB] focus:ring-[#2563EB] shrink-0"
-                        />
-                        {proj.hasThumbnail && proj.thumbnailUrl ? (
-                          <img
-                            src={proj.thumbnailUrl}
-                            alt=""
-                            className="h-7 w-7 rounded object-cover bg-[#111827] shrink-0"
+                  {(() => {
+                    let slotNum = 0;
+                    return unscheduled.map((proj) => {
+                      const checked = bulkSelectedSlugs.includes(proj.slug);
+                      const orderIdx = checked ? ++slotNum : null;
+                      return (
+                        <label
+                          key={proj.slug}
+                          className={`flex items-center gap-2.5 px-2.5 py-2 cursor-pointer transition-colors ${
+                            checked ? "bg-[#EFF6FF]/60" : "bg-white hover:bg-[#F9FAFB]"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleBulkVideo(proj.slug)}
+                            className="h-3.5 w-3.5 rounded border-[#D1D5DB] text-[#2563EB] focus:ring-[#2563EB] shrink-0"
                           />
-                        ) : (
-                          <div className="h-7 w-7 rounded bg-[#F3F4F6] text-[#9CA3AF] flex items-center justify-center shrink-0">
-                            <Film className="h-3.5 w-3.5" />
+                          <span className="w-4 text-[10px] font-mono text-[#6B7280] text-right shrink-0">
+                            {orderIdx ? `${orderIdx}.` : "—"}
+                          </span>
+                          {proj.hasThumbnail && proj.thumbnailUrl ? (
+                            <img
+                              src={proj.thumbnailUrl}
+                              alt=""
+                              className="h-7 w-7 rounded object-cover bg-[#111827] shrink-0"
+                            />
+                          ) : (
+                            <div className="h-7 w-7 rounded bg-[#F3F4F6] text-[#9CA3AF] flex items-center justify-center shrink-0">
+                              <Film className="h-3.5 w-3.5" />
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-medium text-[#111827] truncate">
+                              {proj.name || proj.slug}
+                            </div>
+                            <div className="text-[10px] text-[#6B7280] flex items-center gap-1.5">
+                              <span>{formatBytes(proj.sizeBytes)}</span>
+                              {proj.hasPost && (
+                                <span className="text-[#15803D] font-medium">· post.txt</span>
+                              )}
+                            </div>
                           </div>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <div className="text-xs font-medium text-[#111827] truncate">
-                            {proj.name || proj.slug}
-                          </div>
-                          <div className="text-[10px] text-[#6B7280] flex items-center gap-1.5">
-                            <span>{formatBytes(proj.sizeBytes)}</span>
-                            {proj.hasPost && (
-                              <span className="text-[#15803D] font-medium">· post.txt</span>
-                            )}
-                          </div>
+                        </label>
+                      );
+                    });
+                  })()}
+                </div>
+              )}
+
+              {alreadyPosted.length > 0 && (
+                <div className="pt-1 space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowPostedPreview((v) => !v)}
+                    className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#15803D] hover:underline"
+                  >
+                    <CheckCircle2 className="h-3 w-3" />
+                    {alreadyPosted.length} already posted / scheduled (hidden to prevent duplicates)
+                    <span className="text-[#6B7280] font-normal">
+                      {showPostedPreview ? "· Hide" : "· View"}
+                    </span>
+                  </button>
+                  {showPostedPreview && (
+                    <div className="max-h-28 overflow-y-auto rounded-lg border border-[#BBF7D0] bg-[#F0FDF4]/60 divide-y divide-[#DCFCE7]">
+                      {alreadyPosted.map((p) => (
+                        <div
+                          key={p.slug}
+                          className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]"
+                        >
+                          <span className="inline-flex items-center gap-1.5 text-[#166534] truncate">
+                            <CheckCircle2 className="h-3 w-3 text-[#16A34A] shrink-0" />
+                            <span className="truncate font-medium">{p.name || p.slug}</span>
+                          </span>
+                          <span className="shrink-0 px-1.5 py-0.5 rounded bg-white border border-[#BBF7D0] text-[10px] font-medium text-[#15803D] capitalize">
+                            {p.status} · {p.platforms.join(", ") || "posted"}
+                          </span>
                         </div>
-                      </label>
-                    );
-                  })}
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

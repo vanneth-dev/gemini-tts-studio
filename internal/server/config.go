@@ -31,10 +31,13 @@ type AppConfig struct {
 	TikTokAPIBase     string
 }
 
-// FacebookConfig centralizes Meta Graph API base URL, version, and Page credentials from .env.
+// FacebookConfig centralizes Meta Graph API base URL, version, App OAuth, and Page credentials from .env.
 type FacebookConfig struct {
 	GraphBaseURL    string
 	GraphAPIVersion string
+	AppID           string
+	AppSecret       string
+	UserAccessToken string
 	PageID          string
 	PageAccessToken string
 }
@@ -133,6 +136,9 @@ func loadConfig() AppConfig {
 		Facebook: FacebookConfig{
 			GraphBaseURL:    fbBaseURL,
 			GraphAPIVersion: fbAPIVersion,
+			AppID:           strings.TrimSpace(os.Getenv("FACEBOOK_APP_ID")),
+			AppSecret:       strings.TrimSpace(os.Getenv("FACEBOOK_APP_SECRET")),
+			UserAccessToken: strings.TrimSpace(os.Getenv("FACEBOOK_USER_ACCESS_TOKEN")),
 			PageID:          strings.TrimSpace(os.Getenv("FACEBOOK_PAGE_ID")),
 			PageAccessToken: strings.TrimSpace(os.Getenv("FACEBOOK_PAGE_ACCESS_TOKEN")),
 		},

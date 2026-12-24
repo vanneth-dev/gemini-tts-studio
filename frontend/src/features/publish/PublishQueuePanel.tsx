@@ -31,13 +31,28 @@ import {
   type SafeDeleteTarget,
 } from "../../shared/components/SafeDeleteModal";
 import { extractErrorMessage } from "../../shared/types/studio";
+import type { FacebookScheduledPost } from "../facebook/api";
+import type { YouTubeVideoItem } from "../youtube/api";
 
 interface PublishQueuePanelProps {
   campaigns: PublishCampaign[];
+  remoteYtVideos?: YouTubeVideoItem[];
+  remoteFbPosts?: FacebookScheduledPost[];
   loading: boolean;
   onRefresh: () => Promise<void>;
   onNotice: (msg: string) => void;
   onError: (msg: string) => void;
+}
+
+interface RemoteQueueItem {
+  id: string;
+  platform: "youtube" | "facebook";
+  accountName: string;
+  title: string;
+  status: "scheduled" | "published";
+  isoTime: string;
+  thumbnailUrl?: string;
+  externalUrl?: string;
 }
 
 type QueueFilter = "all" | "scheduled" | "pending_approval" | "published" | "failed";
@@ -114,6 +129,8 @@ function statusMeta(status: string): { label: string; cls: string } {
 
 export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
   campaigns,
+  remoteYtVideos = [],
+  remoteFbPosts = [],
   loading,
   onRefresh,
   onNotice,
@@ -139,12 +156,71 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
   const [editJobTitle, setEditJobTitle] = useState("");
   const [editJobCaption, setEditJobCaption] = useState("");
 
+  const safeCampaigns = useMemo(
+    () => (campaigns ?? []).map((c) => ({ ...c, jobs: c.jobs ?? [] })),
+    [campaigns],
+  );
+
+  // Synced remote YouTube & Facebook items not already linked to a local campaign
+  const remoteItems = useMemo<RemoteQueueItem[]>(() => {
+    const seen = new Set<string>();
+    for (const c of safeCampaigns) {
+      for (const j of c.jobs) {
+        if (j.remotePostId) seen.add(`${j.platform}:${j.remotePostId}`);
+      }
+    }
+    const nowMs = Date.now();
+    const out: RemoteQueueItem[] = [];
+
+    for (const v of remoteYtVideos) {
+      if (seen.has(`youtube:${v.id}`)) continue;
+      const iso = v.publishAt || v.publishedAt || "";
+      const pubMs = v.publishAt ? new Date(v.publishAt).getTime() : 0;
+      const isScheduled = Boolean(v.publishAt) && !Number.isNaN(pubMs) && pubMs > nowMs;
+      out.push({
+        id: `yt:${v.id}`,
+        platform: "youtube",
+        accountName: v.channelTitle || "YouTube Channel",
+        title: v.title || `YouTube Video (${v.id})`,
+        status: isScheduled ? "scheduled" : "published",
+        isoTime: iso,
+        thumbnailUrl: v.thumbnailUrl,
+        externalUrl: v.watchUrl,
+      });
+    }
+
+    for (const p of remoteFbPosts) {
+      if (seen.has(`facebook:${p.id}`)) continue;
+      const iso = p.scheduled_publish_time
+        ? new Date(p.scheduled_publish_time * 1000).toISOString()
+        : p.created_time || "";
+      const isScheduled =
+        Boolean(p.scheduled_publish_time) && p.scheduled_publish_time! * 1000 > nowMs;
+      out.push({
+        id: `fb:${p.id}`,
+        platform: "facebook",
+        accountName: "Facebook Page",
+        title: p.message || `Facebook Post (${p.id})`,
+        status: isScheduled ? "scheduled" : "published",
+        isoTime: iso,
+        thumbnailUrl: p.full_picture,
+        externalUrl: p.permalink_url,
+      });
+    }
+
+    out.sort((a, b) => {
+      if (a.status !== b.status) return a.status === "scheduled" ? -1 : 1;
+      return (new Date(b.isoTime).getTime() || 0) - (new Date(a.isoTime).getTime() || 0);
+    });
+    return out;
+  }, [safeCampaigns, remoteYtVideos, remoteFbPosts]);
+
   const counts = useMemo(() => {
     let scheduled = 0;
     let pendingApproval = 0;
     let published = 0;
     let failed = 0;
-    for (const c of campaigns) {
+    for (const c of safeCampaigns) {
       if (c.status === "canceled") continue;
       if (c.approvalStatus === "pending_approval") pendingApproval++;
       if (c.status === "completed") published++;
@@ -157,12 +233,22 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
         scheduled++;
       }
     }
-    return { all: campaigns.length, scheduled, pendingApproval, published, failed };
-  }, [campaigns]);
+    for (const r of remoteItems) {
+      if (r.status === "scheduled") scheduled++;
+      else published++;
+    }
+    return {
+      all: safeCampaigns.length + remoteItems.length,
+      scheduled,
+      pendingApproval,
+      published,
+      failed,
+    };
+  }, [safeCampaigns, remoteItems]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return campaigns.filter((c) => {
+    return safeCampaigns.filter((c) => {
       if (filter === "pending_approval" && c.approvalStatus !== "pending_approval") {
         return false;
       }
@@ -191,7 +277,22 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
         )
       );
     });
-  }, [campaigns, filter, search]);
+  }, [safeCampaigns, filter, search]);
+
+  const filteredRemote = useMemo(() => {
+    if (filter === "pending_approval" || filter === "failed") return [];
+    const q = search.trim().toLowerCase();
+    return remoteItems.filter((r) => {
+      if (filter === "scheduled" && r.status !== "scheduled") return false;
+      if (filter === "published" && r.status !== "published") return false;
+      if (!q) return true;
+      return (
+        r.title.toLowerCase().includes(q) ||
+        r.accountName.toLowerCase().includes(q) ||
+        r.platform.toLowerCase().includes(q)
+      );
+    });
+  }, [remoteItems, filter, search]);
 
   const handleApprove = async (c: PublishCampaign) => {
     setBusyId(c.id);
@@ -398,18 +499,18 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
         </div>
       </div>
 
-      {/* Campaign List */}
-      {loading && campaigns.length === 0 ? (
+      {/* Campaign & Remote Synced Queue List */}
+      {loading && safeCampaigns.length === 0 && remoteItems.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-lg p-10 text-center text-xs text-slate-500 flex flex-col items-center gap-2">
           <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
           Loading publishing queue...
         </div>
-      ) : filtered.length === 0 ? (
+      ) : filtered.length === 0 && filteredRemote.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-lg p-10 text-center space-y-1.5">
           <Clock className="h-6 w-6 mx-auto text-slate-300" />
           <p className="text-sm font-medium text-slate-700">No publishing jobs match this view</p>
           <p className="text-xs text-slate-500">
-            Use the Guided Publish tab to schedule or publish a video across your connected accounts.
+            Use Guided Publish or 1-Click Bulk Schedule on the Overview page to schedule videos.
           </p>
         </div>
       ) : (
@@ -607,6 +708,81 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
               </div>
             );
           })}
+
+          {filteredRemote.length > 0 && (
+            <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-800">
+                  Synced Platform Posts ({filteredRemote.length})
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  Live on YouTube &amp; Facebook (cloud-scheduled / published)
+                </span>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {filteredRemote.map((item) => {
+                  const meta =
+                    item.status === "scheduled"
+                      ? statusMeta("scheduled_remote")
+                      : statusMeta("published");
+                  return (
+                    <div
+                      key={item.id}
+                      className="px-4 py-3 flex items-center justify-between gap-3 text-xs hover:bg-slate-50/70"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        {item.thumbnailUrl ? (
+                          <img
+                            src={item.thumbnailUrl}
+                            alt=""
+                            className="h-10 w-10 rounded object-cover bg-slate-900 shrink-0"
+                          />
+                        ) : (
+                          <div className="h-10 w-10 rounded bg-slate-100 flex items-center justify-center shrink-0">
+                            <PlatformIcon platform={item.platform} size={18} />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-slate-900 truncate">
+                              {item.title}
+                            </span>
+                            <span
+                              className={`text-[10px] font-medium px-1.5 py-0.5 rounded border ${meta.cls}`}
+                            >
+                              {meta.label}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+                            <span className="inline-flex items-center gap-1">
+                              <PlatformIcon platform={item.platform} size={13} />
+                              {item.accountName}
+                            </span>
+                            {item.isoTime && (
+                              <span className="inline-flex items-center gap-1 font-mono">
+                                <Clock className="h-3 w-3" />
+                                {formatICT(item.isoTime)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      {item.externalUrl && (
+                        <a
+                          href={item.externalUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 text-[11px] text-blue-600 font-medium shrink-0"
+                        >
+                          View <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

@@ -26,12 +26,15 @@ import {
   createDestination,
   deleteDestination,
   deleteDestinationGroup,
+  discoverFacebookPages,
   listDestinationGroups,
   listDestinations,
   PLATFORM_META,
   saveDestinationGroup,
+  syncFacebookPages,
   updateDestination,
   type DestinationGroup,
+  type DiscoveredFacebookPage,
   type SocialDestination,
   type SocialPlatform,
 } from "./api";
@@ -90,6 +93,14 @@ export const AccountsPage: React.FC = () => {
   const [savingDest, setSavingDest] = useState(false);
   const [checkingId, setCheckingId] = useState<string | null>(null);
 
+  // Auto-discovered Facebook Pages from .env (FACEBOOK_APP_ID + FACEBOOK_APP_SECRET + FACEBOOK_USER_ACCESS_TOKEN)
+  const [fbPages, setFbPages] = useState<DiscoveredFacebookPage[]>([]);
+  const [fbLoadingPages, setFbLoadingPages] = useState(false);
+  const [fbPagesError, setFbPagesError] = useState<string | null>(null);
+  const [fbExchangeNote, setFbExchangeNote] = useState<string | null>(null);
+  const [fbSyncing, setFbSyncing] = useState(false);
+  const [fbUserTokenOverride, setFbUserTokenOverride] = useState("");
+
   // Reconnect inline state & decrypted key display controls
   const [reconnectId, setReconnectId] = useState<string | null>(null);
   const [reconnectCreds, setReconnectCreds] = useState<Record<string, string>>({});
@@ -129,6 +140,63 @@ export const AccountsPage: React.FC = () => {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  const loadFacebookPages = useCallback(async (overrideToken?: string) => {
+    setFbLoadingPages(true);
+    setFbPagesError(null);
+    setFbExchangeNote(null);
+    try {
+      const trimmed = (overrideToken ?? fbUserTokenOverride).trim();
+      const res = await discoverFacebookPages(
+        trimmed ? { userAccessToken: trimmed } : undefined,
+      );
+      setFbPages(res.pages);
+      if (res.exchanged) {
+        setFbExchangeNote(
+          `Exchanged token via Meta Graph API (long-lived) · found ${res.pages.length} Page(s)`,
+        );
+      } else if (res.exchangeWarning) {
+        setFbExchangeNote(`Found ${res.pages.length} Page(s) (${res.exchangeWarning})`);
+      } else {
+        setFbExchangeNote(`Found ${res.pages.length} Page(s) from .env`);
+      }
+    } catch (err) {
+      setFbPages([]);
+      setFbPagesError(extractErrorMessage(err));
+    } finally {
+      setFbLoadingPages(false);
+    }
+  }, [fbUserTokenOverride]);
+
+  useEffect(() => {
+    if (showAddForm && newPlatform === "facebook") {
+      void loadFacebookPages();
+    }
+  }, [showAddForm, newPlatform, loadFacebookPages]);
+
+  const handleSyncFacebookPages = async (selectedPages?: DiscoveredFacebookPage[]) => {
+    setFbSyncing(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const trimmed = fbUserTokenOverride.trim();
+      const res = await syncFacebookPages({
+        userAccessToken: trimmed || undefined,
+        pages: selectedPages,
+      });
+      await loadAll();
+      if (showAddForm && newPlatform === "facebook") {
+        void loadFacebookPages();
+      }
+      setSuccessMsg(
+        `Synced ${res.syncedCount} Facebook Page(s) with AES-256-GCM encrypted never-expiring tokens.`,
+      );
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setFbSyncing(false);
+    }
+  };
 
   const handleCreateDest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -303,6 +371,15 @@ export const AccountsPage: React.FC = () => {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
+            onClick={() => void handleSyncFacebookPages()}
+            disabled={fbSyncing}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-xs font-medium text-[#1D4ED8] disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${fbSyncing ? "animate-spin" : ""}`} />
+            {fbSyncing ? "Syncing FB..." : "Sync FB Pages (.env)"}
+          </button>
+          <button
+            type="button"
             onClick={() => void loadAll()}
             disabled={loading}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F9FAFB] text-xs text-[#374151]"
@@ -367,6 +444,140 @@ export const AccountsPage: React.FC = () => {
               </button>
             ))}
           </div>
+
+          {/* Auto-List Facebook Pages from .env (FACEBOOK_APP_ID + SECRET + USER_ACCESS_TOKEN) */}
+          {newPlatform === "facebook" && (
+            <div className="rounded-md border border-[#BFDBFE] bg-[#EFF6FF]/60 p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-semibold text-[#1E3A8A]">
+                    Auto-Detected Facebook Pages (from .env)
+                  </div>
+                  <div className="text-[11px] text-[#1D4ED8]">
+                    {fbExchangeNote ||
+                      "Exchanges FACEBOOK_USER_ACCESS_TOKEN with FACEBOOK_APP_ID & SECRET and lists all your Pages."}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={fbLoadingPages}
+                    onClick={() => void loadFacebookPages()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#93C5FD] bg-white hover:bg-[#EFF6FF] text-[11px] font-medium text-[#1D4ED8] disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${fbLoadingPages ? "animate-spin" : ""}`} />
+                    {fbLoadingPages ? "Loading..." : "Fetch Pages"}
+                  </button>
+                  {fbPages.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={fbSyncing}
+                      onClick={() => void handleSyncFacebookPages(fbPages)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-medium disabled:opacity-50"
+                    >
+                      {fbSyncing ? "Connecting..." : `Connect All (${fbPages.length})`}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  type="text"
+                  value={fbUserTokenOverride}
+                  onChange={(e) => setFbUserTokenOverride(e.target.value)}
+                  placeholder="Optional: paste fresh User Token from Graph API Explorer to override .env"
+                  className="flex-1 min-w-[220px] px-2.5 py-1 rounded-md border border-[#BFDBFE] bg-white font-mono text-[11px] text-[#111827]"
+                />
+                {fbUserTokenOverride.trim() && (
+                  <button
+                    type="button"
+                    disabled={fbLoadingPages}
+                    onClick={() => void loadFacebookPages(fbUserTokenOverride)}
+                    className="px-2.5 py-1 rounded-md bg-[#111827] text-white text-[11px] font-medium"
+                  >
+                    Exchange &amp; List
+                  </button>
+                )}
+              </div>
+
+              {fbPagesError && (
+                <div className="p-2 rounded bg-[#FEF2F2] border border-[#FECACA] text-[11px] text-[#991B1B]">
+                  {fbPagesError}
+                </div>
+              )}
+
+              {!fbLoadingPages && !fbPagesError && fbPages.length === 0 && (
+                <div className="p-2 rounded bg-white border border-[#DBEAFE] text-[11px] text-[#4B5563]">
+                  No Facebook Pages returned yet. After creating a new Page, generate a fresh User Token in Graph API Explorer with your Page checked, paste it above (or update <code>FACEBOOK_USER_ACCESS_TOKEN</code> in <code>.env</code>), and click <strong>Fetch Pages</strong>.
+                </div>
+              )}
+
+              {fbPages.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {fbPages.map((page) => (
+                    <div
+                      key={page.id}
+                      className="flex items-center justify-between gap-2.5 p-2 rounded-md bg-white border border-[#DBEAFE]"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        {page.pictureUrl ? (
+                          <img
+                            src={page.pictureUrl}
+                            alt=""
+                            className="h-8 w-8 rounded-full object-cover border border-[#E5E7EB] shrink-0"
+                          />
+                        ) : (
+                          <div className="h-8 w-8 rounded-full bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center text-xs font-bold shrink-0">
+                            {page.name.slice(0, 1).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-[#111827] truncate flex items-center gap-1.5">
+                            <span className="truncate">{page.name}</span>
+                            {page.alreadyConnected && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#F0FDF4] text-[#15803D] text-[10px] font-medium shrink-0">
+                                Connected
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-[#6B7280] font-mono truncate">
+                            ID: {page.id}
+                            {page.username ? ` · @${page.username}` : ""}
+                            {page.category ? ` · ${page.category}` : ""}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNewName(page.name);
+                            setNewHandle(page.username ? `@${page.username}` : page.id);
+                            setNewCreds({
+                              pageId: page.id,
+                              accessToken: page.accessToken,
+                            });
+                          }}
+                          className="px-2 py-1 rounded border border-[#D8DCE6] bg-white hover:bg-[#F9FAFB] text-[10px] font-medium text-[#374151]"
+                        >
+                          Fill
+                        </button>
+                        <button
+                          type="button"
+                          disabled={fbSyncing}
+                          onClick={() => void handleSyncFacebookPages([page])}
+                          className="px-2.5 py-1 rounded bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[10px] font-medium disabled:opacity-50"
+                        >
+                          {page.alreadyConnected ? "Update" : "Connect"}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             <label className="block">

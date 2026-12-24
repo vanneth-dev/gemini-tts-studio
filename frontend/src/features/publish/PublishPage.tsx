@@ -30,11 +30,13 @@ import {
 import { APP_CONFIG } from "../../shared/config/configuration";
 import {
   createCampaign,
+  getMMOUnscheduled,
   listCampaigns,
   listDestinationGroups,
   listDestinations,
   researchCambodiaTopics,
   type DestinationGroup,
+  type MMOAlreadyPostedProject,
   type PlatformOverride,
   type PublishCampaign,
   type SocialDestination,
@@ -46,6 +48,14 @@ import {
   formatBytes,
   type StudioProject,
 } from "../../shared/types/studio";
+import {
+  listFacebookScheduledPostsWithMeta,
+  type FacebookScheduledPost,
+} from "../facebook/api";
+import {
+  listYouTubeScheduledVideosWithMeta,
+  type YouTubeVideoItem,
+} from "../youtube/api";
 import { parsePostTxt } from "./parsePostTxt";
 import { PublishQueuePanel } from "./PublishQueuePanel";
 import { BatchSchedulePanel } from "./BatchSchedulePanel";
@@ -196,10 +206,24 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
   );
   const [step, setStep] = useState<WizardStep>(1);
 
+  // Keep activeTab in sync when URL query (?tab=queue|batch) changes
+  useEffect(() => {
+    const urlTab = searchParams.get("tab");
+    if (urlTab === "queue" || urlTab === "batch") {
+      setActiveTab(urlTab);
+    } else if (!urlTab) {
+      setActiveTab("wizard");
+    }
+  }, [searchParams]);
+
   // Remote data
   const [destinations, setDestinations] = useState<SocialDestination[]>([]);
   const [groups, setGroups] = useState<DestinationGroup[]>([]);
   const [campaigns, setCampaigns] = useState<PublishCampaign[]>([]);
+  const [alreadyPosted, setAlreadyPosted] = useState<MMOAlreadyPostedProject[]>([]);
+  const [hidePostedVideos, setHidePostedVideos] = useState(true);
+  const [remoteYtVideos, setRemoteYtVideos] = useState<YouTubeVideoItem[]>([]);
+  const [remoteFbPosts, setRemoteFbPosts] = useState<FacebookScheduledPost[]>([]);
   const [loadingData, setLoadingData] = useState(true);
 
   // Step 1: Select Video
@@ -249,17 +273,33 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
     setErrorMsg(null);
   }, []);
 
-  const loadHubData = useCallback(async () => {
+  const loadHubData = useCallback(async (forceSyncRemote = false) => {
     setLoadingData(true);
     try {
-      const [dests, grps, cmps] = await Promise.all([
+      const [dests, grps, cmps, unschedRes, ytRes, fbRes] = await Promise.all([
         listDestinations(),
         listDestinationGroups(),
         listCampaigns(),
+        getMMOUnscheduled().catch(() => ({
+          totalVideos: 0,
+          unscheduledCount: 0,
+          alreadyPostedCount: 0,
+          projects: [],
+          alreadyPosted: [] as MMOAlreadyPostedProject[],
+        })),
+        listYouTubeScheduledVideosWithMeta(undefined, forceSyncRemote).catch(() => ({
+          videos: [] as YouTubeVideoItem[],
+        })),
+        listFacebookScheduledPostsWithMeta(undefined, forceSyncRemote).catch(() => ({
+          posts: [] as FacebookScheduledPost[],
+        })),
       ]);
       setDestinations(dests);
       setGroups(grps);
       setCampaigns(cmps);
+      setAlreadyPosted(unschedRes.alreadyPosted ?? []);
+      setRemoteYtVideos(ytRes.videos ?? []);
+      setRemoteFbPosts(fbRes.posts ?? []);
 
       // Restore previous destination selection from localStorage (or filter by ?platform=)
       setSelectedDestIds((prev) => {
@@ -306,17 +346,26 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
     }
   }, [selectedDestIds]);
 
-  // Default to first rendered project if none selected
+  const postedBySlug = useMemo(() => {
+    const map = new Map<string, MMOAlreadyPostedProject>();
+    for (const item of alreadyPosted) {
+      map.set(item.slug, item);
+    }
+    return map;
+  }, [alreadyPosted]);
+
+  // Default to first unposted rendered project if none selected
   useEffect(() => {
     if (!selectedSlug && videoProjects.length > 0) {
       const urlSlug = searchParams.get("project");
       if (urlSlug && videoProjects.some((p) => p.slug === urlSlug)) {
         setSelectedSlug(urlSlug);
       } else {
-        setSelectedSlug(videoProjects[0].slug);
+        const firstUnposted = videoProjects.find((p) => !postedBySlug.has(p.slug));
+        setSelectedSlug((firstUnposted ?? videoProjects[0]).slug);
       }
     }
-  }, [videoProjects, selectedSlug, searchParams]);
+  }, [videoProjects, selectedSlug, searchParams, postedBySlug]);
 
   const selectedProject = useMemo(
     () => videoProjects.find((p) => p.slug === selectedSlug) ?? null,
@@ -400,6 +449,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
   const filteredVideos = useMemo(() => {
     const q = videoSearch.trim().toLowerCase();
     return videoProjects.filter((p) => {
+      if (hidePostedVideos && postedBySlug.has(p.slug)) return false;
       if (seriesFilter !== "all" && p.series !== seriesFilter) return false;
       if (!q) return true;
       return (
@@ -408,7 +458,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
         (p.series || "").toLowerCase().includes(q)
       );
     });
-  }, [videoProjects, videoSearch, seriesFilter]);
+  }, [videoProjects, videoSearch, seriesFilter, hidePostedVideos, postedBySlug]);
 
   // Selected destinations & grouped platforms
   const selectedDestinations = useMemo(
@@ -508,12 +558,27 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
       }
     }
 
+    const postedInfo = postedBySlug.get(selectedSlug);
+    if (postedInfo && postedInfo.platforms.length > 0) {
+      const postedPlatSet = new Set(postedInfo.platforms.map((p) => p.toLowerCase()));
+      const matchedDests = destinations.filter(
+        (d) => destSet.has(d.id) && postedPlatSet.has(d.platform.toLowerCase()),
+      );
+      if (matchedDests.length > 0) {
+        const names = matchedDests.map((d) => d.name).join(", ");
+        const desc = `${names} (already ${postedInfo.status} on ${postedInfo.platforms.join(", ")})`;
+        if (!softConflicts.includes(desc) && !hardConflicts.includes(desc)) {
+          softConflicts.push(desc);
+        }
+      }
+    }
+
     return {
       blocked: hardConflicts.length > 0,
       warning: softConflicts.length > 0,
       conflicts: hardConflicts.length > 0 ? hardConflicts : softConflicts,
     };
-  }, [selectedSlug, selectedDestIds, scheduleMode, scheduleInput, campaigns]);
+  }, [selectedSlug, selectedDestIds, scheduleMode, scheduleInput, campaigns, postedBySlug, destinations]);
 
   // Posts already scheduled on the chosen calendar day (for multi-post/day visibility)
   const sameDayScheduled = useMemo(() => {
@@ -806,10 +871,18 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
     5: true,
   };
 
-  const activeQueueCount = useMemo(
-    () => campaigns.filter((c) => c.status !== "canceled").length,
-    [campaigns],
-  );
+  const activeQueueCount = useMemo(() => {
+    const localCount = campaigns.filter((c) => c.status !== "canceled").length;
+    const seenRemote = new Set<string>();
+    for (const c of campaigns) {
+      for (const j of c.jobs ?? []) {
+        if (j.remotePostId) seenRemote.add(`${j.platform}:${j.remotePostId}`);
+      }
+    }
+    const extraYt = remoteYtVideos.filter((v) => !seenRemote.has(`youtube:${v.id}`)).length;
+    const extraFb = remoteFbPosts.filter((p) => !seenRemote.has(`facebook:${p.id}`)).length;
+    return localCount + extraYt + extraFb;
+  }, [campaigns, remoteYtVideos, remoteFbPosts]);
 
   const failedQueueCount = useMemo(
     () =>
@@ -954,8 +1027,10 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
       {activeTab === "queue" ? (
         <PublishQueuePanel
           campaigns={campaigns}
+          remoteYtVideos={remoteYtVideos}
+          remoteFbPosts={remoteFbPosts}
           loading={loadingData}
-          onRefresh={loadHubData}
+          onRefresh={() => loadHubData(true)}
           onNotice={showNotice}
           onError={(msg) => setErrorMsg(msg)}
         />
@@ -1061,7 +1136,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                   </span>
                 </div>
 
-                {/* Search + Series Filter */}
+                {/* Search + Series Filter + Hide Posted Toggle */}
                 <div className="flex flex-col sm:flex-row gap-2">
                   <div className="relative flex-1">
                     <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1087,6 +1162,23 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                       ))}
                     </select>
                   )}
+                  {postedBySlug.size > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setHidePostedVideos((v) => !v)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-md border text-xs font-medium transition-colors shrink-0 ${
+                        hidePostedVideos
+                          ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
+                          : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                      }`}
+                      title="Hide videos that are already posted or scheduled to prevent duplicates"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {hidePostedVideos
+                        ? `Hiding ${postedBySlug.size} posted`
+                        : `Showing ${postedBySlug.size} posted`}
+                    </button>
+                  )}
                 </div>
 
                 {/* Video Grid */}
@@ -1107,13 +1199,27 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                     </Link>
                   </div>
                 ) : filteredVideos.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-slate-500">
-                    No videos match "{videoSearch}".
+                  <div className="py-10 text-center space-y-2 text-xs text-slate-500">
+                    <p>
+                      {videoSearch.trim()
+                        ? `No videos match "${videoSearch}".`
+                        : "All rendered videos are already posted or scheduled."}
+                    </p>
+                    {hidePostedVideos && postedBySlug.size > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setHidePostedVideos(false)}
+                        className="text-blue-600 hover:underline font-medium"
+                      >
+                        Show {postedBySlug.size} already posted video{postedBySlug.size === 1 ? "" : "s"}
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[460px] overflow-y-auto pr-1">
                     {filteredVideos.map((proj) => {
                       const active = proj.slug === selectedSlug;
+                      const postedInfo = postedBySlug.get(proj.slug);
                       return (
                         <button
                           key={proj.slug}
@@ -1122,7 +1228,9 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                           className={`flex items-center gap-3 p-2.5 rounded-lg border text-left transition-colors ${
                             active
                               ? "border-blue-600 bg-blue-50/50 ring-1 ring-blue-600"
-                              : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                              : postedInfo
+                                ? "border-emerald-200 bg-emerald-50/30 hover:border-emerald-300"
+                                : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
                           }`}
                         >
                           <div className="h-16 w-10 rounded bg-slate-900 overflow-hidden shrink-0 flex items-center justify-center border border-slate-200">
@@ -1141,15 +1249,25 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                               <span className="text-xs font-semibold text-slate-900 truncate">
                                 {proj.name}
                               </span>
-                              {active && (
+                              {active ? (
                                 <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
-                              )}
+                              ) : postedInfo ? (
+                                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                              ) : null}
                             </div>
                             <div className="text-[11px] font-mono text-slate-500 truncate">
                               {proj.slug}
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500">
                               <span>{formatBytes(proj.sizeBytes)}</span>
+                              {postedInfo && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">
+                                  ✓ {postedInfo.status === "published" ? "Posted" : "Scheduled"}
+                                  {postedInfo.platforms.length > 0
+                                    ? ` · ${postedInfo.platforms.join(", ")}`
+                                    : ""}
+                                </span>
+                              )}
                               {proj.series && (
                                 <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                                   {proj.series}

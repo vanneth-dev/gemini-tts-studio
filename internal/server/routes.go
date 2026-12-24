@@ -25,6 +25,8 @@ func (s *Server) registerRoutes(mux *http.ServeMux, webRoot fs.FS) {
 	mux.HandleFunc("POST /api/video/jobs/{id}/cancel", s.handleCancelVideoJob)
 
 	mux.HandleFunc("GET /api/facebook/config", s.handleFacebookConfig)
+	mux.HandleFunc("POST /api/facebook/pages/discover", s.handleFacebookDiscoverPages)
+	mux.HandleFunc("POST /api/facebook/pages/sync", s.handleFacebookSyncPages)
 	mux.HandleFunc("GET /api/facebook/scheduled-posts", s.handleFacebookListScheduled)
 	mux.HandleFunc("POST /api/facebook/posts/schedule", s.handleFacebookSchedulePost)
 	mux.HandleFunc("POST /api/facebook/reels/schedule", s.handleFacebookScheduleReel)

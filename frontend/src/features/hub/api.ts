@@ -290,6 +290,65 @@ export async function checkDestination(id: string): Promise<{ ok: boolean; desti
   return data;
 }
 
+export interface DiscoveredFacebookPage {
+  id: string;
+  name: string;
+  username?: string;
+  category?: string;
+  accessToken: string;
+  fanCount?: number;
+  pictureUrl?: string;
+  alreadyConnected: boolean;
+  destinationId?: string;
+}
+
+export async function discoverFacebookPages(payload?: {
+  appId?: string;
+  appSecret?: string;
+  userAccessToken?: string;
+}): Promise<{
+  ok: boolean;
+  exchanged: boolean;
+  expiresIn: number;
+  exchangeWarning?: string;
+  hasEnvConfig: boolean;
+  pages: DiscoveredFacebookPage[];
+}> {
+  const { data } = await publicApi.post<{
+    ok: boolean;
+    exchanged: boolean;
+    expiresIn: number;
+    exchangeWarning?: string;
+    hasEnvConfig: boolean;
+    pages: DiscoveredFacebookPage[];
+  }>("/facebook/pages/discover", payload ?? {});
+  return {
+    ...data,
+    pages: data.pages ?? [],
+  };
+}
+
+export async function syncFacebookPages(payload?: {
+  appId?: string;
+  appSecret?: string;
+  userAccessToken?: string;
+  pages?: DiscoveredFacebookPage[];
+}): Promise<{
+  ok: boolean;
+  syncedCount: number;
+  destinations: SocialDestination[];
+}> {
+  const { data } = await publicApi.post<{
+    ok: boolean;
+    syncedCount: number;
+    destinations: SocialDestination[];
+  }>("/facebook/pages/sync", payload ?? {});
+  return {
+    ...data,
+    destinations: data.destinations ?? [],
+  };
+}
+
 // --- Destination Groups ---
 export async function listDestinationGroups(): Promise<DestinationGroup[]> {
   const { data } = await publicApi.get<{ groups: DestinationGroup[] }>("/destination-groups");
@@ -661,22 +720,38 @@ export interface MMOUnscheduledProject {
   hasThumbnail: boolean;
   thumbnailUrl?: string;
   hasPost: boolean;
+  createdAt?: string;
+}
+
+export interface MMOAlreadyPostedProject {
+  slug: string;
+  name: string;
+  status: "published" | "scheduled" | string;
+  platforms: string[];
+  hasThumbnail: boolean;
+  thumbnailUrl?: string;
 }
 
 export async function getMMOUnscheduled(): Promise<{
   totalVideos: number;
   unscheduledCount: number;
+  alreadyPostedCount: number;
   projects: MMOUnscheduledProject[];
+  alreadyPosted: MMOAlreadyPostedProject[];
 }> {
   const { data } = await publicApi.get<{
     totalVideos: number;
     unscheduledCount: number;
+    alreadyPostedCount?: number;
     projects: MMOUnscheduledProject[];
+    alreadyPosted?: MMOAlreadyPostedProject[];
   }>("/mmo/unscheduled");
   return {
     totalVideos: data.totalVideos ?? 0,
     unscheduledCount: data.unscheduledCount ?? 0,
+    alreadyPostedCount: data.alreadyPostedCount ?? (data.alreadyPosted?.length ?? 0),
     projects: data.projects ?? [],
+    alreadyPosted: data.alreadyPosted ?? [],
   };
 }
 

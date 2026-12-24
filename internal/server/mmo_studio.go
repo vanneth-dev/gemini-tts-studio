@@ -6,9 +6,25 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"sort"
 	"strings"
 	"time"
+
+	"gemini-tts-studio/internal/projects"
 )
+
+// sortProjectsOldestFirst orders studio projects chronologically (oldest/first created first, latest/newest last).
+func sortProjectsOldestFirst(items []projects.Summary) {
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].CreatedAt != items[j].CreatedAt {
+			return items[i].CreatedAt < items[j].CreatedAt
+		}
+		if items[i].UpdatedAt != items[j].UpdatedAt {
+			return items[i].UpdatedAt < items[j].UpdatedAt
+		}
+		return items[i].Slug < items[j].Slug
+	})
+}
 
 // parsePostTxtBackend extracts title, caption, and optional firstComment from a project's post.txt.
 func parsePostTxtBackend(raw, fallbackTitle string) (title, caption, firstComment string) {
@@ -116,26 +132,143 @@ func computeNextICTSlots(count int, times []string, occupied []time.Time, now ti
 	return out
 }
 
-// handleMMOUnscheduled returns rendered MP4 projects not yet scheduled/published in any active campaign.
+type postedProjectInfo struct {
+	Platforms map[string]bool // e.g. "youtube": true, "facebook": true
+	Status    string          // "published" | "scheduled"
+}
+
+func normalizeTitleForMatch(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	for _, tag := range []string{"#shorts", "#reels", "#short", "#reel"} {
+		s = strings.ReplaceAll(s, tag, "")
+	}
+	var b strings.Builder
+	for _, r := range s {
+		if r == ' ' || r == '\t' || r == '\n' || r == '\r' ||
+			r == '.' || r == ',' || r == '!' || r == '?' || r == ':' || r == ';' ||
+			r == '-' || r == '_' || r == '"' || r == '\'' || r == '«' || r == '»' ||
+			r == '(' || r == ')' || r == '[' || r == ']' || r == '…' || r == '|' {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// buildPostedProjectsMap detects videos that are already published or scheduled
+// from BOTH local publish_campaigns/campaign_jobs AND synced YouTube/Facebook social_posts_cache.
+func (s *Server) buildPostedProjectsMap(allProjects []projects.Summary) map[string]*postedProjectInfo {
+	out := map[string]*postedProjectInfo{}
+	mark := func(slug, platform, status string) {
+		info := out[slug]
+		if info == nil {
+			info = &postedProjectInfo{Platforms: map[string]bool{}, Status: status}
+			out[slug] = info
+		}
+		if platform != "" {
+			info.Platforms[platform] = true
+		}
+		if status == "published" {
+			info.Status = "published"
+		} else if info.Status == "" {
+			info.Status = status
+		}
+	}
+
+	// 1. Check active local campaigns & jobs
+	campaigns, _ := s.socialDB.ListCampaigns(200)
+	for _, c := range campaigns {
+		if c.Status == "canceled" {
+			continue
+		}
+		for _, j := range c.Jobs {
+			if j.Status == "published" {
+				mark(c.ProjectSlug, j.Platform, "published")
+			} else if j.Status == "scheduled_remote" || j.Status == "queued" || j.Status == "publishing" {
+				mark(c.ProjectSlug, j.Platform, "scheduled")
+			}
+		}
+	}
+
+	// 2. Check synced YouTube & Facebook remote posts cache (catches externally published or deleted-campaign videos)
+	type remoteNorm struct {
+		platform string
+		norm     string
+		status   string
+	}
+	var cached []remoteNorm
+	now := time.Now().UTC()
+	for _, plat := range []string{"youtube", "facebook"} {
+		items, _, err := s.socialDB.ListCachedItems(plat)
+		if err != nil {
+			continue
+		}
+		for _, it := range items {
+			rawTitle := strings.TrimSpace(it.Title)
+			if rawTitle == "" {
+				rawTitle = strings.TrimSpace(it.Message)
+			}
+			norm := normalizeTitleForMatch(rawTitle)
+			if len([]rune(norm)) < 8 {
+				continue
+			}
+			st := "published"
+			if it.ScheduledUnix > now.Unix() {
+				st = "scheduled"
+			} else if it.PublishAt != "" {
+				if t, err := time.Parse(time.RFC3339, it.PublishAt); err == nil && t.After(now) {
+					st = "scheduled"
+				}
+			}
+			cached = append(cached, remoteNorm{platform: plat, norm: norm, status: st})
+		}
+	}
+
+	if len(cached) > 0 {
+		for _, p := range allProjects {
+			if !p.HasVideo {
+				continue
+			}
+			var candidates []string
+			if postPath, ok := s.projects.ResolvePostPath(p.Slug); ok {
+				if b, err := os.ReadFile(postPath); err == nil {
+					t, _, _ := parsePostTxtBackend(string(b), p.Name)
+					if n := normalizeTitleForMatch(t); len([]rune(n)) >= 8 {
+						candidates = append(candidates, n)
+					}
+				}
+			}
+			if n := normalizeTitleForMatch(p.Name); len([]rune(n)) >= 8 {
+				candidates = append(candidates, n)
+			}
+			for _, cand := range candidates {
+				candRunes := []rune(cand)
+				prefix := cand
+				if len(candRunes) > 22 {
+					prefix = string(candRunes[:22])
+				}
+				for _, rem := range cached {
+					if rem.norm == cand || strings.Contains(rem.norm, prefix) || strings.Contains(cand, rem.norm) {
+						mark(p.Slug, rem.platform, rem.status)
+					}
+				}
+			}
+		}
+	}
+
+	return out
+}
+
+// handleMMOUnscheduled returns rendered MP4 projects not yet scheduled/published in any active campaign
+// or synced YouTube/Facebook post cache, ordered oldest-first so the first video posts first and latest posts last.
 func (s *Server) handleMMOUnscheduled(w http.ResponseWriter, r *http.Request) {
 	allProjects, err := s.projects.ListSummaries()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	campaigns, _ := s.socialDB.ListCampaigns(200)
-	usedSlugs := map[string]bool{}
-	for _, c := range campaigns {
-		if c.Status == "canceled" {
-			continue
-		}
-		for _, j := range c.Jobs {
-			if j.Status == "published" || j.Status == "scheduled_remote" || j.Status == "queued" || j.Status == "publishing" {
-				usedSlugs[c.ProjectSlug] = true
-				break
-			}
-		}
-	}
+	sortProjectsOldestFirst(allProjects)
+	postedMap := s.buildPostedProjectsMap(allProjects)
 
 	type unscheduledItem struct {
 		Slug         string `json:"slug"`
@@ -145,16 +278,40 @@ func (s *Server) handleMMOUnscheduled(w http.ResponseWriter, r *http.Request) {
 		HasThumbnail bool   `json:"hasThumbnail"`
 		ThumbnailURL string `json:"thumbnailUrl,omitempty"`
 		HasPost      bool   `json:"hasPost"`
+		CreatedAt    string `json:"createdAt,omitempty"`
+	}
+
+	type alreadyPostedItem struct {
+		Slug         string   `json:"slug"`
+		Name         string   `json:"name"`
+		Status       string   `json:"status"`
+		Platforms    []string `json:"platforms"`
+		HasThumbnail bool     `json:"hasThumbnail"`
+		ThumbnailURL string   `json:"thumbnailUrl,omitempty"`
 	}
 
 	ready := make([]unscheduledItem, 0)
+	alreadyPosted := make([]alreadyPostedItem, 0)
 	totalVideos := 0
 	for _, p := range allProjects {
 		if !p.HasVideo {
 			continue
 		}
 		totalVideos++
-		if usedSlugs[p.Slug] {
+		if info, ok := postedMap[p.Slug]; ok {
+			plats := make([]string, 0, len(info.Platforms))
+			for pl := range info.Platforms {
+				plats = append(plats, pl)
+			}
+			sort.Strings(plats)
+			alreadyPosted = append(alreadyPosted, alreadyPostedItem{
+				Slug:         p.Slug,
+				Name:         p.Name,
+				Status:       info.Status,
+				Platforms:    plats,
+				HasThumbnail: p.HasThumbnail,
+				ThumbnailURL: p.ThumbnailURL,
+			})
 			continue
 		}
 		ready = append(ready, unscheduledItem{
@@ -165,14 +322,17 @@ func (s *Server) handleMMOUnscheduled(w http.ResponseWriter, r *http.Request) {
 			HasThumbnail: p.HasThumbnail,
 			ThumbnailURL: p.ThumbnailURL,
 			HasPost:      p.HasPost,
+			CreatedAt:    p.CreatedAt,
 		})
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":               true,
-		"totalVideos":      totalVideos,
-		"unscheduledCount": len(ready),
-		"projects":         ready,
+		"ok":                 true,
+		"totalVideos":        totalVideos,
+		"unscheduledCount":   len(ready),
+		"alreadyPostedCount": len(alreadyPosted),
+		"projects":           ready,
+		"alreadyPosted":      alreadyPosted,
 	})
 }
 
@@ -262,7 +422,7 @@ func (s *Server) handleMMOBulkSchedule(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Gather candidate slugs
+	// Gather candidate slugs (oldest/first created posts first, latest posts last)
 	var candidateSlugs []string
 	if len(req.ProjectSlugs) > 0 {
 		candidateSlugs = req.ProjectSlugs
@@ -272,6 +432,7 @@ func (s *Server) handleMMOBulkSchedule(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		sortProjectsOldestFirst(allProjects)
 		for _, p := range allProjects {
 			if p.HasVideo {
 				candidateSlugs = append(candidateSlugs, p.Slug)
@@ -279,7 +440,11 @@ func (s *Server) handleMMOBulkSchedule(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Filter to slugs that have a video and aren't already scheduled on all target destinations
+	// Build duplicate-post protection map from both local campaigns and YouTube/Facebook cache
+	allSummariesForCheck, _ := s.projects.ListSummaries()
+	postedMap := s.buildPostedProjectsMap(allSummariesForCheck)
+
+	// Filter to slugs that have a video and aren't already scheduled/published on target destinations
 	type candidate struct {
 		slug  string
 		dests []SocialDestination
@@ -292,11 +457,16 @@ func (s *Server) handleMMOBulkSchedule(w http.ResponseWriter, r *http.Request) {
 		if _, ok := s.projects.ResolveVideoPath(slug); !ok {
 			continue
 		}
+		postedInfo := postedMap[slug]
 		var eligibleDests []SocialDestination
 		for _, d := range targetDests {
-			if !usedSlugDest[slug+"::"+d.ID] {
-				eligibleDests = append(eligibleDests, d)
+			if usedSlugDest[slug+"::"+d.ID] {
+				continue
 			}
+			if postedInfo != nil && postedInfo.Platforms[d.Platform] {
+				continue
+			}
+			eligibleDests = append(eligibleDests, d)
 		}
 		if len(eligibleDests) > 0 {
 			queue = append(queue, candidate{slug: slug, dests: eligibleDests})

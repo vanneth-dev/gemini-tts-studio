@@ -64,7 +64,7 @@ type PublishCampaign struct {
 	Status            string                      `json:"status"`         // pending | running | completed | partial_failed | failed | canceled
 	CreatedAt         string                      `json:"createdAt"`
 	UpdatedAt         string                      `json:"updatedAt"`
-	Jobs              []CampaignJob               `json:"jobs,omitempty"`
+	Jobs              []CampaignJob               `json:"jobs"`
 }
 
 type CampaignJob struct {
