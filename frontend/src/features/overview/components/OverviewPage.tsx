@@ -13,8 +13,11 @@ import {
   ExternalLink,
   Film,
   Loader2,
+  Maximize2,
+  Minimize2,
   Play,
   RefreshCw,
+  Search,
   Send,
   Sparkles,
   Users,
@@ -160,6 +163,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const [bulkPerDay, setBulkPerDay] = useState<1 | 2>(1);
   const [bulkDestIds, setBulkDestIds] = useState<string[]>([]);
   const [bulkSelectedSlugs, setBulkSelectedSlugs] = useState<string[]>([]);
+  const [bulkSearch, setBulkSearch] = useState("");
+  const [bulkListExpanded, setBulkListExpanded] = useState(false);
   const [confirmBulkModal, setConfirmBulkModal] = useState(false);
   const [bulkRunning, setBulkRunning] = useState(false);
 
@@ -368,8 +373,22 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     );
   };
 
+  const filteredUnscheduled = useMemo(() => {
+    const q = bulkSearch.trim().toLowerCase();
+    if (!q) return unscheduled;
+    return unscheduled.filter(
+      (p) =>
+        (p.name || "").toLowerCase().includes(q) ||
+        p.slug.toLowerCase().includes(q),
+    );
+  }, [unscheduled, bulkSearch]);
+
   const selectAllBulkVideos = () => {
     setBulkSelectedSlugs(unscheduled.map((p) => p.slug));
+  };
+
+  const selectFirstNBulkVideos = (n: number) => {
+    setBulkSelectedSlugs(unscheduled.slice(0, n).map((p) => p.slug));
   };
 
   const clearBulkVideos = () => {
@@ -388,11 +407,15 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     let publishedToday = 0;
     let failedToday = 0;
     const seenRemote = new Set<string>();
+    const fbCampaignKeys: Array<{ ms: number; titleNorm: string; captionNorm: string }> = [];
+    const ytCampaignKeys: Array<{ ms: number; titleNorm: string }> = [];
+    const norm = (s?: string) => (s || "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 60);
     const list: UpcomingItem[] = [];
     const nowMs = Date.now();
 
     for (const c of campaigns) {
       const iso = c.scheduledAt || c.createdAt;
+      const cmpMs = toMs(iso);
       const hasFailed = c.jobs.some((j) => j.status === "failed");
       const allPublished =
         c.jobs.length > 0 && c.jobs.every((j) => j.status === "published");
@@ -400,7 +423,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       const isCanceled = c.status === "canceled";
 
       for (const j of c.jobs) {
-        if (j.remotePostId) seenRemote.add(`${j.platform}:${j.remotePostId}`);
+        if (j.remotePostId) {
+          seenRemote.add(`${j.platform}:${j.remotePostId}`);
+          const tail = j.remotePostId.split("_").pop();
+          if (tail) seenRemote.add(`${j.platform}:${tail}`);
+        }
         if (
           j.status === "published" &&
           getICTDateKey(j.publishedAt || j.updatedAt) === todayKey
@@ -415,6 +442,22 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         }
       }
 
+      if (!isCanceled) {
+        if (c.jobs.some((j) => j.platform === "facebook")) {
+          fbCampaignKeys.push({
+            ms: cmpMs,
+            titleNorm: norm(c.title),
+            captionNorm: norm(c.baseCaption),
+          });
+        }
+        if (c.jobs.some((j) => j.platform === "youtube")) {
+          ytCampaignKeys.push({
+            ms: cmpMs,
+            titleNorm: norm(c.title),
+          });
+        }
+      }
+
       if (!isCanceled && !allPublished) {
         scheduledTotal += 1;
         const proj = projectBySlug.get(c.projectSlug);
@@ -422,7 +465,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           id: `cmp:${c.id}`,
           title: c.title || c.projectSlug,
           isoTime: iso,
-          sortMs: toMs(iso),
+          sortMs: cmpMs,
           platforms: c.jobs.map((j) => ({
             platform: j.platform,
             accountName: j.destinationName,
@@ -441,6 +484,19 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       if (seenRemote.has(`youtube:${v.id}`)) continue;
       const iso = v.publishAt || v.publishedAt || "";
       if (!iso) continue;
+      const vMs = toMs(iso);
+      const vTitle = norm(v.title);
+      if (
+        ytCampaignKeys.some(
+          (k) =>
+            Math.abs(k.ms - vMs) <= 120_000 &&
+            k.titleNorm &&
+            (vTitle.startsWith(k.titleNorm.slice(0, 20)) ||
+              k.titleNorm.startsWith(vTitle.slice(0, 20))),
+        )
+      ) {
+        continue;
+      }
       const isScheduled = Boolean(v.publishAt) && toMs(v.publishAt) > nowMs;
       if (isScheduled) {
         scheduledTotal += 1;
@@ -448,7 +504,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           id: `yt:${v.id}`,
           title: v.title,
           isoTime: iso,
-          sortMs: toMs(iso),
+          sortMs: vMs,
           platforms: [{ platform: "youtube", accountName: v.channelTitle || "YouTube" }],
           status: "scheduled",
           thumbnailUrl: v.thumbnailUrl,
@@ -460,11 +516,31 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     }
 
     for (const p of fbPosts) {
-      if (seenRemote.has(`facebook:${p.id}`)) continue;
+      const idTail = p.id.split("_").pop();
+      if (
+        seenRemote.has(`facebook:${p.id}`) ||
+        (idTail && seenRemote.has(`facebook:${idTail}`))
+      ) {
+        continue;
+      }
       const iso = p.scheduled_publish_time
         ? new Date(p.scheduled_publish_time * 1000).toISOString()
         : p.created_time || "";
       if (!iso) continue;
+      const fbMs = toMs(iso);
+      const fbMsg = norm(p.message);
+      // Deduplicate Facebook Reels whose Graph API /scheduled_posts ID ({page}_{post}) differs from Reel video ID
+      if (
+        fbCampaignKeys.some(
+          (k) =>
+            Math.abs(k.ms - fbMs) <= 120_000 &&
+            ((k.titleNorm && fbMsg.includes(k.titleNorm.slice(0, 20))) ||
+              (k.captionNorm && fbMsg.startsWith(k.captionNorm.slice(0, 20))) ||
+              !fbMsg),
+        )
+      ) {
+        continue;
+      }
       const isScheduled =
         Boolean(p.scheduled_publish_time) &&
         p.scheduled_publish_time! * 1000 > nowMs;
@@ -474,7 +550,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           id: `fb:${p.id}`,
           title: p.message || `Facebook Post (${p.id})`,
           isoTime: iso,
-          sortMs: toMs(iso),
+          sortMs: fbMs,
           platforms: [{ platform: "facebook", accountName: "Facebook Page" }],
           status: "scheduled",
           thumbnailUrl: p.full_picture,
@@ -597,13 +673,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       )}
 
       {/* 2-Card 1-Screen MMO Factory: Quick Create + 1-Click Bulk Native Schedule */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Left: Quick Create Video */}
-        <div className="lg:col-span-6 bg-white rounded-xl border border-[#EAECEF] p-5 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#EAECEF] shadow-2xs p-5 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="p-1.5 rounded-lg bg-[#111827] text-white">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-xl bg-[#111827] text-white shadow-2xs">
                   <Zap className="h-4 w-4" />
                 </span>
                 <div>
@@ -632,7 +708,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 if (e.key === "Enter" && quickTopic.trim()) handleQuickCreate();
               }}
               placeholder="e.g. កំហុស coding ១ ជួរដែលធ្វើឱ្យ server គាំង..."
-              className="w-full px-3.5 py-2.5 rounded-lg border border-[#D1D5DB] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
             />
 
             <div className="flex flex-wrap gap-1.5">
@@ -641,7 +717,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   key={niche}
                   type="button"
                   onClick={() => setQuickTopic(niche)}
-                  className="px-2 py-1 rounded-md bg-[#F9FAFB] hover:bg-[#EFF6FF] border border-[#E5E7EB] hover:border-[#BFDBFE] text-[11px] text-[#374151] hover:text-[#1D4ED8] truncate max-w-full transition-colors"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#F9FAFB] hover:bg-[#EFF6FF] border border-[#E5E7EB] hover:border-[#BFDBFE] text-[11px] text-[#374151] hover:text-[#1D4ED8] truncate max-w-full transition-colors"
                 >
                   + {niche}
                 </button>
@@ -654,7 +730,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   key={st.id}
                   type="button"
                   onClick={() => setQuickStyle(st.id)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition-colors ${
                     quickStyle === st.id
                       ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD]"
                       : "bg-white text-[#4B5563] border-[#E5E7EB] hover:bg-[#F9FAFB]"
@@ -666,11 +742,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F3F4F6]">
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#F3F4F6]">
             <button
               type="button"
               onClick={handleQuickCreate}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#111827] hover:bg-[#1F2937] text-white text-xs font-semibold transition-colors"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#111827] hover:bg-[#1F2937] text-white text-xs font-semibold transition-colors"
             >
               <Clapperboard className="h-3.5 w-3.5" />
               Create in Studio
@@ -679,7 +755,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               type="button"
               disabled={startingAutoGen || Boolean(autoGenLive?.running)}
               onClick={() => void handleQuickAutoGen()}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold transition-colors disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold transition-colors disabled:opacity-50"
             >
               {startingAutoGen || autoGenLive?.running ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -692,11 +768,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         </div>
 
         {/* Right: 1-Click Bulk Native Schedule (Cloud-Safe for Local Mac) */}
-        <div className="lg:col-span-6 bg-white rounded-xl border border-[#EAECEF] p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-3">
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-[#EAECEF] shadow-2xs p-5 flex flex-col justify-between gap-4">
+          <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="p-1.5 rounded-lg bg-[#2563EB] text-white">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-xl bg-[#2563EB] text-white shadow-2xs">
                   <CloudUpload className="h-4 w-4" />
                 </span>
                 <div>
@@ -708,116 +784,258 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   </p>
                 </div>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-[#EFF6FF] text-[#1D4ED8] text-xs font-semibold tabular-nums">
+              <span className="px-2.5 py-1 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold tabular-nums">
                 {unscheduled.length} ready
               </span>
             </div>
 
-            {/* Cadence Toggle */}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-[#4B5563] font-medium">Daily Pace (ICT):</span>
-              <div className="inline-flex rounded-lg border border-[#E5E7EB] p-0.5 bg-[#F9FAFB]">
-                <button
-                  type="button"
-                  onClick={() => setBulkPerDay(1)}
-                  className={`px-3 py-1 rounded-md text-xs font-medium ${
-                    bulkPerDay === 1
-                      ? "bg-white text-[#111827] shadow-2xs"
-                      : "text-[#6B7280]"
-                  }`}
-                >
-                  1 / day (7:30 PM)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBulkPerDay(2)}
-                  className={`px-3 py-1 rounded-md text-xs font-medium ${
-                    bulkPerDay === 2
-                      ? "bg-white text-[#111827] shadow-2xs"
-                      : "text-[#6B7280]"
-                  }`}
-                >
-                  2 / day (12:00 &amp; 7:30 PM)
-                </button>
+            {/* Cadence & Target Channels Controls */}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 p-3 rounded-xl bg-[#F9FAFB] border border-[#EAECEF]">
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-medium text-[#4B5563] block">
+                  Daily Pace (ICT)
+                </span>
+                <div className="inline-flex rounded-lg border border-[#E5E7EB] p-0.5 bg-white">
+                  <button
+                    type="button"
+                    onClick={() => setBulkPerDay(1)}
+                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                      bulkPerDay === 1
+                        ? "bg-[#111827] text-white shadow-2xs"
+                        : "text-[#6B7280] hover:text-[#111827]"
+                    }`}
+                  >
+                    1 / day (7:30 PM)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBulkPerDay(2)}
+                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                      bulkPerDay === 2
+                        ? "bg-[#111827] text-white shadow-2xs"
+                        : "text-[#6B7280] hover:text-[#111827]"
+                    }`}
+                  >
+                    2 / day (12 &amp; 7:30 PM)
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-medium text-[#4B5563]">
+                    Target Channels ({bulkDestIds.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/accounts")}
+                    className="text-[#2563EB] hover:underline font-medium"
+                  >
+                    Manage
+                  </button>
+                </div>
+                {connectedDests.length === 0 ? (
+                  <div className="p-2 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[11px] text-[#991B1B]">
+                    No connected channels yet.
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {connectedDests.map((d) => {
+                      const active = bulkDestIds.includes(d.id);
+                      return (
+                        <button
+                          key={d.id}
+                          type="button"
+                          onClick={() => toggleBulkDest(d.id)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-all ${
+                            active
+                              ? "bg-[#EFF6FF] border-[#93C5FD] text-[#1D4ED8] shadow-2xs"
+                              : "bg-white border-[#E5E7EB] text-[#4B5563] hover:bg-[#F3F4F6]"
+                          }`}
+                        >
+                          <PlatformIcon platform={d.platform} size={14} />
+                          <span className="truncate max-w-[130px]">{d.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Video Selector Checklist */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] text-[#6B7280]">
-                <span>
-                  Select Videos ({bulkSelectedSlugs.length} / {unscheduled.length}) ·{" "}
-                  <span className="text-[#374151] font-medium">Oldest 1st → Latest Last</span>
-                </span>
+            {/* Video Selector Checklist — Spacious & Easy to Scan */}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-semibold text-[#111827]">
+                    Select Videos
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#1D4ED8] text-[11px] font-semibold tabular-nums">
+                    {bulkSelectedSlugs.length} / {unscheduled.length}
+                  </span>
+                  <span className="text-[11px] text-[#6B7280]">
+                    Oldest 1st → Latest Last
+                  </span>
+                </div>
                 {unscheduled.length > 0 && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                     <button
                       type="button"
                       onClick={selectAllBulkVideos}
-                      className="text-[#2563EB] hover:underline font-medium"
+                      className="px-2 py-1 rounded-md bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] font-medium transition-colors"
                     >
-                      Select All
+                      All
                     </button>
-                    <span className="text-[#D1D5DB]">·</span>
+                    {unscheduled.length > 5 && (
+                      <button
+                        type="button"
+                        onClick={() => selectFirstNBulkVideos(5)}
+                        className="px-2 py-1 rounded-md bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#374151] font-medium transition-colors"
+                      >
+                        First 5
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={clearBulkVideos}
-                      className="text-[#6B7280] hover:text-[#111827] font-medium"
+                      className="px-2 py-1 rounded-md bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#6B7280] hover:text-[#111827] font-medium transition-colors"
                     >
                       Clear
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBulkListExpanded((v) => !v)}
+                      title={bulkListExpanded ? "Compact height" : "Expand video list"}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] text-[#374151] font-medium transition-colors"
+                    >
+                      {bulkListExpanded ? (
+                        <>
+                          <Minimize2 className="h-3 w-3" />
+                          Compact
+                        </>
+                      ) : (
+                        <>
+                          <Maximize2 className="h-3 w-3" />
+                          Expand
+                        </>
+                      )}
                     </button>
                   </div>
                 )}
               </div>
+
+              {unscheduled.length > 4 && (
+                <div className="relative">
+                  <Search className="h-3.5 w-3.5 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={bulkSearch}
+                    onChange={(e) => setBulkSearch(e.target.value)}
+                    placeholder="Filter videos by title or slug..."
+                    className="w-full pl-8 pr-8 py-2 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] focus:bg-white text-xs text-[#111827] focus:outline-none focus:border-[#2563EB] transition-colors"
+                  />
+                  {bulkSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setBulkSearch("")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9CA3AF] hover:text-[#374151]"
+                      aria-label="Clear search"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
+
               {unscheduled.length === 0 ? (
-                <div className="p-2.5 rounded-lg bg-[#F9FAFB] border border-[#E5E7EB] text-xs text-[#6B7280]">
+                <div className="p-5 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] text-center text-xs text-[#6B7280]">
                   All rendered videos are already scheduled or published.
                 </div>
+              ) : filteredUnscheduled.length === 0 ? (
+                <div className="p-5 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] text-center text-xs text-[#6B7280]">
+                  No videos match &ldquo;{bulkSearch}&rdquo;.
+                </div>
               ) : (
-                <div className="max-h-36 overflow-y-auto rounded-lg border border-[#E5E7EB] divide-y divide-[#F3F4F6] bg-[#FAFAFA]">
+                <div
+                  className={`${
+                    bulkListExpanded ? "max-h-[680px]" : "max-h-[420px]"
+                  } overflow-y-auto rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-2 space-y-2 transition-all`}
+                >
                   {(() => {
+                    const orderMap = new Map<string, number>();
                     let slotNum = 0;
-                    return unscheduled.map((proj) => {
+                    for (const p of unscheduled) {
+                      if (bulkSelectedSlugs.includes(p.slug)) {
+                        orderMap.set(p.slug, ++slotNum);
+                      }
+                    }
+                    return filteredUnscheduled.map((proj) => {
                       const checked = bulkSelectedSlugs.includes(proj.slug);
-                      const orderIdx = checked ? ++slotNum : null;
+                      const orderIdx = orderMap.get(proj.slug) ?? null;
+                      const daySlot = orderIdx
+                        ? bulkPerDay === 2
+                          ? `Day ${Math.ceil(orderIdx / 2)} · ${orderIdx % 2 === 1 ? "12:00 PM" : "7:30 PM"}`
+                          : `Day ${orderIdx} · 7:30 PM`
+                        : null;
                       return (
                         <label
                           key={proj.slug}
-                          className={`flex items-center gap-2.5 px-2.5 py-2 cursor-pointer transition-colors ${
-                            checked ? "bg-[#EFF6FF]/60" : "bg-white hover:bg-[#F9FAFB]"
+                          className={`flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition-all ${
+                            checked
+                              ? "bg-[#EFF6FF]/85 border-[#93C5FD] shadow-2xs"
+                              : "bg-white border-[#EAECEF] hover:border-[#CBD5E1] hover:bg-[#FAFAF8]"
                           }`}
                         >
                           <input
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleBulkVideo(proj.slug)}
-                            className="h-3.5 w-3.5 rounded border-[#D1D5DB] text-[#2563EB] focus:ring-[#2563EB] shrink-0"
+                            className="h-4 w-4 rounded border-[#CBD5E1] text-[#2563EB] focus:ring-[#2563EB] shrink-0 cursor-pointer"
                           />
-                          <span className="w-4 text-[10px] font-mono text-[#6B7280] text-right shrink-0">
-                            {orderIdx ? `${orderIdx}.` : "—"}
+
+                          <span
+                            className={`w-7 h-6 rounded-md text-[11px] font-mono font-semibold flex items-center justify-center shrink-0 ${
+                              orderIdx
+                                ? "bg-[#2563EB] text-white"
+                                : "bg-[#F3F4F6] text-[#9CA3AF]"
+                            }`}
+                          >
+                            {orderIdx ? `#${orderIdx}` : "—"}
                           </span>
+
                           {proj.hasThumbnail && proj.thumbnailUrl ? (
                             <img
                               src={proj.thumbnailUrl}
                               alt=""
-                              className="h-7 w-7 rounded object-cover bg-[#111827] shrink-0"
+                              className="h-14 w-10 rounded-lg object-cover bg-[#111827] border border-black/10 shrink-0"
                             />
                           ) : (
-                            <div className="h-7 w-7 rounded bg-[#F3F4F6] text-[#9CA3AF] flex items-center justify-center shrink-0">
-                              <Film className="h-3.5 w-3.5" />
+                            <div className="h-14 w-10 rounded-lg bg-[#F3F4F6] text-[#9CA3AF] flex items-center justify-center shrink-0">
+                              <Film className="h-4 w-4" />
                             </div>
                           )}
-                          <div className="min-w-0 flex-1">
-                            <div className="text-xs font-medium text-[#111827] truncate">
+
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="text-[13px] font-semibold text-[#111827] line-clamp-2 leading-snug">
                               {proj.name || proj.slug}
                             </div>
-                            <div className="text-[10px] text-[#6B7280] flex flex-wrap items-center gap-1.5">
-                              <span>{formatBytes(proj.sizeBytes)}</span>
+                            <div className="text-[11px] text-[#6B7280] flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F3F4F6] text-[#4B5563]">
+                                {formatBytes(proj.sizeBytes)}
+                              </span>
+                              {daySlot && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-[#BFDBFE] text-[#1D4ED8] font-medium text-[10px]">
+                                  <Clock className="h-2.5 w-2.5" />
+                                  {daySlot}
+                                </span>
+                              )}
                               {proj.hasPost && (
-                                <span className="text-[#15803D] font-medium">· post.txt</span>
+                                <span className="px-1.5 py-0.5 rounded bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] font-medium text-[10px]">
+                                  post.txt
+                                </span>
                               )}
                               {proj.postedPlatforms && proj.postedPlatforms.length > 0 && (
-                                <span className="px-1.5 py-0.5 rounded bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] font-medium">
+                                <span className="px-1.5 py-0.5 rounded bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] font-medium text-[10px]">
                                   ✓ {proj.postedPlatforms.join(", ")}
                                   {(() => {
                                     const rem = selectedBulkPlatforms.filter(
@@ -843,7 +1061,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                     onClick={() => setShowPostedPreview((v) => !v)}
                     className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#15803D] hover:underline"
                   >
-                    <CheckCircle2 className="h-3 w-3" />
+                    <CheckCircle2 className="h-3.5 w-3.5" />
                     {alreadyPosted.length} already posted on selected channel
                     {selectedBulkPlatforms.length === 1 ? "" : "s"} (hidden to prevent duplicates)
                     <span className="text-[#6B7280] font-normal">
@@ -851,63 +1069,23 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                     </span>
                   </button>
                   {showPostedPreview && (
-                    <div className="max-h-28 overflow-y-auto rounded-lg border border-[#BBF7D0] bg-[#F0FDF4]/60 divide-y divide-[#DCFCE7]">
+                    <div className="max-h-48 overflow-y-auto rounded-xl border border-[#BBF7D0] bg-[#F0FDF4]/60 divide-y divide-[#DCFCE7]">
                       {alreadyPosted.map((p) => (
                         <div
                           key={p.slug}
-                          className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]"
+                          className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
                         >
                           <span className="inline-flex items-center gap-1.5 text-[#166534] truncate">
-                            <CheckCircle2 className="h-3 w-3 text-[#16A34A] shrink-0" />
+                            <CheckCircle2 className="h-3.5 w-3.5 text-[#16A34A] shrink-0" />
                             <span className="truncate font-medium">{p.name || p.slug}</span>
                           </span>
-                          <span className="shrink-0 px-1.5 py-0.5 rounded bg-white border border-[#BBF7D0] text-[10px] font-medium text-[#15803D] capitalize">
+                          <span className="shrink-0 px-2 py-0.5 rounded-md bg-white border border-[#BBF7D0] text-[10px] font-medium text-[#15803D] capitalize">
                             {p.status} · {p.platforms.join(", ") || "posted"}
                           </span>
                         </div>
                       ))}
                     </div>
                   )}
-                </div>
-              )}
-            </div>
-
-            {/* Target Channels Chips */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] text-[#6B7280]">
-                <span>Target Channels ({bulkDestIds.length} selected)</span>
-                <button
-                  type="button"
-                  onClick={() => navigate("/accounts")}
-                  className="text-[#2563EB] hover:underline font-medium"
-                >
-                  Manage Channels
-                </button>
-              </div>
-              {connectedDests.length === 0 ? (
-                <div className="p-2.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
-                  No connected channels yet. Connect YouTube or Facebook in Channels first.
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {connectedDests.map((d) => {
-                    const active = bulkDestIds.includes(d.id);
-                    return (
-                      <button
-                        key={d.id}
-                        type="button"
-                        onClick={() => toggleBulkDest(d.id)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
-                          active
-                            ? "bg-[#EFF6FF] border-[#93C5FD] text-[#1D4ED8]"
-                            : "bg-white border-[#E5E7EB] text-[#4B5563] hover:bg-[#F9FAFB]"
-                        }`}
-                      >
-                        <PlatformIcon platform={d.platform} size={14} />
-                        <span className="truncate max-w-[140px]">{d.name}</span>
-                      </button>
-                    );
-                  })}
                 </div>
               )}
             </div>
@@ -1355,7 +1533,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 <div className="text-[11px] font-medium text-[#4B5563]">
                   Videos to Schedule
                 </div>
-                <div className="max-h-36 overflow-y-auto rounded-lg border border-[#E5E7EB] divide-y divide-[#F3F4F6]">
+                <div className="max-h-64 overflow-y-auto rounded-xl border border-[#E5E7EB] divide-y divide-[#F3F4F6]">
                   {unscheduled
                     .filter((p) => bulkSelectedSlugs.includes(p.slug))
                     .map((p, idx) => {
