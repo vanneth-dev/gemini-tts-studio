@@ -238,3 +238,83 @@ export async function deleteYouTubeVideo(
     headers: buildHeaders(accessToken),
   });
 }
+
+export interface YouTubePlaylistItem {
+  id: string;
+  title: string;
+  description?: string;
+  privacyStatus: "public" | "unlisted" | "private" | string;
+  itemCount: number;
+  publishedAt?: string;
+  channelTitle?: string;
+  thumbnailUrl?: string;
+  url: string;
+}
+
+export async function listYouTubePlaylists(
+  accessToken?: string,
+): Promise<YouTubePlaylistItem[]> {
+  const res = await publicApi.get<{
+    ok: boolean;
+    playlists?: YouTubePlaylistItem[];
+  }>(APP_CONFIG.youtube.endpoints.playlists, {
+    headers: buildHeaders(accessToken),
+  });
+  return res.data.playlists ?? [];
+}
+
+export async function createYouTubePlaylist(payload: {
+  title: string;
+  description?: string;
+  privacyStatus?: "public" | "unlisted" | "private";
+  videoIds?: string[];
+  accessToken?: string;
+}): Promise<{
+  ok: boolean;
+  playlist: YouTubePlaylistItem;
+  addedCount: number;
+  failedVideos?: Array<{ videoId: string; error: string }>;
+}> {
+  const res = await publicApi.post<{
+    ok: boolean;
+    playlist: YouTubePlaylistItem;
+    addedCount: number;
+    failedVideos?: Array<{ videoId: string; error: string }>;
+  }>(APP_CONFIG.youtube.endpoints.playlists, payload, {
+    headers: buildHeaders(payload.accessToken),
+  });
+  return res.data;
+}
+
+export async function addVideosToYouTubePlaylist(
+  playlistId: string,
+  videoIds: string[],
+  accessToken?: string,
+): Promise<{
+  ok: boolean;
+  playlistId: string;
+  addedCount: number;
+  failedVideos?: Array<{ videoId: string; error: string }>;
+}> {
+  const res = await publicApi.post<{
+    ok: boolean;
+    playlistId: string;
+    addedCount: number;
+    failedVideos?: Array<{ videoId: string; error: string }>;
+  }>(
+    APP_CONFIG.youtube.endpoints.playlistItems(playlistId),
+    { videoIds, accessToken },
+    { headers: buildHeaders(accessToken) },
+  );
+  return res.data;
+}
+
+export async function deleteYouTubePlaylist(
+  playlistId: string,
+  accessToken?: string,
+): Promise<void> {
+  await publicApi.delete(
+    APP_CONFIG.youtube.endpoints.deletePlaylist(playlistId),
+    { headers: buildHeaders(accessToken) },
+  );
+}

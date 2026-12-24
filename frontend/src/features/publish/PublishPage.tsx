@@ -15,6 +15,7 @@ import {
   Image as ImageIcon,
   Layers,
   ListChecks,
+  ListVideo,
   Loader2,
   MessageSquare,
   Play,
@@ -57,6 +58,7 @@ import {
   listYouTubeScheduledVideosWithMeta,
   type YouTubeVideoItem,
 } from "../youtube/api";
+import { YouTubePlaylistsModal } from "../youtube/YouTubePlaylistsModal";
 import { parsePostTxt } from "./parsePostTxt";
 import { PublishQueuePanel } from "./PublishQueuePanel";
 import { BatchSchedulePanel } from "./BatchSchedulePanel";
@@ -267,6 +269,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
   });
   const [notice, setNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [playlistsModalOpen, setPlaylistsModalOpen] = useState(false);
   const skipNextPostTxtRef = useRef(false);
 
   const showNotice = useCallback((msg: string) => {
@@ -989,6 +992,15 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
               Multi-Day Batch
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setPlaylistsModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700"
+          >
+            <ListVideo className="h-3.5 w-3.5 text-red-600" />
+            Playlists
+          </button>
 
           <Link
             to="/accounts"
@@ -2377,6 +2389,12 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
           </div>
         </div>
       )}
+
+      <YouTubePlaylistsModal
+        open={playlistsModalOpen}
+        onClose={() => setPlaylistsModalOpen(false)}
+        onCompleted={(msg) => showNotice(msg)}
+      />
 
       {/* Multi-Destination Confirmation Modal */}
       {pendingAction && (

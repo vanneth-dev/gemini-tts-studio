@@ -983,3 +983,293 @@ func (s *Server) handleYouTubeDeleteVideo(w http.ResponseWriter, r *http.Request
 		"videoId": videoID,
 	})
 }
+
+func (s *Server) ytPostJSON(ctx context.Context, endpoint, accessToken string, payload any) (map[string]any, int, error) {
+	bodyBytes, err := json.Marshal(payload)
+	if err != nil {
+		return nil, http.StatusInternalServerError, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
+	if err != nil {
+		return nil, http.StatusInternalServerError, err
+	}
+	req.Header.Set("Authorization", "Bearer "+accessToken)
+	req.Header.Set("Content-Type", "application/json; charset=UTF-8")
+
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return nil, http.StatusBadGateway, err
+	}
+	defer resp.Body.Close()
+
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, resp.StatusCode, fmt.Errorf("%s", parseYouTubeError(raw, resp.StatusCode))
+	}
+	var decoded map[string]any
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return map[string]any{"ok": true}, resp.StatusCode, nil
+	}
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		return nil, http.StatusBadGateway, fmt.Errorf("failed to parse YouTube response: %w", err)
+	}
+	return decoded, resp.StatusCode, nil
+}
+
+func (s *Server) addYouTubeVideoToPlaylist(ctx context.Context, playlistID, videoID, accessToken string) (string, error) {
+	endpoint := s.ytAPIBase() + "/youtube/v3/playlistItems?part=snippet"
+	payload := map[string]any{
+		"snippet": map[string]any{
+			"playlistId": playlistID,
+			"resourceId": map[string]any{
+				"kind":    "youtube#video",
+				"videoId": videoID,
+			},
+		},
+	}
+	decoded, _, err := s.ytPostJSON(ctx, endpoint, accessToken, payload)
+	if err != nil {
+		return "", err
+	}
+	id, _ := decoded["id"].(string)
+	return id, nil
+}
+
+func (s *Server) handleYouTubeListPlaylists(w http.ResponseWriter, r *http.Request) {
+	token, err := s.resolveYouTubeAccessToken(r.Context(), r, "")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	endpoint := s.ytAPIBase() + "/youtube/v3/playlists?part=snippet,status,contentDetails&mine=true&maxResults=50"
+	data, status, err := s.ytDoJSON(r.Context(), http.MethodGet, endpoint, token)
+	if err != nil {
+		writeError(w, status, err.Error())
+		return
+	}
+
+	rawItems, _ := data["items"].([]any)
+	playlists := make([]map[string]any, 0, len(rawItems))
+	for _, ri := range rawItems {
+		item, _ := ri.(map[string]any)
+		id, _ := item["id"].(string)
+		snippet, _ := item["snippet"].(map[string]any)
+		st, _ := item["status"].(map[string]any)
+		cd, _ := item["contentDetails"].(map[string]any)
+
+		title, _ := snippet["title"].(string)
+		desc, _ := snippet["description"].(string)
+		publishedAt, _ := snippet["publishedAt"].(string)
+		channelTitle, _ := snippet["channelTitle"].(string)
+		privacyStatus, _ := st["privacyStatus"].(string)
+		itemCount := 0
+		if cnt, ok := cd["itemCount"].(float64); ok {
+			itemCount = int(cnt)
+		}
+		thumbURL := pickYouTubeThumbnailURL(snippet, "")
+
+		playlists = append(playlists, map[string]any{
+			"id":            id,
+			"title":         title,
+			"description":   desc,
+			"privacyStatus": privacyStatus,
+			"itemCount":     itemCount,
+			"publishedAt":   publishedAt,
+			"channelTitle":  channelTitle,
+			"thumbnailUrl":  thumbURL,
+			"url":           "https://www.youtube.com/playlist?list=" + id,
+		})
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":        true,
+		"playlists": playlists,
+	})
+}
+
+func (s *Server) handleYouTubeCreatePlaylist(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Title         string   `json:"title"`
+		Description   string   `json:"description,omitempty"`
+		PrivacyStatus string   `json:"privacyStatus,omitempty"`
+		VideoIDs      []string `json:"videoIds,omitempty"`
+		AccessToken   string   `json:"accessToken,omitempty"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid JSON request body.")
+		return
+	}
+	title := strings.TrimSpace(req.Title)
+	if title == "" {
+		writeError(w, http.StatusBadRequest, "Playlist title is required.")
+		return
+	}
+	privacy := strings.TrimSpace(strings.ToLower(req.PrivacyStatus))
+	if privacy != "public" && privacy != "unlisted" && privacy != "private" {
+		privacy = "public"
+	}
+
+	token, err := s.resolveYouTubeAccessToken(r.Context(), r, req.AccessToken)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	endpoint := s.ytAPIBase() + "/youtube/v3/playlists?part=snippet,status"
+	payload := map[string]any{
+		"snippet": map[string]any{
+			"title":       title,
+			"description": strings.TrimSpace(req.Description),
+		},
+		"status": map[string]any{
+			"privacyStatus": privacy,
+		},
+	}
+	created, status, err := s.ytPostJSON(r.Context(), endpoint, token, payload)
+	if err != nil {
+		writeError(w, status, err.Error())
+		return
+	}
+
+	playlistID, _ := created["id"].(string)
+	addedCount := 0
+	var failedVideos []map[string]string
+	seen := make(map[string]bool)
+	for _, rawVid := range req.VideoIDs {
+		vid := strings.TrimSpace(rawVid)
+		if vid == "" || seen[vid] || playlistID == "" {
+			continue
+		}
+		seen[vid] = true
+		if _, addErr := s.addYouTubeVideoToPlaylist(r.Context(), playlistID, vid, token); addErr != nil {
+			failedVideos = append(failedVideos, map[string]string{
+				"videoId": vid,
+				"error":   addErr.Error(),
+			})
+		} else {
+			addedCount++
+		}
+	}
+
+	if s.socialDB != nil {
+		_ = s.socialDB.InsertLog(PublishLogEntry{
+			Platform: "youtube",
+			Action:   "create_playlist",
+			RemoteID: playlistID,
+			Title:    title,
+			Status:   "ok",
+			Detail:   fmt.Sprintf("Created %s playlist (%d video(s) added)", privacy, addedCount),
+		})
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok": true,
+		"playlist": map[string]any{
+			"id":            playlistID,
+			"title":         title,
+			"description":   strings.TrimSpace(req.Description),
+			"privacyStatus": privacy,
+			"itemCount":     addedCount,
+			"url":           "https://www.youtube.com/playlist?list=" + playlistID,
+		},
+		"addedCount":   addedCount,
+		"failedVideos": failedVideos,
+	})
+}
+
+func (s *Server) handleYouTubeAddPlaylistItems(w http.ResponseWriter, r *http.Request) {
+	playlistID := strings.TrimSpace(r.PathValue("playlistId"))
+	if playlistID == "" {
+		writeError(w, http.StatusBadRequest, "playlistId is required.")
+		return
+	}
+	var req struct {
+		VideoID     string   `json:"videoId,omitempty"`
+		VideoIDs    []string `json:"videoIds,omitempty"`
+		AccessToken string   `json:"accessToken,omitempty"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid JSON request body.")
+		return
+	}
+	ids := make([]string, 0, len(req.VideoIDs)+1)
+	seen := make(map[string]bool)
+	if v := strings.TrimSpace(req.VideoID); v != "" {
+		seen[v] = true
+		ids = append(ids, v)
+	}
+	for _, raw := range req.VideoIDs {
+		if v := strings.TrimSpace(raw); v != "" && !seen[v] {
+			seen[v] = true
+			ids = append(ids, v)
+		}
+	}
+	if len(ids) == 0 {
+		writeError(w, http.StatusBadRequest, "At least one videoId is required.")
+		return
+	}
+
+	token, err := s.resolveYouTubeAccessToken(r.Context(), r, req.AccessToken)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	addedCount := 0
+	var failed []map[string]string
+	for _, vid := range ids {
+		if _, addErr := s.addYouTubeVideoToPlaylist(r.Context(), playlistID, vid, token); addErr != nil {
+			failed = append(failed, map[string]string{
+				"videoId": vid,
+				"error":   addErr.Error(),
+			})
+		} else {
+			addedCount++
+		}
+	}
+
+	if addedCount == 0 && len(failed) > 0 {
+		writeError(w, http.StatusBadGateway, failed[0]["error"])
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":           true,
+		"playlistId":   playlistID,
+		"addedCount":   addedCount,
+		"failedVideos": failed,
+	})
+}
+
+func (s *Server) handleYouTubeDeletePlaylist(w http.ResponseWriter, r *http.Request) {
+	playlistID := strings.TrimSpace(r.PathValue("playlistId"))
+	if playlistID == "" {
+		writeError(w, http.StatusBadRequest, "playlistId is required.")
+		return
+	}
+	token, err := s.resolveYouTubeAccessToken(r.Context(), r, "")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	endpoint := fmt.Sprintf("%s/youtube/v3/playlists?id=%s", s.ytAPIBase(), url.QueryEscape(playlistID))
+	_, status, err := s.ytDoJSON(r.Context(), http.MethodDelete, endpoint, token)
+	if err != nil {
+		writeError(w, status, err.Error())
+		return
+	}
+	if s.socialDB != nil {
+		_ = s.socialDB.InsertLog(PublishLogEntry{
+			Platform: "youtube",
+			Action:   "delete_playlist",
+			RemoteID: playlistID,
+			Status:   "ok",
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":         true,
+		"playlistId": playlistID,
+	})
+}

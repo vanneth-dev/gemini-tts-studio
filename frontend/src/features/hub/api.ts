@@ -640,12 +640,19 @@ export async function editCampaign(
     firstComment?: string;
     scheduledAt?: string;
   },
-): Promise<PublishCampaign> {
-  const { data } = await publicApi.put<{ campaign: PublishCampaign }>(
-    `/campaigns/${encodeURIComponent(id)}`,
-    payload,
-  );
-  return data.campaign;
+): Promise<{
+  ok: boolean;
+  id: string;
+  syncedPlatforms?: string[];
+  warnings?: string[];
+}> {
+  const { data } = await publicApi.put<{
+    ok: boolean;
+    id: string;
+    syncedPlatforms?: string[];
+    warnings?: string[];
+  }>(`/campaigns/${encodeURIComponent(id)}`, payload);
+  return data;
 }
 
 export async function deleteCampaign(id: string): Promise<void> {

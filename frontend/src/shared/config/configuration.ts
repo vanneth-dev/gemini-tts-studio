@@ -32,6 +32,11 @@ export const APP_CONFIG = {
       scheduleVideo: "/youtube/videos/schedule",
       deleteVideo: (videoId: string) =>
         `/youtube/videos/${encodeURIComponent(videoId)}`,
+      playlists: "/youtube/playlists",
+      playlistItems: (playlistId: string) =>
+        `/youtube/playlists/${encodeURIComponent(playlistId)}/items`,
+      deletePlaylist: (playlistId: string) =>
+        `/youtube/playlists/${encodeURIComponent(playlistId)}`,
     },
     defaultCategoryId: "28", // Science & Technology
   },

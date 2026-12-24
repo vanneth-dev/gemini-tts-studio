@@ -10,6 +10,8 @@ import {
   Clock,
   ExternalLink,
   Film,
+  ListPlus,
+  ListVideo,
   Loader2,
   Pencil,
   Plus,
@@ -38,6 +40,10 @@ import {
   listYouTubeScheduledVideosWithMeta,
   type YouTubeVideoItem,
 } from "../youtube/api";
+import {
+  YouTubePlaylistsModal,
+  type SelectedPlaylistVideo,
+} from "../youtube/YouTubePlaylistsModal";
 import {
   approveCampaign,
   deleteCampaign,
@@ -216,6 +222,8 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
   const [deleteTarget, setDeleteTarget] = useState<SafeDeleteTarget | null>(null);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [playlistsModalOpen, setPlaylistsModalOpen] = useState(false);
+  const [playlistModalVideos, setPlaylistModalVideos] = useState<SelectedPlaylistVideo[]>([]);
 
   const todayKey = useMemo(() => getTodayICTKey(), []);
 
@@ -595,13 +603,22 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
       if (editingPost.kind === "campaign" && editingPost.campaign) {
         const scheduledAt =
           editDate && editTime ? `${editDate}T${editTime}:00+07:00` : undefined;
-        await editCampaign(editingPost.campaign.id, {
+        const res = await editCampaign(editingPost.campaign.id, {
           title: editTitle.trim(),
           baseCaption: editCaption,
           firstComment: editFirstComment,
           scheduledAt,
         });
-        showNotice("Scheduled campaign updated.");
+        const synced = res.syncedPlatforms ?? [];
+        const warns = res.warnings ?? [];
+        if (synced.length > 0) {
+          showNotice(`Updated and synced to: ${synced.join(", ")}.`);
+        } else {
+          showNotice("Scheduled campaign updated locally.");
+        }
+        if (warns.length > 0) {
+          setError(`Saved locally, but some platforms could not be updated remotely: ${warns.join(" | ")}`);
+        }
       } else if (editingPost.kind === "youtube" && editingPost.ytVideo) {
         await editYouTubeVideo(editingPost.ytVideo.id, {
           title: editTitle.trim(),
@@ -735,6 +752,36 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
     });
   };
 
+  const extractYouTubeVideoId = (post: UnifiedPost): string | null => {
+    if (post.ytVideo?.id) return post.ytVideo.id;
+    if (post.campaign?.jobs) {
+      const ytJob = post.campaign.jobs.find(
+        (j) => j.platform === "youtube" && j.remotePostId,
+      );
+      if (ytJob?.remotePostId) return ytJob.remotePostId;
+    }
+    return null;
+  };
+
+  const selectedYouTubeVideos = useMemo<SelectedPlaylistVideo[]>(() => {
+    const result: SelectedPlaylistVideo[] = [];
+    const seen = new Set<string>();
+    for (const p of allPosts) {
+      if (!selectedIds.has(p.id)) continue;
+      const vid = extractYouTubeVideoId(p);
+      if (vid && !seen.has(vid)) {
+        seen.add(vid);
+        result.push({ videoId: vid, title: p.title });
+      }
+    }
+    return result;
+  }, [allPosts, selectedIds]);
+
+  const openPlaylistsModal = (videos: SelectedPlaylistVideo[] = []) => {
+    setPlaylistModalVideos(videos);
+    setPlaylistsModalOpen(true);
+  };
+
   const requestBulkDelete = () => {
     const selectedPosts = allPosts.filter((p) => selectedIds.has(p.id));
     if (selectedPosts.length === 0) return;
@@ -864,13 +911,23 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
 
           <button
             type="button"
+            onClick={() => openPlaylistsModal([])}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#374151]"
+            title="Create or manage YouTube playlists"
+          >
+            <ListVideo className="h-3.5 w-3.5 text-[#DC2626]" />
+            Playlists
+          </button>
+
+          <button
+            type="button"
             onClick={toggleSelectMode}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-colors ${
               selectMode
                 ? "bg-[#14171F] text-white border-[#14171F]"
                 : "bg-white text-[#374151] border-[#D1D5DB] hover:bg-[#F3F4F6]"
             }`}
-            title="Select multiple posts to delete"
+            title="Select multiple posts"
           >
             <CheckSquare className="h-3.5 w-3.5" />
             {selectMode ? "Done" : "Select"}
@@ -1021,7 +1078,17 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
               </button>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedYouTubeVideos.length > 0 && (
+              <button
+                type="button"
+                onClick={() => openPlaylistsModal(selectedYouTubeVideos)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold"
+              >
+                <ListPlus className="h-3.5 w-3.5" />
+                Add to Playlist ({selectedYouTubeVideos.length})
+              </button>
+            )}
             <button
               type="button"
               onClick={requestBulkDelete}
@@ -1586,6 +1653,25 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                     : "Edit Details"}
                 </button>
 
+                {(() => {
+                  const ytId = extractYouTubeVideoId(selectedPost);
+                  if (!ytId) return null;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openPlaylistsModal([
+                          { videoId: ytId, title: selectedPost.title },
+                        ])
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#14171F]"
+                    >
+                      <ListPlus className="h-3.5 w-3.5 text-[#DC2626]" />
+                      Add to Playlist
+                    </button>
+                  );
+                })()}
+
                 {selectedPost.status === "pending_approval" &&
                   selectedPost.campaign && (
                     <button
@@ -1762,6 +1848,13 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
       <SafeDeleteModal
         target={deleteTarget}
         onClose={() => setDeleteTarget(null)}
+      />
+
+      <YouTubePlaylistsModal
+        open={playlistsModalOpen}
+        onClose={() => setPlaylistsModalOpen(false)}
+        selectedVideos={playlistModalVideos}
+        onCompleted={(msg) => showNotice(msg)}
       />
     </div>
   );

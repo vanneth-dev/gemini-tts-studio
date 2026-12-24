@@ -73,7 +73,43 @@ func (s *Server) EditDestinationPost(ctx context.Context, d SocialDestination, r
 		return nil
 
 	case "facebook":
-		return fmt.Errorf("Facebook Graph API video_reels does not support editing Reels after upload (only Page Feed posts support POST /{post_id})")
+		token := firstNonEmpty(creds["accessToken"], s.cfg.Facebook.PageAccessToken)
+		if token == "" {
+			return fmt.Errorf("missing Facebook Page Access Token")
+		}
+		fullCaption := strings.TrimSpace(caption)
+		if strings.TrimSpace(title) != "" && !strings.Contains(fullCaption, strings.TrimSpace(title)) {
+			if fullCaption == "" {
+				fullCaption = strings.TrimSpace(title)
+			} else {
+				fullCaption = strings.TrimSpace(title) + "\n\n" + fullCaption
+			}
+		}
+		form := url.Values{}
+		form.Set("access_token", token)
+		if strings.Contains(remoteID, "_") {
+			// Page Feed post ({page_id}_{post_id})
+			form.Set("message", fullCaption)
+		} else {
+			// Facebook Video / Reel node ({video_id})
+			form.Set("description", fullCaption)
+			if strings.TrimSpace(title) != "" {
+				form.Set("title", strings.TrimSpace(title))
+			}
+		}
+		endpoint := fmt.Sprintf("%s/%s/%s", s.cfg.Facebook.GraphBaseURL, s.cfg.Facebook.GraphAPIVersion, url.PathEscape(remoteID))
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		resp, err := s.httpClient.Do(req)
+		if err != nil {
+			return err
+		}
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		_ = resp.Body.Close()
+		if resp.StatusCode >= 300 {
+			return fmt.Errorf("Facebook Graph API rejected editing this Reel/post (%d: %s) — Meta restricts editing Reels via API; edit it in Meta Business Suite", resp.StatusCode, truncateErr(raw))
+		}
+		return nil
 
 	case "instagram":
 		return fmt.Errorf("Instagram Graph API does not support editing published Reels captions — edit in the Instagram app")
@@ -438,6 +474,54 @@ func (s *Server) handleEditCampaign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Push edits to any platform jobs that have already been uploaded or remotely scheduled
+	var syncedPlatforms []string
+	var warnings []string
+	for _, job := range target.Jobs {
+		if strings.TrimSpace(job.RemotePostID) == "" || job.Status == "canceled" || job.Status == "failed" {
+			continue
+		}
+		dest, dErr := s.socialDB.GetDestination(job.DestinationID)
+		if dErr != nil || dest == nil {
+			warnings = append(warnings, fmt.Sprintf("%s (%s): destination account not found", job.DestinationName, job.Platform))
+			continue
+		}
+		if editErr := s.EditDestinationPost(r.Context(), *dest, job.RemotePostID, title, caption, schedAt); editErr != nil {
+			warnings = append(warnings, fmt.Sprintf("%s (%s): %s", dest.Name, dest.Platform, editErr.Error()))
+			_ = s.socialDB.InsertLog(PublishLogEntry{
+				Platform:        dest.Platform,
+				DestinationID:   dest.ID,
+				DestinationName: dest.Name,
+				Action:          "post_edit",
+				ProjectSlug:     target.ProjectSlug,
+				RemoteID:        job.RemotePostID,
+				Title:           title,
+				Caption:         caption,
+				Status:          "error",
+				ErrorMessage:    editErr.Error(),
+			})
+		} else {
+			syncedPlatforms = append(syncedPlatforms, fmt.Sprintf("%s (%s)", dest.Name, dest.Platform))
+			_ = s.socialDB.InsertLog(PublishLogEntry{
+				Platform:        dest.Platform,
+				DestinationID:   dest.ID,
+				DestinationName: dest.Name,
+				Action:          "post_edit",
+				ProjectSlug:     target.ProjectSlug,
+				RemoteID:        job.RemotePostID,
+				Title:           title,
+				Caption:         caption,
+				ScheduledAt:     schedAt,
+				Status:          "ok",
+				Detail:          "Synced campaign edit to live/scheduled post via platform API",
+			})
+		}
+	}
+
+	detail := "Updated campaign details in studio/studio.db"
+	if len(syncedPlatforms) > 0 {
+		detail += " and synced to " + strings.Join(syncedPlatforms, ", ")
+	}
 	_ = s.socialDB.InsertLog(PublishLogEntry{
 		Platform:    "multi",
 		Action:      "campaign_edit",
@@ -447,10 +531,15 @@ func (s *Server) handleEditCampaign(w http.ResponseWriter, r *http.Request) {
 		Caption:     caption,
 		ScheduledAt: schedAt,
 		Status:      "ok",
-		Detail:      "Updated scheduled campaign details in studio/studio.db",
+		Detail:      detail,
 	})
 
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":              true,
+		"id":              id,
+		"syncedPlatforms": syncedPlatforms,
+		"warnings":        warnings,
+	})
 }
 
 func (s *Server) handleDeleteCampaign(w http.ResponseWriter, r *http.Request) {
@@ -730,23 +819,20 @@ func (s *Server) handleFacebookEditPost(w http.ResponseWriter, r *http.Request) 
 func (s *Server) handleYouTubeEditVideo(w http.ResponseWriter, r *http.Request) {
 	videoID := strings.TrimSpace(r.PathValue("videoId"))
 	var req struct {
-		Title       string `json:"title"`
-		Description string `json:"description"`
-		PublishAt   string `json:"publishAt"`
-		AccessToken string `json:"accessToken"`
+		Title         string `json:"title"`
+		Description   string `json:"description"`
+		PublishAt     string `json:"publishAt"`
+		PrivacyStatus string `json:"privacyStatus"`
+		AccessToken   string `json:"accessToken"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid JSON payload")
 		return
 	}
-	token := strings.TrimSpace(req.AccessToken)
-	if token == "" {
-		var err error
-		token, err = s.exchangeYouTubeRefreshToken(r.Context(), s.cfg.YouTube.ClientID, s.cfg.YouTube.ClientSecret, s.cfg.YouTube.RefreshToken)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, err.Error())
-			return
-		}
+	token, err := s.resolveYouTubeAccessToken(r.Context(), r, req.AccessToken)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 	if err := s.updateYouTubeVideoWithToken(r.Context(), videoID, req.Title, req.Description, req.PublishAt, token); err != nil {
 		_ = s.socialDB.InsertLog(PublishLogEntry{
