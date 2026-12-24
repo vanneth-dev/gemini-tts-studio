@@ -787,3 +787,114 @@ export async function mmoBulkSchedule(payload: {
   }>("/mmo/bulk-schedule", payload);
   return data;
 }
+
+// --- User & AI Agent Activity + Feature Usage Telemetry ---
+export interface ActivityLogEntry {
+  id: number;
+  actor: "user" | "ai_agent" | "system" | string;
+  eventType: "page_view" | "ui_action" | "api_call" | string;
+  feature: string;
+  action: string;
+  path: string;
+  method: string;
+  statusCode: number;
+  durationMs: number;
+  metaJson: string;
+  createdAt: string;
+}
+
+export interface FeatureUsageStat {
+  feature: string;
+  label: string;
+  route: string;
+  category: "core" | "tool" | string;
+  totalEvents: number;
+  pageViews: number;
+  apiCalls: number;
+  uiActions: number;
+  userEvents: number;
+  agentEvents: number;
+  errorCount: number;
+  lastUsedAt: string;
+  recommendation:
+    | "improve_high_usage"
+    | "fix_errors"
+    | "keep"
+    | "low_usage"
+    | "unused_delete_candidate"
+    | string;
+  reason: string;
+}
+
+export function trackActivity(payload: {
+  feature: string;
+  action: string;
+  eventType?: "page_view" | "ui_action";
+  path?: string;
+  meta?: Record<string, unknown>;
+}): void {
+  void publicApi
+    .post("/activity", {
+      actor: "user",
+      eventType: payload.eventType ?? "ui_action",
+      feature: payload.feature,
+      action: payload.action,
+      path: payload.path ?? window.location.pathname,
+      meta: payload.meta,
+    })
+    .catch(() => {
+      // Telemetry is fire-and-forget; never interrupt UX
+    });
+}
+
+export async function listActivityLogs(params: {
+  days?: number;
+  feature?: string;
+  actor?: string;
+  eventType?: string;
+  q?: string;
+  limit?: number;
+}): Promise<{ logs: ActivityLogEntry[]; dbPath: string }> {
+  const { data } = await publicApi.get<{ logs: ActivityLogEntry[]; dbPath: string }>(
+    "/activity",
+    {
+      params: {
+        days: params.days ?? 30,
+        feature: params.feature && params.feature !== "all" ? params.feature : undefined,
+        actor: params.actor && params.actor !== "all" ? params.actor : undefined,
+        eventType:
+          params.eventType && params.eventType !== "all" ? params.eventType : undefined,
+        q: params.q || undefined,
+        limit: params.limit ?? 200,
+      },
+    },
+  );
+  return { logs: data.logs ?? [], dbPath: data.dbPath ?? "studio/studio.db" };
+}
+
+export async function getActivitySummary(days = 30): Promise<{
+  dbPath: string;
+  days: number;
+  totalEvents: number;
+  features: FeatureUsageStat[];
+  agentBrief: string;
+}> {
+  const { data } = await publicApi.get<{
+    dbPath: string;
+    days: number;
+    totalEvents: number;
+    features: FeatureUsageStat[];
+    agentBrief: string;
+  }>("/activity/summary", { params: { days } });
+  return {
+    dbPath: data.dbPath ?? "studio/studio.db",
+    days: data.days ?? days,
+    totalEvents: data.totalEvents ?? 0,
+    features: data.features ?? [],
+    agentBrief: data.agentBrief ?? "",
+  };
+}
+
+export async function clearActivityLogs(): Promise<void> {
+  await publicApi.delete("/activity");
+}

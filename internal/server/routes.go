@@ -47,6 +47,12 @@ func (s *Server) registerRoutes(mux *http.ServeMux, webRoot fs.FS) {
 	mux.HandleFunc("GET /api/publish/logs", s.handleListPublishLogs)
 	mux.HandleFunc("GET /api/audit-logs", s.handleListPublishLogs)
 
+	// User & AI Agent Activity + Feature Usage Telemetry
+	mux.HandleFunc("POST /api/activity", s.handleRecordActivity)
+	mux.HandleFunc("GET /api/activity", s.handleListActivityLogs)
+	mux.HandleFunc("GET /api/activity/summary", s.handleActivitySummary)
+	mux.HandleFunc("DELETE /api/activity", s.handleClearActivityLogs)
+
 	// Multi-Platform, Multi-Account Hub & Automation APIs
 	mux.HandleFunc("GET /api/destinations", s.handleListDestinations)
 	mux.HandleFunc("GET /api/destinations/{id}/credentials", s.handleGetDestinationCredentials)

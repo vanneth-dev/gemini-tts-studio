@@ -31,6 +31,7 @@ func New(cfg AppConfig) *Server {
 	db := newSocialDB(cfg.DBPath)
 	db.InitHubSchema()
 	db.InitResearchSchema()
+	db.InitActivitySchema()
 	srv := &Server{
 		cfg:       cfg,
 		memory:    newMemoryStore(cfg.MemoryPath),
@@ -55,7 +56,7 @@ func (s *Server) Handler(webFS fs.FS) (http.Handler, error) {
 	}
 	mux := http.NewServeMux()
 	s.registerRoutes(mux, webRoot)
-	return mux, nil
+	return s.withActivityLogging(mux), nil
 }
 
 func Run(webFS fs.FS) {

@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import type { DashboardSection } from "../types/studio";
+import { trackActivity } from "../../features/hub/api";
 
 interface DashboardShellProps {
   onRefresh: () => void;
@@ -56,7 +57,7 @@ const SECONDARY_TOOLS_NAV: NavItem[] = [
   { id: "projects", to: "/projects", label: "Library", khmer: "គម្រោង MP4", icon: FolderKanban },
   { id: "voice", to: "/voice", label: "Voice TTS", khmer: "សំឡេង Khmer", icon: Mic },
   { id: "analytics", to: "/analytics", label: "Analytics", khmer: "ស្ថិតិ & លទ្ធផល", icon: BarChart3 },
-  { id: "logs", to: "/logs", label: "Audit Logs", khmer: "កំណត់ត្រា", icon: ScrollText },
+  { id: "logs", to: "/logs", label: "Logs & Activity", khmer: "កំណត់ត្រា & ការប្រើប្រាស់", icon: ScrollText },
   { id: "memory", to: "/memory", label: "Memory Rules", khmer: "ច្បាប់ស្វ័យប្រវត្តិ", icon: Brain },
 ];
 
@@ -111,6 +112,21 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   useEffect(() => {
     setMobileOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    const matched =
+      ALL_NAV_ITEMS.find((item) =>
+        item.to === "/"
+          ? location.pathname === "/"
+          : location.pathname.startsWith(item.to),
+      ) ?? CORE_MMO_NAV[0];
+    trackActivity({
+      feature: matched.id,
+      eventType: "page_view",
+      action: `visit:${location.pathname}${location.search}`,
+      path: `${location.pathname}${location.search}`,
+    });
+  }, [location.pathname, location.search]);
 
   const toggleTools = () => {
     setToolsExpanded((prev) => {
