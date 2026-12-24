@@ -149,8 +149,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const [fbPosts, setFbPosts] = useState<FacebookScheduledPost[]>([]);
   const [autoConfig, setAutoConfig] = useState<AutomationConfig | null>(null);
   const [autoGenLive, setAutoGenLive] = useState<AutoGenLiveState | null>(null);
-  const [unscheduled, setUnscheduled] = useState<MMOUnscheduledProject[]>([]);
-  const [alreadyPosted, setAlreadyPosted] = useState<MMOAlreadyPostedProject[]>([]);
+  const [allMMOVideos, setAllMMOVideos] = useState<MMOUnscheduledProject[]>([]);
   const [showPostedPreview, setShowPostedPreview] = useState(false);
 
   // Quick MMO Factory state
@@ -169,6 +168,56 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const [notice, setNotice] = useState<string | null>(null);
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [startingAutoGen, setStartingAutoGen] = useState(false);
+
+  const connectedDests = useMemo(
+    () => destinations.filter((d) => d.enabled && d.status !== "needs_reconnect" && d.status !== "error"),
+    [destinations],
+  );
+
+  const selectedBulkPlatforms = useMemo(() => {
+    const activeDests =
+      bulkDestIds.length > 0
+        ? connectedDests.filter((d) => bulkDestIds.includes(d.id))
+        : connectedDests;
+    return Array.from(new Set(activeDests.map((d) => d.platform.toLowerCase())));
+  }, [connectedDests, bulkDestIds]);
+
+  const { unscheduled, alreadyPosted } = useMemo(() => {
+    const ready: MMOUnscheduledProject[] = [];
+    const hidden: MMOAlreadyPostedProject[] = [];
+
+    for (const v of allMMOVideos) {
+      const postedSet = new Set((v.postedPlatforms ?? []).map((p) => p.toLowerCase()));
+      const isFullyPostedOnSelected =
+        postedSet.size > 0 &&
+        (selectedBulkPlatforms.length === 0 ||
+          selectedBulkPlatforms.every((pl) => postedSet.has(pl)));
+
+      if (isFullyPostedOnSelected) {
+        hidden.push({
+          slug: v.slug,
+          name: v.name,
+          status: v.postedStatus || "published",
+          platforms: v.postedPlatforms ?? [],
+          hasThumbnail: v.hasThumbnail,
+          thumbnailUrl: v.thumbnailUrl,
+        });
+      } else {
+        ready.push(v);
+      }
+    }
+
+    return { unscheduled: ready, alreadyPosted: hidden };
+  }, [allMMOVideos, selectedBulkPlatforms]);
+
+  useEffect(() => {
+    setBulkSelectedSlugs((prev) => {
+      const validSet = new Set(unscheduled.map((p) => p.slug));
+      const kept = prev.filter((slug) => validSet.has(slug));
+      if (kept.length > 0) return kept;
+      return unscheduled.slice(0, 10).map((p) => p.slug);
+    });
+  }, [unscheduled]);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -192,6 +241,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           unscheduledCount: 0,
           alreadyPostedCount: 0,
           projects: [] as MMOUnscheduledProject[],
+          allVideos: [] as MMOUnscheduledProject[],
           alreadyPosted: [] as MMOAlreadyPostedProject[],
         })),
         listYouTubeScheduledVideosWithMeta(undefined, false).catch(() => ({
@@ -206,18 +256,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       setCampaigns(campaignList);
       setAutoConfig(autoState.config);
       setAutoGenLive(autoState.autoGenLive ?? summaryRes.autoGenLive ?? null);
-      const nextUnscheduled = unschedRes.projects ?? [];
-      setUnscheduled(nextUnscheduled);
-      setAlreadyPosted(unschedRes.alreadyPosted ?? []);
+      setAllMMOVideos(unschedRes.allVideos ?? unschedRes.projects ?? []);
       setYtVideos(ytRes.videos ?? []);
       setFbPosts(fbRes.posts ?? []);
-
-      setBulkSelectedSlugs((prev) => {
-        const validSet = new Set(nextUnscheduled.map((p) => p.slug));
-        const kept = prev.filter((slug) => validSet.has(slug));
-        if (kept.length > 0) return kept;
-        return nextUnscheduled.slice(0, 10).map((p) => p.slug);
-      });
 
       setBulkDestIds((prev) => {
         if (prev.length > 0) return prev;
@@ -459,10 +500,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const renderedVideos = useMemo(
     () => projects.filter((p) => p.hasVideo),
     [projects],
-  );
-  const connectedDests = useMemo(
-    () => destinations.filter((d) => d.enabled && d.status !== "needs_reconnect" && d.status !== "error"),
-    [destinations],
   );
   const totalFailed = summary?.failedJobs ?? 0;
 
@@ -774,10 +811,21 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                             <div className="text-xs font-medium text-[#111827] truncate">
                               {proj.name || proj.slug}
                             </div>
-                            <div className="text-[10px] text-[#6B7280] flex items-center gap-1.5">
+                            <div className="text-[10px] text-[#6B7280] flex flex-wrap items-center gap-1.5">
                               <span>{formatBytes(proj.sizeBytes)}</span>
                               {proj.hasPost && (
                                 <span className="text-[#15803D] font-medium">· post.txt</span>
+                              )}
+                              {proj.postedPlatforms && proj.postedPlatforms.length > 0 && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] font-medium">
+                                  ✓ {proj.postedPlatforms.join(", ")}
+                                  {(() => {
+                                    const rem = selectedBulkPlatforms.filter(
+                                      (pl) => !proj.postedPlatforms?.includes(pl),
+                                    );
+                                    return rem.length > 0 ? ` · Ready for ${rem.join(", ")}` : "";
+                                  })()}
+                                </span>
                               )}
                             </div>
                           </div>
@@ -796,7 +844,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                     className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#15803D] hover:underline"
                   >
                     <CheckCircle2 className="h-3 w-3" />
-                    {alreadyPosted.length} already posted / scheduled (hidden to prevent duplicates)
+                    {alreadyPosted.length} already posted on selected channel
+                    {selectedBulkPlatforms.length === 1 ? "" : "s"} (hidden to prevent duplicates)
                     <span className="text-[#6B7280] font-normal">
                       {showPostedPreview ? "· Hide" : "· View"}
                     </span>
@@ -1309,17 +1358,29 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 <div className="max-h-36 overflow-y-auto rounded-lg border border-[#E5E7EB] divide-y divide-[#F3F4F6]">
                   {unscheduled
                     .filter((p) => bulkSelectedSlugs.includes(p.slug))
-                    .map((p, idx) => (
-                      <div
-                        key={p.slug}
-                        className="px-3 py-2 flex items-center gap-2 text-[11px] text-[#111827]"
-                      >
-                        <span className="font-mono text-[#6B7280] w-4 shrink-0">
-                          {idx + 1}.
-                        </span>
-                        <span className="truncate font-medium">{p.name || p.slug}</span>
-                      </div>
-                    ))}
+                    .map((p, idx) => {
+                      const alreadyOnSelected = (p.postedPlatforms ?? []).filter((pl) =>
+                        selectedBulkPlatforms.includes(pl),
+                      );
+                      return (
+                        <div
+                          key={p.slug}
+                          className="px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-[#111827]"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono text-[#6B7280] w-4 shrink-0">
+                              {idx + 1}.
+                            </span>
+                            <span className="truncate font-medium">{p.name || p.slug}</span>
+                          </div>
+                          {alreadyOnSelected.length > 0 && (
+                            <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#F0FDF4] border border-[#BBF7D0] text-[10px] font-medium text-[#15803D]">
+                              skips {alreadyOnSelected.join(", ")}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
                 </div>
               </div>
 

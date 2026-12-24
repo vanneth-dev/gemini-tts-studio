@@ -259,8 +259,10 @@ func (s *Server) buildPostedProjectsMap(allProjects []projects.Summary) map[stri
 	return out
 }
 
-// handleMMOUnscheduled returns rendered MP4 projects not yet scheduled/published in any active campaign
-// or synced YouTube/Facebook post cache, ordered oldest-first so the first video posts first and latest posts last.
+// handleMMOUnscheduled returns rendered MP4 projects ordered oldest-first, along with per-platform
+// posted/scheduled status from both local campaigns and synced YouTube/Facebook caches.
+// A video is only considered fully posted when it is already posted/scheduled on ALL connected
+// (or requested) platforms, so a video posted on YouTube remains selectable for Facebook.
 func (s *Server) handleMMOUnscheduled(w http.ResponseWriter, r *http.Request) {
 	allProjects, err := s.projects.ListSummaries()
 	if err != nil {
@@ -270,15 +272,50 @@ func (s *Server) handleMMOUnscheduled(w http.ResponseWriter, r *http.Request) {
 	sortProjectsOldestFirst(allProjects)
 	postedMap := s.buildPostedProjectsMap(allProjects)
 
+	// Determine target platforms from optional ?platforms=facebook,youtube or connected enabled destinations
+	targetPlatforms := map[string]bool{}
+	if qPlats := strings.TrimSpace(r.URL.Query().Get("platforms")); qPlats != "" {
+		for _, p := range strings.Split(qPlats, ",") {
+			if clean := strings.ToLower(strings.TrimSpace(p)); clean != "" {
+				targetPlatforms[clean] = true
+			}
+		}
+	} else {
+		if dests, err := s.socialDB.ListDestinations(); err == nil {
+			for _, d := range dests {
+				if d.Enabled && d.Status != "needs_reconnect" && d.Status != "error" && d.Platform != "" {
+					targetPlatforms[strings.ToLower(d.Platform)] = true
+				}
+			}
+		}
+	}
+
+	isFullyPosted := func(info *postedProjectInfo) bool {
+		if info == nil || len(info.Platforms) == 0 {
+			return false
+		}
+		if len(targetPlatforms) == 0 {
+			return true
+		}
+		for tp := range targetPlatforms {
+			if !info.Platforms[tp] {
+				return false
+			}
+		}
+		return true
+	}
+
 	type unscheduledItem struct {
-		Slug         string `json:"slug"`
-		Name         string `json:"name"`
-		Series       string `json:"series"`
-		SizeBytes    int64  `json:"sizeBytes"`
-		HasThumbnail bool   `json:"hasThumbnail"`
-		ThumbnailURL string `json:"thumbnailUrl,omitempty"`
-		HasPost      bool   `json:"hasPost"`
-		CreatedAt    string `json:"createdAt,omitempty"`
+		Slug            string   `json:"slug"`
+		Name            string   `json:"name"`
+		Series          string   `json:"series"`
+		SizeBytes       int64    `json:"sizeBytes"`
+		HasThumbnail    bool     `json:"hasThumbnail"`
+		ThumbnailURL    string   `json:"thumbnailUrl,omitempty"`
+		HasPost         bool     `json:"hasPost"`
+		CreatedAt       string   `json:"createdAt,omitempty"`
+		PostedPlatforms []string `json:"postedPlatforms,omitempty"`
+		PostedStatus    string   `json:"postedStatus,omitempty"`
 	}
 
 	type alreadyPostedItem struct {
@@ -290,6 +327,7 @@ func (s *Server) handleMMOUnscheduled(w http.ResponseWriter, r *http.Request) {
 		ThumbnailURL string   `json:"thumbnailUrl,omitempty"`
 	}
 
+	allVideos := make([]unscheduledItem, 0)
 	ready := make([]unscheduledItem, 0)
 	alreadyPosted := make([]alreadyPostedItem, 0)
 	totalVideos := 0
@@ -298,12 +336,34 @@ func (s *Server) handleMMOUnscheduled(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		totalVideos++
-		if info, ok := postedMap[p.Slug]; ok {
-			plats := make([]string, 0, len(info.Platforms))
+
+		var plats []string
+		postedStatus := ""
+		info := postedMap[p.Slug]
+		if info != nil {
+			plats = make([]string, 0, len(info.Platforms))
 			for pl := range info.Platforms {
 				plats = append(plats, pl)
 			}
 			sort.Strings(plats)
+			postedStatus = info.Status
+		}
+
+		item := unscheduledItem{
+			Slug:            p.Slug,
+			Name:            p.Name,
+			Series:          p.Series,
+			SizeBytes:       p.SizeBytes,
+			HasThumbnail:    p.HasThumbnail,
+			ThumbnailURL:    p.ThumbnailURL,
+			HasPost:         p.HasPost,
+			CreatedAt:       p.CreatedAt,
+			PostedPlatforms: plats,
+			PostedStatus:    postedStatus,
+		}
+		allVideos = append(allVideos, item)
+
+		if isFullyPosted(info) {
 			alreadyPosted = append(alreadyPosted, alreadyPostedItem{
 				Slug:         p.Slug,
 				Name:         p.Name,
@@ -314,16 +374,7 @@ func (s *Server) handleMMOUnscheduled(w http.ResponseWriter, r *http.Request) {
 			})
 			continue
 		}
-		ready = append(ready, unscheduledItem{
-			Slug:         p.Slug,
-			Name:         p.Name,
-			Series:       p.Series,
-			SizeBytes:    p.SizeBytes,
-			HasThumbnail: p.HasThumbnail,
-			ThumbnailURL: p.ThumbnailURL,
-			HasPost:      p.HasPost,
-			CreatedAt:    p.CreatedAt,
-		})
+		ready = append(ready, item)
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -332,6 +383,7 @@ func (s *Server) handleMMOUnscheduled(w http.ResponseWriter, r *http.Request) {
 		"unscheduledCount":   len(ready),
 		"alreadyPostedCount": len(alreadyPosted),
 		"projects":           ready,
+		"allVideos":          allVideos,
 		"alreadyPosted":      alreadyPosted,
 	})
 }

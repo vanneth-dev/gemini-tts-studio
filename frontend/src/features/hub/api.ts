@@ -721,6 +721,8 @@ export interface MMOUnscheduledProject {
   thumbnailUrl?: string;
   hasPost: boolean;
   createdAt?: string;
+  postedPlatforms?: string[];
+  postedStatus?: string;
 }
 
 export interface MMOAlreadyPostedProject {
@@ -737,6 +739,7 @@ export async function getMMOUnscheduled(): Promise<{
   unscheduledCount: number;
   alreadyPostedCount: number;
   projects: MMOUnscheduledProject[];
+  allVideos: MMOUnscheduledProject[];
   alreadyPosted: MMOAlreadyPostedProject[];
 }> {
   const { data } = await publicApi.get<{
@@ -744,6 +747,7 @@ export async function getMMOUnscheduled(): Promise<{
     unscheduledCount: number;
     alreadyPostedCount?: number;
     projects: MMOUnscheduledProject[];
+    allVideos?: MMOUnscheduledProject[];
     alreadyPosted?: MMOAlreadyPostedProject[];
   }>("/mmo/unscheduled");
   return {
@@ -751,6 +755,7 @@ export async function getMMOUnscheduled(): Promise<{
     unscheduledCount: data.unscheduledCount ?? 0,
     alreadyPostedCount: data.alreadyPostedCount ?? (data.alreadyPosted?.length ?? 0),
     projects: data.projects ?? [],
+    allVideos: data.allVideos ?? data.projects ?? [],
     alreadyPosted: data.alreadyPosted ?? [],
   };
 }
