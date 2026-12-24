@@ -81,7 +81,7 @@ function TableSkeleton({ cols, rows = 5 }: { cols: number; rows?: number }) {
         <tr key={rowIdx} className="animate-pulse">
           {Array.from({ length: cols }).map((__, colIdx) => (
             <td key={colIdx} className="px-4 py-3">
-              <div className="h-3.5 rounded-[2px] bg-[#E4E4E7] w-3/4" />
+              <div className="h-3.5 rounded-[2px] bg-[var(--studio-border)] w-3/4" />
             </td>
           ))}
         </tr>
@@ -265,18 +265,23 @@ export const AuditLogsPage: React.FC = () => {
       </div>
 
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-semibold tracking-tight text-[var(--studio-ink)]">
-              Logs &amp; Activity Intelligence
-            </h1>
-            <span className="hidden sm:inline-block px-2 py-0.5 rounded-[2px] bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[11px] font-mono text-[var(--studio-muted)]">
-              {dbPath}
-            </span>
+        <div className="flex items-start gap-3">
+          <div className="h-9 w-9 rounded-[3px] bg-[#F1F5F9] border border-[#CBD5E1] flex items-center justify-center shrink-0 mt-0.5">
+            <Activity className="h-4.5 w-4.5 text-[#475569]" />
           </div>
-          <p className="text-[13px] text-[var(--studio-muted)] max-w-2xl">
-            Track feature adoption across browser sessions and AI agents to decide what to keep, improve, or retire.
-          </p>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight text-[var(--studio-ink)]">
+                Logs &amp; Activity Intelligence
+              </h1>
+              <span className="hidden sm:inline-block px-2 py-0.5 rounded-[2px] bg-[var(--studio-surface)] border border-[var(--studio-border)] text-[11px] font-mono text-[var(--studio-muted)]">
+                {dbPath}
+              </span>
+            </div>
+            <p className="text-[13px] text-[var(--studio-muted)] max-w-2xl">
+              Track feature adoption across browser sessions and AI agents to decide what to keep, improve, or retire.
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -289,7 +294,7 @@ export const AuditLogsPage: React.FC = () => {
                 id="activity-window"
                 value={days}
                 onChange={(e) => setDays(Number(e.target.value))}
-                className="h-8 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-[var(--studio-surface)] text-xs font-medium text-[var(--studio-ink)] hover:border-[#A1A1AA] transition-colors"
+                className="h-8 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-[var(--studio-surface)] text-xs font-medium text-[var(--studio-ink)] transition-colors"
               >
                 <option value={7}>Last 7 days</option>
                 <option value={14}>Last 14 days</option>

@@ -12,14 +12,14 @@
 
 @layer base {
   :root {
-    --studio-bg: #eef2f7;
+    --studio-bg: #ffffff;
     --studio-surface: #ffffff;
-    --studio-surface-subtle: #f5f7fb;
+    --studio-surface-subtle: #f6f7fc;
     --studio-ink: #0f172a;
     --studio-secondary: #334155;
     --studio-muted: #526071;
-    --studio-border: #dce3ee;
-    --studio-border-strong: #c5d0e0;
+    --studio-border: #d8ddef;
+    --studio-border-strong: #c2cae4;
     --studio-primary: #4f46e5;
     --studio-primary-hover: #4338ca;
     --studio-accent: #2563eb;

@@ -7,10 +7,12 @@ import {
   FileCode,
   FileText,
   Film,
+  FolderKanban,
   FolderOpen,
   MessageSquareText,
   RotateCcw,
   Search,
+  Send,
 } from "lucide-react";
 import { formatBytes, type StudioProject } from "../../../shared/types/studio";
 import {
@@ -63,25 +65,29 @@ type SortOption =
   | "name_asc"
   | "size_desc";
 
+type AssetTab = "video" | "post" | "storyboard" | "captions";
+
+const ASSET_TABS: ReadonlyArray<{
+  id: AssetTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: "video", label: "Video Preview", icon: Film },
+  { id: "post", label: "post.txt", icon: MessageSquareText },
+  { id: "storyboard", label: "storyboard.json", icon: FileCode },
+  { id: "captions", label: "captions.srt", icon: FileText },
+];
+
 function toTimestamp(iso?: string): number {
-  if (!iso) {
-    return 0;
-  }
+  if (!iso) return 0;
   const parsed = Date.parse(iso);
-  if (Number.isNaN(parsed)) {
-    return 0;
-  }
-  return parsed;
+  return Number.isNaN(parsed) ? 0 : parsed;
 }
 
 function formatShortDate(iso?: string): string {
-  if (!iso) {
-    return "";
-  }
+  if (!iso) return "";
   const parsed = Date.parse(iso);
-  if (Number.isNaN(parsed)) {
-    return "";
-  }
+  if (Number.isNaN(parsed)) return "";
   return new Date(parsed).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -90,23 +96,17 @@ function formatShortDate(iso?: string): string {
 }
 
 function matchesStatus(project: StudioProject, status: StatusFilter): boolean {
-  if (status === "with_video") {
-    return project.hasVideo;
-  } else if (status === "with_storyboard") {
-    return project.hasStoryboard;
-  } else if (status === "with_captions") {
-    return project.hasCaptions;
-  } else if (status === "draft_only") {
-    return !project.hasVideo;
-  } else {
-    return true;
-  }
+  if (status === "with_video") return project.hasVideo;
+  if (status === "with_storyboard") return project.hasStoryboard;
+  if (status === "with_captions") return project.hasCaptions;
+  if (status === "draft_only") return !project.hasVideo;
+  return true;
 }
 
 function compareProjects(
   a: StudioProject,
   b: StudioProject,
-  sortBy: SortOption
+  sortBy: SortOption,
 ): number {
   const aName = a.name || a.slug;
   const bName = b.name || b.slug;
@@ -115,33 +115,23 @@ function compareProjects(
     const diff =
       toTimestamp(b.createdAt || b.updatedAt) -
       toTimestamp(a.createdAt || a.updatedAt);
-    if (diff !== 0) {
-      return diff;
-    }
-    return aName.localeCompare(bName);
-  } else if (sortBy === "created_asc") {
+    return diff !== 0 ? diff : aName.localeCompare(bName);
+  }
+  if (sortBy === "created_asc") {
     const diff =
       toTimestamp(a.createdAt || a.updatedAt) -
       toTimestamp(b.createdAt || b.updatedAt);
-    if (diff !== 0) {
-      return diff;
-    }
-    return aName.localeCompare(bName);
-  } else if (sortBy === "updated_desc") {
+    return diff !== 0 ? diff : aName.localeCompare(bName);
+  }
+  if (sortBy === "updated_desc") {
     const diff = toTimestamp(b.updatedAt) - toTimestamp(a.updatedAt);
-    if (diff !== 0) {
-      return diff;
-    }
-    return aName.localeCompare(bName);
-  } else if (sortBy === "name_asc") {
-    return aName.localeCompare(bName);
-  } else {
-    const diff = b.sizeBytes - a.sizeBytes;
-    if (diff !== 0) {
-      return diff;
-    }
+    return diff !== 0 ? diff : aName.localeCompare(bName);
+  }
+  if (sortBy === "name_asc") {
     return aName.localeCompare(bName);
   }
+  const diff = b.sizeBytes - a.sizeBytes;
+  return diff !== 0 ? diff : aName.localeCompare(bName);
 }
 
 export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
@@ -153,12 +143,17 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
   const [seriesFilter, setSeriesFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [sortBy, setSortBy] = useState<SortOption>("created_desc");
-  const [tab, setTab] = useState<"video" | "post" | "storyboard" | "captions">("video");
+  const [tab, setTab] = useState<AssetTab>("video");
   const [assetText, setAssetText] = useState<string>("");
   const [assetAvailable, setAssetAvailable] = useState<boolean>(false);
   const [copiedKey, setCopiedKey] = useState<"mp4" | "cmd" | "asset" | null>(null);
   const [folderError, setFolderError] = useState<string | null>(null);
   const [folderCommand, setFolderCommand] = useState<string | null>(null);
+
+  const renderedCount = useMemo(
+    () => projects.filter((p) => p.hasVideo).length,
+    [projects],
+  );
 
   const seriesPills = useMemo<SeriesPill[]>(() => {
     const seriesCounts = new Map<string, number>();
@@ -166,8 +161,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
 
     for (const project of projects) {
       if (project.series.length > 0) {
-        const prev = seriesCounts.get(project.series) ?? 0;
-        seriesCounts.set(project.series, prev + 1);
+        seriesCounts.set(project.series, (seriesCounts.get(project.series) ?? 0) + 1);
       } else {
         standaloneCount += 1;
       }
@@ -179,7 +173,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
     ];
 
     const sortedSeries = Array.from(seriesCounts.keys()).sort((a, b) =>
-      a.localeCompare(b)
+      a.localeCompare(b),
     );
     for (const seriesName of sortedSeries) {
       pills.push({
@@ -196,26 +190,19 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
     const normalizedQuery = query.trim().toLowerCase();
     const matched = projects.filter((project) => {
       if (seriesFilter === "standalone") {
-        if (project.series.length > 0) {
-          return false;
-        }
+        if (project.series.length > 0) return false;
       } else if (seriesFilter !== "all") {
-        if (project.series !== seriesFilter) {
-          return false;
-        }
+        if (project.series !== seriesFilter) return false;
       }
 
-      if (!matchesStatus(project, statusFilter)) {
-        return false;
-      }
+      if (!matchesStatus(project, statusFilter)) return false;
 
-      if (normalizedQuery.length === 0) {
-        return true;
-      }
-      const inSlug = project.slug.toLowerCase().includes(normalizedQuery);
-      const inName = project.name.toLowerCase().includes(normalizedQuery);
-      const inSeries = project.series.toLowerCase().includes(normalizedQuery);
-      return inSlug || inName || inSeries;
+      if (normalizedQuery.length === 0) return true;
+      return (
+        project.slug.toLowerCase().includes(normalizedQuery) ||
+        project.name.toLowerCase().includes(normalizedQuery) ||
+        project.series.toLowerCase().includes(normalizedQuery)
+      );
     });
 
     return [...matched].sort((a, b) => compareProjects(a, b, sortBy));
@@ -224,9 +211,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
   const selected = useMemo<StudioProject | null>(() => {
     if (routeSlug.length > 0) {
       const matched = projects.find((p) => p.slug === routeSlug);
-      if (matched) {
-        return matched;
-      }
+      if (matched) return matched;
     }
     return filtered[0] ?? null;
   }, [filtered, projects, routeSlug]);
@@ -293,19 +278,13 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
 
   const handleCopyText = async (
     value: string,
-    key: "mp4" | "cmd" | "asset"
+    key: "mp4" | "cmd" | "asset",
   ): Promise<void> => {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedKey(key);
       window.setTimeout(() => {
-        setCopiedKey((prev) => {
-          if (prev === key) {
-            return null;
-          } else {
-            return prev;
-          }
-        });
+        setCopiedKey((prev) => (prev === key ? null : prev));
       }, 1800);
     } catch {
       return;
@@ -329,23 +308,15 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
     statusFilter !== "all" ||
     sortBy !== "created_desc";
 
-  let selectedVideoUrl = "";
-  let selectedCaptionsUrl = "";
-  let downloadBaseName = "";
-  let selectedDateLabel = "";
-  let selectedVideoPath = "";
-
-  if (selected) {
-    if (selected.hasVideo) {
-      selectedVideoUrl = projectMediaUrl(selected.slug, "video");
-    }
-    if (selected.hasCaptions) {
-      selectedCaptionsUrl = projectMediaUrl(selected.slug, "captions");
-    }
-    downloadBaseName = selected.name || selected.slug;
-    selectedDateLabel = formatShortDate(selected.createdAt || selected.updatedAt);
-    selectedVideoPath = selected.videoPath ?? "";
-  }
+  const selectedVideoUrl =
+    selected && selected.hasVideo ? projectMediaUrl(selected.slug, "video") : "";
+  const selectedCaptionsUrl =
+    selected && selected.hasCaptions ? projectMediaUrl(selected.slug, "captions") : "";
+  const downloadBaseName = selected ? selected.name || selected.slug : "";
+  const selectedDateLabel = selected
+    ? formatShortDate(selected.createdAt || selected.updatedAt)
+    : "";
+  const selectedVideoPath = selected?.videoPath ?? "";
 
   const renderPreviewContent = (): React.ReactNode => {
     if (tab !== "video") {
@@ -353,15 +324,15 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
       let copyLabel = "Copy Post";
       if (tab === "storyboard") {
         fileLabel = "storyboard.json";
-        copyLabel = "Copy Text";
+        copyLabel = "Copy JSON";
       } else if (tab === "captions") {
         fileLabel = "captions.srt";
-        copyLabel = "Copy Text";
+        copyLabel = "Copy SRT";
       }
 
       if (!assetAvailable) {
         return (
-          <div className="py-12 text-center text-sm text-[#6B7280] bg-[#F9FAFB] rounded-[4px] border border-[#E5E7EB]">
+          <div className="py-14 text-center text-xs text-[var(--studio-muted)] bg-[var(--studio-surface-subtle)] rounded-[3px] border border-[var(--studio-border)]">
             {assetText}
           </div>
         );
@@ -369,134 +340,152 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
 
       return (
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB]">
-            <span className="text-xs font-medium text-[#374151]">{fileLabel}</span>
+          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)]">
+            <span className="text-xs font-mono font-medium text-[var(--studio-secondary)]">
+              {fileLabel}
+            </span>
             <button
               type="button"
               onClick={() => void handleCopyText(assetText, "asset")}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F3F4F6] text-[#14171F]"
+              className="h-7 inline-flex items-center gap-1.5 px-2.5 text-xs font-medium rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] transition-colors"
             >
               {copiedKey === "asset" ? (
-                <Check className="h-3.5 w-3.5 text-[#16A34A]" />
+                <Check className="h-3.5 w-3.5 text-[var(--studio-success-ink)]" />
               ) : (
                 <Copy className="h-3.5 w-3.5" />
               )}
-              {copiedKey === "asset" ? "Copied!" : copyLabel}
+              {copiedKey === "asset" ? "Copied" : copyLabel}
             </button>
           </div>
           {tab === "post" ? (
-            <div className="p-3 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] text-[#14171F] text-sm whitespace-pre-wrap leading-relaxed max-h-[calc(100vh-260px)] overflow-auto">
+            <div className="p-4 rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-[var(--studio-ink)] text-[13px] whitespace-pre-wrap leading-relaxed max-h-[calc(100vh-300px)] overflow-auto">
               {assetText}
             </div>
           ) : (
-            <pre className="p-3 rounded-[4px] bg-[#0F1115] text-[#F5F7FA] text-xs overflow-auto max-h-[calc(100vh-260px)] leading-relaxed">
+            <pre className="p-4 rounded-[3px] bg-[#0F172A] text-[#F1F5F9] text-xs font-mono overflow-auto max-h-[calc(100vh-300px)] leading-relaxed">
               {assetText}
             </pre>
           )}
         </div>
       );
     }
+
     if (selectedVideoUrl.length > 0) {
       return (
-        <div className="flex justify-center bg-[#0F1115] rounded-[4px] p-2.5">
+        <div className="flex justify-center bg-[#0F172A] rounded-[3px] p-3 border border-[var(--studio-border)]">
           <video
             key={selectedVideoUrl}
             controls
             src={selectedVideoUrl}
-            className="max-h-[calc(100vh-260px)] rounded-[2px]"
+            className="max-h-[calc(100vh-300px)] rounded-[2px]"
           />
         </div>
       );
     }
+
     return (
-      <div className="py-12 text-center text-xs text-[#6B7280] bg-[#F9FAFB] rounded-[4px] border border-[#E5E7EB]">
+      <div className="py-14 text-center text-xs text-[var(--studio-muted)] bg-[var(--studio-surface-subtle)] rounded-[3px] border border-[var(--studio-border)]">
         No rendered output/video.mp4 found for this project.
       </div>
     );
   };
 
   return (
-    <div className="space-y-3">
-      <div>
-        <h2 className="text-base font-semibold tracking-tight">Projects & MP4 Player</h2>
-        <p className="text-xs text-[#6B7280] mt-0.5">
-          Browse studio/projects/, preview rendered MP4s, inspect post.txt, storyboard.json and Khmer SRT.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex items-start gap-3">
+          <div className="h-9 w-9 rounded-[3px] bg-[#FFFBEB] border border-[#FDE68A] flex items-center justify-center shrink-0 mt-0.5">
+            <FolderKanban className="h-4.5 w-4.5 text-[#D97706]" />
+          </div>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-[var(--studio-ink)]">
+              Media Library
+            </h1>
+            <p className="text-[13px] text-[var(--studio-muted)] mt-0.5">
+              Browse local projects, preview rendered MP4 reels, and inspect captions or storyboards.
+            </p>
+          </div>
+        </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
-        <div className="studio-card p-3 flex flex-col">
-          <div className="flex flex-wrap gap-1 mb-2">
-            {seriesPills.map((pill) => {
-              const isActive = seriesFilter === pill.id;
-              return (
-                <button
-                  key={pill.id}
-                  type="button"
-                  onClick={() => setSeriesFilter(pill.id)}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-[4px] border transition-colors ${
-                    isActive
-                      ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]"
-                      : "bg-white border-[#E5E7EB] text-[#4B5563] hover:bg-[#F9FAFB]"
-                  }`}
-                >
-                  <span>{pill.label}</span>
-                  <span
-                    className={`text-[10px] px-1 rounded-[2px] ${
+        <div className="flex items-center gap-2 text-xs text-[var(--studio-muted)] tabular-nums">
+          <span className="px-2.5 py-1 rounded-[3px] bg-white border border-[var(--studio-border)] font-medium text-[var(--studio-secondary)]">
+            {projects.length} projects
+          </span>
+          <span className="px-2.5 py-1 rounded-[3px] bg-[var(--studio-success-bg)] border border-[var(--studio-success-border)] font-medium text-[var(--studio-success-ink)]">
+            {renderedCount} rendered MP4
+          </span>
+        </div>
+      </header>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <aside className="lg:col-span-4 studio-card overflow-hidden flex flex-col">
+          <div className="p-3 border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] space-y-2.5">
+            <div className="flex flex-wrap gap-1">
+              {seriesPills.map((pill) => {
+                const isActive = seriesFilter === pill.id;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setSeriesFilter(pill.id)}
+                    className={`inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium rounded-[2px] border transition-colors ${
                       isActive
-                        ? "bg-[#DBEAFE] text-[#1E40AF]"
-                        : "bg-[#F3F4F6] text-[#6B7280]"
+                        ? "bg-[var(--studio-indigo-soft)] border-[var(--studio-indigo-border)] text-[var(--studio-indigo-ink)]"
+                        : "bg-white border-[var(--studio-border)] text-[var(--studio-secondary)] hover:bg-[var(--studio-surface-subtle)]"
                     }`}
                   >
-                    {pill.count}
-                  </span>
+                    <span>{pill.label}</span>
+                    <span className="text-[10px] font-mono tabular-nums opacity-75">
+                      {pill.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="relative">
+              <Search className="h-3.5 w-3.5 text-[var(--studio-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search projects or series..."
+                className="w-full h-8 pl-8 pr-2.5 text-xs rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-[var(--studio-ink)] placeholder:text-[var(--studio-muted)]"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <SearchableSelect
+                options={STATUS_OPTIONS}
+                value={statusFilter}
+                onChange={(val) => setStatusFilter(val as StatusFilter)}
+                searchPlaceholder="Filter status..."
+              />
+              <SearchableSelect
+                options={SORT_OPTIONS}
+                value={sortBy}
+                onChange={(val) => setSortBy(val as SortOption)}
+                searchPlaceholder="Sort by..."
+              />
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-[var(--studio-muted)] pt-0.5 tabular-nums">
+              <span>
+                Showing {filtered.length} of {projects.length}
+              </span>
+              {hasCustomFilters && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="inline-flex items-center gap-1 font-medium text-[var(--studio-primary)] hover:underline"
+                >
+                  <RotateCcw className="h-3 w-3" /> Reset
                 </button>
-              );
-            })}
+              )}
+            </div>
           </div>
 
-          <div className="relative mb-2">
-            <Search className="h-3.5 w-3.5 text-[#9CA3AF] absolute left-2.5 top-2" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter projects..."
-              className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-md border border-[#D8DCE6] focus:outline-none focus:border-[#3B82F6]"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-1.5 mb-2">
-            <SearchableSelect
-              options={STATUS_OPTIONS}
-              value={statusFilter}
-              onChange={(val) => setStatusFilter(val as StatusFilter)}
-              searchPlaceholder="Filter status..."
-            />
-            <SearchableSelect
-              options={SORT_OPTIONS}
-              value={sortBy}
-              onChange={(val) => setSortBy(val as SortOption)}
-              searchPlaceholder="Sort by..."
-            />
-          </div>
-
-          <div className="flex items-center justify-between text-[11px] text-[#6B7280] pb-1.5 border-b border-[#F3F4F6]">
-            <span>
-              {filtered.length} of {projects.length} projects
-            </span>
-            {hasCustomFilters && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="inline-flex items-center gap-1 font-medium text-[#2563EB] hover:underline"
-              >
-                <RotateCcw className="h-3 w-3" /> Reset
-              </button>
-            )}
-          </div>
-
-          <div className="divide-y divide-[#F3F4F6] overflow-y-auto max-h-[calc(100vh-180px)]">
+          <div className="divide-y divide-[var(--studio-border)] overflow-y-auto max-h-[calc(100vh-280px)]">
             {filtered.map((project) => {
               const isSelected = selected?.slug === project.slug;
               const dateLabel = formatShortDate(project.createdAt || project.updatedAt);
@@ -505,135 +494,170 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                   key={project.slug}
                   type="button"
                   onClick={() => handleSelectProject(project)}
-                  className={`w-full text-left py-1.5 px-2 rounded-[4px] transition-colors ${
-                    isSelected ? "bg-[#EFF6FF]" : "hover:bg-[#F9FAFB]"
+                  className={`w-full text-left px-3 py-2.5 transition-colors ${
+                    isSelected
+                      ? "bg-[var(--studio-indigo-soft)]"
+                      : "hover:bg-[var(--studio-surface-subtle)]"
                   }`}
                 >
-                  <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`h-2 w-2 rounded-full shrink-0 ${
+                        project.hasVideo ? "bg-[#10B981]" : "bg-[#CBD5E1]"
+                      }`}
+                    />
                     {project.series.length > 0 && (
-                      <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] shrink-0">
+                      <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide rounded-[2px] bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A] shrink-0">
                         {project.series}
                       </span>
                     )}
-                    <span className="text-xs font-semibold truncate text-[#14171F]">
+                    <span
+                      className={`text-xs font-semibold truncate ${
+                        isSelected
+                          ? "text-[var(--studio-indigo-ink)]"
+                          : "text-[var(--studio-ink)]"
+                      }`}
+                    >
                       {project.name || project.slug}
                     </span>
                   </div>
-                  <div className="text-[11px] text-[#6B7280] mt-0.5 flex items-center justify-between gap-2">
+                  <div className="text-[11px] text-[var(--studio-muted)] mt-1 pl-4 flex items-center justify-between gap-2 tabular-nums">
                     <span className="flex items-center gap-1 min-w-0">
-                      <span>{project.hasVideo ? formatBytes(project.sizeBytes) : "No MP4"}</span>
+                      <span className="font-mono">
+                        {project.hasVideo ? formatBytes(project.sizeBytes) : "Draft"}
+                      </span>
                       {project.hasPost && (
-                        <span className="px-1 rounded-[2px] bg-[#ECFDF5] text-[#065F46]">
+                        <span className="px-1 py-0.5 text-[10px] rounded-[2px] bg-[var(--studio-success-bg)] text-[var(--studio-success-ink)]">
                           POST
                         </span>
                       )}
                       {project.hasStoryboard && (
-                        <span className="px-1 rounded-[2px] bg-[#EEF2FF] text-[#3730A3]">
+                        <span className="px-1 py-0.5 text-[10px] rounded-[2px] bg-[var(--studio-indigo-soft)] text-[var(--studio-indigo-ink)]">
                           JSON
                         </span>
                       )}
                       {project.hasCaptions && (
-                        <span className="px-1 rounded-[2px] bg-[#FEF9C3] text-[#854D0E]">
+                        <span className="px-1 py-0.5 text-[10px] rounded-[2px] bg-[var(--studio-warning-bg)] text-[var(--studio-warning-ink)]">
                           SRT
                         </span>
                       )}
                     </span>
                     {dateLabel.length > 0 && (
-                      <span className="text-[10px] text-[#9CA3AF] shrink-0">{dateLabel}</span>
+                      <span className="text-[10px] shrink-0">{dateLabel}</span>
                     )}
                   </div>
                 </button>
               );
             })}
             {filtered.length === 0 && (
-              <p className="text-xs text-[#6B7280] py-6 text-center">No matching projects.</p>
+              <div className="px-4 py-10 text-center">
+                <p className="text-xs font-medium text-[var(--studio-ink)]">
+                  No matching projects
+                </p>
+                {hasCustomFilters && (
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="mt-2 h-7 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-secondary)] hover:bg-[var(--studio-surface-subtle)]"
+                  >
+                    Clear Filters
+                  </button>
+                )}
+              </div>
             )}
           </div>
-        </div>
+        </aside>
 
-        <div className="lg:col-span-2 studio-card p-3">
+        <section className="lg:col-span-8 studio-card overflow-hidden">
           {!selected ? (
-            <p className="text-xs text-[#6B7280] py-10 text-center">
-              Select a project on the left to inspect it.
-            </p>
+            <div className="p-14 text-center">
+              <FolderKanban className="h-7 w-7 text-[var(--studio-muted)] mx-auto mb-2 opacity-60" />
+              <p className="text-sm font-medium text-[var(--studio-ink)]">
+                Select a project to inspect
+              </p>
+              <p className="text-xs text-[var(--studio-muted)] mt-1">
+                Choose any item from the library list to preview its MP4, caption text, or storyboard.
+              </p>
+            </div>
           ) : (
-            <div className="space-y-2.5">
-              <div className="space-y-2 pb-2.5 border-b border-[#E5E7EB]">
-                <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div className="p-4 border-b border-[var(--studio-border)] space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2 flex-wrap">
                       {selected.series.length > 0 && (
-                        <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]">
+                        <span className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide rounded-[2px] bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]">
                           {selected.series}
                         </span>
                       )}
-                      <h3 className="text-sm font-semibold truncate">
+                      <h2 className="text-base font-semibold text-[var(--studio-ink)] truncate">
                         {selected.name || selected.slug}
-                      </h3>
+                      </h2>
                     </div>
-                    <p className="text-[11px] text-[#6B7280] mt-0.5">
+                    <p className="text-xs font-mono text-[var(--studio-muted)] mt-1 tabular-nums">
                       studio/projects/{selected.slug}/
                       {selectedDateLabel.length > 0 ? ` · ${selectedDateLabel}` : ""}
+                      {selected.hasVideo ? ` · ${formatBytes(selected.sizeBytes)}` : ""}
                     </p>
                   </div>
+
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {selectedVideoPath.length > 0 && (
+                    {selected.hasVideo && (
                       <button
                         type="button"
-                        onClick={() => void handleCopyText(selectedVideoPath, "mp4")}
-                        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F9FAFB] text-[#374151]"
+                        onClick={() => navigate("/publish")}
+                        className="h-8 inline-flex items-center gap-1.5 px-3 text-xs font-medium rounded-[3px] bg-[var(--studio-primary)] hover:bg-[var(--studio-primary-hover)] text-white transition-colors"
                       >
-                        {copiedKey === "mp4" ? (
-                          <Check className="h-3.5 w-3.5 text-[#16A34A]" />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5" />
-                        )}
-                        {copiedKey === "mp4" ? "Copied MP4" : "Copy MP4"}
+                        <Send className="h-3.5 w-3.5" />
+                        Publish
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => handleOpenFolder(selected.slug)}
-                      className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F9FAFB] text-[#374151]"
+                      className="h-8 inline-flex items-center gap-1.5 px-2.5 text-xs font-medium rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] transition-colors"
                     >
-                      <FolderOpen className="h-3.5 w-3.5" /> Open Folder
+                      <FolderOpen className="h-3.5 w-3.5" />
+                      Open Folder
                     </button>
                     {selectedVideoUrl.length > 0 && (
                       <a
                         href={selectedVideoUrl}
                         download={`${downloadBaseName}.mp4`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-[4px] bg-[#3B82F6] text-white hover:bg-[#2563EB]"
+                        className="h-8 inline-flex items-center gap-1.5 px-2.5 text-xs font-medium rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] transition-colors"
                       >
-                        <Download className="h-3.5 w-3.5" /> MP4
+                        <Download className="h-3.5 w-3.5" />
+                        MP4
                       </a>
                     )}
                     {selectedCaptionsUrl.length > 0 && (
                       <a
                         href={selectedCaptionsUrl}
                         download={`${downloadBaseName}.srt`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border border-[#D8DCE6] hover:bg-[#F9FAFB]"
+                        className="h-8 inline-flex items-center gap-1.5 px-2.5 text-xs font-medium rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)] transition-colors"
                       >
-                        <Download className="h-3.5 w-3.5" /> SRT
+                        <Download className="h-3.5 w-3.5" />
+                        SRT
                       </a>
                     )}
                   </div>
                 </div>
 
                 {folderError && (
-                  <div className="px-2 py-1.5 rounded-[4px] bg-[#FFFBEB] border border-[#FDE68A] text-xs text-[#92400E] flex flex-wrap items-center justify-between gap-2">
+                  <div className="px-3 py-2 rounded-[3px] bg-[var(--studio-warning-bg)] border border-[var(--studio-warning-border)] text-xs text-[var(--studio-warning-ink)] flex flex-wrap items-center justify-between gap-2">
                     <span>{folderError}</span>
                     {folderCommand && (
                       <button
                         type="button"
                         onClick={() => void handleCopyText(folderCommand, "cmd")}
-                        className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-mono rounded-[4px] border border-[#F59E0B] bg-white hover:bg-[#FEF3C7] text-[#92400E]"
+                        className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-mono rounded-[2px] border border-[var(--studio-warning-border)] bg-white text-[var(--studio-warning-ink)]"
                       >
                         {copiedKey === "cmd" ? (
-                          <Check className="h-3 w-3 text-[#16A34A]" />
+                          <Check className="h-3 w-3 text-[var(--studio-success-ink)]" />
                         ) : (
                           <Copy className="h-3 w-3" />
                         )}
-                        {copiedKey === "cmd" ? "Copied command" : folderCommand}
+                        {copiedKey === "cmd" ? "Copied" : folderCommand}
                       </button>
                     )}
                   </div>
@@ -644,70 +668,63 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ projects }) => {
                     type="button"
                     onClick={() => void handleCopyText(selectedVideoPath, "mp4")}
                     title="Click to copy MP4 path"
-                    className="w-full flex items-center justify-between gap-2 px-2 py-1 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] hover:bg-[#F3F4F6] text-left transition-colors"
+                    className="w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] hover:border-[var(--studio-border-strong)] text-left transition-colors"
                   >
-                    <span className="text-[11px] font-mono text-[#374151] truncate">
-                      <span className="text-[#6B7280] mr-1.5">MP4:</span>
+                    <span className="text-[11px] font-mono text-[var(--studio-secondary)] truncate">
+                      <span className="text-[var(--studio-muted)] mr-1.5">MP4:</span>
                       {selectedVideoPath}
                     </span>
-                    <span className="text-[10px] text-[#6B7280] shrink-0">
-                      {copiedKey === "mp4" ? "Copied" : "Copy"}
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--studio-primary)] shrink-0">
+                      {copiedKey === "mp4" ? (
+                        <>
+                          <Check className="h-3 w-3 text-[var(--studio-success-ink)]" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          Copy Path
+                        </>
+                      )}
                     </span>
                   </button>
                 )}
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setTab("video")}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-[4px] border ${
-                    tab === "video"
-                      ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]"
-                      : "bg-white border-[#E5E7EB] text-[#4B5563]"
-                  }`}
+              <div className="p-4 space-y-3">
+                <div
+                  role="tablist"
+                  aria-label="Project asset tabs"
+                  className="inline-flex flex-wrap items-center gap-1 p-0.5 rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)]"
                 >
-                  <Film className="h-3.5 w-3.5" /> Video Preview
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab("post")}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-[4px] border ${
-                    tab === "post"
-                      ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]"
-                      : "bg-white border-[#E5E7EB] text-[#4B5563]"
-                  }`}
-                >
-                  <MessageSquareText className="h-3.5 w-3.5" /> post.txt
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab("storyboard")}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-[4px] border ${
-                    tab === "storyboard"
-                      ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]"
-                      : "bg-white border-[#E5E7EB] text-[#4B5563]"
-                  }`}
-                >
-                  <FileCode className="h-3.5 w-3.5" /> storyboard.json
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab("captions")}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-[4px] border ${
-                    tab === "captions"
-                      ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]"
-                      : "bg-white border-[#E5E7EB] text-[#4B5563]"
-                  }`}
-                >
-                  <FileText className="h-3.5 w-3.5" /> captions.srt
-                </button>
-              </div>
+                  {ASSET_TABS.map((t) => {
+                    const Icon = t.icon;
+                    const active = tab === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        role="tab"
+                        type="button"
+                        aria-selected={active}
+                        onClick={() => setTab(t.id)}
+                        className={`h-7 inline-flex items-center gap-1.5 px-2.5 text-xs font-medium rounded-[2px] transition-colors ${
+                          active
+                            ? "bg-[var(--studio-primary)] text-white"
+                            : "text-[var(--studio-secondary)] hover:bg-white hover:text-[var(--studio-ink)]"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </div>
 
-              {renderPreviewContent()}
+                {renderPreviewContent()}
+              </div>
             </div>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );
