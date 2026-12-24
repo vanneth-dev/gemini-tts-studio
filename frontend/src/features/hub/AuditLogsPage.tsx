@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -8,10 +8,12 @@ import {
   Copy,
   Database,
   RefreshCw,
+  RotateCcw,
   Search,
   Sparkles,
   Trash2,
   User,
+  X,
   XCircle,
 } from "lucide-react";
 import { extractErrorMessage } from "../../shared/types/studio";
@@ -27,39 +29,65 @@ import {
 
 type LogsTab = "usage" | "activity" | "publish";
 
-function recommendationBadge(rec: string): { label: string; cls: string } {
+const TABS: ReadonlyArray<{
+  id: LogsTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: "usage", label: "Feature Usage & AI Brief", icon: Sparkles },
+  { id: "activity", label: "Activity Stream", icon: Activity },
+  { id: "publish", label: "Publish Audit", icon: Database },
+];
+
+function getRecommendationMeta(rec: string): { label: string; cls: string } {
   switch (rec) {
     case "improve_high_usage":
       return {
         label: "High Usage · Improve",
-        cls: "bg-blue-50 text-blue-700 border-blue-200",
+        cls: "bg-[var(--studio-accent-soft)] text-[var(--studio-accent)] border-[#BFDBFE]",
       };
     case "fix_errors":
       return {
-        label: "High Errors · Fix First",
-        cls: "bg-red-50 text-red-700 border-red-200",
+        label: "Fix Errors First",
+        cls: "bg-[var(--studio-danger-bg)] text-[var(--studio-danger-ink)] border-[var(--studio-danger-border)]",
       };
     case "keep":
       return {
         label: "Active · Keep",
-        cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        cls: "bg-[var(--studio-success-bg)] text-[var(--studio-success-ink)] border-[var(--studio-success-border)]",
       };
     case "low_usage":
       return {
         label: "Low Usage · Review",
-        cls: "bg-amber-50 text-amber-800 border-amber-200",
+        cls: "bg-[var(--studio-warning-bg)] text-[var(--studio-warning-ink)] border-[var(--studio-warning-border)]",
       };
     case "unused_delete_candidate":
       return {
-        label: "0 Usage · Delete / Hide",
-        cls: "bg-slate-100 text-slate-600 border-slate-200",
+        label: "0 Usage · Prune",
+        cls: "bg-[#F3F4F6] text-[#374151] border-[#D1D5DB]",
       };
     default:
       return {
         label: rec,
-        cls: "bg-slate-100 text-slate-700 border-slate-200",
+        cls: "bg-[#F3F4F6] text-[#374151] border-[#D1D5DB]",
       };
   }
+}
+
+function TableSkeleton({ cols, rows = 5 }: { cols: number; rows?: number }) {
+  return (
+    <>
+      {Array.from({ length: rows }).map((_, rowIdx) => (
+        <tr key={rowIdx} className="animate-pulse">
+          {Array.from({ length: cols }).map((__, colIdx) => (
+            <td key={colIdx} className="px-4 py-3">
+              <div className="h-3.5 rounded bg-[#E5E7EB] w-3/4" />
+            </td>
+          ))}
+        </tr>
+      ))}
+    </>
+  );
 }
 
 export const AuditLogsPage: React.FC = () => {
@@ -67,27 +95,30 @@ export const AuditLogsPage: React.FC = () => {
   const [dbPath, setDbPath] = useState<string>("studio/studio.db");
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string>("");
   const [copiedBrief, setCopiedBrief] = useState(false);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
-  // Feature Usage Summary state
   const [days, setDays] = useState<number>(30);
   const [totalEvents, setTotalEvents] = useState(0);
   const [features, setFeatures] = useState<FeatureUsageStat[]>([]);
   const [agentBrief, setAgentBrief] = useState("");
 
-  // Activity stream state
   const [activityLogs, setActivityLogs] = useState<ActivityLogEntry[]>([]);
   const [actQuery, setActQuery] = useState("");
   const [actFeature, setActFeature] = useState("all");
   const [actActor, setActActor] = useState("all");
   const [actEventType, setActEventType] = useState("all");
 
-  // Publish audit logs state
   const [publishLogs, setPublishLogs] = useState<AuditLogEntry[]>([]);
   const [pubQuery, setPubQuery] = useState("");
   const [pubPlatform, setPubPlatform] = useState("all");
   const [pubAction, setPubAction] = useState("all");
   const [pubStatus, setPubStatus] = useState("all");
+
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const cancelResetBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -143,26 +174,81 @@ export const AuditLogsPage: React.FC = () => {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (!confirmResetOpen) return;
+    cancelResetBtnRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setConfirmResetOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [confirmResetOpen]);
+
+  const handleTabKeyDown = (e: React.KeyboardEvent, idx: number) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const nextIdx =
+      e.key === "ArrowRight"
+        ? (idx + 1) % TABS.length
+        : (idx - 1 + TABS.length) % TABS.length;
+    setTab(TABS[nextIdx].id);
+    tabRefs.current[nextIdx]?.focus();
+  };
+
   const handleCopyBrief = async () => {
     if (!agentBrief) return;
     try {
       await navigator.clipboard.writeText(agentBrief);
       setCopiedBrief(true);
-      window.setTimeout(() => setCopiedBrief(false), 2500);
+      setStatusMessage("AI Agent usage brief copied to clipboard.");
+      window.setTimeout(() => {
+        setCopiedBrief(false);
+        setStatusMessage("");
+      }, 2500);
     } catch {
-      setErrorMsg("Clipboard copy failed. You can copy from the report box below.");
+      setErrorMsg("Clipboard copy was blocked. Select and copy from the brief panel below.");
     }
   };
 
-  const handleClearActivity = async () => {
-    if (!window.confirm("Reset all tracked activity & feature usage stats?")) return;
+  const handleConfirmReset = async () => {
+    setResetting(true);
     try {
       await clearActivityLogs();
+      setConfirmResetOpen(false);
+      setStatusMessage("Activity statistics have been reset.");
       await load();
     } catch (err) {
       setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setResetting(false);
     }
   };
+
+  const resetActivityFilters = () => {
+    setActQuery("");
+    setActFeature("all");
+    setActActor("all");
+    setActEventType("all");
+  };
+
+  const resetPublishFilters = () => {
+    setPubQuery("");
+    setPubPlatform("all");
+    setPubAction("all");
+    setPubStatus("all");
+  };
+
+  const hasActiveActivityFilters =
+    actQuery.trim() !== "" ||
+    actFeature !== "all" ||
+    actActor !== "all" ||
+    actEventType !== "all";
+
+  const hasActivePublishFilters =
+    pubQuery.trim() !== "" ||
+    pubPlatform !== "all" ||
+    pubAction !== "all" ||
+    pubStatus !== "all";
 
   const unusedCount = features.filter(
     (f) => f.recommendation === "unused_delete_candidate" || f.recommendation === "low_usage",
@@ -173,117 +259,120 @@ export const AuditLogsPage: React.FC = () => {
   const errorHotspots = features.filter((f) => f.recommendation === "fix_errors").length;
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="studio-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <Activity className="h-4 w-4 text-[#2563EB]" />
-          <div>
-            <h1 className="text-sm font-semibold text-[#14171F] leading-tight">
+    <div className="space-y-6">
+      <div className="sr-only" role="status" aria-live="polite">
+        {statusMessage}
+      </div>
+
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-semibold tracking-tight text-[var(--studio-ink)]">
               Logs &amp; Activity Intelligence
-              <span className="ml-1.5 text-xs font-normal text-[#525866]">
-                · កំណត់ត្រាការប្រើប្រាស់សម្រាប់អ្នក &amp; AI Agents
-              </span>
             </h1>
-            <p className="text-[11px] text-[#6B7280] font-mono">
-              Source: {dbPath} · Tracks pages, UI clicks, API calls &amp; publish audits
-            </p>
+            <span className="hidden sm:inline-block px-2 py-0.5 rounded-md bg-[var(--studio-surface)] border border-[var(--studio-border)] text-xs font-mono text-[var(--studio-muted)]">
+              {dbPath}
+            </span>
           </div>
+          <p className="text-sm text-[var(--studio-muted)] max-w-2xl">
+            Track feature adoption across browser sessions and AI agents to decide what to keep, improve, or retire.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {tab !== "publish" && (
-            <select
-              value={days}
-              onChange={(e) => setDays(Number(e.target.value))}
-              className="px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs font-medium text-[#374151]"
-            >
-              <option value={7}>Last 7 days</option>
-              <option value={14}>Last 14 days</option>
-              <option value={30}>Last 30 days</option>
-              <option value={0}>All time</option>
-            </select>
-          )}
-
-          {tab === "usage" && (
-            <button
-              type="button"
-              onClick={() => void handleCopyBrief()}
-              disabled={!agentBrief}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#111827] hover:bg-[#1F2937] text-white text-xs font-medium disabled:opacity-50"
-            >
-              {copiedBrief ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  Copied for AI Agent
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  Copy Report for AI Agent
-                </>
-              )}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="activity-window" className="sr-only">
+                Time window
+              </label>
+              <select
+                id="activity-window"
+                value={days}
+                onChange={(e) => setDays(Number(e.target.value))}
+                className="h-9 px-3 rounded-md border border-[var(--studio-border-strong)] bg-[var(--studio-surface)] text-xs font-medium text-[var(--studio-ink)] hover:border-[#9CA3AF] transition-colors"
+              >
+                <option value={7}>Last 7 days</option>
+                <option value={14}>Last 14 days</option>
+                <option value={30}>Last 30 days</option>
+                <option value={0}>All time</option>
+              </select>
+            </div>
           )}
 
           <button
             type="button"
             onClick={() => void load()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F9FAFB] text-xs font-medium text-[#374151]"
+            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-md border border-[var(--studio-border-strong)] bg-[var(--studio-surface)] hover:bg-[var(--studio-surface-subtle)] active:bg-[#F3F4F6] text-xs font-medium text-[var(--studio-ink)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            Reload
+            Refresh
           </button>
-        </div>
-      </div>
 
-      {/* Mode Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-lg border border-[#E5E7EB] bg-white p-1 gap-1 text-xs">
-          <button
-            type="button"
-            onClick={() => setTab("usage")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium transition-colors ${
-              tab === "usage"
-                ? "bg-[#EFF6FF] text-[#1D4ED8]"
-                : "text-[#4B5563] hover:bg-[#F3F4F6]"
-            }`}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            Feature Usage &amp; AI Report
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("activity")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium transition-colors ${
-              tab === "activity"
-                ? "bg-[#EFF6FF] text-[#1D4ED8]"
-                : "text-[#4B5563] hover:bg-[#F3F4F6]"
-            }`}
-          >
-            <Activity className="h-3.5 w-3.5" />
-            My Activity Log
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("publish")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium transition-colors ${
-              tab === "publish"
-                ? "bg-[#EFF6FF] text-[#1D4ED8]"
-                : "text-[#4B5563] hover:bg-[#F3F4F6]"
-            }`}
-          >
-            <Database className="h-3.5 w-3.5" />
-            Publish Audit Logs
-          </button>
+          {tab === "usage" && (
+            <button
+              type="button"
+              onClick={() => void handleCopyBrief()}
+              disabled={!agentBrief}
+              className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-md bg-[var(--studio-ink)] hover:bg-[#1F2937] active:bg-[#030712] text-white text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              {copiedBrief ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-[#4ADE80]" />
+                  Copied Brief
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy AI Agent Brief
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[var(--studio-border)] pb-3">
+        <div
+          role="tablist"
+          aria-label="Log views"
+          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[var(--studio-surface)] border border-[var(--studio-border)]"
+        >
+          {TABS.map((t, idx) => {
+            const Icon = t.icon;
+            const selected = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                ref={(el) => {
+                  tabRefs.current[idx] = el;
+                }}
+                id={`tab-${t.id}`}
+                role="tab"
+                type="button"
+                aria-selected={selected}
+                aria-controls={`panel-${t.id}`}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => setTab(t.id)}
+                onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-md text-xs font-medium transition-colors ${
+                  selected
+                    ? "bg-[var(--studio-accent-soft)] text-[var(--studio-accent)]"
+                    : "text-[var(--studio-secondary)] hover:bg-[var(--studio-surface-subtle)] hover:text-[var(--studio-ink)]"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {t.label}
+              </button>
+            );
+          })}
         </div>
 
         {tab !== "publish" && (
           <button
             type="button"
-            onClick={() => void handleClearActivity()}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#E5E7EB] bg-white hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-xs text-[#6B7280]"
+            onClick={() => setConfirmResetOpen(true)}
+            className="h-8 self-start sm:self-auto inline-flex items-center gap-1.5 px-3 rounded-md border border-[var(--studio-border)] bg-[var(--studio-surface)] hover:bg-[var(--studio-danger-bg)] hover:text-[var(--studio-danger-ink)] hover:border-[var(--studio-danger-border)] text-xs font-medium text-[var(--studio-muted)] transition-colors"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Reset Activity Stats
@@ -292,142 +381,179 @@ export const AuditLogsPage: React.FC = () => {
       </div>
 
       {errorMsg && (
-        <div className="p-2.5 rounded-[4px] bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
-          {errorMsg}
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg bg-[var(--studio-danger-bg)] border border-[var(--studio-danger-border)] text-xs text-[var(--studio-danger-ink)]"
+        >
+          <span className="flex items-center gap-2 font-medium">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            {errorMsg}
+          </span>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-[var(--studio-danger-border)] text-[var(--studio-danger-ink)] hover:bg-[#FEE2E2] font-medium transition-colors"
+          >
+            <RotateCcw className="h-3 w-3" />
+            Retry
+          </button>
         </div>
       )}
 
-      {/* TAB 1: FEATURE USAGE & AI DECISION REPORT */}
       {tab === "usage" && (
-        <div className="space-y-4">
-          {/* Quick KPI Summary */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="studio-card p-3">
-              <div className="text-[11px] text-[#6B7280]">Total Tracked Events</div>
-              <div className="text-xl font-bold text-[#111827] mt-0.5 tabular-nums">
-                {totalEvents}
-              </div>
-              <div className="text-[10px] text-[#6B7280] mt-0.5">
-                Auto-logged pages + API calls
-              </div>
-            </div>
-            <div className="studio-card p-3">
-              <div className="text-[11px] text-[#6B7280]">High Usage (Improve)</div>
-              <div className="text-xl font-bold text-[#1D4ED8] mt-0.5 tabular-nums">
+        <section
+          id="panel-usage"
+          role="tabpanel"
+          aria-labelledby="tab-usage"
+          className="space-y-6"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <article className="studio-card p-4">
+              <p className="text-xs font-medium text-[var(--studio-muted)]">
+                Total Tracked Events
+              </p>
+              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[var(--studio-ink)] tabular-nums">
+                {totalEvents.toLocaleString()}
+              </p>
+              <p className="mt-1 text-xs text-[var(--studio-muted)]">
+                Browser visits &amp; API requests
+              </p>
+            </article>
+
+            <article className="studio-card p-4">
+              <p className="text-xs font-medium text-[var(--studio-muted)]">
+                High Usage (Improve)
+              </p>
+              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[var(--studio-accent)] tabular-nums">
                 {highUsageCount}
-              </div>
-              <div className="text-[10px] text-[#6B7280] mt-0.5">
-                Core features you rely on most
-              </div>
-            </div>
-            <div className="studio-card p-3">
-              <div className="text-[11px] text-[#6B7280]">Unused / Low (Delete)</div>
-              <div className="text-xl font-bold text-[#B45309] mt-0.5 tabular-nums">
+              </p>
+              <p className="mt-1 text-xs text-[var(--studio-muted)]">
+                Core workflows to invest in
+              </p>
+            </article>
+
+            <article className="studio-card p-4">
+              <p className="text-xs font-medium text-[var(--studio-muted)]">
+                Low / Zero Usage (Prune)
+              </p>
+              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[var(--studio-warning-ink)] tabular-nums">
                 {unusedCount}
-              </div>
-              <div className="text-[10px] text-[#6B7280] mt-0.5">
-                Candidates to prune or simplify
-              </div>
-            </div>
-            <div className="studio-card p-3">
-              <div className="text-[11px] text-[#6B7280]">Error Hotspots</div>
-              <div className="text-xl font-bold text-[#B91C1C] mt-0.5 tabular-nums">
+              </p>
+              <p className="mt-1 text-xs text-[var(--studio-muted)]">
+                Candidates to simplify or remove
+              </p>
+            </article>
+
+            <article className="studio-card p-4">
+              <p className="text-xs font-medium text-[var(--studio-muted)]">
+                Error Hotspots
+              </p>
+              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[var(--studio-danger-ink)] tabular-nums">
                 {errorHotspots}
-              </div>
-              <div className="text-[10px] text-[#6B7280] mt-0.5">
-                Features with &ge;25% error rate
-              </div>
+              </p>
+              <p className="mt-1 text-xs text-[var(--studio-muted)]">
+                Features with 25%+ error rate
+              </p>
+            </article>
+          </div>
+
+          <div className="studio-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-[var(--studio-ink)]">
+                Feature Adoption Matrix
+              </h2>
+              <span className="text-xs text-[var(--studio-muted)] tabular-nums">
+                {features.length} tracked modules
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[780px] text-left text-[13px]">
+                <thead className="bg-[var(--studio-surface-subtle)] border-b border-[var(--studio-border)] text-xs font-medium text-[var(--studio-muted)]">
+                  <tr>
+                    <th scope="col" className="px-4 py-2.5">Feature</th>
+                    <th scope="col" className="px-4 py-2.5 text-right">Total</th>
+                    <th scope="col" className="px-4 py-2.5 text-right">Pages</th>
+                    <th scope="col" className="px-4 py-2.5 text-right">APIs</th>
+                    <th scope="col" className="px-4 py-2.5 text-right">You / AI</th>
+                    <th scope="col" className="px-4 py-2.5 text-right">Errors</th>
+                    <th scope="col" className="px-4 py-2.5">Decision</th>
+                    <th scope="col" className="px-4 py-2.5">Rationale</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--studio-border)]">
+                  {loading ? (
+                    <TableSkeleton cols={8} rows={6} />
+                  ) : (
+                    features.map((f) => {
+                      const badge = getRecommendationMeta(f.recommendation);
+                      return (
+                        <tr
+                          key={f.feature}
+                          className="hover:bg-[var(--studio-surface-subtle)] transition-colors"
+                        >
+                          <td className="px-4 py-3">
+                            <div className="font-medium text-[var(--studio-ink)]">
+                              {f.label}
+                            </div>
+                            <div className="mt-0.5 text-xs font-mono text-[var(--studio-muted)]">
+                              {f.route || f.feature}
+                              {f.lastUsedAt && (
+                                <span className="ml-2 font-sans">
+                                  · Last used {new Date(f.lastUsedAt).toLocaleDateString()}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono font-semibold text-[var(--studio-ink)] tabular-nums">
+                            {f.totalEvents}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono text-[var(--studio-secondary)] tabular-nums">
+                            {f.pageViews}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono text-[var(--studio-secondary)] tabular-nums">
+                            {f.apiCalls}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono text-[var(--studio-secondary)] tabular-nums">
+                            {f.userEvents} / {f.agentEvents}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono tabular-nums">
+                            {f.errorCount > 0 ? (
+                              <span className="inline-flex items-center justify-end gap-1 text-[var(--studio-danger-ink)] font-semibold">
+                                <AlertTriangle className="h-3.5 w-3.5" />
+                                {f.errorCount}
+                              </span>
+                            ) : (
+                              <span className="text-[var(--studio-muted)]">0</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-medium ${badge.cls}`}
+                            >
+                              {badge.label}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-xs text-[var(--studio-secondary)] max-w-[280px]">
+                            {f.reason}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
 
-          {/* Feature Breakdown Table */}
-          <div className="studio-card overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#F9FAFB] border-b border-[#E5E7EB] text-[11px] text-[#525866]">
-                <tr>
-                  <th className="px-3 py-2 font-medium">Feature</th>
-                  <th className="px-3 py-2 font-medium text-right">Total</th>
-                  <th className="px-3 py-2 font-medium text-right">Pages</th>
-                  <th className="px-3 py-2 font-medium text-right">APIs</th>
-                  <th className="px-3 py-2 font-medium text-right">You / AI</th>
-                  <th className="px-3 py-2 font-medium text-right">Errors</th>
-                  <th className="px-3 py-2 font-medium">Decision</th>
-                  <th className="px-3 py-2 font-medium">Why</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F3F4F6]">
-                {loading ? (
-                  <tr>
-                    <td colSpan={8} className="px-3 py-8 text-center text-[#6B7280]">
-                      Analyzing feature usage...
-                    </td>
-                  </tr>
-                ) : (
-                  features.map((f) => {
-                    const badge = recommendationBadge(f.recommendation);
-                    return (
-                      <tr key={f.feature} className="hover:bg-[#F9FAFB] align-middle">
-                        <td className="px-3 py-2.5">
-                          <div className="font-semibold text-[#14171F]">{f.label}</div>
-                          <div className="text-[10px] font-mono text-[#6B7280]">
-                            {f.route || f.feature}
-                            {f.lastUsedAt && (
-                              <span className="ml-2">
-                                · last: {new Date(f.lastUsedAt).toLocaleDateString()}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-mono font-semibold text-[#111827]">
-                          {f.totalEvents}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-mono text-[#4B5563]">
-                          {f.pageViews}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-mono text-[#4B5563]">
-                          {f.apiCalls}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-mono text-[#4B5563]">
-                          {f.userEvents} / {f.agentEvents}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-mono">
-                          {f.errorCount > 0 ? (
-                            <span className="inline-flex items-center gap-1 text-red-600 font-semibold">
-                              <AlertTriangle className="h-3 w-3" />
-                              {f.errorCount}
-                            </span>
-                          ) : (
-                            <span className="text-[#9CA3AF]">0</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">
-                          <span
-                            className={`inline-flex px-2 py-0.5 rounded border text-[10px] font-semibold ${badge.cls}`}
-                          >
-                            {badge.label}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5 text-[11px] text-[#4B5563] max-w-[300px]">
-                          {f.reason}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* AI-Agent Ready Markdown Brief */}
-          <div className="studio-card p-3 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <section className="studio-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-xs font-semibold text-[#14171F]">
-                  AI Agent Decision Brief (Markdown)
+                <h2 className="text-sm font-semibold text-[var(--studio-ink)]">
+                  AI Agent Decision Brief
                 </h2>
-                <p className="text-[11px] text-[#6B7280]">
-                  Paste this into Gemini / Codex / Claude — or tell your AI agent to query{" "}
-                  <code className="px-1 py-0.5 bg-[#F3F4F6] rounded font-mono text-[10px]">
+                <p className="text-xs text-[var(--studio-muted)] mt-0.5">
+                  Copy into any coding agent or fetch directly from{" "}
+                  <code className="px-1.5 py-0.5 rounded bg-white border border-[var(--studio-border)] font-mono text-xs text-[var(--studio-ink)]">
                     GET /api/activity/summary?days={days}
                   </code>
                 </p>
@@ -435,290 +561,431 @@ export const AuditLogsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void handleCopyBrief()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#D8DCE6] bg-white hover:bg-[#F9FAFB] text-xs font-medium text-[#374151]"
+                disabled={!agentBrief}
+                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-md border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)] disabled:opacity-50 transition-colors"
               >
-                {copiedBrief ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                {copiedBrief ? "Copied" : "Copy"}
+                {copiedBrief ? (
+                  <Check className="h-3.5 w-3.5 text-[var(--studio-success-ink)]" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+                {copiedBrief ? "Copied" : "Copy Markdown"}
               </button>
             </div>
-            <pre className="p-3 rounded-md bg-[#0F172A] text-[#E2E8F0] text-[11px] font-mono overflow-x-auto max-h-64 whitespace-pre-wrap">
-              {agentBrief || "Loading report..."}
+            <pre className="p-4 bg-[var(--studio-surface)] text-[var(--studio-secondary)] text-xs font-mono leading-relaxed overflow-x-auto max-h-72 whitespace-pre-wrap">
+              {loading ? "Generating usage brief..." : agentBrief}
             </pre>
-          </div>
-        </div>
+          </section>
+        </section>
       )}
 
-      {/* TAB 2: MY ACTIVITY LOG STREAM */}
       {tab === "activity" && (
-        <div className="space-y-3">
-          <div className="studio-card p-3 flex flex-wrap items-center gap-2 text-xs">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="h-3.5 w-3.5 text-[#9CA3AF] absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={actQuery}
-                onChange={(e) => setActQuery(e.target.value)}
-                placeholder="Search action, path, or feature..."
-                className="w-full pl-8 pr-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs focus:outline-none focus:border-[#3B82F6]"
-              />
+        <section
+          id="panel-activity"
+          role="tabpanel"
+          aria-labelledby="tab-activity"
+          className="space-y-4"
+        >
+          <div className="studio-card p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="sm:col-span-2">
+              <label htmlFor="act-search" className="block text-xs font-medium text-[var(--studio-secondary)] mb-1">
+                Search Events
+              </label>
+              <div className="relative">
+                <Search className="h-3.5 w-3.5 text-[var(--studio-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="act-search"
+                  type="search"
+                  value={actQuery}
+                  onChange={(e) => setActQuery(e.target.value)}
+                  placeholder="Action, endpoint, or route..."
+                  className="w-full h-9 pl-9 pr-3 rounded-md border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)] placeholder:text-[var(--studio-muted)]"
+                />
+              </div>
             </div>
 
-            <select
-              value={actFeature}
-              onChange={(e) => setActFeature(e.target.value)}
-              className="px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs"
-            >
-              <option value="all">All Features</option>
-              <option value="overview">MMO Hub (Overview)</option>
-              <option value="video">Create Video</option>
-              <option value="publish">Publish &amp; Queue</option>
-              <option value="calendar">Calendar</option>
-              <option value="automation">Autopilot</option>
-              <option value="research">AI Research</option>
-              <option value="accounts">Channels</option>
-              <option value="projects">Library</option>
-              <option value="voice">Voice TTS</option>
-              <option value="analytics">Analytics</option>
-              <option value="memory">Memory Rules</option>
-              <option value="logs">Logs &amp; Activity</option>
-            </select>
+            <div>
+              <label htmlFor="act-feature" className="block text-xs font-medium text-[var(--studio-secondary)] mb-1">
+                Feature
+              </label>
+              <select
+                id="act-feature"
+                value={actFeature}
+                onChange={(e) => setActFeature(e.target.value)}
+                className="w-full h-9 px-2.5 rounded-md border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
+              >
+                <option value="all">All Features</option>
+                <option value="overview">MMO Hub (Overview)</option>
+                <option value="video">Create Video</option>
+                <option value="publish">Publish &amp; Queue</option>
+                <option value="calendar">Calendar</option>
+                <option value="automation">Autopilot</option>
+                <option value="research">AI Research</option>
+                <option value="accounts">Channels</option>
+                <option value="projects">Library</option>
+                <option value="voice">Voice TTS</option>
+                <option value="analytics">Analytics</option>
+                <option value="memory">Memory Rules</option>
+                <option value="logs">Logs &amp; Activity</option>
+              </select>
+            </div>
 
-            <select
-              value={actActor}
-              onChange={(e) => setActActor(e.target.value)}
-              className="px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs"
-            >
-              <option value="all">All Actors</option>
-              <option value="user">You (Browser)</option>
-              <option value="ai_agent">AI Agent / CLI</option>
-            </select>
+            <div>
+              <label htmlFor="act-actor" className="block text-xs font-medium text-[var(--studio-secondary)] mb-1">
+                Actor
+              </label>
+              <select
+                id="act-actor"
+                value={actActor}
+                onChange={(e) => setActActor(e.target.value)}
+                className="w-full h-9 px-2.5 rounded-md border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
+              >
+                <option value="all">All Actors</option>
+                <option value="user">You (Browser)</option>
+                <option value="ai_agent">AI Agent / CLI</option>
+              </select>
+            </div>
 
-            <select
-              value={actEventType}
-              onChange={(e) => setActEventType(e.target.value)}
-              className="px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs"
-            >
-              <option value="all">All Types</option>
-              <option value="page_view">Page Views</option>
-              <option value="api_call">API Calls</option>
-              <option value="ui_action">UI Actions</option>
-            </select>
+            <div>
+              <label htmlFor="act-type" className="block text-xs font-medium text-[var(--studio-secondary)] mb-1">
+                Event Type
+              </label>
+              <select
+                id="act-type"
+                value={actEventType}
+                onChange={(e) => setActEventType(e.target.value)}
+                className="w-full h-9 px-2.5 rounded-md border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
+              >
+                <option value="all">All Types</option>
+                <option value="page_view">Page Views</option>
+                <option value="api_call">API Calls</option>
+                <option value="ui_action">UI Actions</option>
+              </select>
+            </div>
           </div>
 
-          <div className="studio-card overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#F9FAFB] border-b border-[#E5E7EB] text-[11px] text-[#525866]">
-                <tr>
-                  <th className="px-3 py-2 font-medium">Time</th>
-                  <th className="px-3 py-2 font-medium">Actor</th>
-                  <th className="px-3 py-2 font-medium">Feature</th>
-                  <th className="px-3 py-2 font-medium">Type</th>
-                  <th className="px-3 py-2 font-medium">Action / Path</th>
-                  <th className="px-3 py-2 font-medium text-right">Status / Latency</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F3F4F6]">
-                {loading ? (
+          <div className="studio-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left text-[13px]">
+                <thead className="bg-[var(--studio-surface-subtle)] border-b border-[var(--studio-border)] text-xs font-medium text-[var(--studio-muted)]">
                   <tr>
-                    <td colSpan={6} className="px-3 py-8 text-center text-[#6B7280]">
-                      Loading activity stream...
-                    </td>
+                    <th scope="col" className="px-4 py-2.5">Timestamp</th>
+                    <th scope="col" className="px-4 py-2.5">Actor</th>
+                    <th scope="col" className="px-4 py-2.5">Feature</th>
+                    <th scope="col" className="px-4 py-2.5">Type</th>
+                    <th scope="col" className="px-4 py-2.5">Action / Route</th>
+                    <th scope="col" className="px-4 py-2.5 text-right">Status &amp; Latency</th>
                   </tr>
-                ) : activityLogs.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-3 py-8 text-center text-[#6B7280]">
-                      No activity recorded yet for this filter.
-                    </td>
-                  </tr>
-                ) : (
-                  activityLogs.map((item) => (
-                    <tr key={item.id} className="hover:bg-[#F9FAFB]">
-                      <td className="px-3 py-2 font-mono text-[10px] text-[#525866] whitespace-nowrap">
-                        {new Date(item.createdAt).toLocaleString()}
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        {item.actor === "ai_agent" ? (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 text-[10px] font-semibold">
-                            <Bot className="h-3 w-3" /> AI Agent
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-semibold">
-                            <User className="h-3 w-3" /> You
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        <span className="px-1.5 py-0.5 rounded bg-[#F3F4F6] text-[#374151] text-[10px] font-semibold uppercase">
-                          {item.feature}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 font-mono text-[10px] text-[#6B7280] whitespace-nowrap">
-                        {item.eventType}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-[11px] text-[#14171F]">
-                        {item.action}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-[10px] whitespace-nowrap">
-                        <span
-                          className={
-                            item.statusCode >= 400
-                              ? "text-red-600 font-semibold"
-                              : "text-emerald-700"
-                          }
-                        >
-                          {item.statusCode}
-                        </span>
-                        {item.durationMs > 0 && (
-                          <span className="text-[#6B7280] ml-1.5">{item.durationMs}ms</span>
+                </thead>
+                <tbody className="divide-y divide-[var(--studio-border)]">
+                  {loading ? (
+                    <TableSkeleton cols={6} rows={6} />
+                  ) : activityLogs.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-12 text-center">
+                        <p className="text-sm font-medium text-[var(--studio-ink)]">
+                          No activity events found
+                        </p>
+                        <p className="mt-1 text-xs text-[var(--studio-muted)]">
+                          {hasActiveActivityFilters
+                            ? "Try adjusting or clearing your active filters."
+                            : "Navigate through the dashboard or run API calls to populate this stream."}
+                        </p>
+                        {hasActiveActivityFilters && (
+                          <button
+                            type="button"
+                            onClick={resetActivityFilters}
+                            className="mt-3 h-8 px-3 rounded-md border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)]"
+                          >
+                            Clear Filters
+                          </button>
                         )}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    activityLogs.map((item) => (
+                      <tr
+                        key={item.id}
+                        className="hover:bg-[var(--studio-surface-subtle)] transition-colors"
+                      >
+                        <td className="px-4 py-2.5 font-mono text-xs text-[var(--studio-muted)] whitespace-nowrap tabular-nums">
+                          {new Date(item.createdAt).toLocaleString()}
+                        </td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">
+                          {item.actor === "ai_agent" ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#E9D5FF] bg-[#FAF5FF] text-[#6B21A8] text-xs font-medium">
+                              <Bot className="h-3.5 w-3.5" /> AI Agent
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#BFDBFE] bg-[var(--studio-accent-soft)] text-[var(--studio-accent)] text-xs font-medium">
+                              <User className="h-3.5 w-3.5" /> You
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded-md bg-[#F3F4F6] text-[var(--studio-secondary)] text-xs font-medium">
+                            {item.feature}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 font-mono text-xs text-[var(--studio-muted)] whitespace-nowrap">
+                          {item.eventType}
+                        </td>
+                        <td className="px-4 py-2.5 font-mono text-xs text-[var(--studio-ink)]">
+                          {item.action}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono text-xs whitespace-nowrap tabular-nums">
+                          <span
+                            className={
+                              item.statusCode >= 400
+                                ? "text-[var(--studio-danger-ink)] font-semibold"
+                                : "text-[var(--studio-success-ink)] font-medium"
+                            }
+                          >
+                            {item.statusCode}
+                          </span>
+                          {item.durationMs > 0 && (
+                            <span className="text-[var(--studio-muted)] ml-2">
+                              {item.durationMs}ms
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+        </section>
       )}
 
-      {/* TAB 3: EXISTING PUBLISH AUDIT LOGS */}
       {tab === "publish" && (
-        <div className="space-y-3">
-          <div className="studio-card p-3 flex flex-wrap items-center gap-2 text-xs">
-            <div className="relative flex-1 min-w-[220px]">
-              <Search className="h-3.5 w-3.5 text-[#9CA3AF] absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={pubQuery}
-                onChange={(e) => setPubQuery(e.target.value)}
-                placeholder="Search destination, project, caption, remote ID, or error..."
-                className="w-full pl-8 pr-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs focus:outline-none focus:border-[#3B82F6]"
-              />
+        <section
+          id="panel-publish"
+          role="tabpanel"
+          aria-labelledby="tab-publish"
+          className="space-y-4"
+        >
+          <div className="studio-card p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="sm:col-span-2">
+              <label htmlFor="pub-search" className="block text-xs font-medium text-[var(--studio-secondary)] mb-1">
+                Search Audit Records
+              </label>
+              <div className="relative">
+                <Search className="h-3.5 w-3.5 text-[var(--studio-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="pub-search"
+                  type="search"
+                  value={pubQuery}
+                  onChange={(e) => setPubQuery(e.target.value)}
+                  placeholder="Destination, project slug, remote ID, or error..."
+                  className="w-full h-9 pl-9 pr-3 rounded-md border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)] placeholder:text-[var(--studio-muted)]"
+                />
+              </div>
             </div>
 
-            <select
-              value={pubPlatform}
-              onChange={(e) => setPubPlatform(e.target.value)}
-              className="px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs"
-            >
-              <option value="all">All Platforms</option>
-              <option value="facebook">Facebook</option>
-              <option value="youtube">YouTube</option>
-              <option value="telegram">Telegram</option>
-              <option value="instagram">Instagram</option>
-              <option value="tiktok">TikTok</option>
-              <option value="multi">Multi-Platform</option>
-              <option value="system">System / Groups</option>
-            </select>
+            <div>
+              <label htmlFor="pub-platform" className="block text-xs font-medium text-[var(--studio-secondary)] mb-1">
+                Platform
+              </label>
+              <select
+                id="pub-platform"
+                value={pubPlatform}
+                onChange={(e) => setPubPlatform(e.target.value)}
+                className="w-full h-9 px-2.5 rounded-md border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
+              >
+                <option value="all">All Platforms</option>
+                <option value="facebook">Facebook</option>
+                <option value="youtube">YouTube</option>
+                <option value="telegram">Telegram</option>
+                <option value="instagram">Instagram</option>
+                <option value="tiktok">TikTok</option>
+                <option value="multi">Multi-Platform</option>
+                <option value="system">System / Groups</option>
+              </select>
+            </div>
 
-            <select
-              value={pubAction}
-              onChange={(e) => setPubAction(e.target.value)}
-              className="px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs"
-            >
-              <option value="all">All Actions</option>
-              <option value="publish">Publish</option>
-              <option value="schedule">Schedule</option>
-              <option value="edit">Edit</option>
-              <option value="delete">Delete</option>
-              <option value="sync">API Sync</option>
-              <option value="account">Account Changes</option>
-              <option value="status_refresh">Status Refresh</option>
-            </select>
+            <div>
+              <label htmlFor="pub-action" className="block text-xs font-medium text-[var(--studio-secondary)] mb-1">
+                Action
+              </label>
+              <select
+                id="pub-action"
+                value={pubAction}
+                onChange={(e) => setPubAction(e.target.value)}
+                className="w-full h-9 px-2.5 rounded-md border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
+              >
+                <option value="all">All Actions</option>
+                <option value="publish">Publish</option>
+                <option value="schedule">Schedule</option>
+                <option value="edit">Edit</option>
+                <option value="delete">Delete</option>
+                <option value="sync">API Sync</option>
+                <option value="account">Account Changes</option>
+                <option value="status_refresh">Status Refresh</option>
+              </select>
+            </div>
 
-            <select
-              value={pubStatus}
-              onChange={(e) => setPubStatus(e.target.value)}
-              className="px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs"
-            >
-              <option value="all">All Status</option>
-              <option value="ok">Success (ok)</option>
-              <option value="error">Errors only</option>
-            </select>
+            <div>
+              <label htmlFor="pub-status" className="block text-xs font-medium text-[var(--studio-secondary)] mb-1">
+                Status
+              </label>
+              <select
+                id="pub-status"
+                value={pubStatus}
+                onChange={(e) => setPubStatus(e.target.value)}
+                className="w-full h-9 px-2.5 rounded-md border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
+              >
+                <option value="all">All Statuses</option>
+                <option value="ok">Success</option>
+                <option value="error">Errors Only</option>
+              </select>
+            </div>
           </div>
 
-          <div className="studio-card overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#F9FAFB] border-b border-[#E5E7EB] text-[11px] text-[#525866]">
-                <tr>
-                  <th className="px-3 py-2 font-medium">Time</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                  <th className="px-3 py-2 font-medium">Platform</th>
-                  <th className="px-3 py-2 font-medium">Action</th>
-                  <th className="px-3 py-2 font-medium">Destination / Project</th>
-                  <th className="px-3 py-2 font-medium">Details &amp; Errors</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F3F4F6]">
-                {loading ? (
+          <div className="studio-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[780px] text-left text-[13px]">
+                <thead className="bg-[var(--studio-surface-subtle)] border-b border-[var(--studio-border)] text-xs font-medium text-[var(--studio-muted)]">
                   <tr>
-                    <td colSpan={6} className="px-3 py-8 text-center text-[#6B7280]">
-                      Querying SQLite audit logs...
-                    </td>
+                    <th scope="col" className="px-4 py-2.5">Timestamp</th>
+                    <th scope="col" className="px-4 py-2.5">Status</th>
+                    <th scope="col" className="px-4 py-2.5">Platform</th>
+                    <th scope="col" className="px-4 py-2.5">Action</th>
+                    <th scope="col" className="px-4 py-2.5">Destination / Project</th>
+                    <th scope="col" className="px-4 py-2.5">Details &amp; Errors</th>
                   </tr>
-                ) : publishLogs.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-3 py-8 text-center text-[#6B7280]">
-                      No audit log entries match your filter.
-                    </td>
-                  </tr>
-                ) : (
-                  publishLogs.map((item) => (
-                    <tr key={item.id} className="hover:bg-[#F9FAFB] align-top">
-                      <td className="px-3 py-2 font-mono text-[10px] text-[#525866] whitespace-nowrap">
-                        {new Date(item.createdAt).toLocaleString()}
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        {item.status === "ok" ? (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-[#F0FDF4] text-[#15803D] text-[10px] font-medium">
-                            <CheckCircle2 className="h-3 w-3" /> ok
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-[#FEF2F2] text-[#B91C1C] text-[10px] font-medium">
-                            <XCircle className="h-3 w-3" /> error
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        <span className="px-1.5 py-0.5 rounded-[3px] bg-[#F3F4F6] text-[#374151] text-[10px] font-semibold uppercase">
-                          {item.platform}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 font-mono text-[11px] text-[#14171F] whitespace-nowrap">
-                        {item.action}
-                      </td>
-                      <td className="px-3 py-2">
-                        <div className="font-medium text-[#14171F]">
-                          {item.destinationName || item.projectSlug || "—"}
-                        </div>
-                        {item.remoteId && (
-                          <div className="font-mono text-[10px] text-[#6B7280]">
-                            ID: {item.remoteId}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 max-w-[380px]">
-                        {item.title && (
-                          <div className="font-medium text-[#14171F] truncate">
-                            {item.title}
-                          </div>
-                        )}
-                        {item.detail && (
-                          <div className="text-[11px] text-[#4B5563] break-words">
-                            {item.detail}
-                          </div>
-                        )}
-                        {item.errorMessage && (
-                          <div className="mt-0.5 text-[11px] text-[#B91C1C] break-words">
-                            Error: {item.errorMessage}
-                          </div>
+                </thead>
+                <tbody className="divide-y divide-[var(--studio-border)]">
+                  {loading ? (
+                    <TableSkeleton cols={6} rows={6} />
+                  ) : publishLogs.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-12 text-center">
+                        <p className="text-sm font-medium text-[var(--studio-ink)]">
+                          No publish audit records match this filter
+                        </p>
+                        {hasActivePublishFilters && (
+                          <button
+                            type="button"
+                            onClick={resetPublishFilters}
+                            className="mt-3 h-8 px-3 rounded-md border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)]"
+                          >
+                            Clear Filters
+                          </button>
                         )}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    publishLogs.map((item) => (
+                      <tr
+                        key={item.id}
+                        className="hover:bg-[var(--studio-surface-subtle)] align-top transition-colors"
+                      >
+                        <td className="px-4 py-3 font-mono text-xs text-[var(--studio-muted)] whitespace-nowrap tabular-nums">
+                          {new Date(item.createdAt).toLocaleString()}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {item.status === "ok" ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--studio-success-border)] bg-[var(--studio-success-bg)] text-[var(--studio-success-ink)] text-xs font-medium">
+                              <CheckCircle2 className="h-3.5 w-3.5" /> ok
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--studio-danger-border)] bg-[var(--studio-danger-bg)] text-[var(--studio-danger-ink)] text-xs font-medium">
+                              <XCircle className="h-3.5 w-3.5" /> error
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded-md bg-[#F3F4F6] text-[var(--studio-secondary)] text-xs font-medium uppercase">
+                            {item.platform}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs text-[var(--studio-ink)] whitespace-nowrap">
+                          {item.action}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="font-medium text-[var(--studio-ink)]">
+                            {item.destinationName || item.projectSlug || "—"}
+                          </div>
+                          {item.remoteId && (
+                            <div className="mt-0.5 font-mono text-xs text-[var(--studio-muted)]">
+                              ID: {item.remoteId}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 max-w-[380px]">
+                          {item.title && (
+                            <div className="font-medium text-[var(--studio-ink)] truncate">
+                              {item.title}
+                            </div>
+                          )}
+                          {item.detail && (
+                            <div className="text-xs text-[var(--studio-secondary)] break-words">
+                              {item.detail}
+                            </div>
+                          )}
+                          {item.errorMessage && (
+                            <div className="mt-1 text-xs text-[var(--studio-danger-ink)] break-words">
+                              Error: {item.errorMessage}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {confirmResetOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reset-dialog-title"
+          aria-describedby="reset-dialog-desc"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        >
+          <div className="w-full max-w-md studio-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--studio-border)] flex items-center justify-between">
+              <h2 id="reset-dialog-title" className="text-sm font-semibold text-[var(--studio-ink)]">
+                Reset activity statistics?
+              </h2>
+              <button
+                type="button"
+                onClick={() => setConfirmResetOpen(false)}
+                aria-label="Close dialog"
+                className="p-1 rounded-md text-[var(--studio-muted)] hover:bg-[var(--studio-surface-subtle)] hover:text-[var(--studio-ink)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p id="reset-dialog-desc" className="p-4 text-sm text-[var(--studio-secondary)]">
+              This clears tracked page views and API usage counts from{" "}
+              <code className="font-mono text-xs">{dbPath}</code>. Your publish audit logs and scheduled campaigns will not be affected.
+            </p>
+            <div className="px-4 py-3 border-t border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex items-center justify-end gap-2">
+              <button
+                ref={cancelResetBtnRef}
+                type="button"
+                onClick={() => setConfirmResetOpen(false)}
+                disabled={resetting}
+                className="h-9 px-3 rounded-md border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmReset()}
+                disabled={resetting}
+                className="h-9 px-3.5 rounded-md bg-[var(--studio-danger-ink)] hover:bg-[#7F1D1D] text-white text-xs font-medium disabled:opacity-50"
+              >
+                {resetting ? "Resetting..." : "Reset Activity"}
+              </button>
+            </div>
           </div>
         </div>
       )}
