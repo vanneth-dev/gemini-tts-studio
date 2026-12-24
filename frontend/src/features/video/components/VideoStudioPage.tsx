@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { ArrowRight, Check, Copy, Film, Play, Sparkles, Square } from "lucide-react";
 import {
   VIDEO_STYLES,
@@ -38,14 +38,8 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
   onJobDone,
 }) => {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const initialStyle = searchParams.get("style") || "";
-  const matchedStyle = VIDEO_STYLES.find((s) => s.id === initialStyle);
-
-  const [selectedStyleId, setSelectedStyleId] = useState(
-    matchedStyle ? matchedStyle.id : "cartoon-3d-world",
-  );
-  const [topic, setTopic] = useState(() => searchParams.get("topic") || "");
+  const [selectedStyleId, setSelectedStyleId] = useState("cartoon-3d-world");
+  const [topic, setTopic] = useState("");
   const [projectName, setProjectName] = useState("");
   const [script, setScript] = useState("");
   const [format, setFormat] = useState<"9:16" | "16:9">("9:16");

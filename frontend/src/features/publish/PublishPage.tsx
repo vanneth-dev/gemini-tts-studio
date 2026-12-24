@@ -1,341 +1,289 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  AlertCircle,
-  AlertTriangle,
-  ArrowLeft,
-  ArrowRight,
   CalendarClock,
   CalendarDays,
-  Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  Database,
+  ExternalLink,
+  Eye,
+  FileText,
   Film,
   Hash,
   Image as ImageIcon,
-  Layers,
-  ListChecks,
-  Loader2,
   MessageSquare,
-  Play,
-  Save,
-  Search,
+  Pencil,
+  RefreshCw,
   Send,
-  ShieldAlert,
-  Sparkles,
+  Settings2,
+  Share2,
+  Trash2,
+  Upload,
   Users,
-  Wand2,
   X,
+  Youtube,
 } from "lucide-react";
 import { APP_CONFIG } from "../../shared/config/configuration";
 import {
-  createCampaign,
-  listCampaigns,
-  listDestinationGroups,
-  listDestinations,
-  researchCambodiaTopics,
-  type DestinationGroup,
-  type PlatformOverride,
-  type PublishCampaign,
-  type SocialDestination,
-  type SocialPlatform,
-} from "../hub/api";
-import { PlatformIcon } from "../../shared/components/PlatformIcon";
+  SearchableSelect,
+  type SelectOption,
+} from "../../shared/components/SearchableSelect";
+import {
+  SafeDeleteModal,
+  type SafeDeleteTarget,
+} from "../../shared/components/SafeDeleteModal";
+import { editFacebookPost, editYouTubeVideo } from "../hub/api";
 import {
   extractErrorMessage,
   formatBytes,
   type StudioProject,
 } from "../../shared/types/studio";
-import { parsePostTxt } from "./parsePostTxt";
-import { PublishQueuePanel } from "./PublishQueuePanel";
+import {
+  deleteFacebookScheduledPost,
+  getFacebookConfig,
+  getFacebookReelStatus,
+  listFacebookScheduledPostsWithMeta,
+  scheduleFacebookFeedPost,
+  scheduleFacebookReelFromProject,
+  scheduleFacebookReelUpload,
+  type FacebookConfigStatus,
+  type FacebookCredentialOverride,
+  type FacebookScheduledPost,
+} from "../facebook/api";
+import {
+  deleteYouTubeVideo,
+  getYouTubeConfig,
+  listYouTubeScheduledVideosWithMeta,
+  scheduleYouTubeVideoFromProject,
+  scheduleYouTubeVideoUpload,
+  type YouTubeConfigStatus,
+  type YouTubeVideoItem,
+} from "../youtube/api";
 import { BatchSchedulePanel } from "./BatchSchedulePanel";
+import { LivePostPreview } from "./LivePostPreview";
+import { parsePostTxt } from "./parsePostTxt";
+import { MultiPublishPanel } from "../hub/MultiPublishPanel";
 
 interface PublishPageProps {
   projects: StudioProject[];
 }
 
-type PageTab = "wizard" | "queue" | "batch";
-type WizardStep = 1 | 2 | 3 | 4 | 5;
-type ScheduleMode = "now" | "schedule" | "queue";
+type PublishPlatform = "facebook" | "youtube";
+type ComposerMode = "hub" | "single" | "batch";
+type FacebookMode = "reel" | "feed";
+type VideoSource = "project" | "upload";
+type RightPanelTab = "preview" | "queue";
 
-interface SavedPublishDraft {
-  projectSlug: string;
-  selectedDestIds: string[];
-  title: string;
-  caption: string;
-  firstComment: string;
-  useThumbnail: boolean;
-  overrides: Record<string, PlatformOverride>;
-  scheduleMode: ScheduleMode;
-  scheduleInput: string;
-  savedAt: string;
-}
-
-const STORAGE_DESTS_KEY = "studio_publish_selected_dests_v2";
-const STORAGE_DRAFT_KEY = "studio_publish_draft_v2";
-
-const PLATFORM_ORDER: Array<{
-  id: SocialPlatform;
-  title: string;
-  charLimit: number;
-  titleLimit?: number;
-}> = [
-  { id: "facebook", title: "Facebook Pages", charLimit: 63206 },
-  { id: "youtube", title: "YouTube Channels", charLimit: 5000, titleLimit: 100 },
-  { id: "tiktok", title: "TikTok Accounts", charLimit: 2200 },
-  { id: "telegram", title: "Telegram Channels", charLimit: 1024 },
-  { id: "instagram", title: "Instagram Accounts", charLimit: 2200 },
+const QUICK_HASHTAGS = [
+  "#khmertech",
+  "#coding",
+  "#programming",
+  "#developer",
+  "#shorts",
+  "#reels",
 ];
 
-const CURATED_KHMER_HASHTAGS = [
-  "#KhmerTech",
-  "#KhmerDev",
-  "#CodingKH",
-  "#ProgrammingKH",
-  "#ITCambodia",
-  "#Shorts",
-  "#Reels",
-  "#PhnomPenh",
-  "#AIKhmer",
-];
-
-const STEPS: Array<{ id: WizardStep; label: string; short: string }> = [
-  { id: 1, label: "Select Video", short: "Video" },
-  { id: 2, label: "Platforms & Accounts", short: "Accounts" },
-  { id: 3, label: "Customize Content", short: "Content" },
-  { id: 4, label: "Publishing Time", short: "Schedule" },
-  { id: 5, label: "Preview & Publish", short: "Publish" },
-];
-
-function toDateTimeLocal(date: Date): string {
+function toDateTimeLocalValue(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function defaultScheduleInput(): string {
+function defaultScheduleDate(): string {
   const d = new Date(Date.now() + 30 * 60 * 1000);
   d.setSeconds(0, 0);
-  return toDateTimeLocal(d);
+  return toDateTimeLocalValue(d);
 }
 
-function presetICTDate(daysOffset: number, hour: number, minute: number): string {
+function presetDateAt(daysOffset: number, hour: number, minute: number): string {
   const d = new Date();
   d.setDate(d.getDate() + daysOffset);
   d.setHours(hour, minute, 0, 0);
   if (d.getTime() < Date.now() + 12 * 60 * 1000) {
     d.setDate(d.getDate() + 1);
   }
-  return toDateTimeLocal(d);
+  return toDateTimeLocalValue(d);
 }
 
-function formatICTReadable(scheduleInput: string): string {
+function formatUnixTime(unixSec?: number): string {
+  if (!unixSec) return "—";
+  return new Date(unixSec * 1000).toLocaleString();
+}
+
+function formatIsoTime(iso?: string): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+}
+
+function formatShortSchedule(publishNow: boolean, scheduleInput: string): string {
+  if (publishNow) return "Now";
   const d = new Date(scheduleInput);
-  if (Number.isNaN(d.getTime())) return "Invalid date";
-  return (
-    d.toLocaleString("en-US", {
-      timeZone: "Asia/Phnom_Penh",
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    }) + " ICT"
-  );
-}
-
-function isDestSelectable(d: SocialDestination): boolean {
-  return d.enabled && d.status !== "needs_reconnect" && d.status !== "error";
-}
-
-function destStatusBadge(d: SocialDestination): { label: string; cls: string; dot: string } {
-  if (!d.enabled) {
-    return {
-      label: "Disabled",
-      cls: "bg-slate-100 text-slate-500 border-slate-200",
-      dot: "bg-slate-400",
-    };
-  }
-  switch (d.status) {
-    case "connected":
-      return {
-        label: "Connected",
-        cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
-        dot: "bg-emerald-500",
-      };
-    case "unverified":
-      return {
-        label: "Unverified",
-        cls: "bg-amber-50 text-amber-700 border-amber-200",
-        dot: "bg-amber-500",
-      };
-    case "needs_reconnect":
-      return {
-        label: "Reconnect",
-        cls: "bg-red-50 text-red-700 border-red-200",
-        dot: "bg-red-500",
-      };
-    default:
-      return {
-        label: "Auth Error",
-        cls: "bg-red-50 text-red-700 border-red-200",
-        dot: "bg-red-500",
-      };
-  }
+  if (Number.isNaN(d.getTime())) return "Scheduled";
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = (searchParams.get("tab") as PageTab) || "wizard";
+  const urlPlatform = searchParams.get("platform");
+  const activePlatform: PublishPlatform =
+    urlPlatform === "youtube" ? "youtube" : "facebook";
 
-  const [activeTab, setActiveTab] = useState<PageTab>(
-    initialTab === "queue" || initialTab === "batch" ? initialTab : "wizard",
-  );
-  const [batchPlatform, setBatchPlatform] = useState<"facebook" | "youtube">(
-    searchParams.get("platform") === "youtube" ? "youtube" : "facebook",
-  );
-  const [step, setStep] = useState<WizardStep>(1);
-
-  // Remote data
-  const [destinations, setDestinations] = useState<SocialDestination[]>([]);
-  const [groups, setGroups] = useState<DestinationGroup[]>([]);
-  const [campaigns, setCampaigns] = useState<PublishCampaign[]>([]);
-  const [loadingData, setLoadingData] = useState(true);
-
-  // Step 1: Select Video
-  const videoProjects = useMemo(() => projects.filter((p) => p.hasVideo), [projects]);
-  const [videoSearch, setVideoSearch] = useState("");
-  const [seriesFilter, setSeriesFilter] = useState("all");
-  const [selectedSlug, setSelectedSlug] = useState<string>("");
-  const [useThumbnail, setUseThumbnail] = useState(true);
-
-  // Step 2: Select Platforms & Accounts
-  const [selectedDestIds, setSelectedDestIds] = useState<string[]>([]);
-
-  // Step 3: Customize Content
-  const [title, setTitle] = useState("");
-  const [caption, setCaption] = useState("");
-  const [firstComment, setFirstComment] = useState("");
-  const [overrides, setOverrides] = useState<Record<string, PlatformOverride>>({});
-  const [activeOverrideTab, setActiveOverrideTab] = useState<SocialPlatform | "base">("base");
-  const [aiHashtags, setAiHashtags] = useState<string[]>([]);
-  const [loadingAiTags, setLoadingAiTags] = useState(false);
-
-  // Step 4: Publishing Time
-  const [scheduleMode, setScheduleMode] = useState<ScheduleMode>("schedule");
-  const [scheduleInput, setScheduleInput] = useState<string>(defaultScheduleInput);
-  const [confirmDuplicateOverride, setConfirmDuplicateOverride] = useState(false);
-
-  // Step 5: Confirmation & Submission
-  const [pendingAction, setPendingAction] = useState<ScheduleMode | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [lastCreatedCampaign, setLastCreatedCampaign] = useState<PublishCampaign | null>(null);
-
-  // Draft & Feedback
-  const [savedDraft, setSavedDraft] = useState<SavedPublishDraft | null>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_DRAFT_KEY);
-      return raw ? (JSON.parse(raw) as SavedPublishDraft) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [notice, setNotice] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const skipNextPostTxtRef = useRef(false);
-
-  const showNotice = useCallback((msg: string) => {
-    setNotice(msg);
+  const setPlatform = (next: PublishPlatform) => {
+    setSearchParams({ platform: next }, { replace: true });
     setErrorMsg(null);
-  }, []);
+    setSuccessMsg(null);
+  };
 
-  const loadHubData = useCallback(async () => {
-    setLoadingData(true);
-    try {
-      const [dests, grps, cmps] = await Promise.all([
-        listDestinations(),
-        listDestinationGroups(),
-        listCampaigns(),
-      ]);
-      setDestinations(dests);
-      setGroups(grps);
-      setCampaigns(cmps);
+  // Multi-Platform Hub vs Single vs Multi-Day Batch mode
+  // Honor ?platform=youtube or ?platform=facebook directly in the URL
+  const [composerMode, setComposerMode] = useState<ComposerMode>(() =>
+    urlPlatform === "youtube" || urlPlatform === "facebook" ? "single" : "hub",
+  );
 
-      // Restore previous destination selection from localStorage (or filter by ?platform=)
-      setSelectedDestIds((prev) => {
-        if (prev.length > 0) return prev;
-        const selectableIds = new Set(dests.filter(isDestSelectable).map((d) => d.id));
-        const urlPlat = searchParams.get("platform");
-        if (urlPlat) {
-          const matching = dests
-            .filter((d) => d.platform === urlPlat && isDestSelectable(d))
-            .map((d) => d.id);
-          if (matching.length > 0) return matching;
-        }
-        try {
-          const stored = localStorage.getItem(STORAGE_DESTS_KEY);
-          if (stored) {
-            const parsed = JSON.parse(stored) as string[];
-            const valid = parsed.filter((id) => selectableIds.has(id));
-            if (valid.length > 0) return valid;
-          }
-        } catch {
-          // Ignore storage error
-        }
-        return dests.filter((d) => d.enabled && d.status === "connected").map((d) => d.id);
-      });
-    } catch (err) {
-      setErrorMsg(extractErrorMessage(err));
-    } finally {
-      setLoadingData(false);
-    }
-  }, [searchParams]);
+  // Config & API Settings drawer
+  const [fbConfig, setFbConfig] = useState<FacebookConfigStatus | null>(null);
+  const [ytConfig, setYtConfig] = useState<YouTubeConfigStatus | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const [overrideFbPageId, setOverrideFbPageId] = useState(APP_CONFIG.facebook.defaultPageId);
+  const [overrideFbToken, setOverrideFbToken] = useState("");
+  const [overrideYtToken, setOverrideYtToken] = useState("");
 
-  useEffect(() => {
-    void loadHubData();
-  }, [loadHubData]);
+  // Right panel switcher (Preview vs Scheduled Queue)
+  const [rightTab, setRightTab] = useState<RightPanelTab>(() =>
+    urlPlatform === "youtube" || urlPlatform === "facebook" ? "queue" : "preview",
+  );
 
-  // Persist destination selection
-  useEffect(() => {
-    if (selectedDestIds.length > 0) {
-      try {
-        localStorage.setItem(STORAGE_DESTS_KEY, JSON.stringify(selectedDestIds));
-      } catch {
-        // Ignore
-      }
-    }
-  }, [selectedDestIds]);
+  // Single Composer state
+  const videoProjects = useMemo(() => projects.filter((p) => p.hasVideo), [projects]);
+  const [fbMode, setFbMode] = useState<FacebookMode>("reel");
+  const [videoSource, setVideoSource] = useState<VideoSource>("project");
+  const [selectedSlug, setSelectedSlug] = useState<string>("");
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
 
-  // Default to first rendered project if none selected
-  useEffect(() => {
-    if (!selectedSlug && videoProjects.length > 0) {
-      const urlSlug = searchParams.get("project");
-      if (urlSlug && videoProjects.some((p) => p.slug === urlSlug)) {
-        setSelectedSlug(urlSlug);
-      } else {
-        setSelectedSlug(videoProjects[0].slug);
-      }
-    }
-  }, [videoProjects, selectedSlug, searchParams]);
+  // Thumbnail state (auto-uses project thumbnail.png OR custom uploaded PNG/JPG)
+  const [useThumbnail, setUseThumbnail] = useState<boolean>(true);
+  const [customThumbFile, setCustomThumbFile] = useState<File | null>(null);
+
+  const [title, setTitle] = useState<string>("");
+  const [caption, setCaption] = useState<string>("");
+  const [firstComment, setFirstComment] = useState<string>("");
+  const [feedLink, setFeedLink] = useState<string>("");
+
+  // YouTube extra options (collapsed by default)
+  const [showYtMore, setShowYtMore] = useState(false);
+  const [tagsInput, setTagsInput] = useState("khmertech, coding, programming, shorts");
+  const [categoryId, setCategoryId] = useState<string>(APP_CONFIG.youtube.defaultCategoryId);
+  const [madeForKids, setMadeForKids] = useState(false);
+  const [ytPrivacy, setYtPrivacy] = useState<"public" | "unlisted" | "private">("public");
+
+  // Schedule state
+  const [publishNow, setPublishNow] = useState(false);
+  const [scheduleInput, setScheduleInput] = useState<string>(defaultScheduleDate);
+
+  // Queue & SQLite cache state
+  const [fbPosts, setFbPosts] = useState<FacebookScheduledPost[]>([]);
+  const [ytVideos, setYtVideos] = useState<YouTubeVideoItem[]>([]);
+  const [queueSource, setQueueSource] = useState<"sqlite" | "api">("sqlite");
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [loadingQueue, setLoadingQueue] = useState(false);
+
+  // Feedback state
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [lastFbVideoId, setLastFbVideoId] = useState<string | null>(null);
+  const [fbReelStatusJson, setFbReelStatusJson] = useState<string | null>(null);
+  const [checkingFbStatus, setCheckingFbStatus] = useState(false);
+  const [lastYtLink, setLastYtLink] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SafeDeleteTarget | null>(null);
+  const [editingFbPost, setEditingFbPost] = useState<FacebookScheduledPost | null>(null);
+  const [editFbMessage, setEditFbMessage] = useState("");
+  const [editingYtVideo, setEditingYtVideo] = useState<YouTubeVideoItem | null>(null);
+  const [editYtTitle, setEditYtTitle] = useState("");
+  const [editYtDesc, setEditYtDesc] = useState("");
+  const [savingPostEdit, setSavingPostEdit] = useState(false);
+
+  const fbOverride = useMemo<FacebookCredentialOverride | undefined>(() => {
+    const pageId = overrideFbPageId.trim();
+    const accessToken = overrideFbToken.trim();
+    if (!pageId && !accessToken) return undefined;
+    return { pageId: pageId || undefined, accessToken: accessToken || undefined };
+  }, [overrideFbPageId, overrideFbToken]);
+
+  const ytTokenOverride = overrideYtToken.trim() || undefined;
+  const fbReady = Boolean(fbConfig?.configured || (overrideFbPageId.trim() && overrideFbToken.trim()));
+  const ytReady = Boolean(ytConfig?.configured || ytTokenOverride);
+  const activeReady = activePlatform === "facebook" ? fbReady : ytReady;
+
+  const projectOptions = useMemo<SelectOption[]>(() => {
+    return videoProjects.map((p) => {
+      const meta = [formatBytes(p.sizeBytes)];
+      if (p.series) meta.push(`Series: ${p.series}`);
+      if (p.styleId) meta.push(p.styleId);
+      if (p.hasPost) meta.push("post.txt");
+      if (p.hasThumbnail) meta.push("thumb");
+      return {
+        value: p.slug,
+        label: p.slug,
+        description: meta.join(" · "),
+        thumbnailUrl: p.hasThumbnail ? p.thumbnailUrl : undefined,
+      };
+    });
+  }, [videoProjects]);
 
   const selectedProject = useMemo(
     () => videoProjects.find((p) => p.slug === selectedSlug) ?? null,
     [videoProjects, selectedSlug],
   );
 
-  // Auto-load post.txt when selecting a studio video
+  // Local MP4 & custom thumbnail preview URLs
+  const uploadObjectUrl = useMemo(() => {
+    if (!uploadFile) return null;
+    return URL.createObjectURL(uploadFile);
+  }, [uploadFile]);
+
+  const customThumbUrl = useMemo(() => {
+    if (!customThumbFile) return null;
+    return URL.createObjectURL(customThumbFile);
+  }, [customThumbFile]);
+
   useEffect(() => {
-    if (!selectedSlug || !selectedProject) return;
-    if (skipNextPostTxtRef.current) {
-      skipNextPostTxtRef.current = false;
-      return;
+    return () => {
+      if (uploadObjectUrl) URL.revokeObjectURL(uploadObjectUrl);
+    };
+  }, [uploadObjectUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (customThumbUrl) URL.revokeObjectURL(customThumbUrl);
+    };
+  }, [customThumbUrl]);
+
+  useEffect(() => {
+    if (!selectedSlug && videoProjects.length > 0) {
+      setSelectedSlug(videoProjects[0].slug);
     }
+  }, [videoProjects, selectedSlug]);
 
-    setUseThumbnail(selectedProject.hasThumbnail);
-    setConfirmDuplicateOverride(false);
+  // Auto-load 1-option post.txt (TITLE / TAGS / CAPTION) whenever user picks a studio project
+  useEffect(() => {
+    if (videoSource !== "project" || !selectedSlug) return;
+    const proj = videoProjects.find((p) => p.slug === selectedSlug);
+    if (!proj) return;
 
-    if (!selectedProject.hasPost) {
-      const parsed = parsePostTxt("", selectedProject.name);
+    setCustomThumbFile(null);
+    setUseThumbnail(proj.hasThumbnail);
+
+    if (!proj.hasPost) {
+      const parsed = parsePostTxt("", proj.name);
       setTitle(parsed.title);
       return;
     }
@@ -343,306 +291,80 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
     let cancelled = false;
     fetch(`${APP_CONFIG.apiBaseUrl}/projects/media/post/${selectedSlug}`)
       .then((r) => (r.ok ? r.text() : ""))
-      .then((raw) => {
+      .then((text) => {
         if (cancelled) return;
-        const parsed = parsePostTxt(raw, selectedProject.name);
+        const parsed = parsePostTxt(text, proj.name);
         setTitle(parsed.title);
-        setCaption(parsed.caption || "");
-        setFirstComment(parsed.firstComment || "");
+        setTagsInput(parsed.tags);
+        setFirstComment(parsed.firstComment);
+        if (parsed.caption) setCaption(parsed.caption);
       })
       .catch(() => {});
 
     return () => {
       cancelled = true;
     };
-  }, [selectedSlug, selectedProject]);
+  }, [videoSource, selectedSlug, videoProjects]);
 
-  // Poll live campaign status briefly after dispatch so real status updates appear
+  // Load configs on mount
   useEffect(() => {
-    if (!lastCreatedCampaign) return;
-    const active = lastCreatedCampaign.jobs.some(
-      (j) => j.status === "queued" || j.status === "publishing",
-    );
-    if (!active) return;
+    Promise.all([
+      getFacebookConfig().catch(() => null),
+      getYouTubeConfig().catch(() => null),
+    ]).then(([fb, yt]) => {
+      if (fb) setFbConfig(fb);
+      if (yt) setYtConfig(yt);
+    });
+  }, []);
 
-    let ticks = 0;
-    const timer = window.setInterval(async () => {
-      ticks++;
+  const refreshQueue = useCallback(
+    async (forceRefresh = false) => {
+      setLoadingQueue(true);
+      setErrorMsg(null);
       try {
-        const fresh = await listCampaigns();
-        setCampaigns(fresh);
-        const updated = fresh.find((c) => c.id === lastCreatedCampaign.id);
-        if (updated) {
-          setLastCreatedCampaign(updated);
-          const stillBusy = updated.jobs.some(
-            (j) => j.status === "queued" || j.status === "publishing",
-          );
-          if (!stillBusy) window.clearInterval(timer);
+        if (activePlatform === "facebook") {
+          const res = await listFacebookScheduledPostsWithMeta(fbOverride, forceRefresh);
+          setFbPosts(res.posts);
+          setQueueSource(res.source);
+          setLastSyncedAt(res.lastSyncedAt || null);
+        } else {
+          const res = await listYouTubeScheduledVideosWithMeta(ytTokenOverride, forceRefresh);
+          setYtVideos(res.videos);
+          setQueueSource(res.source);
+          setLastSyncedAt(res.lastSyncedAt || null);
         }
-      } catch {
-        // Ignore transient poll error
+      } catch (err) {
+        setErrorMsg(extractErrorMessage(err));
+      } finally {
+        setLoadingQueue(false);
       }
-      if (ticks >= 6) window.clearInterval(timer);
-    }, 3000);
-
-    return () => window.clearInterval(timer);
-  }, [lastCreatedCampaign]);
-
-  // Series filter options
-  const seriesList = useMemo(() => {
-    const s = new Set<string>();
-    for (const p of videoProjects) {
-      if (p.series) s.add(p.series);
-    }
-    return Array.from(s).sort();
-  }, [videoProjects]);
-
-  const filteredVideos = useMemo(() => {
-    const q = videoSearch.trim().toLowerCase();
-    return videoProjects.filter((p) => {
-      if (seriesFilter !== "all" && p.series !== seriesFilter) return false;
-      if (!q) return true;
-      return (
-        p.name.toLowerCase().includes(q) ||
-        p.slug.toLowerCase().includes(q) ||
-        (p.series || "").toLowerCase().includes(q)
-      );
-    });
-  }, [videoProjects, videoSearch, seriesFilter]);
-
-  // Selected destinations & grouped platforms
-  const selectedDestinations = useMemo(
-    () => destinations.filter((d) => selectedDestIds.includes(d.id)),
-    [destinations, selectedDestIds],
-  );
-
-  const selectedPlatforms = useMemo(() => {
-    const set = new Set<SocialPlatform>();
-    for (const d of selectedDestinations) set.add(d.platform);
-    return PLATFORM_ORDER.filter((p) => set.has(p.id));
-  }, [selectedDestinations]);
-
-  const destinationsByPlatform = useMemo(() => {
-    const map: Record<SocialPlatform, SocialDestination[]> = {
-      facebook: [],
-      youtube: [],
-      tiktok: [],
-      telegram: [],
-      instagram: [],
-    };
-    for (const d of destinations) {
-      if (map[d.platform]) map[d.platform].push(d);
-    }
-    return map;
-  }, [destinations]);
-
-  // Effective title/caption per platform + character limit validation
-  const getEffectiveContent = useCallback(
-    (plat: SocialPlatform) => {
-      const ov = overrides[plat];
-      const effTitle = (ov?.title ?? "").trim() || title.trim();
-      const effCaption = (ov?.caption ?? "").trim() || caption.trim();
-      const meta = PLATFORM_ORDER.find((p) => p.id === plat)!;
-      const captionTooLong = effCaption.length > meta.charLimit;
-      const titleTooLong = meta.titleLimit ? effTitle.length > meta.titleLimit : false;
-      return {
-        title: effTitle,
-        caption: effCaption,
-        charLimit: meta.charLimit,
-        titleLimit: meta.titleLimit,
-        captionTooLong,
-        titleTooLong,
-      };
     },
-    [overrides, title, caption],
+    [activePlatform, fbOverride, ytTokenOverride],
   );
 
-  const contentValidationErrors = useMemo(() => {
-    const errs: string[] = [];
-    if (!title.trim()) errs.push("Enter a video title.");
-    if (!caption.trim()) errs.push("Enter a main caption.");
-    for (const p of selectedPlatforms) {
-      const eff = getEffectiveContent(p.id);
-      if (eff.titleTooLong && eff.titleLimit) {
-        errs.push(`${p.title}: title exceeds ${eff.titleLimit} chars (${eff.title.length}).`);
-      }
-      if (eff.captionTooLong) {
-        errs.push(`${p.title}: caption exceeds ${eff.charLimit} chars (${eff.caption.length}).`);
-      }
-    }
-    return errs;
-  }, [title, caption, selectedPlatforms, getEffectiveContent]);
+  // Load cached posts from local SQLite automatically (0 external API calls)
+  useEffect(() => {
+    void refreshQueue(false);
+  }, [activePlatform, refreshQueue]);
 
-  // Duplicate scheduling check
-  const duplicateCheck = useMemo(() => {
-    if (!selectedSlug || selectedDestIds.length === 0) {
-      return { blocked: false, warning: false, conflicts: [] as string[] };
-    }
-    const targetTs =
-      scheduleMode === "now" ? Date.now() : new Date(scheduleInput).getTime();
-    const destSet = new Set(selectedDestIds);
-    const hardConflicts: string[] = [];
-    const softConflicts: string[] = [];
-
-    for (const c of campaigns) {
-      if (c.status === "canceled" || c.projectSlug !== selectedSlug) continue;
-      const overlappingJobs = c.jobs.filter(
-        (j) => destSet.has(j.destinationId) && j.status !== "canceled" && j.status !== "failed",
-      );
-      if (overlappingJobs.length === 0) continue;
-
-      const cTs = c.scheduledAt ? new Date(c.scheduledAt).getTime() : new Date(c.createdAt).getTime();
-      const nearSameTime =
-        !Number.isNaN(targetTs) &&
-        !Number.isNaN(cTs) &&
-        Math.abs(targetTs - cTs) <= 30 * 60 * 1000;
-
-      const names = overlappingJobs.map((j) => j.destinationName).join(", ");
-      const when = c.scheduledAt ? formatICTReadable(c.scheduledAt) : "already dispatched";
-      const desc = `${names} (${when})`;
-
-      if (nearSameTime && (c.status === "pending" || c.status === "running")) {
-        hardConflicts.push(desc);
-      } else {
-        softConflicts.push(desc);
-      }
-    }
-
-    return {
-      blocked: hardConflicts.length > 0,
-      warning: softConflicts.length > 0,
-      conflicts: hardConflicts.length > 0 ? hardConflicts : softConflicts,
-    };
-  }, [selectedSlug, selectedDestIds, scheduleMode, scheduleInput, campaigns]);
-
-  // Posts already scheduled on the chosen calendar day (for multi-post/day visibility)
-  const sameDayScheduled = useMemo(() => {
-    if (scheduleMode === "now") return [];
-    const target = new Date(scheduleInput);
-    if (Number.isNaN(target.getTime())) return [];
-    const dayKey = target.toLocaleDateString("en-CA", { timeZone: "Asia/Phnom_Penh" });
-    return campaigns.filter((c) => {
-      if (c.status === "canceled" || !c.scheduledAt) return false;
-      const d = new Date(c.scheduledAt);
-      if (Number.isNaN(d.getTime())) return false;
-      return d.toLocaleDateString("en-CA", { timeZone: "Asia/Phnom_Penh" }) === dayKey;
-    });
-  }, [campaigns, scheduleMode, scheduleInput]);
-
-  // Actions
-  const toggleDestination = (id: string) => {
-    setSelectedDestIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  };
-
-  const selectAllReady = () => {
-    setSelectedDestIds(destinations.filter(isDestSelectable).map((d) => d.id));
-  };
-
-  const clearSelection = () => {
-    setSelectedDestIds([]);
-  };
-
-  const togglePlatformAll = (plat: SocialPlatform) => {
-    const platReady = destinationsByPlatform[plat].filter(isDestSelectable).map((d) => d.id);
-    if (platReady.length === 0) return;
-    const allSelected = platReady.every((id) => selectedDestIds.includes(id));
-    if (allSelected) {
-      setSelectedDestIds((prev) => prev.filter((id) => !platReady.includes(id)));
-    } else {
-      setSelectedDestIds((prev) => Array.from(new Set([...prev, ...platReady])));
-    }
-  };
-
-  const applyGroup = (g: DestinationGroup) => {
-    const ready = new Set(destinations.filter(isDestSelectable).map((d) => d.id));
-    setSelectedDestIds(g.destinationIds.filter((id) => ready.has(id)));
-    showNotice(`Selected group "${g.name}".`);
-  };
-
-  const appendHashtag = (tag: string) => {
-    const clean = tag.startsWith("#") ? tag : `#${tag}`;
-    if (activeOverrideTab === "base") {
-      setCaption((prev) => (prev.includes(clean) ? prev : `${prev.trim()} ${clean}`.trim()));
-    } else {
-      const current = overrides[activeOverrideTab]?.caption ?? caption;
-      if (current.includes(clean)) return;
-      setOverrides((prev) => ({
-        ...prev,
-        [activeOverrideTab]: {
-          ...prev[activeOverrideTab],
-          caption: `${current.trim()} ${clean}`.trim(),
-        },
-      }));
-    }
-  };
-
-  const handleAutoAdaptAll = () => {
-    const baseTitle = title.trim() || selectedProject?.name || "Khmer Tech Short";
-    const baseCap = caption.trim();
-    const next: Record<string, PlatformOverride> = { ...overrides };
-
-    for (const p of selectedPlatforms) {
-      if (p.id === "youtube") {
-        let ytTitle = baseTitle;
-        if (!ytTitle.toLowerCase().includes("#shorts") && ytTitle.length <= 92) {
-          ytTitle = `${ytTitle} #Shorts`;
-        }
-        if (ytTitle.length > 100) ytTitle = ytTitle.slice(0, 97).trim() + "...";
-        next.youtube = {
-          ...next.youtube,
-          title: ytTitle,
-          caption: baseCap.slice(0, 5000),
-        };
-      } else if (p.id === "telegram") {
-        const tgCap =
-          baseCap.length > 1024 ? baseCap.slice(0, 1020).trim() + "..." : baseCap;
-        next.telegram = { ...next.telegram, caption: tgCap };
-      } else if (p.id === "tiktok" || p.id === "instagram") {
-        const shortCap =
-          baseCap.length > 2200 ? baseCap.slice(0, 2196).trim() + "..." : baseCap;
-        next[p.id] = { ...next[p.id], caption: shortCap };
-      } else if (p.id === "facebook") {
-        next.facebook = { ...next.facebook, caption: baseCap };
-      }
-    }
-
-    setOverrides(next);
-    showNotice("Adapted titles and captions to each selected platform's limits.");
-  };
-
-  const handleSuggestAIHashtags = async () => {
-    setLoadingAiTags(true);
-    setErrorMsg(null);
-    try {
-      const query = `${title.trim()} ${caption.slice(0, 120)}`.trim() || "Khmer tech & developer Reels Cambodia";
-      const res = await researchCambodiaTopics(query);
-      const extracted = new Set<string>();
-      for (const idea of res.ideas ?? []) {
-        const cat = idea.category.replace(/[^a-zA-Z0-9]/g, "");
-        if (cat.length >= 2) extracted.add(`#${cat}`);
-        const matches = `${idea.titleKhmer} ${idea.hookKhmer}`.match(/#[A-Za-z0-9_\u1780-\u17FF]+/g);
-        if (matches) matches.forEach((m) => extracted.add(m));
-      }
-      ["#KhmerAI", "#CambodiaTech", "#LearnCodingKH", "#PhnomPenhDev", "#KhmerReels"].forEach(
-        (t) => extracted.add(t),
-      );
-      setAiHashtags(Array.from(extracted).slice(0, 12));
-    } catch (err) {
-      setErrorMsg(extractErrorMessage(err));
-    } finally {
-      setLoadingAiTags(false);
-    }
-  };
-
+  // Pick the next open 12:00 or 19:30 slot (2 videos / day) not already scheduled
   const pickNextTwoPerDaySlot = () => {
     const taken = new Set<string>();
-    for (const c of campaigns) {
-      if (c.status === "canceled" || !c.scheduledAt) continue;
-      const d = new Date(c.scheduledAt);
-      if (!Number.isNaN(d.getTime())) {
-        taken.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`);
+    if (activePlatform === "youtube") {
+      for (const v of ytVideos) {
+        if (v.publishAt) {
+          const d = new Date(v.publishAt);
+          if (!Number.isNaN(d.getTime())) {
+            taken.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`);
+          }
+        }
+      }
+    } else {
+      for (const p of fbPosts) {
+        if (p.scheduled_publish_time) {
+          const d = new Date(p.scheduled_publish_time * 1000);
+          taken.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`);
+        }
       }
     }
     const minTs = Date.now() + 15 * 60 * 1000;
@@ -657,128 +379,168 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
         if (cand.getTime() < minTs) continue;
         const key = `${cand.getFullYear()}-${cand.getMonth()}-${cand.getDate()}-${cand.getHours()}`;
         if (!taken.has(key)) {
-          setScheduleInput(toDateTimeLocal(cand));
+          setScheduleInput(toDateTimeLocalValue(cand));
           return;
         }
       }
     }
-    setScheduleInput(presetICTDate(1, 12, 0));
+    setScheduleInput(presetDateAt(1, 12, 0));
   };
 
-  const handleSaveDraft = () => {
-    const draft: SavedPublishDraft = {
-      projectSlug: selectedSlug,
-      selectedDestIds,
-      title,
-      caption,
-      firstComment,
-      useThumbnail,
-      overrides,
-      scheduleMode,
-      scheduleInput,
-      savedAt: new Date().toISOString(),
-    };
-    try {
-      localStorage.setItem(STORAGE_DRAFT_KEY, JSON.stringify(draft));
-      setSavedDraft(draft);
-      showNotice("Draft saved locally. You can resume anytime.");
-    } catch {
-      setErrorMsg("Could not save draft to browser storage.");
-    }
+  const appendHashtag = (tag: string) => {
+    setCaption((prev) => {
+      if (prev.includes(tag)) return prev;
+      return prev.trim() ? `${prev.trim()} ${tag}` : tag;
+    });
   };
 
-  const handleRestoreDraft = () => {
-    if (!savedDraft) return;
-    skipNextPostTxtRef.current = true;
-    setSelectedSlug(savedDraft.projectSlug);
-    setSelectedDestIds(savedDraft.selectedDestIds);
-    setTitle(savedDraft.title);
-    setCaption(savedDraft.caption);
-    setFirstComment(savedDraft.firstComment);
-    setUseThumbnail(savedDraft.useThumbnail);
-    setOverrides(savedDraft.overrides || {});
-    setScheduleMode(savedDraft.scheduleMode);
-    setScheduleInput(savedDraft.scheduleInput || defaultScheduleInput());
-    showNotice("Restored saved draft.");
-  };
-
-  const handleClearDraft = () => {
-    localStorage.removeItem(STORAGE_DRAFT_KEY);
-    setSavedDraft(null);
-  };
-
-  const executePublish = async (mode: ScheduleMode) => {
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     setErrorMsg(null);
-    setNotice(null);
+    setSuccessMsg(null);
+    setFbReelStatusJson(null);
+    setLastFbVideoId(null);
+    setLastYtLink(null);
 
-    if (!selectedSlug) {
-      setErrorMsg("Please select a video first.");
-      return;
-    }
-    if (selectedDestIds.length === 0) {
-      setErrorMsg("Please select at least one destination account.");
-      return;
-    }
-    if (contentValidationErrors.length > 0) {
-      setErrorMsg(contentValidationErrors[0]);
-      return;
-    }
-    if (duplicateCheck.blocked) {
-      setErrorMsg("Duplicate schedule blocked. Pick a different time or destination.");
-      return;
-    }
-    if (duplicateCheck.warning && !confirmDuplicateOverride) {
-      setErrorMsg("Please confirm the duplicate warning in Step 4 before publishing.");
-      return;
-    }
-
-    let scheduledAtIso: string | undefined;
-    if (mode !== "now") {
-      const parsed = new Date(scheduleInput);
-      if (Number.isNaN(parsed.getTime())) {
-        setErrorMsg("Please choose a valid schedule date and time.");
-        return;
-      }
-      if (parsed.getTime() < Date.now() + 2 * 60 * 1000) {
-        setErrorMsg("Scheduled time must be at least 2 minutes in the future.");
-        return;
-      }
-      scheduledAtIso = parsed.toISOString();
-    }
-
-    setSubmitting(true);
-    setPendingAction(null);
     try {
-      const created = await createCampaign({
-        projectSlug: selectedSlug,
-        title: title.trim(),
-        baseCaption: caption.trim(),
-        firstComment: firstComment.trim() || undefined,
-        useThumbnail,
-        destinationIds: selectedDestIds,
-        platformOverrides: overrides,
-        publishNow: mode === "now",
-        scheduledAt: scheduledAtIso,
-        requireApproval: mode === "queue",
-      });
-      setLastCreatedCampaign(created);
-      localStorage.removeItem(STORAGE_DRAFT_KEY);
-      setSavedDraft(null);
-      await loadHubData();
+      let unixTime: number | undefined;
+      let isoTime: string | undefined;
+      if (!publishNow) {
+        const parsed = new Date(scheduleInput);
+        if (Number.isNaN(parsed.getTime())) {
+          throw new Error("Please pick a valid schedule date and time.");
+        }
+        unixTime = Math.floor(parsed.getTime() / 1000);
+        isoTime = parsed.toISOString();
+      }
 
-      if (mode === "now") {
-        showNotice(
-          `Dispatched to ${created.jobs.length} destination${created.jobs.length === 1 ? "" : "s"}. Live status is updating below.`,
-        );
-      } else if (mode === "queue") {
-        showNotice(
-          `Added to Queue (pending approval) for ${formatICTReadable(scheduleInput)}.`,
-        );
+      setSubmitting(true);
+
+      if (activePlatform === "facebook") {
+        if (fbMode === "feed") {
+          const res = await scheduleFacebookFeedPost({
+            message: caption.trim(),
+            link: feedLink.trim() || undefined,
+            firstComment: firstComment.trim() || undefined,
+            scheduledPublishTime: unixTime,
+            publishNow,
+            ...fbOverride,
+          });
+          const commentNote = res.firstCommentId
+            ? " · First comment posted ✓"
+            : res.firstCommentWarning
+              ? ` · Comment note: ${res.firstCommentWarning}`
+              : "";
+          setSuccessMsg(
+            res.published
+              ? `Published on Facebook Page (Post ID: ${res.postId})${commentNote}`
+              : `Scheduled on Facebook for ${formatUnixTime(res.scheduledPublishTime)} (Post ID: ${res.postId})${commentNote}`,
+          );
+        } else {
+          const res =
+            videoSource === "project"
+              ? await scheduleFacebookReelFromProject({
+                  projectSlug: selectedSlug,
+                  description: caption.trim(),
+                  firstComment: firstComment.trim() || undefined,
+                  scheduledPublishTime: unixTime,
+                  publishNow,
+                  useThumbnail,
+                  thumbnailFile: customThumbFile,
+                  ...fbOverride,
+                })
+              : await (async () => {
+                  if (!uploadFile) throw new Error("Please select an MP4 file.");
+                  return scheduleFacebookReelUpload({
+                    file: uploadFile,
+                    description: caption.trim(),
+                    firstComment: firstComment.trim() || undefined,
+                    scheduledPublishTime: unixTime,
+                    publishNow,
+                    useThumbnail,
+                    thumbnailFile: customThumbFile,
+                    override: fbOverride,
+                  });
+                })();
+          setLastFbVideoId(res.videoId);
+          const thumbNote = res.thumbnailUploaded
+            ? " · Cover thumbnail attached ✓"
+            : res.thumbnailWarning
+              ? ` · Thumbnail note: ${res.thumbnailWarning}`
+              : "";
+          const commentNote = res.firstCommentId
+            ? " · First comment posted ✓"
+            : res.firstCommentWarning
+              ? ` · Comment note: ${res.firstCommentWarning}`
+              : "";
+          setSuccessMsg(
+            res.videoState === "PUBLISHED"
+              ? `Reel uploaded & publishing now on Facebook (Video ID: ${res.videoId})${thumbNote}${commentNote}`
+              : `Reel scheduled on Facebook for ${formatUnixTime(res.scheduledPublishTime)} (Video ID: ${res.videoId})${thumbNote}${commentNote}`,
+          );
+        }
       } else {
-        showNotice(
-          `Scheduled across ${created.jobs.length} destination${created.jobs.length === 1 ? "" : "s"} for ${formatICTReadable(scheduleInput)}.`,
+        const tags = tagsInput
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean);
+
+        const res =
+          videoSource === "project"
+            ? await scheduleYouTubeVideoFromProject({
+                projectSlug: selectedSlug,
+                title: title.trim(),
+                description: caption.trim(),
+                firstComment: firstComment.trim() || undefined,
+                tags,
+                categoryId,
+                publishAt: isoTime,
+                publishNow,
+                privacyStatus: ytPrivacy,
+                madeForKids,
+                useThumbnail,
+                thumbnailFile: customThumbFile,
+                accessToken: ytTokenOverride,
+              })
+            : await (async () => {
+                if (!uploadFile) throw new Error("Please select an MP4 file.");
+                return scheduleYouTubeVideoUpload({
+                  file: uploadFile,
+                  title: title.trim(),
+                  description: caption.trim(),
+                  firstComment: firstComment.trim() || undefined,
+                  tags,
+                  categoryId,
+                  publishAt: isoTime,
+                  publishNow,
+                  privacyStatus: ytPrivacy,
+                  madeForKids,
+                  useThumbnail,
+                  thumbnailFile: customThumbFile,
+                  accessToken: ytTokenOverride,
+                });
+              })();
+
+        setLastYtLink(res.shortsUrl || res.watchUrl);
+        const thumbNote = res.thumbnailUploaded
+          ? " · Thumbnail uploaded ✓"
+          : res.thumbnailWarning
+            ? ` · Thumbnail note: ${res.thumbnailWarning}`
+            : "";
+        const commentNote = res.firstCommentId
+          ? " · First comment posted ✓"
+          : res.firstCommentWarning
+            ? ` · Comment note: ${res.firstCommentWarning}`
+            : "";
+        setSuccessMsg(
+          publishNow
+            ? `Uploaded to YouTube (${res.privacyStatus}, ID: ${res.videoId})${thumbNote}${commentNote}`
+            : `Scheduled on YouTube for ${formatIsoTime(res.publishAt)} (ID: ${res.videoId})${thumbNote}${commentNote}`,
         );
       }
+
+      // Reload from local SQLite cache (0 extra API calls)
+      void refreshQueue(false);
     } catch (err) {
       setErrorMsg(extractErrorMessage(err));
     } finally {
@@ -786,1505 +548,1210 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
     }
   };
 
-  const requestPublish = (mode: ScheduleMode) => {
-    if (selectedDestIds.length > 1) {
-      setPendingAction(mode);
-    } else {
-      void executePublish(mode);
+  const handleCheckFbStatus = async () => {
+    if (!lastFbVideoId) return;
+    setCheckingFbStatus(true);
+    try {
+      const res = await getFacebookReelStatus(lastFbVideoId, fbOverride);
+      setFbReelStatusJson(JSON.stringify(res.status, null, 2));
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setCheckingFbStatus(false);
     }
   };
 
-  // Step completion readiness
-  const stepValid: Record<WizardStep, boolean> = {
-    1: Boolean(selectedSlug),
-    2: selectedDestIds.length > 0,
-    3: contentValidationErrors.length === 0,
-    4:
-      !duplicateCheck.blocked &&
-      (!duplicateCheck.warning || confirmDuplicateOverride) &&
-      (scheduleMode === "now" || !Number.isNaN(new Date(scheduleInput).getTime())),
-    5: true,
+  const requestDeleteFb = (post: FacebookScheduledPost) => {
+    const isScheduled = Boolean(post.scheduled_publish_time);
+    setDeleteTarget({
+      scope: isScheduled ? "scheduled_post" : "social_post",
+      title: isScheduled
+        ? "Delete scheduled Facebook post?"
+        : "Permanently delete live Facebook post?",
+      itemName: `${post.message ? post.message.slice(0, 70) : post.id} (${post.id})`,
+      platformLabel: "Facebook Page",
+      consequences: isScheduled
+        ? [
+            "Calls Facebook Graph API to delete this scheduled post before it publishes.",
+            "Action is logged in studio/studio.db.",
+          ]
+        : [
+            "Calls Facebook Graph API to permanently delete this post from your Facebook Page.",
+            "Action is logged in studio/studio.db.",
+          ],
+      safeNotes: ["Your local studio MP4 video file is NOT deleted."],
+      onConfirm: async () => {
+        await deleteFacebookScheduledPost(post.id, fbOverride);
+        setFbPosts((prev) => prev.filter((p) => p.id !== post.id));
+        setSuccessMsg(`Deleted Facebook post ${post.id} (logged in SQLite).`);
+      },
+    });
   };
 
-  const activeQueueCount = useMemo(
-    () => campaigns.filter((c) => c.status !== "canceled").length,
-    [campaigns],
-  );
+  const requestDeleteYt = (v: YouTubeVideoItem) => {
+    const isScheduled = Boolean(v.publishAt);
+    setDeleteTarget({
+      scope: isScheduled ? "scheduled_post" : "social_post",
+      title: isScheduled
+        ? `Delete scheduled YouTube video "${v.title}"?`
+        : `Permanently delete live YouTube video "${v.title}"?`,
+      itemName: `${v.title} (Video ID: ${v.id})`,
+      platformLabel: "YouTube Channel",
+      consequences: [
+        "Calls YouTube Data API v3 (DELETE /videos) to permanently remove this video from your channel.",
+        "Video URL, views, and comments on YouTube cannot be recovered.",
+        "Deletion is logged in studio/studio.db.",
+      ],
+      safeNotes: ["Your local studio MP4 video file is NOT deleted."],
+      onConfirm: async () => {
+        await deleteYouTubeVideo(v.id, ytTokenOverride);
+        setYtVideos((prev) => prev.filter((item) => item.id !== v.id));
+        setSuccessMsg(`Deleted YouTube video ${v.id} (logged in SQLite).`);
+      },
+    });
+  };
 
-  const failedQueueCount = useMemo(
-    () =>
-      campaigns.filter((c) => c.status === "failed" || c.status === "partial_failed")
-        .length,
-    [campaigns],
-  );
-
-  const switchTab = (next: PageTab) => {
-    setActiveTab(next);
-    if (next === "wizard") {
-      setSearchParams({}, { replace: true });
-    } else {
-      setSearchParams({ tab: next }, { replace: true });
+  const handleSaveFbEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingFbPost) return;
+    setSavingPostEdit(true);
+    setErrorMsg(null);
+    try {
+      await editFacebookPost(editingFbPost.id, editFbMessage.trim());
+      setFbPosts((prev) =>
+        prev.map((p) =>
+          p.id === editingFbPost.id ? { ...p, message: editFbMessage.trim() } : p,
+        ),
+      );
+      setEditingFbPost(null);
+      setSuccessMsg(`Updated Facebook post ${editingFbPost.id} (logged in SQLite).`);
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setSavingPostEdit(false);
     }
   };
+
+  const handleSaveYtEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingYtVideo) return;
+    setSavingPostEdit(true);
+    setErrorMsg(null);
+    try {
+      await editYouTubeVideo(editingYtVideo.id, {
+        title: editYtTitle.trim(),
+        description: editYtDesc.trim(),
+      });
+      setYtVideos((prev) =>
+        prev.map((v) =>
+          v.id === editingYtVideo.id
+            ? {
+                ...v,
+                title: editYtTitle.trim(),
+                description: editYtDesc.trim() || v.description,
+              }
+            : v,
+        ),
+      );
+      setEditingYtVideo(null);
+      setSuccessMsg(`Updated YouTube video ${editingYtVideo.id} (logged in SQLite).`);
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setSavingPostEdit(false);
+    }
+  };
+
+  const needsVideo = activePlatform === "youtube" || fbMode === "reel";
+  const previewVideoUrl =
+    videoSource === "project" ? selectedProject?.videoUrl ?? null : uploadObjectUrl;
+  const activeThumbPreviewUrl = useThumbnail
+    ? customThumbUrl ??
+      (videoSource === "project" && selectedProject?.hasThumbnail
+        ? selectedProject.thumbnailUrl
+        : undefined)
+    : undefined;
+
+  const scheduleSummary = formatShortSchedule(publishNow, scheduleInput);
+  const queueCount = activePlatform === "facebook" ? fbPosts.length : ytVideos.length;
+
+  const canSubmit =
+    !submitting &&
+    (needsVideo
+      ? videoSource === "project"
+        ? Boolean(selectedSlug)
+        : Boolean(uploadFile)
+      : Boolean(caption.trim() || feedLink.trim())) &&
+    (activePlatform === "youtube" ? Boolean(title.trim()) : true);
+
+  const primaryBtnText = submitting
+    ? activePlatform === "facebook"
+      ? "Sending to Facebook..."
+      : "Uploading to YouTube..."
+    : publishNow
+      ? activePlatform === "facebook"
+        ? fbMode === "reel"
+          ? "Publish Reel Now"
+          : "Publish Post Now"
+        : "Publish to YouTube Now"
+      : activePlatform === "facebook"
+        ? fbMode === "reel"
+          ? `Schedule Reel · ${scheduleSummary}`
+          : `Schedule Post · ${scheduleSummary}`
+        : `Schedule Short · ${scheduleSummary}`;
 
   return (
-    <div className="space-y-5 max-w-6xl mx-auto">
-      {/* Top Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-            Publish
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Step-by-step multi-platform publishing · Asia/Phnom_Penh (ICT)
-          </p>
-        </div>
+    <div className="space-y-4">
+      {/* Mode Switcher Bar */}
+      <div className="studio-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <div className="h-7 w-7 rounded-md bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center">
+              <Share2 className="h-4 w-4" />
+            </div>
+            <div>
+              <h1 className="text-sm font-semibold text-[#14171F] leading-tight">
+                Publishing Center
+              </h1>
+              <p className="text-[11px] text-[#64748B]">
+                ផុសវីដេអូច្រើនផ្លេតហ្វមព្រមគ្នា
+              </p>
+            </div>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Mode Switcher */}
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-xs">
+          {/* Multi-Platform Hub vs Single vs Multi-Day Batch Toggle */}
+          <div className="inline-flex rounded-lg border border-[#E2E5EC] p-0.5 bg-[#F6F6F3] text-xs">
             <button
               type="button"
-              onClick={() => switchTab("wizard")}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium transition-colors ${
-                activeTab === "wizard"
-                  ? "bg-white text-slate-900 shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900"
+              onClick={() => setComposerMode("hub")}
+              className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+                composerMode === "hub"
+                  ? "bg-white text-[#1D4ED8] shadow-xs"
+                  : "text-[#525866] hover:text-[#14171F]"
               }`}
             >
-              <Send className="h-3.5 w-3.5" />
-              Guided Publish
+              Multi-Platform Hub
             </button>
             <button
               type="button"
-              onClick={() => switchTab("queue")}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium transition-colors ${
-                activeTab === "queue"
-                  ? "bg-white text-slate-900 shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900"
+              onClick={() => setComposerMode("single")}
+              className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+                composerMode === "single"
+                  ? "bg-white text-[#14171F] shadow-xs"
+                  : "text-[#525866] hover:text-[#14171F]"
               }`}
             >
-              <ListChecks className="h-3.5 w-3.5" />
-              Queue &amp; Status
-              <span className="text-[11px] font-mono text-slate-500">
-                ({activeQueueCount})
-              </span>
-              {failedQueueCount > 0 && (
-                <span className="h-2 w-2 rounded-full bg-red-500" title={`${failedQueueCount} failed`} />
-              )}
+              Quick Single
             </button>
             <button
               type="button"
-              onClick={() => switchTab("batch")}
+              onClick={() => setComposerMode("batch")}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium transition-colors ${
-                activeTab === "batch"
-                  ? "bg-white text-slate-900 shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900"
+                composerMode === "batch"
+                  ? "bg-white text-[#1D4ED8] shadow-xs"
+                  : "text-[#525866] hover:text-[#14171F]"
               }`}
             >
               <CalendarDays className="h-3.5 w-3.5" />
-              Multi-Day Batch
+              Single-Platform Batch
             </button>
           </div>
+        </div>
 
+        {/* Contextual Right Controls */}
+        {composerMode === "hub" ? (
           <Link
             to="/accounts"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#E2E5EC] bg-white hover:bg-[#F8FAFC] text-xs font-medium text-[#374151] transition-colors"
           >
-            <Users className="h-3.5 w-3.5 text-blue-600" />
-            Accounts
+            <Users className="h-3.5 w-3.5 text-[#2563EB]" />
+            Manage Accounts
           </Link>
-        </div>
+        ) : (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setPlatform("facebook")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                activePlatform === "facebook"
+                  ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]"
+                  : "bg-white text-[#374151] border-[#E2E5EC] hover:bg-[#F9FAFB]"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  fbReady ? "bg-[#22C55E]" : "bg-[#D1D5DB]"
+                }`}
+              />
+              <CalendarClock className="h-3.5 w-3.5" />
+              Facebook Pages
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPlatform("youtube")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                activePlatform === "youtube"
+                  ? "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]"
+                  : "bg-white text-[#374151] border-[#E2E5EC] hover:bg-[#F9FAFB]"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  ytReady ? "bg-[#22C55E]" : "bg-[#D1D5DB]"
+                }`}
+              />
+              <Youtube className="h-3.5 w-3.5" />
+              YouTube Shorts
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowSettings((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs border transition-colors ${
+                showSettings
+                  ? "bg-[#F3F4F6] text-[#14171F] border-[#9CA3AF]"
+                  : "bg-white text-[#525866] border-[#E2E5EC] hover:bg-[#F9FAFB]"
+              }`}
+              title="API Config & Token Overrides"
+            >
+              <Settings2 className="h-3.5 w-3.5" />
+              API Keys
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Saved Draft Banner */}
-      {activeTab === "wizard" && savedDraft && (
-        <div className="bg-blue-50/70 border border-blue-200 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 text-blue-900">
-            <Save className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-            <span>
-              Saved draft for <strong className="font-mono">{savedDraft.projectSlug}</strong>{" "}
-              ({new Date(savedDraft.savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})
+      {/* Collapsible API Settings Drawer (Single / Batch modes only) */}
+      {composerMode !== "hub" && showSettings && (
+        <div className="studio-card p-4 space-y-3 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-[#14171F]">
+              {activePlatform === "facebook"
+                ? "Facebook Graph API Configuration (.env)"
+                : "YouTube Data API v3 Configuration (.env)"}
+            </span>
+            <span
+              className={`text-[11px] font-medium px-2 py-0.5 rounded-[3px] border ${
+                activeReady
+                  ? "bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]"
+                  : "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]"
+              }`}
+            >
+              {activeReady ? "Connected" : "Add keys in .env or override below"}
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleRestoreDraft}
-              className="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-medium text-[11px]"
-            >
-              Resume Draft
-            </button>
-            <button
-              type="button"
-              onClick={handleClearDraft}
-              className="text-blue-700 hover:text-blue-900 text-[11px]"
-            >
-              Dismiss
-            </button>
-          </div>
+
+          {activePlatform === "facebook" ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <label className="block">
+                <span className="text-[11px] text-[#525866]">
+                  Page ID (`.env`: {fbConfig?.pageId || "not set"})
+                </span>
+                <input
+                  type="text"
+                  value={overrideFbPageId}
+                  onChange={(e) => setOverrideFbPageId(e.target.value)}
+                  placeholder="Optional override Page ID"
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] font-mono text-xs focus:outline-none focus:border-[#3B82F6]"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] text-[#525866]">
+                  Page Access Token (`.env`: {fbConfig?.hasAccessToken ? "configured" : "not set"})
+                </span>
+                <input
+                  type="password"
+                  value={overrideFbToken}
+                  onChange={(e) => setOverrideFbToken(e.target.value)}
+                  placeholder="Optional override EAAG... token"
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] font-mono text-xs focus:outline-none focus:border-[#3B82F6]"
+                />
+              </label>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <div className="p-2 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] text-[11px] text-[#525866]">
+                <div>Client ID / Secret: {ytConfig?.hasClientId && ytConfig?.hasClientSecret ? "Configured in .env" : "Not set"}</div>
+                <div className="mt-0.5">Refresh Token: {ytConfig?.hasRefreshToken ? "Configured (auto-refresh)" : "Not set"}</div>
+              </div>
+              <label className="block">
+                <span className="text-[11px] text-[#525866]">
+                  Bearer Access Token Override (optional)
+                </span>
+                <input
+                  type="password"
+                  value={overrideYtToken}
+                  onChange={(e) => setOverrideYtToken(e.target.value)}
+                  placeholder="ya29...."
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] font-mono text-xs focus:outline-none focus:border-[#3B82F6]"
+                />
+              </label>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Alerts */}
-      {errorMsg && (
-        <div className="px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800 flex items-start justify-between gap-3">
-          <div className="flex items-start gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>{errorMsg}</span>
-          </div>
-          <button type="button" onClick={() => setErrorMsg(null)} className="text-red-500 hover:text-red-700">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-      {notice && (
-        <div className="px-4 py-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{notice}</span>
-          </div>
-          <button type="button" onClick={() => setNotice(null)} className="text-emerald-600 hover:text-emerald-800">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
-      {/* TAB: QUEUE & STATUS */}
-      {activeTab === "queue" ? (
-        <PublishQueuePanel
-          campaigns={campaigns}
-          loading={loadingData}
-          onRefresh={loadHubData}
-          onNotice={showNotice}
-          onError={(msg) => setErrorMsg(msg)}
+      {/* MULTI-PLATFORM HUB MODE */}
+      {composerMode === "hub" ? (
+        <MultiPublishPanel projects={projects} />
+      ) : composerMode === "batch" ? (
+        <BatchSchedulePanel
+          platform={activePlatform}
+          projects={videoProjects}
+          fbOverride={fbOverride}
+          ytTokenOverride={ytTokenOverride}
+          onBatchFinished={() => {
+            void refreshQueue(false);
+          }}
         />
-      ) : activeTab === "batch" ? (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-4 py-3">
-            <div className="text-xs text-slate-600">
-              Schedule multiple rendered videos across consecutive days (1 or 2 videos/day ICT).
-            </div>
-            <div className="inline-flex rounded-md border border-slate-200 p-0.5 bg-slate-50 text-xs">
-              <button
-                type="button"
-                onClick={() => setBatchPlatform("facebook")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded font-medium ${
-                  batchPlatform === "facebook"
-                    ? "bg-white text-blue-700 shadow-2xs"
-                    : "text-slate-600"
-                }`}
-              >
-                <PlatformIcon platform="facebook" size={14} />
-                Facebook
-              </button>
-              <button
-                type="button"
-                onClick={() => setBatchPlatform("youtube")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded font-medium ${
-                  batchPlatform === "youtube"
-                    ? "bg-white text-red-700 shadow-2xs"
-                    : "text-slate-600"
-                }`}
-              >
-                <PlatformIcon platform="youtube" size={14} />
-                YouTube
-              </button>
-            </div>
-          </div>
-          <BatchSchedulePanel
-            platform={batchPlatform}
-            projects={videoProjects}
-            onBatchFinished={() => void loadHubData()}
-          />
-        </div>
       ) : (
-        /* TAB: 5-STEP GUIDED PUBLISH WIZARD */
-        <div className="space-y-5">
-          {/* 5-Step Progress Stepper */}
-          <nav
-            aria-label="Publishing steps"
-            className="bg-white border border-slate-200 rounded-lg p-2"
-          >
-            <ol className="grid grid-cols-5 gap-1">
-              {STEPS.map((s) => {
-                const isCurrent = step === s.id;
-                const isDone = step > s.id && stepValid[s.id];
-                return (
-                  <li key={s.id}>
-                    <button
-                      type="button"
-                      onClick={() => setStep(s.id)}
-                      className={`w-full flex items-center justify-center sm:justify-start gap-2 px-2.5 py-2 rounded-md text-xs font-medium transition-colors ${
-                        isCurrent
-                          ? "bg-slate-900 text-white"
-                          : isDone
-                            ? "bg-emerald-50/70 text-emerald-800 hover:bg-emerald-50"
-                            : "text-slate-600 hover:bg-slate-50"
-                      }`}
-                    >
-                      <span
-                        className={`h-5 w-5 rounded-full text-[11px] font-semibold flex items-center justify-center shrink-0 ${
-                          isCurrent
-                            ? "bg-white text-slate-900"
-                            : isDone
-                              ? "bg-emerald-600 text-white"
-                              : "bg-slate-200 text-slate-600"
-                        }`}
-                      >
-                        {isDone ? <Check className="h-3 w-3" /> : s.id}
-                      </span>
-                      <span className="hidden md:inline truncate">{s.label}</span>
-                      <span className="md:hidden truncate text-[11px]">{s.short}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </nav>
+        <>
+          {/* Alerts */}
+          {errorMsg && (
+            <div className="p-2.5 rounded-[4px] bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]">
+              {errorMsg}
+            </div>
+          )}
+          {successMsg && (
+            <div className="p-2.5 rounded-[4px] bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#166534] flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                {successMsg}
+              </span>
+              <div className="flex items-center gap-2">
+                {lastFbVideoId && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCheckFbStatus()}
+                    disabled={checkingFbStatus}
+                    className="px-2 py-1 rounded-[4px] bg-white border border-[#86EFAC] text-[#166534] hover:bg-[#DCFCE7] text-[11px] font-medium"
+                  >
+                    {checkingFbStatus ? "Checking..." : "Check Reel Status"}
+                  </button>
+                )}
+                {lastYtLink && (
+                  <a
+                    href={lastYtLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] bg-white border border-[#86EFAC] text-[#166534] hover:bg-[#DCFCE7] text-[11px] font-medium"
+                  >
+                    Open on YouTube <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+          {fbReelStatusJson && (
+            <pre className="p-2.5 rounded-[4px] bg-[#0F1115] text-[#F5F7FA] text-[11px] font-mono overflow-x-auto">
+              {fbReelStatusJson}
+            </pre>
+          )}
 
-          {/* STEP 1: SELECT VIDEO */}
-          {step === 1 && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              <div className="lg:col-span-8 bg-white border border-slate-200 rounded-lg p-4 space-y-4">
+          {/* SINGLE POST: 2-Column 3-Step Composer + Sticky Live Preview/Queue */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+            <form
+              onSubmit={(e) => void handleSubmit(e)}
+              className="lg:col-span-7 space-y-3"
+            >
+              {/* STEP 1: Content, Media & Thumbnail */}
+              <div className="studio-card p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-sm font-semibold text-slate-900">
-                      1. Select Video
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      Choose a rendered studio MP4. Captions from <code className="font-mono">post.txt</code> auto-fill automatically.
-                    </p>
-                  </div>
-                  <span className="text-xs font-mono text-slate-500">
-                    {filteredVideos.length} video{filteredVideos.length === 1 ? "" : "s"}
-                  </span>
-                </div>
-
-                {/* Search + Series Filter */}
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <div className="relative flex-1">
-                    <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={videoSearch}
-                      onChange={(e) => setVideoSearch(e.target.value)}
-                      placeholder="Search project name or series..."
-                      className="w-full pl-9 pr-3 py-2 rounded-md border border-slate-200 text-xs focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-                  {seriesList.length > 0 && (
-                    <select
-                      value={seriesFilter}
-                      onChange={(e) => setSeriesFilter(e.target.value)}
-                      className="px-3 py-2 rounded-md border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:border-blue-500"
-                    >
-                      <option value="all">All Series</option>
-                      {seriesList.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-
-                {/* Video Grid */}
-                {videoProjects.length === 0 ? (
-                  <div className="py-12 text-center space-y-2 border border-dashed border-slate-200 rounded-lg">
-                    <Film className="h-7 w-7 mx-auto text-slate-300" />
-                    <p className="text-sm font-medium text-slate-700">
-                      No rendered MP4 videos found yet
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      Generate a video in Video Studio first, then return here to publish.
-                    </p>
-                    <Link
-                      to="/video"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 mt-1 rounded-md bg-blue-600 text-white text-xs font-medium hover:bg-blue-700"
-                    >
-                      Open Video Studio
-                    </Link>
-                  </div>
-                ) : filteredVideos.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-slate-500">
-                    No videos match "{videoSearch}".
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[460px] overflow-y-auto pr-1">
-                    {filteredVideos.map((proj) => {
-                      const active = proj.slug === selectedSlug;
-                      return (
-                        <button
-                          key={proj.slug}
-                          type="button"
-                          onClick={() => setSelectedSlug(proj.slug)}
-                          className={`flex items-center gap-3 p-2.5 rounded-lg border text-left transition-colors ${
-                            active
-                              ? "border-blue-600 bg-blue-50/50 ring-1 ring-blue-600"
-                              : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
-                          }`}
-                        >
-                          <div className="h-16 w-10 rounded bg-slate-900 overflow-hidden shrink-0 flex items-center justify-center border border-slate-200">
-                            {proj.hasThumbnail && proj.thumbnailUrl ? (
-                              <img
-                                src={proj.thumbnailUrl}
-                                alt={proj.name}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <Play className="h-4 w-4 text-slate-400" />
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex items-center justify-between gap-1.5">
-                              <span className="text-xs font-semibold text-slate-900 truncate">
-                                {proj.name}
-                              </span>
-                              {active && (
-                                <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
-                              )}
-                            </div>
-                            <div className="text-[11px] font-mono text-slate-500 truncate">
-                              {proj.slug}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500">
-                              <span>{formatBytes(proj.sizeBytes)}</span>
-                              {proj.series && (
-                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                                  {proj.series}
-                                </span>
-                              )}
-                              {proj.hasPost && (
-                                <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">
-                                  post.txt
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Sticky Video Playback Preview */}
-              <div className="lg:col-span-4 bg-white border border-slate-200 rounded-lg p-4 space-y-3 lg:sticky lg:top-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-900">
-                    Video Preview
-                  </span>
-                  {selectedProject && (
-                    <span className="text-[11px] font-mono text-slate-500">
-                      {formatBytes(selectedProject.sizeBytes)}
+                  <div className="flex items-center gap-2">
+                    <span className="h-5 w-5 rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] text-[11px] font-semibold flex items-center justify-center">
+                      1
                     </span>
-                  )}
-                </div>
-
-                {selectedProject?.videoUrl ? (
-                  <>
-                    <div className="rounded-lg overflow-hidden bg-slate-950 aspect-[9/16] max-h-[380px] mx-auto flex items-center justify-center">
-                      <video
-                        key={selectedProject.videoUrl}
-                        src={selectedProject.videoUrl}
-                        poster={
-                          useThumbnail && selectedProject.hasThumbnail
-                            ? selectedProject.thumbnailUrl
-                            : undefined
-                        }
-                        controls
-                        playsInline
-                        className="h-full w-full object-contain"
-                      />
-                    </div>
-
-                    <div className="pt-2 border-t border-slate-100 space-y-2 text-xs">
-                      <div className="font-medium text-slate-900 truncate">
-                        {selectedProject.name}
-                      </div>
-                      <label className="flex items-center gap-2 text-slate-600 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={useThumbnail}
-                          disabled={!selectedProject.hasThumbnail}
-                          onChange={(e) => setUseThumbnail(e.target.checked)}
-                          className="rounded border-slate-300"
-                        />
-                        <ImageIcon className="h-3.5 w-3.5 text-slate-400" />
-                        <span>
-                          {selectedProject.hasThumbnail
-                            ? "Attach cover thumbnail"
-                            : "No thumbnail.png in project"}
-                        </span>
-                      </label>
-                    </div>
-                  </>
-                ) : (
-                  <div className="aspect-[9/16] max-h-[320px] rounded-lg bg-slate-50 border border-dashed border-slate-200 flex items-center justify-center text-xs text-slate-400">
-                    Select a video to preview
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* STEP 2: SELECT PLATFORMS & ACCOUNTS */}
-          {step === 2 && (
-            <div className="space-y-4">
-              {/* Top Selection Controls */}
-              <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-slate-900">
-                    2. Select Platforms &amp; Accounts
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Pick one or more pages, channels, and accounts. Your selection is remembered automatically.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">
-                    {selectedDestIds.length} destination{selectedDestIds.length === 1 ? "" : "s"} selected
-                  </span>
-                  <button
-                    type="button"
-                    onClick={selectAllReady}
-                    className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700"
-                  >
-                    Select All
-                  </button>
-                  <button
-                    type="button"
-                    onClick={clearSelection}
-                    disabled={selectedDestIds.length === 0}
-                    className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 disabled:opacity-40"
-                  >
-                    Clear Selection
-                  </button>
-                </div>
-              </div>
-
-              {/* Reusable Destination Groups */}
-              {groups.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-slate-500 inline-flex items-center gap-1">
-                    <Layers className="h-3.5 w-3.5" />
-                    Groups:
-                  </span>
-                  {groups.map((g) => (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={() => applyGroup(g)}
-                      className="px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50/50 text-slate-700 font-medium"
-                    >
-                      {g.name}{" "}
-                      <span className="text-slate-400 font-mono">
-                        ({g.destinationIds.length})
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Grouped Platform Sections */}
-              {loadingData ? (
-                <div className="bg-white border border-slate-200 rounded-lg p-10 text-center text-xs text-slate-500 flex flex-col items-center gap-2">
-                  <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
-                  Loading connected accounts...
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {PLATFORM_ORDER.map((plat) => {
-                    const list = destinationsByPlatform[plat.id];
-                    const readyCount = list.filter(isDestSelectable).length;
-                    const selectedInPlat = list.filter((d) =>
-                      selectedDestIds.includes(d.id),
-                    ).length;
-
-                    return (
-                      <section
-                        key={plat.id}
-                        className="bg-white border border-slate-200 rounded-lg overflow-hidden flex flex-col"
-                      >
-                        <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/60">
-                          <div className="flex items-center gap-2">
-                            <PlatformIcon platform={plat.id} size={18} />
-                            <h3 className="text-xs font-semibold text-slate-900">
-                              {plat.title}
-                            </h3>
-                            <span className="text-[11px] font-mono text-slate-500">
-                              ({selectedInPlat}/{list.length})
-                            </span>
-                          </div>
-
-                          {readyCount > 0 ? (
-                            <button
-                              type="button"
-                              onClick={() => togglePlatformAll(plat.id)}
-                              className="text-[11px] font-medium text-blue-600 hover:text-blue-800"
-                            >
-                              {selectedInPlat === readyCount ? "Clear" : "Select all"}
-                            </button>
-                          ) : (
-                            <Link
-                              to="/accounts"
-                              className="text-[11px] font-medium text-blue-600 hover:underline"
-                            >
-                              + Connect
-                            </Link>
-                          )}
-                        </div>
-
-                        {list.length === 0 ? (
-                          <div className="p-4 text-xs text-slate-500 flex items-center justify-between">
-                            <span>No {plat.title.toLowerCase()} connected yet.</span>
-                            <Link
-                              to="/accounts"
-                              className="text-blue-600 hover:underline font-medium"
-                            >
-                              Add account
-                            </Link>
-                          </div>
-                        ) : (
-                          <div className="divide-y divide-slate-100">
-                            {list.map((dest) => {
-                              const selectable = isDestSelectable(dest);
-                              const checked = selectedDestIds.includes(dest.id);
-                              const badge = destStatusBadge(dest);
-
-                              return (
-                                <div
-                                  key={dest.id}
-                                  onClick={() => {
-                                    if (selectable) toggleDestination(dest.id);
-                                  }}
-                                  role="checkbox"
-                                  aria-checked={checked}
-                                  aria-disabled={!selectable}
-                                  tabIndex={selectable ? 0 : -1}
-                                  onKeyDown={(e) => {
-                                    if (selectable && (e.key === "Enter" || e.key === " ")) {
-                                      e.preventDefault();
-                                      toggleDestination(dest.id);
-                                    }
-                                  }}
-                                  className={`px-4 py-3 flex items-start justify-between gap-3 transition-colors ${
-                                    selectable
-                                      ? checked
-                                        ? "bg-blue-50/40 cursor-pointer"
-                                        : "hover:bg-slate-50 cursor-pointer"
-                                      : "bg-slate-50/70 opacity-75 cursor-not-allowed"
-                                  }`}
-                                >
-                                  <div className="flex items-start gap-2.5 min-w-0">
-                                    <input
-                                      type="checkbox"
-                                      checked={checked}
-                                      disabled={!selectable}
-                                      onChange={() => {}}
-                                      className="mt-0.5 rounded border-slate-300 text-blue-600"
-                                    />
-                                    <div className="min-w-0">
-                                      <div className="text-xs font-semibold text-slate-900 truncate">
-                                        {dest.name}
-                                      </div>
-                                      <div className="text-[11px] text-slate-500 truncate">
-                                        {dest.handle || dest.accountIdentifier || plat.id}
-                                      </div>
-                                      {dest.lastError && !selectable && (
-                                        <p className="mt-1 text-[11px] text-red-600 line-clamp-2">
-                                          {dest.lastError}
-                                        </p>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  <div className="flex flex-col items-end gap-1 shrink-0">
-                                    <span
-                                      className={`inline-flex items-center gap-1.5 text-[10px] font-medium px-2 py-0.5 rounded border ${badge.cls}`}
-                                    >
-                                      <span className={`h-1.5 w-1.5 rounded-full ${badge.dot}`} />
-                                      {badge.label}
-                                    </span>
-                                    {!selectable && (
-                                      <Link
-                                        to="/accounts"
-                                        onClick={(e) => e.stopPropagation()}
-                                        className="text-[10px] text-blue-600 hover:underline font-medium"
-                                      >
-                                        Fix in Accounts
-                                      </Link>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </section>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* STEP 3: CUSTOMIZE CONTENT */}
-          {step === 3 && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              <div className="lg:col-span-8 space-y-4">
-                {/* Main Title & Caption */}
-                <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-sm font-semibold text-slate-900">
-                        3. Customize Content
-                      </h2>
-                      <p className="text-xs text-slate-500">
-                        Write one title &amp; caption, then auto-adapt or fine-tune per platform.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleAutoAdaptAll}
-                      disabled={selectedPlatforms.length === 0}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-medium disabled:opacity-40"
-                    >
-                      <Wand2 className="h-3.5 w-3.5" />
-                      Auto-Adapt to Platforms
-                    </button>
+                    <span className="text-xs font-semibold text-[#14171F]">
+                      Choose Video & Thumbnail
+                      <span className="ml-1 font-normal text-[#6B7280]">· វីដេអូ & រូបគម្រប</span>
+                    </span>
                   </div>
 
-                  {/* Platform Caption Tabs */}
-                  <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setActiveOverrideTab("base")}
-                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                        activeOverrideTab === "base"
-                          ? "bg-slate-900 text-white"
-                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                      }`}
-                    >
-                      Main (All Platforms)
-                    </button>
-                    {selectedPlatforms.map((p) => {
-                      const eff = getEffectiveContent(p.id);
-                      const hasErr = eff.captionTooLong || eff.titleTooLong;
-                      const customized = Boolean(
-                        overrides[p.id]?.caption || overrides[p.id]?.title,
-                      );
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => setActiveOverrideTab(p.id)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                            activeOverrideTab === p.id
-                              ? "bg-slate-900 text-white"
-                              : hasErr
-                                ? "bg-red-50 text-red-700 border border-red-200"
-                                : "bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100"
-                          }`}
-                        >
-                          <PlatformIcon platform={p.id} size={14} />
-                          <span className="capitalize">{p.id}</span>
-                          {customized && !hasErr && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
-                          )}
-                          {hasErr && <AlertCircle className="h-3 w-3 text-red-500" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {activeOverrideTab === "base" ? (
-                    <div className="space-y-3">
-                      <label className="block">
-                        <div className="flex items-center justify-between text-xs mb-1">
-                          <span className="font-medium text-slate-700">Title</span>
-                          <span
-                            className={`font-mono text-[11px] ${
-                              title.length > 100 ? "text-red-600 font-semibold" : "text-slate-400"
-                            }`}
-                          >
-                            {title.length} / 100
-                          </span>
-                        </div>
-                        <input
-                          type="text"
-                          value={title}
-                          onChange={(e) => setTitle(e.target.value)}
-                          placeholder="Short, clear title for your video..."
-                          className="w-full px-3 py-2 rounded-md border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-blue-500"
-                        />
-                      </label>
-
-                      <label className="block">
-                        <div className="flex items-center justify-between text-xs mb-1">
-                          <span className="font-medium text-slate-700">Caption</span>
-                          <span className="font-mono text-[11px] text-slate-400">
-                            {caption.length} chars
-                          </span>
-                        </div>
-                        <textarea
-                          rows={6}
-                          value={caption}
-                          onChange={(e) => setCaption(e.target.value)}
-                          placeholder="Write your Khmer / English caption and call to action..."
-                          className="w-full px-3 py-2 rounded-md border border-slate-200 text-xs text-slate-900 leading-relaxed focus:outline-none focus:border-blue-500"
-                        />
-                      </label>
-
-                      <label className="block">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 mb-1">
-                          <MessageSquare className="h-3.5 w-3.5 text-slate-400" />
-                          First Comment <span className="font-normal text-slate-400">(optional)</span>
-                        </span>
-                        <input
-                          type="text"
-                          value={firstComment}
-                          onChange={(e) => setFirstComment(e.target.value)}
-                          placeholder="e.g. Link / GitHub / question to boost comments..."
-                          className="w-full px-3 py-2 rounded-md border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-blue-500"
-                        />
-                      </label>
-                    </div>
-                  ) : (
-                    (() => {
-                      const platMeta = PLATFORM_ORDER.find((p) => p.id === activeOverrideTab)!;
-                      const eff = getEffectiveContent(activeOverrideTab);
-                      const ov = overrides[activeOverrideTab] ?? {};
-
-                      return (
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between text-xs text-slate-500">
-                            <span>
-                              Customizing <strong className="text-slate-800">{platMeta.title}</strong>{" "}
-                              (leave blank to inherit main content)
-                            </span>
-                            {(ov.title || ov.caption) && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setOverrides((prev) => {
-                                    const next = { ...prev };
-                                    delete next[activeOverrideTab];
-                                    return next;
-                                  })
-                                }
-                                className="text-blue-600 hover:underline text-[11px]"
-                              >
-                                Reset to main
-                              </button>
-                            )}
-                          </div>
-
-                          {platMeta.titleLimit && (
-                            <label className="block">
-                              <div className="flex items-center justify-between text-xs mb-1">
-                                <span className="font-medium text-slate-700">
-                                  YouTube Title Override
-                                </span>
-                                <span
-                                  className={`font-mono text-[11px] ${
-                                    eff.titleTooLong
-                                      ? "text-red-600 font-semibold"
-                                      : "text-slate-400"
-                                  }`}
-                                >
-                                  {eff.title.length} / {platMeta.titleLimit}
-                                </span>
-                              </div>
-                              <input
-                                type="text"
-                                value={ov.title ?? ""}
-                                onChange={(e) =>
-                                  setOverrides((prev) => ({
-                                    ...prev,
-                                    [activeOverrideTab]: {
-                                      ...prev[activeOverrideTab],
-                                      title: e.target.value,
-                                    },
-                                  }))
-                                }
-                                placeholder={title || "Inherits main title..."}
-                                className="w-full px-3 py-2 rounded-md border border-slate-200 text-xs focus:outline-none focus:border-blue-500"
-                              />
-                            </label>
-                          )}
-
-                          <label className="block">
-                            <div className="flex items-center justify-between text-xs mb-1">
-                              <span className="font-medium text-slate-700">
-                                {platMeta.title} Caption Override
-                              </span>
-                              <span
-                                className={`font-mono text-[11px] ${
-                                  eff.captionTooLong
-                                    ? "text-red-600 font-semibold"
-                                    : "text-slate-400"
-                                }`}
-                              >
-                                {eff.caption.length} / {platMeta.charLimit}
-                              </span>
-                            </div>
-                            <textarea
-                              rows={6}
-                              value={ov.caption ?? ""}
-                              onChange={(e) =>
-                                setOverrides((prev) => ({
-                                  ...prev,
-                                  [activeOverrideTab]: {
-                                    ...prev[activeOverrideTab],
-                                    caption: e.target.value,
-                                  },
-                                }))
-                              }
-                              placeholder={caption || "Inherits main caption..."}
-                              className="w-full px-3 py-2 rounded-md border border-slate-200 text-xs leading-relaxed focus:outline-none focus:border-blue-500"
-                            />
-                          </label>
-                        </div>
-                      );
-                    })()
-                  )}
-
-                  {/* AI & Quick Hashtags */}
-                  <div className="pt-3 border-t border-slate-100 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
-                        <Hash className="h-3.5 w-3.5 text-slate-400" />
-                        Hashtag Suggestions
-                      </span>
+                  {activePlatform === "facebook" && (
+                    <div className="inline-flex rounded-md border border-[#D8DCE6] p-0.5 bg-[#F9FAFB] text-[11px]">
                       <button
                         type="button"
-                        disabled={loadingAiTags}
-                        onClick={() => void handleSuggestAIHashtags()}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-blue-600 disabled:opacity-50"
+                        onClick={() => setFbMode("reel")}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+                          fbMode === "reel"
+                            ? "bg-white text-[#1D4ED8] shadow-xs"
+                            : "text-[#525866]"
+                        }`}
                       >
-                        {loadingAiTags ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <Sparkles className="h-3 w-3" />
-                        )}
-                        {loadingAiTags ? "Suggesting..." : "Suggest with AI"}
+                        <Film className="h-3 w-3" />
+                        9:16 Reel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFbMode("feed")}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+                          fbMode === "feed"
+                            ? "bg-white text-[#1D4ED8] shadow-xs"
+                            : "text-[#525866]"
+                        }`}
+                      >
+                        <FileText className="h-3 w-3" />
+                        Text / Link Post
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {needsVideo ? (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setVideoSource("project")}
+                        className={`px-2.5 py-1 rounded-[4px] border text-xs ${
+                          videoSource === "project"
+                            ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE] font-medium"
+                            : "bg-white text-[#525866] border-[#D1D5DB]"
+                        }`}
+                      >
+                        Studio Project ({videoProjects.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVideoSource("upload")}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] border text-xs ${
+                          videoSource === "upload"
+                            ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE] font-medium"
+                            : "bg-white text-[#525866] border-[#D1D5DB]"
+                        }`}
+                      >
+                        <Upload className="h-3 w-3" />
+                        Upload MP4
                       </button>
                     </div>
 
-                    <div className="flex flex-wrap gap-1.5">
-                      {(aiHashtags.length > 0 ? aiHashtags : CURATED_KHMER_HASHTAGS).map(
-                        (tag) => (
-                          <button
-                            key={tag}
-                            type="button"
-                            onClick={() => appendHashtag(tag)}
-                            className="px-2 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-700 text-[11px] text-slate-600 transition-colors"
-                          >
-                            {tag}
-                          </button>
-                        ),
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Live Validation Summary */}
-                  {contentValidationErrors.length > 0 && (
-                    <div className="p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-700 space-y-1">
-                      {contentValidationErrors.map((err, i) => (
-                        <div key={i} className="flex items-center gap-1.5">
-                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                          <span>{err}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Sticky Video + Character Limit Check */}
-              <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-4">
-                {selectedProject?.videoUrl && (
-                  <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
-                    <div className="text-xs font-semibold text-slate-900">
-                      Video Preview
-                    </div>
-                    <div className="rounded-md overflow-hidden bg-slate-950 aspect-[9/16] max-h-[300px] mx-auto">
-                      <video
-                        src={selectedProject.videoUrl}
-                        poster={
-                          useThumbnail && selectedProject.hasThumbnail
-                            ? selectedProject.thumbnailUrl
-                            : undefined
+                    {videoSource === "project" ? (
+                      <SearchableSelect
+                        options={projectOptions}
+                        value={selectedSlug}
+                        onChange={setSelectedSlug}
+                        placeholder={
+                          videoProjects.length === 0
+                            ? "No rendered MP4 projects found"
+                            : "Search & pick a rendered project MP4..."
                         }
-                        controls
-                        playsInline
-                        className="h-full w-full object-contain"
+                        searchPlaceholder="Type project name, series, or style..."
+                        disabled={videoProjects.length === 0}
                       />
-                    </div>
-                  </div>
-                )}
-
-                <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2 text-xs">
-                  <div className="font-semibold text-slate-900">
-                    Platform Limits
-                  </div>
-                  {selectedPlatforms.length === 0 ? (
-                    <p className="text-slate-500">
-                      Select accounts in Step 2 to check platform character limits.
-                    </p>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {selectedPlatforms.map((p) => {
-                        const eff = getEffectiveContent(p.id);
-                        const ok = !eff.captionTooLong && !eff.titleTooLong;
-                        return (
-                          <div
-                            key={p.id}
-                            className="flex items-center justify-between py-1 border-b border-slate-100 last:border-0"
-                          >
-                            <span className="inline-flex items-center gap-1.5 text-slate-700">
-                              <PlatformIcon platform={p.id} size={14} />
-                              {p.id}
-                            </span>
-                            <span
-                              className={`font-mono text-[11px] ${
-                                ok ? "text-emerald-700" : "text-red-600 font-semibold"
-                              }`}
-                            >
-                              {eff.caption.length}/{eff.charLimit}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 4: CHOOSE PUBLISHING TIME */}
-          {step === 4 && (
-            <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-5">
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900">
-                  4. Choose Publishing Time
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  All scheduled times default to Cambodia time (Asia/Phnom_Penh · ICT UTC+7).
-                </p>
-              </div>
-
-              {/* 3 Clear Choices */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {(
-                  [
-                    {
-                      id: "now" as ScheduleMode,
-                      title: "Publish Now",
-                      desc: "Send immediately to all selected accounts.",
-                      icon: Send,
-                    },
-                    {
-                      id: "schedule" as ScheduleMode,
-                      title: "Schedule for Later",
-                      desc: "Automatically publish at your chosen ICT date & time.",
-                      icon: CalendarClock,
-                    },
-                    {
-                      id: "queue" as ScheduleMode,
-                      title: "Add to Queue",
-                      desc: "Reserve a time slot and hold for manual approval.",
-                      icon: Clock,
-                    },
-                  ] as const
-                ).map((opt) => {
-                  const Icon = opt.icon;
-                  const active = scheduleMode === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setScheduleMode(opt.id)}
-                      className={`p-4 rounded-lg border text-left transition-colors space-y-1.5 ${
-                        active
-                          ? "border-blue-600 bg-blue-50/50 ring-1 ring-blue-600"
-                          : "border-slate-200 hover:border-slate-300 bg-white"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <Icon
-                          className={`h-4 w-4 ${active ? "text-blue-600" : "text-slate-500"}`}
+                    ) : (
+                      <label className="flex flex-col items-center justify-center border border-dashed border-[#D1D5DB] hover:border-[#3B82F6] rounded-[4px] p-4 bg-[#F9FAFB] cursor-pointer text-center transition-colors">
+                        <Upload className="h-4 w-4 text-[#6B7280] mb-1" />
+                        <span className="text-xs font-medium text-[#14171F]">
+                          {uploadFile
+                            ? `${uploadFile.name} (${formatBytes(uploadFile.size)})`
+                            : "Click to choose an MP4 video"}
+                        </span>
+                        <span className="text-[11px] text-[#6B7280] mt-0.5">
+                          9:16 H.264 MP4 recommended for Reels & Shorts
+                        </span>
+                        <input
+                          type="file"
+                          accept="video/mp4"
+                          onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
+                          className="hidden"
                         />
-                        {active && <CheckCircle2 className="h-4 w-4 text-blue-600" />}
+                      </label>
+                    )}
+
+                    {/* Cover Thumbnail Bar (Auto-attaches output/thumbnail.png or lets you upload custom PNG/JPG) */}
+                    <div className="p-2.5 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {activeThumbPreviewUrl ? (
+                          <img
+                            src={activeThumbPreviewUrl}
+                            alt="Cover thumbnail"
+                            className="h-12 w-7 object-cover rounded-[3px] bg-[#0F1115] border border-[#D1D5DB] shrink-0"
+                          />
+                        ) : (
+                          <div className="h-12 w-7 rounded-[3px] bg-white border border-[#D1D5DB] shrink-0 flex items-center justify-center text-[#9CA3AF]">
+                            <ImageIcon className="h-3.5 w-3.5" />
+                          </div>
+                        )}
+
+                        <div className="min-w-0">
+                          <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#14171F] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={useThumbnail}
+                              onChange={(e) => setUseThumbnail(e.target.checked)}
+                            />
+                            Attach Custom Cover Thumbnail
+                          </label>
+                          <p className="text-[11px] text-[#6B7280] truncate">
+                            {customThumbFile
+                              ? `Custom file: ${customThumbFile.name}`
+                              : videoSource === "project" && selectedProject?.hasThumbnail
+                                ? "Auto-attached from output/thumbnail.png"
+                                : "No thumbnail selected — upload PNG/JPG below"}
+                          </p>
+                        </div>
                       </div>
-                      <div className="text-xs font-semibold text-slate-900">
-                        {opt.title}
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <label className="px-2 py-1 rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F3F4F6] text-[11px] font-medium text-[#374151] cursor-pointer">
+                          {customThumbFile ? "Change" : "Upload Cover"}
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0] ?? null;
+                              setCustomThumbFile(f);
+                              if (f) setUseThumbnail(true);
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                        {customThumbFile && (
+                          <button
+                            type="button"
+                            onClick={() => setCustomThumbFile(null)}
+                            className="p-1 text-[#6B7280] hover:text-[#DC2626]"
+                            title="Reset to project thumbnail"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
-                      <p className="text-[11px] text-slate-500 leading-relaxed">
-                        {opt.desc}
-                      </p>
-                    </button>
-                  );
-                })}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#6B7280]">
+                    Creating a standard Facebook Page Feed post (text + optional link card).
+                  </p>
+                )}
               </div>
 
-              {/* Date & Time Picker when Scheduling or Queueing */}
-              {scheduleMode !== "now" && (
-                <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-4">
-                  <div className="flex flex-wrap items-end gap-4">
-                    <label className="block">
-                      <span className="text-xs font-medium text-slate-700 block mb-1">
-                        Date &amp; Time (Asia/Phnom_Penh)
-                      </span>
-                      <input
-                        type="datetime-local"
-                        value={scheduleInput}
-                        onChange={(e) => setScheduleInput(e.target.value)}
-                        className="px-3 py-2 rounded-md border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-blue-500"
-                      />
-                    </label>
-
-                    <div className="px-3 py-2 rounded-md bg-white border border-slate-200 text-xs">
-                      <span className="text-slate-500">Publishing at: </span>
-                      <strong className="text-slate-900">
-                        {formatICTReadable(scheduleInput)}
-                      </strong>
-                    </div>
+              {/* STEP 2: Caption & Details */}
+              <div className="studio-card p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="h-5 w-5 rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] text-[11px] font-semibold flex items-center justify-center">
+                      2
+                    </span>
+                    <span className="text-xs font-semibold text-[#14171F]">
+                      Write Caption
+                      <span className="ml-1 font-normal text-[#6B7280]">· អត្ថបទផុស</span>
+                    </span>
                   </div>
-
-                  {/* Quick Multi-Post-Per-Day Presets */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={pickNextTwoPerDaySlot}
-                      className="px-2.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-medium"
-                    >
-                      Next Open 2/Day Slot
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setScheduleInput(presetICTDate(0, 12, 0))}
-                      className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-[11px] text-slate-700"
-                    >
-                      12:00 PM Lunch
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setScheduleInput(presetICTDate(0, 19, 30))}
-                      className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-[11px] text-slate-700"
-                    >
-                      7:30 PM Peak
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setScheduleInput(presetICTDate(1, 12, 0))}
-                      className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-[11px] text-slate-700"
-                    >
-                      Tomorrow 12:00 PM
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setScheduleInput(presetICTDate(1, 19, 30))}
-                      className="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-[11px] text-slate-700"
-                    >
-                      Tomorrow 7:30 PM
-                    </button>
-                  </div>
-
-                  {/* Multiple Posts Per Day Context */}
-                  {sameDayScheduled.length > 0 && (
-                    <div className="pt-3 border-t border-slate-200 space-y-1.5 text-xs">
-                      <div className="font-medium text-slate-700">
-                        Already scheduled on this day ({sameDayScheduled.length}):
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {sameDayScheduled.map((c) => (
-                          <span
-                            key={c.id}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-white border border-slate-200 text-[11px] text-slate-700"
-                          >
-                            <Clock className="h-3 w-3 text-blue-600" />
-                            {new Date(c.scheduledAt).toLocaleTimeString("en-US", {
-                              timeZone: "Asia/Phnom_Penh",
-                              hour: "numeric",
-                              minute: "2-digit",
-                            })}{" "}
-                            · <span className="truncate max-w-[160px]">{c.title || c.projectSlug}</span>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Duplicate Prevention Alerts */}
-              {duplicateCheck.blocked && (
-                <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800 flex items-start gap-2.5">
-                  <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5 text-red-600" />
-                  <div className="space-y-1">
-                    <div className="font-semibold">
-                      Duplicate schedule detected (blocked)
-                    </div>
-                    <p>
-                      This video is already scheduled within 30 minutes for:{" "}
-                      <strong>{duplicateCheck.conflicts.join("; ")}</strong>. Choose a different time or remove the duplicate destination.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {!duplicateCheck.blocked && duplicateCheck.warning && (
-                <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
-                  <div className="flex items-start gap-2">
-                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
-                    <div>
-                      <div className="font-semibold">
-                        This video was already scheduled or published to some selected accounts
-                      </div>
-                      <p className="mt-0.5">
-                        Previous match: {duplicateCheck.conflicts.join("; ")}
-                      </p>
-                    </div>
-                  </div>
-                  <label className="inline-flex items-center gap-2 cursor-pointer font-medium">
-                    <input
-                      type="checkbox"
-                      checked={confirmDuplicateOverride}
-                      onChange={(e) => setConfirmDuplicateOverride(e.target.checked)}
-                      className="rounded border-amber-400"
-                    />
-                    I intentionally want to publish this video again to the same account(s)
-                  </label>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* STEP 5: PREVIEW & PUBLISH */}
-          {step === 5 && (
-            <div className="space-y-4">
-              <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                  <div>
-                    <h2 className="text-sm font-semibold text-slate-900">
-                      5. Preview &amp; Publish
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      Verify your video, destinations, captions, and schedule before confirming.
-                    </p>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs font-medium">
-                    {scheduleMode === "now"
-                      ? "Publish Immediately"
-                      : scheduleMode === "queue"
-                        ? `Queue (Approval) · ${formatICTReadable(scheduleInput)}`
-                        : `Schedule · ${formatICTReadable(scheduleInput)}`}
+                  <span className="text-[11px] text-[#6B7280] font-mono">
+                    {caption.length} chars
                   </span>
                 </div>
 
-                {/* Summary Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-                  {/* Video & Timing */}
-                  <div className="md:col-span-4 space-y-3">
-                    <div className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                      Selected Video
+                {activePlatform === "youtube" && (
+                  <label className="block">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-[#374151]">
+                        Video Title
+                      </span>
+                      <span className="text-[11px] text-[#6B7280] font-mono">
+                        {title.length}/100
+                      </span>
                     </div>
-                    {selectedProject ? (
-                      <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 space-y-2.5">
-                        {selectedProject.videoUrl && (
-                          <div className="rounded overflow-hidden bg-slate-950 aspect-[9/16] max-h-[240px] mx-auto">
-                            <video
-                              src={selectedProject.videoUrl}
-                              poster={
-                                useThumbnail && selectedProject.hasThumbnail
-                                  ? selectedProject.thumbnailUrl
-                                  : undefined
-                              }
-                              controls
-                              playsInline
-                              className="h-full w-full object-contain"
-                            />
-                          </div>
-                        )}
-                        <div className="text-xs">
-                          <div className="font-semibold text-slate-900">
-                            {selectedProject.name}
-                          </div>
-                          <div className="text-[11px] font-mono text-slate-500">
-                            {selectedProject.slug} · {formatBytes(selectedProject.sizeBytes)}
-                          </div>
-                          <div className="text-[11px] text-slate-500 mt-1">
-                            Cover thumbnail: {useThumbnail && selectedProject.hasThumbnail ? "Included" : "Default frame"}
-                          </div>
-                        </div>
+                    <input
+                      type="text"
+                      maxLength={100}
+                      required
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      placeholder="e.g. Redis Caching ជួយឱ្យ API លឿន ១០ ដង #Shorts"
+                      className="mt-1 w-full px-2.5 py-2 rounded-md border border-[#D8DCE6] text-xs text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
+                    />
+                  </label>
+                )}
+
+                <textarea
+                  rows={5}
+                  value={caption}
+                  onChange={(e) => setCaption(e.target.value)}
+                  placeholder={
+                    activePlatform === "youtube"
+                      ? "Write your YouTube description & hashtags..."
+                      : "Write your Khmer / English caption..."
+                  }
+                  className="w-full px-2.5 py-2 rounded-md border border-[#D8DCE6] text-xs text-[#14171F] leading-relaxed focus:outline-none focus:border-[#3B82F6]"
+                />
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Hash className="h-3 w-3 text-[#9CA3AF]" />
+                  {QUICK_HASHTAGS.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => appendHashtag(tag)}
+                      className="text-[11px] px-2 py-0.5 rounded-[3px] bg-[#F9FAFB] border border-[#E5E7EB] hover:border-[#BFDBFE] hover:bg-[#EFF6FF] text-[#4B5563]"
+                    >
+                      {tag}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Optional First Comment (auto-posts on Publish Now; manual 1-click pin) */}
+                <label className="block pt-1 border-t border-[#F3F4F6]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#374151]">
+                      <MessageSquare className="h-3.5 w-3.5 text-[#3B82F6]" />
+                      First Comment
+                      <span className="font-normal text-[#6B7280]">· ខមិនដំបូង (optional)</span>
+                    </span>
+                    <span className="text-[10px] text-[#6B7280]">
+                      {publishNow
+                        ? "Auto-posts after publish · Pin 1-click in Studio"
+                        : "Works on Post Now (APIs block comments on scheduled)"}
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    value={firstComment}
+                    onChange={(e) => setFirstComment(e.target.value)}
+                    placeholder="e.g. កូដពេញនៅក្នុង GitHub bio ឬបងប្អូនចង់ឱ្យធ្វើវគ្គ ២ អត់?"
+                    className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
+                  />
+                </label>
+
+                {activePlatform === "facebook" && fbMode === "feed" && (
+                  <label className="block pt-1">
+                    <span className="text-xs font-medium text-[#374151]">
+                      Optional Link URL
+                    </span>
+                    <input
+                      type="url"
+                      value={feedLink}
+                      onChange={(e) => setFeedLink(e.target.value)}
+                      placeholder="https://..."
+                      className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
+                    />
+                  </label>
+                )}
+
+                {activePlatform === "youtube" && (
+                  <div className="pt-1 border-t border-[#F3F4F6]">
+                    <button
+                      type="button"
+                      onClick={() => setShowYtMore((v) => !v)}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#525866] hover:text-[#14171F]"
+                    >
+                      {showYtMore ? (
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      )}
+                      More YouTube Options (Tags, Category, Kids)
+                    </button>
+
+                    {showYtMore && (
+                      <div className="mt-2.5 grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                        <label className="block">
+                          <span className="text-[11px] font-medium text-[#374151]">
+                            Tags (comma-separated)
+                          </span>
+                          <input
+                            type="text"
+                            value={tagsInput}
+                            onChange={(e) => setTagsInput(e.target.value)}
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs focus:outline-none focus:border-[#3B82F6]"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-[11px] font-medium text-[#374151]">
+                            Category
+                          </span>
+                          <select
+                            value={categoryId}
+                            onChange={(e) => setCategoryId(e.target.value)}
+                            className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs focus:outline-none focus:border-[#3B82F6]"
+                          >
+                            <option value="28">28 · Science & Technology</option>
+                            <option value="27">27 · Education</option>
+                            <option value="23">23 · Comedy</option>
+                            <option value="24">24 · Entertainment</option>
+                            <option value="22">22 · People & Blogs</option>
+                          </select>
+                        </label>
+                        <label className="md:col-span-2 inline-flex items-center gap-2 text-xs text-[#374151] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={madeForKids}
+                            onChange={(e) => setMadeForKids(e.target.checked)}
+                            className="rounded border-[#D1D5DB]"
+                          />
+                          Made for Kids
+                        </label>
                       </div>
-                    ) : (
-                      <p className="text-xs text-red-600">No video selected.</p>
                     )}
                   </div>
-
-                  {/* Destinations & Per-Platform Captions */}
-                  <div className="md:col-span-8 space-y-4">
-                    <div className="space-y-2">
-                      <div className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                        Destination Accounts ({selectedDestinations.length})
-                      </div>
-                      {selectedDestinations.length === 0 ? (
-                        <p className="text-xs text-red-600">
-                          No accounts selected. Go back to Step 2.
-                        </p>
-                      ) : (
-                        <div className="flex flex-wrap gap-2">
-                          {selectedDestinations.map((d) => (
-                            <span
-                              key={d.id}
-                              className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-slate-200 bg-slate-50 text-xs text-slate-800"
-                            >
-                              <PlatformIcon platform={d.platform} size={14} />
-                              <span className="font-medium">{d.name}</span>
-                              {d.handle && (
-                                <span className="text-[11px] text-slate-400">
-                                  {d.handle}
-                                </span>
-                              )}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                        Captions per Platform
-                      </div>
-                      <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
-                        {selectedPlatforms.map((p) => {
-                          const eff = getEffectiveContent(p.id);
-                          return (
-                            <div
-                              key={p.id}
-                              className="p-3 rounded-lg border border-slate-200 bg-white space-y-1 text-xs"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
-                                  <PlatformIcon platform={p.id} size={14} />
-                                  {p.title}
-                                </span>
-                                <span
-                                  className={`font-mono text-[11px] ${
-                                    eff.captionTooLong || eff.titleTooLong
-                                      ? "text-red-600 font-semibold"
-                                      : "text-slate-400"
-                                  }`}
-                                >
-                                  {eff.caption.length}/{eff.charLimit} chars
-                                </span>
-                              </div>
-                              {p.id === "youtube" && (
-                                <div className="font-medium text-slate-800">
-                                  Title: {eff.title}
-                                </div>
-                              )}
-                              <p className="text-slate-600 whitespace-pre-wrap line-clamp-4 leading-relaxed">
-                                {eff.caption}
-                              </p>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                  <button
-                    type="button"
-                    onClick={handleSaveDraft}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700"
-                  >
-                    <Save className="h-3.5 w-3.5" />
-                    Save Draft
-                  </button>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={submitting || !stepValid[1] || !stepValid[2] || !stepValid[3] || !stepValid[4]}
-                      onClick={() =>
-                        requestPublish(scheduleMode === "queue" ? "queue" : "schedule")
-                      }
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-blue-600 bg-white hover:bg-blue-50 text-blue-700 text-xs font-semibold disabled:opacity-40"
-                    >
-                      <CalendarClock className="h-3.5 w-3.5" />
-                      {scheduleMode === "queue" ? "Add to Queue" : "Schedule"}
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={submitting || !stepValid[1] || !stepValid[2] || !stepValid[3] || duplicateCheck.blocked}
-                      onClick={() => requestPublish("now")}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-40"
-                    >
-                      {submitting ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Send className="h-3.5 w-3.5" />
-                      )}
-                      {submitting ? "Submitting..." : "Publish Now"}
-                    </button>
-                  </div>
-                </div>
+                )}
               </div>
 
-              {/* Live Outcome Card after Submitting (Real API Status Only) */}
-              {lastCreatedCampaign && (
-                <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="text-xs font-semibold text-slate-900">
-                      Live Destination Status — {lastCreatedCampaign.title}
-                    </div>
+              {/* STEP 3: When to Publish + Big Primary CTA */}
+              <div className="studio-card p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="h-5 w-5 rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] text-[11px] font-semibold flex items-center justify-center">
+                      3
+                    </span>
+                    <span className="text-xs font-semibold text-[#14171F]">
+                      When to Post
+                      <span className="ml-1 font-normal text-[#6B7280]">· កំណត់ម៉ោង</span>
+                    </span>
+                  </div>
+
+                  <div className="inline-flex rounded-md border border-[#D8DCE6] p-0.5 bg-[#F9FAFB] text-[11px]">
                     <button
                       type="button"
-                      onClick={() => switchTab("queue")}
-                      className="text-xs font-medium text-blue-600 hover:underline"
+                      onClick={() => setPublishNow(false)}
+                      className={`px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+                        !publishNow
+                          ? "bg-white text-[#14171F] shadow-xs"
+                          : "text-[#525866]"
+                      }`}
                     >
-                      Open Full Queue →
+                      Schedule Auto
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPublishNow(true)}
+                      className={`px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+                        publishNow
+                          ? "bg-white text-[#14171F] shadow-xs"
+                          : "text-[#525866]"
+                      }`}
+                    >
+                      Post Now
                     </button>
                   </div>
-                  <div className="divide-y divide-slate-100">
-                    {lastCreatedCampaign.jobs.map((j) => (
-                      <div
-                        key={j.id}
-                        className="py-2 flex items-center justify-between gap-2 text-xs"
+                </div>
+
+                {!publishNow ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="datetime-local"
+                      value={scheduleInput}
+                      onChange={(e) => setScheduleInput(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs text-[#14171F] focus:outline-none focus:border-[#3B82F6]"
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={pickNextTwoPerDaySlot}
+                        title="Auto-pick next open 12:00 PM or 7:30 PM slot (2 videos / day)"
+                        className="text-[11px] px-2 py-1 rounded-[3px] bg-[#EFF6FF] border border-[#BFDBFE] hover:bg-[#DBEAFE] text-[#1D4ED8] font-medium"
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <PlatformIcon platform={j.platform} size={15} />
-                          <span className="font-medium text-slate-800 truncate">
-                            {j.destinationName}
+                        Next 2/Day Slot
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setScheduleInput(presetDateAt(0, 12, 0))}
+                        className="text-[11px] px-2 py-1 rounded-[3px] bg-[#F9FAFB] border border-[#E5E7EB] hover:border-[#3B82F6] text-[#374151]"
+                      >
+                        12:00 PM Lunch
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setScheduleInput(presetDateAt(0, 19, 30))}
+                        className="text-[11px] px-2 py-1 rounded-[3px] bg-[#F9FAFB] border border-[#E5E7EB] hover:border-[#3B82F6] text-[#374151]"
+                      >
+                        7:30 PM Peak
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setScheduleInput(presetDateAt(1, 19, 30))}
+                        className="text-[11px] px-2 py-1 rounded-[3px] bg-[#F9FAFB] border border-[#E5E7EB] hover:border-[#3B82F6] text-[#374151]"
+                      >
+                        Tomorrow 7:30 PM
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  activePlatform === "youtube" && (
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="text-[#525866]">Visibility:</span>
+                      {(["public", "unlisted", "private"] as const).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => setYtPrivacy(v)}
+                          className={`px-2 py-0.5 rounded-[3px] border capitalize ${
+                            ytPrivacy === v
+                              ? "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA] font-medium"
+                              : "bg-white text-[#525866] border-[#D1D5DB]"
+                          }`}
+                        >
+                          {v}
+                        </button>
+                      ))}
+                    </div>
+                  )
+                )}
+
+                <button
+                  type="submit"
+                  disabled={!canSubmit}
+                  className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[4px] text-white text-xs font-semibold transition-colors disabled:opacity-50 ${
+                    activePlatform === "youtube"
+                      ? "bg-[#DC2626] hover:bg-[#B91C1C]"
+                      : "bg-[#3B82F6] hover:bg-[#2563EB]"
+                  }`}
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  {primaryBtnText}
+                </button>
+              </div>
+            </form>
+
+            {/* RIGHT: Sticky Live Preview & Local DB All Posts */}
+            <div className="lg:col-span-5 lg:sticky lg:top-4 studio-card p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2.5">
+                <div className="inline-flex rounded-md border border-[#D8DCE6] p-0.5 bg-[#F9FAFB] text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setRightTab("preview")}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+                      rightTab === "preview"
+                        ? "bg-white text-[#14171F] shadow-xs"
+                        : "text-[#525866]"
+                    }`}
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    Preview
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRightTab("queue")}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] font-medium transition-colors ${
+                      rightTab === "queue"
+                        ? "bg-white text-[#14171F] shadow-xs"
+                        : "text-[#525866]"
+                    }`}
+                  >
+                    <Database className="h-3.5 w-3.5" />
+                    Local DB ({queueCount})
+                  </button>
+                </div>
+
+                {rightTab === "queue" && (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void refreshQueue(true)}
+                      disabled={loadingQueue}
+                      title="Fetch latest posts from Facebook/YouTube API and update local SQLite DB"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[11px] font-medium text-[#1D4ED8] disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`h-3 w-3 ${loadingQueue ? "animate-spin" : ""}`}
+                      />
+                      Refresh API
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {rightTab === "queue" && (
+                <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-[3px] bg-[#F9FAFB] border border-[#E5E7EB] text-[11px] text-[#525866]">
+                  <span className="inline-flex items-center gap-1">
+                    <Database className="h-3 w-3 text-[#22C55E]" />
+                    {queueSource === "api" ? "All posts synced from API → SQLite" : "All posts from local SQLite (0 API calls)"}
+                  </span>
+                  <span className="font-mono text-[10px]">
+                    {lastSyncedAt ? formatIsoTime(lastSyncedAt) : "Not synced yet"}
+                  </span>
+                </div>
+              )}
+
+              {rightTab === "preview" ? (
+                <LivePostPreview
+                  platform={activePlatform}
+                  fbMode={fbMode}
+                  videoUrl={previewVideoUrl}
+                  posterUrl={activeThumbPreviewUrl}
+                  title={title}
+                  caption={caption}
+                  link={feedLink}
+                  scheduleSummary={scheduleSummary}
+                />
+              ) : activePlatform === "facebook" ? (
+                fbPosts.length === 0 ? (
+                  <div className="py-10 text-center text-xs text-[#6B7280] space-y-1">
+                    <CalendarClock className="h-6 w-6 mx-auto text-[#9CA3AF]" />
+                    <p className="font-medium text-[#374151]">No scheduled Facebook posts</p>
+                    <p className="text-[11px]">
+                      {fbReady
+                        ? "Schedule a post on the left or click Refresh."
+                        : "Click API Keys above or set FACEBOOK_PAGE_ID & token in .env."}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-[500px] overflow-y-auto pr-0.5">
+                    {fbPosts.map((post) => (
+                      <div
+                        key={post.id}
+                        className="p-2.5 rounded-[4px] border border-[#E5E7EB] bg-[#F9FAFB] space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-medium text-[#1D4ED8] flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {formatUnixTime(post.scheduled_publish_time)}
                           </span>
-                          {j.errorMessage && (
-                            <span className="text-[11px] text-red-600 truncate">
-                              · {j.errorMessage}
-                            </span>
-                          )}
+                          <div className="flex items-center gap-1">
+                            {post.id.includes("_") && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingFbPost(post);
+                                  setEditFbMessage(post.message || "");
+                                }}
+                                className="text-[#6B7280] hover:text-[#1D4ED8] p-0.5"
+                                title="Edit Facebook Page post caption"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => requestDeleteFb(post)}
+                              className="text-[#9CA3AF] hover:text-[#DC2626] p-0.5"
+                              title="Delete scheduled post (2-step confirmation)"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
-                        <span className="font-mono text-[11px] capitalize px-2 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
-                          {j.status.replace("_", " ")}
-                        </span>
+                        <p className="text-xs text-[#14171F] line-clamp-3 whitespace-pre-wrap">
+                          {post.message || "(No text caption)"}
+                        </p>
                       </div>
                     ))}
                   </div>
+                )
+              ) : ytVideos.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[#6B7280] space-y-1">
+                  <Youtube className="h-6 w-6 mx-auto text-[#9CA3AF]" />
+                  <p className="font-medium text-[#374151]">No YouTube uploads loaded</p>
+                  <p className="text-[11px]">
+                    {ytReady
+                      ? "Schedule a Short on the left or click Refresh."
+                      : "Click API Keys above or set YOUTUBE_* OAuth keys in .env."}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-[540px] overflow-y-auto pr-0.5">
+                  {ytVideos.map((v) => (
+                    <div
+                      key={v.id}
+                      className="p-2.5 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] hover:bg-white transition-colors space-y-1.5"
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <a
+                          href={v.shortsUrl || v.watchUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="shrink-0"
+                        >
+                          <img
+                            src={v.thumbnailUrl || `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`}
+                            alt={v.title}
+                            className="h-14 w-24 object-cover rounded-md bg-[#0F1115] border border-[#E5E7EB]"
+                          />
+                        </a>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span
+                                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded capitalize ${
+                                  v.publishAt
+                                    ? "bg-[#FEF2F2] text-[#B91C1C]"
+                                    : v.privacyStatus === "public"
+                                      ? "bg-[#F0FDF4] text-[#15803D]"
+                                      : "bg-[#F3F4F6] text-[#4B5563]"
+                                }`}
+                              >
+                                {v.publishAt ? "scheduled" : v.privacyStatus || "uploaded"}
+                              </span>
+                              <span className="text-[10px] font-mono text-[#64748B] flex items-center gap-0.5">
+                                <Clock className="h-2.5 w-2.5" />
+                                {v.publishAt
+                                  ? formatIsoTime(v.publishAt)
+                                  : v.publishedAt
+                                    ? formatIsoTime(v.publishedAt)
+                                    : v.id}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <a
+                                href={v.watchUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[#6B7280] hover:text-[#1D4ED8] p-0.5"
+                                title="Open on YouTube"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingYtVideo(v);
+                                  setEditYtTitle(v.title || "");
+                                  setEditYtDesc(v.description || "");
+                                }}
+                                className="text-[#6B7280] hover:text-[#1D4ED8] p-0.5"
+                                title="Edit YouTube title & description"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => requestDeleteYt(v)}
+                                className="text-[#9CA3AF] hover:text-[#DC2626] p-0.5"
+                                title="Delete YouTube video (2-step confirmation)"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-xs font-semibold text-[#14171F] line-clamp-2 leading-snug">
+                            {v.title}
+                          </p>
+                          {v.description && (
+                            <p className="text-[11px] text-[#525866] line-clamp-2 whitespace-pre-wrap">
+                              {v.description}
+                            </p>
+                          )}
+                          {(v.viewCount || v.likeCount || v.commentCount) && (
+                            <div className="flex items-center gap-2.5 text-[10px] font-mono text-[#64748B] pt-0.5">
+                              {v.viewCount !== undefined && <span>{Number(v.viewCount).toLocaleString()} views</span>}
+                              {v.likeCount !== undefined && <span>{Number(v.likeCount).toLocaleString()} likes</span>}
+                              {v.commentCount !== undefined && <span>{Number(v.commentCount).toLocaleString()} comments</span>}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
-          )}
-
-          {/* Wizard Footer Navigation */}
-          <div className="flex items-center justify-between pt-2">
-            <button
-              type="button"
-              disabled={step === 1}
-              onClick={() => setStep((s) => Math.max(1, s - 1) as WizardStep)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 disabled:opacity-40"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back
-            </button>
-
-            {step < 5 && (
-              <button
-                type="button"
-                disabled={!stepValid[step]}
-                onClick={() => setStep((s) => Math.min(5, s + 1) as WizardStep)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold disabled:opacity-40"
-              >
-                Continue to {STEPS[step].label}
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            )}
           </div>
-        </div>
+        </>
       )}
 
-      {/* Multi-Destination Confirmation Modal */}
-      {pendingAction && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-lg shadow-xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-900">
-                Confirm Multi-Destination{" "}
-                {pendingAction === "now"
-                  ? "Publish"
-                  : pendingAction === "queue"
-                    ? "Queue"
-                    : "Schedule"}
+      {/* Edit Facebook Post Modal */}
+      {editingFbPost && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={(e) => void handleSaveFbEdit(e)}
+            className="w-full max-w-md bg-white border border-[#E2E5EC] rounded-xl shadow-2xl overflow-hidden"
+          >
+            <div className="px-4 py-2.5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F9FAFB]">
+              <span className="text-xs font-semibold text-[#14171F]">
+                Edit Facebook Page Post
               </span>
               <button
                 type="button"
-                onClick={() => setPendingAction(null)}
-                className="text-slate-400 hover:text-slate-700"
+                onClick={() => setEditingFbPost(null)}
+                className="text-[#6B7280] hover:text-[#14171F]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-2 text-xs">
+              <textarea
+                rows={4}
+                value={editFbMessage}
+                onChange={(e) => setEditFbMessage(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs"
+              />
+            </div>
+            <div className="px-4 py-2.5 border-t border-[#E5E7EB] bg-[#F9FAFB] flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingFbPost(null)}
+                className="px-3 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingPostEdit}
+                className="px-3.5 py-1.5 rounded-[4px] bg-[#3B82F6] text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {savingPostEdit ? "Updating..." : "Save to Facebook"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit YouTube Video Modal */}
+      {editingYtVideo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={(e) => void handleSaveYtEdit(e)}
+            className="w-full max-w-md bg-white border border-[#E2E5EC] rounded-xl shadow-2xl overflow-hidden"
+          >
+            <div className="px-4 py-2.5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F9FAFB]">
+              <span className="text-xs font-semibold text-[#14171F]">
+                Edit YouTube Video ({editingYtVideo.id})
+              </span>
+              <button
+                type="button"
+                onClick={() => setEditingYtVideo(null)}
+                className="text-[#6B7280] hover:text-[#14171F]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="p-4 space-y-3 text-xs">
-              <p className="text-slate-600">
-                You are about to{" "}
-                <strong>
-                  {pendingAction === "now"
-                    ? "publish immediately"
-                    : pendingAction === "queue"
-                      ? `queue for approval (${formatICTReadable(scheduleInput)})`
-                      : `schedule for ${formatICTReadable(scheduleInput)}`}
-                </strong>{" "}
-                to <strong>{selectedDestinations.length} accounts</strong>:
-              </p>
-              <div className="max-h-44 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-md">
-                {selectedDestinations.map((d) => (
-                  <div key={d.id} className="px-3 py-2 flex items-center gap-2">
-                    <PlatformIcon platform={d.platform} size={14} />
-                    <span className="font-medium text-slate-800">{d.name}</span>
-                  </div>
-                ))}
-              </div>
-              <p className="text-[11px] text-slate-500">
-                Each destination publishes independently. If one fails, successful posts are never duplicated on retry.
-              </p>
+              <label className="block">
+                <span className="text-[11px] font-medium text-[#374151]">Title</span>
+                <input
+                  type="text"
+                  maxLength={100}
+                  required
+                  value={editYtTitle}
+                  onChange={(e) => setEditYtTitle(e.target.value)}
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] font-medium text-[#374151]">
+                  Description (optional)
+                </span>
+                <textarea
+                  rows={4}
+                  value={editYtDesc}
+                  onChange={(e) => setEditYtDesc(e.target.value)}
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-md border border-[#D8DCE6] text-xs"
+                />
+              </label>
             </div>
-            <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+            <div className="px-4 py-2.5 border-t border-[#E5E7EB] bg-[#F9FAFB] flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setPendingAction(null)}
-                className="px-3 py-1.5 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700"
+                onClick={() => setEditingYtVideo(null)}
+                className="px-3 py-1.5 rounded-md border border-[#D8DCE6] bg-white text-xs"
               >
                 Cancel
               </button>
               <button
-                type="button"
-                onClick={() => void executePublish(pendingAction)}
-                className="px-4 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+                type="submit"
+                disabled={savingPostEdit}
+                className="px-3.5 py-1.5 rounded-[4px] bg-[#DC2626] text-white text-xs font-semibold disabled:opacity-50"
               >
-                Confirm &amp;{" "}
-                {pendingAction === "now"
-                  ? "Publish Now"
-                  : pendingAction === "queue"
-                    ? "Add to Queue"
-                    : "Schedule"}
+                {savingPostEdit ? "Updating..." : "Save to YouTube"}
               </button>
             </div>
-          </div>
+          </form>
         </div>
       )}
+
+      <SafeDeleteModal target={deleteTarget} onClose={() => setDeleteTarget(null)} />
     </div>
   );
 };

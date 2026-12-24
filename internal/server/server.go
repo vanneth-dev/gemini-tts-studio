@@ -30,7 +30,6 @@ type Server struct {
 func New(cfg AppConfig) *Server {
 	db := newSocialDB(cfg.DBPath)
 	db.InitHubSchema()
-	db.InitResearchSchema()
 	srv := &Server{
 		cfg:       cfg,
 		memory:    newMemoryStore(cfg.MemoryPath),

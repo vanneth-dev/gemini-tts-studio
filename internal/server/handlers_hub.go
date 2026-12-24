@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -616,27 +617,102 @@ func (s *Server) handleCambodiaTopicResearch(w http.ResponseWriter, r *http.Requ
 	}
 
 	started := time.Now().UTC().Format(time.RFC3339)
-	topics, sourceModel := s.researchCambodiaTopicsPersistent(r.Context(), niche)
 
+	// If Gemini API key is configured, run real AI topic research via Gemini 2.5 Flash
+	if len(s.cfg.APIKeys) > 0 {
+		prompt := fmt.Sprintf(`You are an autonomous Cambodian content strategist for Phnom Penh Khmer Reels/Shorts/TikTok.
+Research 5 high-CTR, practical, relatable short-video topic ideas for Cambodia right now in this niche: %s.
+Return ONLY a valid JSON array of 5 objects with these exact keys:
+titleKhmer, category, hookKhmer, recommendedSlot (Phnom Penh ICT time like "19:30 ICT" or "12:00 ICT"), suggestedStyle (one of: coding-tutorial, stickman, 2d-story, pixar-3d, camera), whyCambodia (1 concise sentence).
+Use 100%% natural modern Phnom Penh spoken Khmer (ភាសានិយាយ), never stiff textbook Khmer.`, niche)
+
+		body, _ := json.Marshal(map[string]any{
+			"contents": []map[string]any{
+				{"parts": []map[string]any{{"text": prompt}}},
+			},
+			"generationConfig": map[string]any{
+				"responseMimeType": "application/json",
+			},
+		})
+		endpoint := fmt.Sprintf("%s/gemini-2.5-flash:generateContent?key=%s", s.cfg.GeminiBaseURL, s.cfg.APIKeys[0])
+		httpReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, endpoint, bytes.NewReader(body))
+		if err == nil {
+			httpReq.Header.Set("Content-Type", "application/json")
+			if resp, err := s.httpClient.Do(httpReq); err == nil {
+				raw, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+				_ = resp.Body.Close()
+				if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+					var gResp struct {
+						Candidates []struct {
+							Content struct {
+								Parts []struct {
+									Text string `json:"text"`
+								} `json:"parts"`
+							} `json:"content"`
+						} `json:"candidates"`
+					}
+					if json.Unmarshal(raw, &gResp) == nil && len(gResp.Candidates) > 0 && len(gResp.Candidates[0].Content.Parts) > 0 {
+						var ideas []ResearchTopicIdea
+						txt := strings.TrimSpace(gResp.Candidates[0].Content.Parts[0].Text)
+						if json.Unmarshal([]byte(txt), &ideas) == nil && len(ideas) > 0 {
+							_ = s.socialDB.InsertAutomationRun(AutomationRun{
+								RunType:    "research",
+								Topic:      niche,
+								Status:     "ok",
+								StartedAt:  started,
+								FinishedAt: time.Now().UTC().Format(time.RFC3339),
+							})
+							writeJSON(w, http.StatusOK, map[string]any{
+								"ok":     true,
+								"source": "gemini-2.5-flash",
+								"ideas":  ideas,
+							})
+							return
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// Fallback if GEMINI_API_KEY is not set
+	fallback := []ResearchTopicIdea{
+		{
+			TitleKhmer:      "ឧបករណ៍ AI ឥតគិតថ្លៃ ៣ សម្រាប់សិស្ស និងអ្នកធ្វើការនៅភ្នំពេញ",
+			Category:        "AI & Productivity",
+			HookKhmer:       "កុំចំណាយលុយទិញ AI ប្រចាំខែ បើបងប្អូនមិនទាន់សាក ៣ នេះ!",
+			RecommendedSlot: "19:30 ICT",
+			SuggestedStyle:  "coding-tutorial",
+			WhyCambodia:     "High save & share rate among Phnom Penh university students and office workers.",
+		},
+		{
+			TitleKhmer:      "កំហុស Git ១ ជួរ ដែលធ្វើឱ្យកូដក្រុមទាំងមូលដាច់ថ្ងៃសុក្រ",
+			Category:        "Dev Comedy",
+			HookKhmer:       "អ្នកណាខ្លះធ្លាប់ git push --force ហើយអង្គុយញ័រដៃ?",
+			RecommendedSlot: "20:30 ICT",
+			SuggestedStyle:  "stickman",
+			WhyCambodia:     "Relatable Cambodian developer humor drives strong comments and shares on Facebook Reels.",
+		},
+		{
+			TitleKhmer:      "របៀបការពារគណនី Facebook & Telegram កុំឱ្យគេ Hack តាម Link ក្លែងក្លាយ",
+			Category:        "Cybersecurity",
+			HookKhmer:       "Link ១ នេះកំពុងដើរបោកអ្នកប្រើ Telegram នៅខ្មែរច្រើនណាស់!",
+			RecommendedSlot: "12:00 ICT",
+			SuggestedStyle:  "2d-story",
+			WhyCambodia:     "Digital safety is one of the highest-shared practical topics in Cambodia.",
+		},
+	}
 	_ = s.socialDB.InsertAutomationRun(AutomationRun{
 		RunType:    "research",
-		Topic:      niche,
+		Topic:      niche + " (local fallback — add GEMINI_API_KEY for live AI)",
 		Status:     "ok",
 		StartedAt:  started,
 		FinishedAt: time.Now().UTC().Format(time.RFC3339),
 	})
-	_ = s.socialDB.InsertLog(PublishLogEntry{
-		Platform: "research",
-		Action:   "ai_research",
-		Status:   "ok",
-		Title:    niche,
-		Detail:   fmt.Sprintf("Discovered %d Cambodia topics via %s (saved to studio/studio.db)", len(topics), sourceModel),
-	})
-
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":     true,
-		"source": sourceModel,
-		"ideas":  topics,
+		"source": "curated_cambodia_fallback",
+		"ideas":  fallback,
 	})
 }
 

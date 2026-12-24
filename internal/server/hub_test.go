@@ -155,37 +155,4 @@ func TestHubCipherAndSQLite(t *testing.T) {
 	if err != nil || len(afterDel) != 0 {
 		t.Fatalf("expected 0 campaigns after delete, got %d (err=%v)", len(afterDel), err)
 	}
-
-	// 5. Verify persistent Cambodia AI research_topics table
-	db.InitResearchSchema()
-	if err := db.InsertResearchTopics([]SavedResearchTopic{
-		{
-			ID:              "top_test1",
-			Niche:           "Khmer Tech",
-			TitleKhmer:      "តេស្តប្រធានបទ AI កម្ពុជា",
-			Category:        "AI",
-			HookKhmer:       "Hook ៣ វិនាទី",
-			Summary:         "Grounded summary",
-			RecommendedSlot: "19:30 ICT",
-			SuggestedStyle:  "coding-tutorial",
-			WhyCambodia:     "High relevance in Phnom Penh",
-			SourceURLs:      []string{"https://developers.google.com"},
-			RelevanceScore:  95,
-			Status:          "new",
-			SourceModel:     "gemini-3.5-flash-lite+google_search",
-		},
-	}); err != nil {
-		t.Fatalf("InsertResearchTopics: %v", err)
-	}
-	savedTopics, err := db.ListResearchTopics(10)
-	if err != nil || len(savedTopics) != 1 || savedTopics[0].RelevanceScore != 95 || len(savedTopics[0].SourceURLs) != 1 {
-		t.Fatalf("unexpected saved topics: %+v (err=%v)", savedTopics, err)
-	}
-	if err := db.UpdateResearchTopicStatus("top_test1", "saved"); err != nil {
-		t.Fatalf("UpdateResearchTopicStatus: %v", err)
-	}
-	afterTopicStatus, err := db.ListResearchTopics(10)
-	if err != nil || len(afterTopicStatus) != 1 || afterTopicStatus[0].Status != "saved" {
-		t.Fatalf("expected topic status 'saved', got %+v (err=%v)", afterTopicStatus, err)
-	}
 }

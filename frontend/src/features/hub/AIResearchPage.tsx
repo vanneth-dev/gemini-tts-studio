@@ -3,25 +3,20 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   ArrowRight,
-  Bookmark,
   Bot,
   Check,
   Clapperboard,
   Clock,
   Copy,
-  ExternalLink,
   History,
   Loader2,
   RefreshCw,
   Search,
   Sparkles,
-  X,
 } from "lucide-react";
 import {
   getAutomationState,
-  listResearchTopics,
   researchCambodiaTopics,
-  updateResearchTopicStatus,
   type AutomationRun,
   type ResearchTopicIdea,
 } from "./api";
@@ -76,42 +71,31 @@ export const AIResearchPage: React.FC = () => {
   const [niche, setNiche] = useState(initialNiche);
   const [ideas, setIdeas] = useState<ResearchTopicIdea[]>([]);
   const [source, setSource] = useState<string>("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "new" | "saved" | "used">("all");
   const [researching, setResearching] = useState(false);
-  const [loadingSaved, setLoadingSaved] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [history, setHistory] = useState<AutomationRun[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
 
-  const loadPersisted = useCallback(async () => {
-    setLoadingSaved(true);
+  const loadHistory = useCallback(async () => {
     setLoadingHistory(true);
     try {
-      const [topics, state] = await Promise.all([
-        listResearchTopics().catch(() => [] as ResearchTopicIdea[]),
-        getAutomationState().catch(() => null),
-      ]);
-      if (topics.length > 0) {
-        setIdeas(topics);
-        setSource(topics[0].sourceModel || "sqlite");
-      }
-      if (state) {
-        setHistory(
-          (state.runs ?? []).filter((r) =>
-            r.runType.toLowerCase().includes("research"),
-          ),
-        );
-      }
+      const state = await getAutomationState();
+      setHistory(
+        (state.runs ?? []).filter((r) =>
+          r.runType.toLowerCase().includes("research"),
+        ),
+      );
+    } catch {
+      // Non-blocking
     } finally {
-      setLoadingSaved(false);
       setLoadingHistory(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadPersisted();
-  }, [loadPersisted]);
+    void loadHistory();
+  }, [loadHistory]);
 
   const runResearch = useCallback(
     async (queryOverride?: string) => {
@@ -122,17 +106,9 @@ export const AIResearchPage: React.FC = () => {
       setError(null);
       try {
         const res = await researchCambodiaTopics(targetNiche);
-        setIdeas((prev) => [...(res.ideas ?? []), ...prev]);
+        setIdeas(res.ideas ?? []);
         setSource(res.source || "gemini");
-        setStatusFilter("all");
-        const state = await getAutomationState().catch(() => null);
-        if (state) {
-          setHistory(
-            (state.runs ?? []).filter((r) =>
-              r.runType.toLowerCase().includes("research"),
-            ),
-          );
-        }
+        void loadHistory();
       } catch (err) {
         setError(
           err instanceof Error
@@ -143,9 +119,10 @@ export const AIResearchPage: React.FC = () => {
         setResearching(false);
       }
     },
-    [niche],
+    [niche, loadHistory],
   );
 
+  // Auto-run if navigated from Dashboard with ?niche=...
   useEffect(() => {
     const paramNiche = searchParams.get("niche");
     if (paramNiche) {
@@ -161,45 +138,15 @@ export const AIResearchPage: React.FC = () => {
       setCopiedIdx(idx);
       window.setTimeout(() => setCopiedIdx(null), 1800);
     } catch {
-      // Clipboard may be unavailable
-    }
-  };
-
-  const handleSetStatus = async (
-    idea: ResearchTopicIdea,
-    nextStatus: "new" | "saved" | "used" | "dismissed",
-  ) => {
-    if (!idea.id) return;
-    setIdeas((prev) =>
-      prev.map((item) =>
-        item.id === idea.id ? { ...item, status: nextStatus } : item,
-      ),
-    );
-    try {
-      await updateResearchTopicStatus(idea.id, nextStatus);
-    } catch {
-      // Non-blocking
+      // Clipboard may be unavailable in restricted contexts
     }
   };
 
   const handleSendToStudio = (idea: ResearchTopicIdea) => {
-    if (idea.id) {
-      void handleSetStatus(idea, "used");
-    }
-    const topicText = `${idea.titleKhmer} — ${idea.hookKhmer}`;
-    const params = new URLSearchParams();
-    params.set("topic", topicText);
-    if (idea.suggestedStyle) params.set("style", idea.suggestedStyle);
-    navigate(`/video?${params.toString()}`);
+    const text = `${idea.titleKhmer} — ${idea.hookKhmer}`;
+    navigator.clipboard?.writeText(text).catch(() => null);
+    navigate("/video");
   };
-
-  const visibleIdeas = useMemo(() => {
-    return ideas.filter((item) => {
-      if (item.status === "dismissed") return false;
-      if (statusFilter === "all") return true;
-      return (item.status || "new") === statusFilter;
-    });
-  }, [ideas, statusFilter]);
 
   const recentNiches = useMemo(() => history.slice(0, 10), [history]);
 
@@ -210,7 +157,7 @@ export const AIResearchPage: React.FC = () => {
         <div className="space-y-1">
           <div className="text-xs text-[#5B6270] flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5 text-[#2563EB]" />
-            <span>Cambodia Grounded Research Engine · Asia/Phnom_Penh (ICT)</span>
+            <span>Cambodia Audience Engine · Asia/Phnom_Penh (ICT)</span>
           </div>
           <h1 className="text-xl font-semibold tracking-tight text-[#14171F]">
             AI Topic Research
@@ -242,7 +189,7 @@ export const AIResearchPage: React.FC = () => {
 
       {/* Main 12-column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left 8 cols: Prompt Bar + Persisted Grounded Results */}
+        {/* Left 8 cols: Prompt Bar + Structured Results */}
         <div className="lg:col-span-8 space-y-5">
           {/* Prompt & Niche Selector */}
           <section className="bg-white border border-[#E5E7EB] rounded-lg p-4 space-y-3">
@@ -276,7 +223,7 @@ export const AIResearchPage: React.FC = () => {
                 ) : (
                   <>
                     <Sparkles className="h-3.5 w-3.5" />
-                    Research Topics
+                    Generate Ideas
                   </>
                 )}
               </button>
@@ -323,23 +270,19 @@ export const AIResearchPage: React.FC = () => {
             <div className="bg-white border border-[#E5E7EB] rounded-lg p-10 text-center space-y-2">
               <Loader2 className="h-5 w-5 animate-spin text-[#2563EB] mx-auto" />
               <div className="text-xs font-medium text-[#14171F]">
-                Researching Cambodia topics with Gemini + Google Search grounding...
+                Generating Khmer hooks &amp; Phnom Penh posting slots...
               </div>
               <div className="text-[11px] text-[#6B7280]">
-                Saving scored ideas &amp; source URLs to studio/studio.db
+                Analyzing Cambodia audience trends for "{niche}"
               </div>
             </div>
-          ) : loadingSaved && ideas.length === 0 ? (
-            <div className="bg-white border border-[#E5E7EB] rounded-lg p-8 text-center text-xs text-[#6B7280]">
-              Loading saved research topics...
-            </div>
-          ) : visibleIdeas.length === 0 ? (
+          ) : ideas.length === 0 ? (
             <div className="bg-white border border-[#E5E7EB] rounded-lg p-10 text-center space-y-3">
               <div className="text-sm font-medium text-[#14171F]">
                 Pick a Cambodia niche or enter your own topic above
               </div>
               <p className="text-xs text-[#6B7280] max-w-md mx-auto">
-                AI Research discovers grounded Khmer video titles, opening 3-second hooks, relevance scores, source URLs, and peak Phnom Penh (ICT) posting times — persisted in SQLite.
+                AI Research generates Khmer video titles, opening 3-second hooks, recommended Video Studio styles, and peak Phnom Penh (ICT) posting times.
               </p>
               <button
                 type="button"
@@ -347,98 +290,51 @@ export const AIResearchPage: React.FC = () => {
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                Run First Research Batch
+                Generate First Batch
               </button>
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5B6270]">
-                <div className="flex items-center gap-1.5">
-                  {(["all", "new", "saved", "used"] as const).map((tab) => (
-                    <button
-                      key={tab}
-                      type="button"
-                      onClick={() => setStatusFilter(tab)}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium capitalize ${
-                        statusFilter === tab
-                          ? "bg-[#14171F] text-white"
-                          : "bg-white border border-[#E5E7EB] text-[#4B5563] hover:bg-[#F9FAFB]"
-                      }`}
-                    >
-                      {tab}
-                    </button>
-                  ))}
+              <div className="flex items-center justify-between text-xs text-[#5B6270]">
+                <span>
+                  <strong className="text-[#14171F]">{ideas.length}</strong>{" "}
+                  topic ideas generated
                   {source && (
                     <span className="ml-1.5 font-mono text-[11px] text-[#6B7280]">
-                      · {source}
+                      · source: {source}
                     </span>
                   )}
-                </div>
+                </span>
                 <button
                   type="button"
                   onClick={() => void runResearch()}
                   className="inline-flex items-center gap-1 text-[#2563EB] hover:underline font-medium"
                 >
                   <RefreshCw className="h-3 w-3" />
-                  Research More
+                  Regenerate
                 </button>
               </div>
 
               <div className="bg-white border border-[#E5E7EB] rounded-lg divide-y divide-[#E5E7EB]">
-                {visibleIdeas.map((idea, idx) => (
-                  <article key={idea.id || idx} className="p-4 space-y-2.5">
+                {ideas.map((idea, idx) => (
+                  <article key={idx} className="p-4 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
                         <span className="px-2 py-0.5 rounded bg-[#EFF6FF] text-[#1D4ED8] font-medium">
                           {idea.category}
                         </span>
-                        {typeof idea.relevanceScore === "number" && (
-                          <span className="px-1.5 py-0.5 rounded bg-[#F0FDF4] text-[#15803D] font-mono font-semibold">
-                            {idea.relevanceScore}/100
-                          </span>
-                        )}
-                        {idea.isDuplicate && (
-                          <span className="px-1.5 py-0.5 rounded bg-[#FEFCE8] text-[#A16207] font-medium">
-                            Duplicate
-                          </span>
-                        )}
-                        {idea.status === "used" && (
-                          <span className="px-1.5 py-0.5 rounded bg-[#F3F4F6] text-[#4B5563] font-medium">
-                            Sent to Studio
-                          </span>
-                        )}
                         <span className="inline-flex items-center gap-1 font-mono text-[#374151]">
                           <Clock className="h-3 w-3 text-[#9CA3AF]" />
                           {idea.recommendedSlot}
                         </span>
                         {idea.suggestedStyle && (
                           <span className="text-[#6B7280]">
-                            · <strong className="text-[#374151]">{idea.suggestedStyle}</strong>
+                            · Style: <strong className="text-[#374151]">{idea.suggestedStyle}</strong>
                           </span>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1.5">
-                        {idea.id && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleSetStatus(
-                                idea,
-                                idea.status === "saved" ? "new" : "saved",
-                              )
-                            }
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-[11px] font-medium ${
-                              idea.status === "saved"
-                                ? "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]"
-                                : "border-[#E5E7EB] text-[#4B5563] hover:bg-[#F3F4F6]"
-                            }`}
-                            title="Bookmark topic"
-                          >
-                            <Bookmark className="h-3 w-3" />
-                            {idea.status === "saved" ? "Saved" : "Save"}
-                          </button>
-                        )}
+                      <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => void handleCopyHook(idea, idx)}
@@ -452,7 +348,7 @@ export const AIResearchPage: React.FC = () => {
                           ) : (
                             <>
                               <Copy className="h-3 w-3" />
-                              Copy
+                              Copy Hook
                             </>
                           )}
                         </button>
@@ -464,16 +360,6 @@ export const AIResearchPage: React.FC = () => {
                           Create Video
                           <ArrowRight className="h-3 w-3" />
                         </button>
-                        {idea.id && (
-                          <button
-                            type="button"
-                            onClick={() => void handleSetStatus(idea, "dismissed")}
-                            className="p-1 text-[#9CA3AF] hover:text-[#DC2626]"
-                            title="Dismiss topic"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        )}
                       </div>
                     </div>
 
@@ -488,37 +374,11 @@ export const AIResearchPage: React.FC = () => {
                       {idea.hookKhmer}
                     </div>
 
-                    {idea.summary && (
-                      <p className="text-xs text-[#4B5563] leading-relaxed">
-                        {idea.summary}
-                      </p>
-                    )}
-
                     {idea.whyCambodia && (
                       <p className="text-[11px] text-[#5B6270] leading-relaxed">
                         <strong className="text-[#374151]">Why Cambodia:</strong>{" "}
                         {idea.whyCambodia}
                       </p>
-                    )}
-
-                    {idea.sourceUrls && idea.sourceUrls.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                        <span className="text-[10px] font-medium text-[#6B7280]">
-                          Sources:
-                        </span>
-                        {idea.sourceUrls.slice(0, 3).map((u, uIdx) => (
-                          <a
-                            key={uIdx}
-                            href={u}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F9FAFB] border border-[#E5E7EB] hover:border-[#BFDBFE] text-[10px] text-[#2563EB] truncate max-w-[220px]"
-                          >
-                            <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                            <span className="truncate">{u.replace(/^https?:\/\//, "")}</span>
-                          </a>
-                        ))}
-                      </div>
                     )}
                   </article>
                 ))}
