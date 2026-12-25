@@ -571,6 +571,8 @@ def draw_character(
     wobble: bool = True,
     label: Optional[str] = None,
     accent: Tuple[int, int, int] = (37, 99, 235),
+    img: Optional[Image.Image] = None,
+    base_scale: Optional[float] = None,
 ) -> Tuple[float, float]:
     """Draw a stickman ('classic') or dressed story stick-cartoon ('story'). Returns (head_cx, head_top_y)."""
     dir_sign = 1.0 if facing != "left" else -1.0
@@ -837,13 +839,30 @@ def draw_character(
         draw.line([(hx - head_r, hy - 14 * s), (hx + head_r, hy - 14 * s)], fill=accent, width=max(4, int(6 * s)))
 
     if label:
-        fnt = get_font(max(18, int(22 * s)), label)
-        tb = draw.textbbox((0, 0), label, font=fnt)
-        tw = tb[2] - tb[0]
-        if is_story:
-            draw.text((x - tw * 0.5, ground_y + 12 * s), label, fill=(255, 255, 255), font=fnt, stroke_width=3, stroke_fill=(20, 20, 24))
-        else:
-            draw.text((x - tw * 0.5, ground_y + 12 * s), label, fill=outline, font=fnt)
+        kh_drawn = False
+        if img is not None and has_khmer(label):
+            bs = float(base_scale) if base_scale is not None else s
+            base_fsize = max(18, int(round(22 * bs)))
+            l_sw = 3 if is_story else 0
+            l_fg = (255, 255, 255) if is_story else outline
+            lbl_im = render_khmer_block(label, 420, base_fsize, l_sw, l_fg, (20, 20, 24))
+            if lbl_im is not None:
+                ratio = s / max(bs, 1e-4)
+                if abs(ratio - 1.0) > 0.015:
+                    lbl_im = lbl_im.resize(
+                        (max(1, int(round(lbl_im.width * ratio))), max(1, int(round(lbl_im.height * ratio)))),
+                        Image.Resampling.LANCZOS,
+                    )
+                img.paste(lbl_im, (int(round(x - lbl_im.width * 0.5)), int(round(ground_y + 10 * s))), lbl_im)
+                kh_drawn = True
+        if not kh_drawn:
+            fnt = get_font(max(18, int(22 * s)), label)
+            tb = draw.textbbox((0, 0), label, font=fnt)
+            tw = tb[2] - tb[0]
+            if is_story:
+                draw.text((x - tw * 0.5, ground_y + 12 * s), label, fill=(255, 255, 255), font=fnt, stroke_width=3, stroke_fill=(20, 20, 24))
+            else:
+                draw.text((x - tw * 0.5, ground_y + 12 * s), label, fill=outline, font=fnt)
 
     return (hx, hy - head_r)
 
@@ -859,6 +878,8 @@ def draw_prop(
     ground_y: float,
     t: float,
     theme: Dict[str, Any],
+    img: Optional[Image.Image] = None,
+    base_scale: Optional[float] = None,
 ) -> None:
     ptype = prop.get("type", "box")
     x = float(prop.get("x", 0.5)) * w
@@ -932,6 +953,31 @@ def draw_prop(
         draw.polygon([(x - r * 1.05, y - r * 0.15), (x + r * 1.05, y - r * 0.15), (x, y + r * 1.3)], fill=hc)
     elif ptype == "text_card":
         txt = str(prop.get("text", ""))
+        if img is not None and has_khmer(txt):
+            bs = float(base_scale) if base_scale is not None else s
+            base_fsize = max(24, int(round(38 * bs)))
+            txt_im = render_khmer_block(txt, int(w * 0.78), base_fsize, 0, col, col)
+            if txt_im is not None:
+                bbox = txt_im.getbbox()
+                if bbox:
+                    txt_im = txt_im.crop(bbox)
+                ratio = s / max(bs, 1e-4)
+                if abs(ratio - 1.0) > 0.015:
+                    txt_im = txt_im.resize(
+                        (max(1, int(round(txt_im.width * ratio))), max(1, int(round(txt_im.height * ratio)))),
+                        Image.Resampling.LANCZOS,
+                    )
+                pad_x, pad_y = int(30 * s), int(18 * s)
+                bw, bh = txt_im.width + pad_x * 2, txt_im.height + pad_y * 2
+                draw.rounded_rectangle(
+                    (x - bw / 2, y - bh / 2, x + bw / 2, y + bh / 2),
+                    radius=int(14 * s),
+                    fill=theme["bubble_bg"],
+                    outline=acc,
+                    width=sw,
+                )
+                img.paste(txt_im, (int(round(x - txt_im.width / 2)), int(round(y - txt_im.height / 2))), txt_im)
+                return
         fnt = get_font(max(24, int(38 * s)), txt)
         lines = wrap_text(draw, txt, fnt, int(w * 0.78))
         pad_x, pad_y = int(28 * s), int(18 * s)
@@ -968,11 +1014,38 @@ def draw_speech_bubble(
     theme: Dict[str, Any],
     thought: bool = False,
     pop_prog: float = 1.0,
+    img: Optional[Image.Image] = None,
 ) -> None:
     if not text or pop_prog <= 0.05:
         return
     pop = clamp(ease_val(pop_prog, "ease_out_back"), 0.2, 1.08)
-    fnt = get_font(max(20, int(w * 0.028 * min(1.0, pop))), text)
+    sc_pop = min(1.0, pop)
+    if img is not None and has_khmer(text):
+        base_fsize = max(20, int(round(w * 0.028)))
+        txt_im = render_khmer_block(text, int(w * 0.46), base_fsize, 0, theme["ink"], theme["ink"])
+        if txt_im is not None:
+            if abs(sc_pop - 1.0) > 0.015:
+                txt_im = txt_im.resize(
+                    (max(1, int(round(txt_im.width * sc_pop))), max(1, int(round(txt_im.height * sc_pop)))),
+                    Image.Resampling.LANCZOS,
+                )
+            pad_x, pad_y = int(22 * sc_pop), int(12 * sc_pop)
+            bw, bh = txt_im.width + pad_x * 2, txt_im.height + pad_y * 2
+            ax, ay = anchor
+            bx = clamp(ax - bw / 2, 24, w - bw - 24)
+            rise = (1.0 - sc_pop) * 22.0
+            by = max(24, ay - bh - 34 + rise)
+            draw.rounded_rectangle((bx, by, bx + bw, by + bh), radius=20, fill=theme["bubble_bg"], outline=theme["bubble_border"], width=4)
+            if thought:
+                draw.ellipse((ax - 8, by + bh + 4, ax + 8, by + bh + 20), fill=theme["bubble_bg"], outline=theme["bubble_border"], width=3)
+                draw.ellipse((ax - 4, by + bh + 24, ax + 6, by + bh + 34), fill=theme["bubble_bg"], outline=theme["bubble_border"], width=3)
+            else:
+                tx = clamp(ax, bx + 28, bx + bw - 28)
+                draw.polygon([(tx - 14, by + bh - 2), (tx + 14, by + bh - 2), (ax, ay - 8)], fill=theme["bubble_bg"])
+                draw.line([(tx - 14, by + bh), (ax, ay - 8), (tx + 14, by + bh)], fill=theme["bubble_border"], width=4)
+            img.paste(txt_im, (int(round(bx + pad_x)), int(round(by + pad_y))), txt_im)
+            return
+    fnt = get_font(max(20, int(w * 0.028 * sc_pop)), text)
     lines = wrap_text(draw, text, fnt, int(w * 0.46))
     if not lines:
         return
@@ -1229,7 +1302,8 @@ def render_scene_frame(
 
     for prop in scene.get("props", []):
         if prop.get("layer", "back") == "back":
-            draw_prop(draw, dict(prop, scale=float(prop.get("scale", 1.0)) * res_scale * prop_pop), w, h, ground_y, global_t, theme)
+            p_base = float(prop.get("scale", 1.0)) * res_scale
+            draw_prop(draw, dict(prop, scale=p_base * prop_pop), w, h, ground_y, global_t, theme, img=img, base_scale=p_base)
 
     bubbles_to_draw: List[Tuple[Tuple[float, float], str, bool]] = []
     for ch in scene.get("characters", []):
@@ -1274,6 +1348,8 @@ def render_scene_frame(
             wobble=wobble,
             label=ch.get("label"),
             accent=parse_color(ch.get("accent"), theme["accent"]),
+            img=img,
+            base_scale=base_sc * res_scale,
         )
         if speech:
             bubbles_to_draw.append((head_top, speech, False))
@@ -1282,10 +1358,11 @@ def render_scene_frame(
 
     for prop in scene.get("props", []):
         if prop.get("layer", "back") == "front":
-            draw_prop(draw, dict(prop, scale=float(prop.get("scale", 1.0)) * res_scale * prop_pop), w, h, ground_y, global_t, theme)
+            p_base = float(prop.get("scale", 1.0)) * res_scale
+            draw_prop(draw, dict(prop, scale=p_base * prop_pop), w, h, ground_y, global_t, theme, img=img, base_scale=p_base)
 
     for anchor, txt, is_thought in bubbles_to_draw:
-        draw_speech_bubble(draw, anchor, txt, w, theme, thought=is_thought, pop_prog=bubble_pop)
+        draw_speech_bubble(draw, anchor, txt, w, theme, thought=is_thought, pop_prog=bubble_pop, img=img)
 
     cam = scene.get("camera", {})
     zoom0 = float(cam.get("zoom", 1.0))
@@ -1583,17 +1660,19 @@ def main() -> None:
             audio_inputs.append(f"[a{idx}]")
             idx += 1
 
+        exact_vid_dur = total_frames / float(fps)
         if len(audio_inputs) > 1:
-            mix = "".join(audio_inputs) + f"amix=inputs={len(audio_inputs)}:duration=longest:normalize=0[aout]"
+            mix = "".join(audio_inputs) + f"amix=inputs={len(audio_inputs)}:duration=longest:normalize=0,apad=whole_dur={exact_vid_dur:.6f}[aout]"
             cmd += ["-filter_complex", ";".join(filter_parts + [mix]), "-map", "0:v", "-map", "[aout]"]
         elif len(audio_inputs) == 1:
-            cmd += ["-filter_complex", filter_parts[0], "-map", "0:v", "-map", audio_inputs[0]]
+            pad_f = f"{audio_inputs[0]}apad=whole_dur={exact_vid_dur:.6f}[aout]"
+            cmd += ["-filter_complex", ";".join(filter_parts + [pad_f]), "-map", "0:v", "-map", "[aout]"]
         else:
             cmd += ["-map", "0:v"]
 
         cmd += ["-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
         if audio_inputs:
-            cmd += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", f"{total_dur:.3f}"]
+            cmd += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", f"{exact_vid_dur:.6f}"]
         cmd.append(str(out_path))
 
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)

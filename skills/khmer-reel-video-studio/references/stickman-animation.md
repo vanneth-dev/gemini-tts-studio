@@ -21,4 +21,4 @@ Local 2D stickman & **Story Stick-Cartoon** (*Timeless Moments* style) renderer 
      --snapshots output/previews
    ```
    Optional: `--bgm assets/bgm.mp3`, `--scale 0.5` (fast preview).
-5. Run mandatory post-render `verify_sync.py` (`<= 60ms` voice/video/CC check) + visually inspect `output/previews/scene_*.png` via `read_file` before delivery.
+5. Run mandatory post-render `verify_sync.py` (`<= 60ms` voice/video/CC check) + visually inspect `output/previews/scene_*.png` via `read_file` before delivery. **Khmer Text Gate:** `render_stickman.py` automatically routes all Khmer text (`text_card`, `title`, `speech`, `thought`, `label`, and bottom captions) through `render_text_macos.swift` (CoreText `Kantumruy Pro`); always visually confirm zero broken dotted circles (`◌`) on top badges, bubbles, AND bottom CC.

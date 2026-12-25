@@ -122,7 +122,7 @@ Do **not** blindly force one AI model on every task. Before generating, execute 
 ### Step 4 — Scene Generation, Animation, Captions & Thumbnail (Stages 06, 07, 10)
 - Generate silent, text-free AI clips (`-an`) or deterministic local scenes locked to `timings.json`. Carry exit-to-entry poses and reference images across every cut.
 - Enforce **"Say A → Animate A"**: when voice names an on-screen item, apply 1–2 minimal cues (`1.03–1.05×` scale, thin `#3B82F6`/`#FACC15` border, or sibling dim `0.55–0.65`) on its exact `triggerWord`.
-- Render `Kantumruy Pro` live karaoke captions inside reconciled safe zones (`9:16` `y: 1320–1480 px`; `1:1` `y: 820–960 px`; omit burned-in captions on `16:9` coding courses — export `.srt` + chapters). Shape full Khmer lines together; never split clusters or use negative stroke width.
+- Render `Kantumruy Pro` live karaoke captions inside reconciled safe zones (`9:16` `y: 1320–1480 px`; `1:1` `y: 820–960 px`; omit burned-in captions on `16:9` coding courses — export `.srt` + chapters). **All-Khmer-Text CoreText Shaping Gate:** EVERY Khmer text element on screen — top `text_card` badges, scene `title` headers, `speech`/`thought` bubbles, character `label`s, thumbnails, AND bottom captions — MUST render via macOS CoreText (`scripts/render_text_macos.swift` / Cocoa) or HarfBuzz (`Kantumruy Pro`). **NEVER** draw Khmer text via raw Pillow `ImageDraw.text()` (causes broken dotted circles `◌` on vowels/subscripts), never split clusters, and never use negative stroke width.
 - Generate a dedicated high-CTR `output/thumbnail.png` (1 focal subject + bold 2–4 word Khmer hook — never a raw Frame-0 screenshot).
 
 ### Step 5 — Automated QA, Viewer-Role Review & Export (Stages 11–12)
