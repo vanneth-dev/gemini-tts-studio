@@ -1,6 +1,5 @@
 services:
   gemini-tts-studio:
-    profiles: ["docker-backend"]
     build: .
     container_name: gemini-tts-studio
     restart: unless-stopped
@@ -10,6 +9,7 @@ services:
       - path: .env
         required: false
     environment:
+      TZ: "Asia/Phnom_Penh"
       TTS_HOST: "0.0.0.0"
       TTS_PORT: "8787"
       TTS_STUDIO_ROOT: "/app"
@@ -17,16 +17,24 @@ services:
       TTS_OUTPUT_DIR: "/app/studio/audio"
       TTS_VIDEO_DIR: "/app/studio/projects"
       TTS_MEMORY_PATH: "/app/memory.json"
+      STUDIO_DB_PATH: "/app/studio/studio.db"
     volumes:
       - ./studio:/app/studio
       - ./memory.json:/app/memory.json
       - ./skills:/app/skills:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8787/api/config"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   gemini-tts-dashboard:
     build: ./frontend
     container_name: gemini-tts-dashboard
     restart: unless-stopped
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    depends_on:
+      gemini-tts-studio:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8788:80"
