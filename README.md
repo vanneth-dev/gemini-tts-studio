@@ -122,7 +122,7 @@ gemini-tts-studio/
 │       ├── shared/                  # DashboardShell, PlatformIcon, API clients, types
 │       └── features/                # overview (MMO Hub), publish, hub, video, voice, projects, memory
 ├── skills/
-│   ├── khmer-reel-video-studio/     # 10-style zero-manual Khmer video skill + CLI renderers
+│   ├── khmer-video-studio/     # 10-style zero-manual Khmer video skill + CLI renderers
 │   └── khmer-slide-deck/            # Beginner-friendly Khmer slide deck skill
 └── studio/
     ├── studio.db                    # SQLite DB (encrypted accounts, campaigns, jobs, research, logs, analytics)
@@ -226,7 +226,7 @@ Link the skills to your local AI agents (`~/.agents`, `~/.gemini`, `~/.claude`, 
 ./install-skill.sh
 ```
 
-Prompt **`khmer-reel-video-studio`** for end-to-end production (Script → Voiceover → Word Alignment → Storyboard → Render → `qa_video.py` → `video.mp4`, `captions.srt`, `thumbnail.png`, `post.txt`):
+Prompt **`khmer-video-studio`** for end-to-end production (Script → Voiceover → Word Alignment → Storyboard → Render → `qa_video.py` → `video.mp4`, `captions.srt`, `thumbnail.png`, `post.txt`):
 
 | # | Style | Engine |
 | --- | --- | --- |

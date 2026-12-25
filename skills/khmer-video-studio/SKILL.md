@@ -1,5 +1,5 @@
 ---
-name: khmer-reel-video-studio
+name: khmer-video-studio
 description: Use when planning, scripting, storyboarding, prompting, generating, editing, repairing timing on, or auditing Cambodian/Khmer videos of any format — vertical Shorts/Reels (9:16, styles 9A–9H including 2D character sitcoms), horizontal YouTube long-form documentaries, explainers, 2D sitcoms, and full verbatim Khmer audiobooks/book readings (16:9, styles 11A–11M), or square social (1:1) — plus Khmer voiceovers, live captions, thumbnails, and multi-platform post.txt.
 ---
 
@@ -64,7 +64,7 @@ Do **not** blindly force one AI model on every task. Before generating, execute 
 
 ## 3. Guided Mode (2 Choices → Auto-All) & Project Conventions
 
-- **Paths & Smart Parent/Child Folder Structure:** Set `STUDIO` to the studio root (ancestor containing `go.mod` and `skills/khmer-reel-video-studio/`) and `SKILL=$STUDIO/skills/khmer-reel-video-studio`. Share learnings in `$STUDIO/.video-template/`.
+- **Paths & Smart Parent/Child Folder Structure:** Set `STUDIO` to the studio root (ancestor containing `go.mod` and `skills/khmer-video-studio/`) and `SKILL=$STUDIO/skills/khmer-video-studio`. Share learnings in `$STUDIO/.video-template/`.
   - **Mandatory 2-Level `<parent>/<child>` Layout:** Always place every project inside a clean parent category/series folder: `$STUDIO/studio/projects/<parent>/<topic-slug>/` (`assets/`, `timings.json`, `output/`). **Never** leave new video projects flat at the root of `studio/projects/` and **never** delete `studio/projects/go.mod`.
   - **Smart Auto-Routing (Reuse Existing Parent First, Create If New):** Before creating a project, inspect existing parent folders in `$STUDIO/studio/projects/` or run:
     ```sh

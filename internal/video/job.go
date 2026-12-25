@@ -166,7 +166,7 @@ func (h *Handler) StartJob(req VideoGenRequest) (*VideoJob, error) {
 	}
 
 	prompt := buildFullVideoPrompt(req, projectDir, hasVoiceover)
-	prompt += fmt.Sprintf("Studio root: %q. Use skills/khmer-reel-video-studio and .video-template under that root.\n", h.cfg.StudioRoot)
+	prompt += fmt.Sprintf("Studio root: %q. Use skills/khmer-video-studio and .video-template under that root.\n", h.cfg.StudioRoot)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Minute)
 	job := &VideoJob{
@@ -309,7 +309,7 @@ func buildFullVideoPrompt(req VideoGenRequest, projectDir string, hasVoiceover b
 	}
 	var b strings.Builder
 	b.WriteString("AUTO MODE (skip pre-flight questions and script approval, execute end-to-end now).\n")
-	fmt.Fprintf(&b, "Use the khmer-reel-video-studio skill in this project directory (%s).\n", projectDir)
+	fmt.Fprintf(&b, "Use the khmer-video-studio skill in this project directory (%s).\n", projectDir)
 	b.WriteString("Choose the animation and kit by subject when AI recommendation is selected. Explain the choice in the final summary.\n")
 	if hasVoiceover {
 		b.WriteString("public/audio/voiceover.mp3 (and assets/captions.srt if present) are ALREADY staged cleanly — use Voiceover-to-Video Mode (skip TTS).\n")

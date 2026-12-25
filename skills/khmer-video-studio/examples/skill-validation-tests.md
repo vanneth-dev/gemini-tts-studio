@@ -1,6 +1,6 @@
 # Skill Validation Tests — 5 Production Scenarios (Dec 25, 2026)
 
-> Executed after upgrading `khmer-reel-video-studio` to verify script quality, Phnom Penh Khmer authenticity, character consistency, prompt precision, model selection, and QA readiness across 5 distinct creative scenarios.
+> Executed after upgrading `khmer-video-studio` to verify script quality, Phnom Penh Khmer authenticity, character consistency, prompt precision, model selection, and QA readiness across 5 distinct creative scenarios.
 
 ---
 

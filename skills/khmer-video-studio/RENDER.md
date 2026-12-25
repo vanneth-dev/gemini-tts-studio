@@ -1,6 +1,6 @@
 # Reusing the reel source
 
-Invoke `$khmer-reel-video-studio` for the guided conversation. The agent performs the steps below. The renderer alone does not generate speech or pick artwork.
+Invoke `$khmer-video-studio` for the guided conversation. The agent performs the steps below. The renderer alone does not generate speech or pick artwork.
 
 ## New vertical video on macOS
 
@@ -59,7 +59,7 @@ Copy scripts/scene.m to the new project. Replace its sample card loop with the r
 
 ```sh
 STUDIO="$(git rev-parse --show-toplevel)"  # run inside the Studio checkout
-SKILL="$STUDIO/skills/khmer-reel-video-studio"
+SKILL="$STUDIO/skills/khmer-video-studio"
 cp "$SKILL/scripts/scene.m" scene.m
 # Customize scene.m and prepare assets/cues before rendering
 python3 "$SKILL/scripts/render.py" --scene scene.m

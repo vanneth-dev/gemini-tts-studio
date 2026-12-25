@@ -2,7 +2,7 @@
 
 Use this style whenever a video needs **natural motion that local code cannot draw cleanly**: realistic hands, finger gestures, fluid body acting, crowds, vehicles, water/fire/wind physics, or cinematic 3D/live-action.
 
-## Auto-All Pipeline (Inside `khmer-reel-video-studio`)
+## Auto-All Pipeline (Inside `khmer-video-studio`)
 1. **Script & Locked Voiceover:** Write Phnom Penh spoken Khmer (`assets/script.txt`), generate single-take dry voiceover (`assets/audio/voice.wav`), build `timings.json`, and run pre-render `verify_sync.py`.
 2. **Generate Silent Omni Clips (`assets/raw/01.mp4 .. NN.mp4`):**
    - Write continuity-locked shot prompts (`assets/veo_prompts.md`) matching each voice beat (`5–8s` per shot, always ending with: `Silent video only. NO spoken dialogue, NO music, NO subtitles, NO text, NO watermarks.`).

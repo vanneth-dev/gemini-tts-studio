@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-qa_video.py — Automated post-render video bug & quality checker for khmer-reel-video-studio.
+qa_video.py — Automated post-render video bug & quality checker for khmer-video-studio.
 Checks:
   1. Container/codec/resolution/FPS/pixel format (h264 yuv420p, aac 48kHz).
   2. Video vs audio stream duration match (<= 0.15s).

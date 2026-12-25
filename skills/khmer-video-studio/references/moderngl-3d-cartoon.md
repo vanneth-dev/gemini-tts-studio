@@ -2,7 +2,7 @@
 
 Build fast GPU-rendered `9:16` (`1080×1920`, `30 fps`) stylized 3D animated shorts in Python (**ModernGL + Apple Metal OpenGL 4.1**, no Blender, no headless browser) with rim lighting, planted-feet walking, snow/breath particles, and Khmer `Kantumruy Pro` captions — controlled from a clean **`storyboard.json`** (or optional custom `scene.py`) inside `$STUDIO/studio/projects/<topic-slug>/`.
 
-> **Engine:** `skills/khmer-reel-video-studio/scripts/render_moderngl3d.py` → `$STUDIO/studio/animation-engine/` (adapted from Apache 2.0 `nocodehack/animation-engine`; preserve `LICENSE` and `NOTICE`).
+> **Engine:** `skills/khmer-video-studio/scripts/render_moderngl3d.py` → `$STUDIO/studio/animation-engine/` (adapted from Apache 2.0 `nocodehack/animation-engine`; preserve `LICENSE` and `NOTICE`).
 
 ---
 

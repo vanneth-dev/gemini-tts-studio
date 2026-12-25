@@ -1,6 +1,6 @@
 # Dev Story Stick-Cartoon (`chibi-story-cartoon`)
 
-Pure **Story Stick-Cartoon (`reel-2.mp4` sleek rigged engine)** preset inside `khmer-reel-video-studio` (Style **#7**) tailored for Khmer developer comedy and tech stories — using the proven full-body articulated `scripts/render_stickman.py` rig with a clean minimalist Dev character preset (`short` hair + `glasses` for the lead, `cap` accessory for the second character, `yellow`/`teal` outfits), clean full-bleed cozy 2D storybook backdrops, comic speech bubbles, and `text_card` callouts.
+Pure **Story Stick-Cartoon (`reel-2.mp4` sleek rigged engine)** preset inside `khmer-video-studio` (Style **#7**) tailored for Khmer developer comedy and tech stories — using the proven full-body articulated `scripts/render_stickman.py` rig with a clean minimalist Dev character preset (`short` hair + `glasses` for the lead, `cap` accessory for the second character, `yellow`/`teal` outfits), clean full-bleed cozy 2D storybook backdrops, comic speech bubbles, and `text_card` callouts.
 
 > **Why `render_stickman.py`?** Never paste a flat-vector laptop or floating torso over an illustrated room background. Keeping everything on the single articulated `render_stickman.py` rig guarantees natural standing proportions, elbows/knees, floor grounding, smooth camera zoom/pan, procedural comic SFX, and zero visual style clash.
 

@@ -122,12 +122,12 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
       ? topic.trim()
       : selectedStyle.exampleTopics[0] ?? "your Khmer topic here";
 
-  let autoPrompt = `Use khmer-reel-video-studio in AUTO MODE, Style ${selectedStyle.number} (${selectedStyle.name}). Topic: ${effectiveTopic} (${duration}, ${format}, Voice ${voice}).`;
+  let autoPrompt = `Use khmer-video-studio in AUTO MODE, Style ${selectedStyle.number} (${selectedStyle.name}). Topic: ${effectiveTopic} (${duration}, ${format}, Voice ${voice}).`;
   if (script.trim().length > 0) {
     autoPrompt = `${autoPrompt} Script: ${script.trim()}`;
   }
 
-  const guidedPrompt = `Use khmer-reel-video-studio, Style ${selectedStyle.number} (${selectedStyle.name}).`;
+  const guidedPrompt = `Use khmer-video-studio, Style ${selectedStyle.number} (${selectedStyle.name}).`;
 
   useEffect(() => {
     if (!job || job.status !== "running") {

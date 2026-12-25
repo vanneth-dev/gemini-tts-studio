@@ -59,7 +59,7 @@ type AudioGroup struct {
 }
 
 func (h *Handler) handleGetSkill(w http.ResponseWriter, r *http.Request) {
-	skillPath := filepath.Join(h.cfg.StudioRoot, "skills", "khmer-reel-video-studio", "SKILL.md")
+	skillPath := filepath.Join(h.cfg.StudioRoot, "skills", "khmer-video-studio", "SKILL.md")
 	data, err := os.ReadFile(skillPath)
 	if err != nil {
 		httpjson.Error(w, http.StatusNotFound, "Skill file not found: "+err.Error())

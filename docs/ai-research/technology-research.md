@@ -29,6 +29,6 @@
 - **Why**: Khmer Reel Studio runs locally as a single Go binary + embedded SQLite (`studio/studio.db`). A Go background worker (`campaign_worker.go`, `auto_video_worker.go`) provides reliable 15-second ticks, restart recovery, idempotency keys, exponential retry backoff, and zero extra Python/Redis/Celery infrastructure cost.
 - **Logical Pipeline Stages**:
   1. **Research Stage** (`research_and_safety.go`): Gemini 3.5 Flash-Lite + Google Search grounding → extracts source URLs, scores relevance, detects duplicates, persists to `research_topics`.
-  2. **Generation Stage** (`video_job.go`, `auto_video_worker.go`): Invokes local studio agent (`agy` / `codex` / `claude`) using `skills/khmer-reel-video-studio` to render 9:16/16:9 MP4, `thumbnail.png`, `captions.srt`, and `post.txt`.
+  2. **Generation Stage** (`video_job.go`, `auto_video_worker.go`): Invokes local studio agent (`agy` / `codex` / `claude`) using `skills/khmer-video-studio` to render 9:16/16:9 MP4, `thumbnail.png`, `captions.srt`, and `post.txt`.
   3. **Publishing Stage** (`campaign_worker.go`, `platform_adapters.go`): Independent per-destination jobs with AES-256-GCM encrypted credentials, strict idempotency keys, and official API adapters.
   4. **Control & Safety** (`handleEmergencyStopAutomation`): Immediate halt of background worker + auto-gen + active local video job cancellation + SQLite audit logging.

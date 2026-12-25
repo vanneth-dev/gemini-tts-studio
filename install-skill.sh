@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILLS_ROOT="$ROOT_DIR/skills"
-DEFAULT_CLIP_SKILL="khmer-reel-video-studio"
+DEFAULT_CLIP_SKILL="khmer-video-studio"
 
 usage() {
   cat <<'EOF'
@@ -12,7 +12,7 @@ Usage: ./install-skill.sh [option]
 Options:
   (no args)          Link all skills in skills/*/ to detected agents
   --link             Same as no arguments
-  --clip [skill]     Copy a skill's SKILL.md to clipboard (default: khmer-reel-video-studio)
+  --clip [skill]     Copy a skill's SKILL.md to clipboard (default: khmer-video-studio)
   --copy [skill]     Alias for --clip
   -h, --help         Show this help
 EOF
