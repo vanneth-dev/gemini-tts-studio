@@ -106,7 +106,7 @@ Then type **`khmer-video-studio`** in your agent chat (or see [skills/README.md]
 | **`11K`** | **Dark Fantasy / Graphic Novel** | គំនូរសៀវភៅកំប្លែងងងឹតៗ សម្រាប់ទស្សនវិជ្ជា និងរឿងនិទានអាថ៌កំបាំង | `ប្រើ khmer-video-studio (Style 11K, 16:9, 10m) អំពី៖ [ប្រធានបទ]` |
 | **`11L`** | **"What If" Science Simulation** | រូបភាពសាកល្បងវិទ្យាសាស្ត្រ និងប្រៀបធៀប «ចុះបើរឿងនេះកើតឡើង?» | `ប្រើ khmer-video-studio (Style 11L, 16:9, 8m) អំពី៖ [ប្រធានបទ]` |
 | **`11M`** | **Full Book Reading / Audiobook** | **អានសៀវភៅពេញគ្រប់ជំពូក (មិនមែនសង្ខេប)** សំឡេងស្ងប់ស្ងាត់ `20–120m+` | `ប្រើ khmer-video-studio (Style 11M, 16:9) អានសៀវភៅពេញ៖ [ឈ្មោះសៀវភៅ]` |
-| **`11N`** | **Book Summary & Source Breakdown** | **សង្ខេបសៀវភៅ ឬឯកសារប្រភព** (ដូច *The Secret*) ចែកជំពូកច្បាស់ + បញ្ជាក់ប្រភព `8–15m` | `ប្រើ khmer-video-studio (Style 11N, 16:9, 10m) សង្ខេបសៀវភៅ/ប្រភព៖ [ឈ្មោះសៀវភៅ ឬ Link]` |
+| **`11N`** | **Summary Video (Book, NotebookLM, Web)** | **សង្ខេបសៀវភៅ, NotebookLM / Gemini Link, Web ឬ PDF** ចែកជំពូកច្បាស់ + បញ្ជាក់ប្រភព `8–15m` | `ប្រើ khmer-summary-video (10m) សង្ខេបសៀវភៅ/Link៖ [ឈ្មោះសៀវភៅ, NotebookLM/Gemini Link ឬ Web]` |
 
 <details>
 <summary><strong>Classic Local Engines & Voice-Only (Styles 1–8 & 10 — ពន្យល់ជាភាសាខ្មែរ + Prompt)</strong></summary>
