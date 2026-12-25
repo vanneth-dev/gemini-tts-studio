@@ -1,260 +1,217 @@
-# Khmer MMO Studio (`gemini-tts-studio`)
+# Khmer Video & MMO Studio (`gemini-tts-studio`)
 
-Local all-in-one **Khmer & English AI Video, Voiceover & Multi-Platform MMO Publishing Studio** backed by a native **Go** server, **SQLite** (`studio/studio.db`), and a modern **React + TypeScript + Tailwind** dashboard.
+Local all-in-one **Khmer AI Video, Voiceover & Multi-Platform Publishing Studio** — powered by **Go**, **SQLite**, and **React + TypeScript**. Zero monthly SaaS fees, native Phnom Penh Khmer voiceovers, and cloud-safe scheduling (upload now, close your Mac, platforms publish automatically).
 
-Built for local creators who want cloud-grade faceless video automation with **zero monthly SaaS fees**, **native Phnom Penh Khmer voiceovers**, and **cloud-safe native scheduling** (upload now to YouTube & Facebook with future ICT dates so your Mac/PC can sleep or shut down).
+[Quick Start](#-quick-start) · [Dashboard](#-dashboard) · [Smart Publishing](#-smart-publishing) · [Video Skills](#-video-skills-khmer-video-studio) · [Connect Channels](#-connect-channels) · [Architecture](#-architecture)
 
 ---
 
-## 1. Quick Start (macOS, Windows & Linux)
+## ⚡ Quick Start
 
-**Requirements:** Go `1.24+`, `ffmpeg`, `sqlite3`, Node.js `20+` (or Docker for the React dashboard), and Python `3.10+` (for video renderers).
-
-### Clone & Configure `.env`
+**Requirements:** Go `1.24+`, `ffmpeg` + `ffprobe`, `sqlite3`, Node.js `20+`, Python `3.10+`.
 
 ```bash
+# 1. Clone & configure
 git clone https://github.com/vanneth-dev/gemini-tts-studio.git
 cd gemini-tts-studio
-cp .env.example .env
+cp .env.example .env          # add GEMINI_API_KEY (optional if using free Edge TTS)
+
+# 2. Launch everything (macOS / Linux)
+python3 start_studio.py       # Windows: python start_studio.py
 ```
 
-Edit `.env` and add your Gemini API key (optional if using free Edge Neural Khmer TTS):
+Open the studio:
+- **Dashboard:** [http://localhost:8788](http://localhost:8788)
+- **Go API:** [http://localhost:8787](http://localhost:8787)
 
-```env
-GEMINI_API_KEY=your_primary_key
-GEMINI_API_KEY_2=your_backup_key          # optional failover on 429/403
-TTS_STUDIO_ROOT=.
-TTS_OUTPUT_DIR=studio/audio
-TTS_VIDEO_DIR=studio/projects
-TTS_MEMORY_PATH=memory.json
-STUDIO_DB_PATH=studio/studio.db
-TTS_PORT=8787
-TTS_HOST_ROOT=~/Development/gemini-tts-studio
-
-# Optional .env fallbacks (recommended: connect multiple accounts in http://localhost:8788/accounts)
-FACEBOOK_GRAPH_BASE_URL=https://graph.facebook.com
-FACEBOOK_GRAPH_API_VERSION=v26.0
-YOUTUBE_API_BASE_URL=https://www.googleapis.com
-YOUTUBE_OAUTH_TOKEN_URL=https://oauth2.googleapis.com/token
-```
-
-### Start Everything in 1 Command
+<details>
+<summary><strong>More Launcher Commands (Auto-Start, Stop, Rebuild, Docker)</strong></summary>
 
 ```bash
-# macOS / Linux
-python3 start_studio.py
-
-# Windows
-python start_studio.py
-```
-
-This builds and starts:
-- **React Dashboard:** [http://localhost:8788](http://localhost:8788)
-- **Go Backend API (Native):** [http://localhost:8787](http://localhost:8787) *(running natively lets **Open Folder** open Finder / Explorer directly and runs local AI video agents)*
-
-### Auto-Start on Boot / Login
-
-```bash
-python3 start_studio.py --install-autostart     # macOS LaunchAgent / Windows Startup / Linux systemd
+python3 start_studio.py --install-autostart     # auto-start on login (macOS/Windows/Linux)
 python3 start_studio.py --stop                  # stop backend + dashboard
-python3 start_studio.py --rebuild               # force rebuild Go binary + dashboard
+python3 start_studio.py --rebuild               # force rebuild Go binary + frontend
 python3 start_studio.py --uninstall-autostart   # remove login auto-start
+
+# Optional full-Docker mode
+docker compose --profile docker-backend up -d --build
 ```
 
-*(Optional full-Docker mode: `docker compose --profile docker-backend up -d --build`.)*
+</details>
 
 ---
 
-## 2. Dashboard Workflow (`http://localhost:8788`)
+## 🖥️ Dashboard
 
-The sidebar is organized into **5 Core MMO Workflow Tabs** plus a collapsible **Studio Tools** drawer:
-
-### Core Workflow
-| Route | Page | What It Does |
-| --- | --- | --- |
-| `/` | **MMO Hub** | 1-screen command center: **Quick Create Video** (topic + style preset), **1-Click Bulk Schedule** (1/day or 2/day ICT cloud-safe native upload for all unscheduled MP4s), live KPIs, upcoming queue, and connected channels |
-| `/video` | **Create Video** | 10-style Khmer video studio with live previews, AUTO MODE prompts, and local AI agent job runner (pre-fills from `?topic=...&style=...`) |
-| `/publish` | **Publish** | 5-step guided multi-platform wizard (`Select Video → Platforms & Accounts → Customize Content → Publishing Time → Preview & Publish`), **Queue & Status** monitor, and **Multi-Day Batch** scheduler |
-| `/calendar` | **Calendar** | Daily, weekly, and monthly Cambodia ICT schedule view with platform icons, edit/reschedule, and 2-step safe delete |
-| `/automation` | **Autopilot** | 15s background worker, daily Auto-Generate Video pipeline (`1/day` or `2/day` ICT), Cambodia posting presets, execution history, and **Emergency Stop** |
-
-### Studio Tools (Collapsible Drawer)
-| Route | Page | What It Does |
-| --- | --- | --- |
-| `/research` | **AI Research** | Grounded Cambodia topic discovery (`gemini-3.5-flash-lite` + Google Search grounding), source URLs, relevance scores, duplicate detection, SQLite persistence, and 1-click **Create Video** |
-| `/accounts` | **Channels** | Connect & verify multiple **Facebook Pages, YouTube Channels, TikTok Accounts, Telegram Channels, and Instagram Accounts** (AES-256-GCM encrypted in `studio/studio.db`) + reusable Destination Groups |
-| `/projects` | **Library** | Browse standalone & nested series (`studio/projects/cpp/part-*`), play MP4s, copy `post.txt`, inspect `captions.srt` / `storyboard.json`, and 1-click **Open Folder** |
-| `/voice` | **Voice TTS** | Generate Khmer/English voiceovers (Gemini TTS + free native Edge Khmer Neural), play, download, or delete takes |
-| `/analytics` | **Analytics** | Cached SQLite views, likes, comments, and reach across connected channels with manual **Sync** |
-| `/logs` | **Audit Logs** | Searchable SQLite history of every publish, schedule, verify, research, and automation event |
-| `/memory` | **Memory Rules** | Persistent voice & production rules with Auto-Apply toggle |
+| Page | Route | What You Can Do |
+| :--- | :--- | :--- |
+| **MMO Hub** | `/` | Quick Create Video, 1-Click Bulk Schedule (1/day or 2/day ICT), live KPIs & queue |
+| **Create Video** | `/video` | Pick styles, generate AUTO MODE prompts, and run local AI video jobs |
+| **Publish** | `/publish` | 5-step multi-platform publish wizard, live caption preview & multi-day batch schedule |
+| **Calendar** | `/calendar` | Daily / weekly / monthly Cambodia ICT schedule with reschedule & safe delete |
+| **Autopilot** | `/automation` | 15s background worker, daily auto-generate pipeline, and Emergency Stop |
+| **Studio Tools** | Drawer | **AI Research** (`/research`), **Channels** (`/accounts`), **Library** (`/projects`), **Voice TTS** (`/voice`), **Analytics** (`/analytics`), **Logs** (`/logs`), **Memory** (`/memory`) |
 
 ---
 
-## 3. Cloud-Safe Native Scheduling (Local Mac Friendly)
+## 🚀 Smart Publishing
 
-Because a local Mac/PC isn't online 24/7, Khmer MMO Studio separates platforms by native scheduling support:
-
-- **YouTube** (`≥ 5 min` ahead) & **Facebook Page Reels** (`≥ 10 min` ahead): **Upload immediately right now** with their native future publish timestamps (`privacyStatus: "private"` + `publishAt` on YouTube; `video_state: "SCHEDULED"` + `scheduled_publish_time` on Facebook) and mark the job `scheduled_remote`. Once uploaded, **you can close or shut down your Mac** and the platform publishes automatically on schedule.
-- **Telegram, TikTok, and Instagram**: Their official upload APIs do not support native future scheduling, so they remain queued in the local 15s worker and publish automatically at the scheduled `Asia/Phnom_Penh` (ICT) time while the studio is running.
-
----
-
-## 4. Architecture
-
-```text
-gemini-tts-studio/
-├── main.go                          # Thin root entrypoint
-├── start_studio.py                  # Cross-platform launcher + auto-start
-├── docker-compose.yml               # Dashboard (:8788) + optional Docker backend (:8787)
-├── docs/
-│   ├── ai-research/                 # Model, platform API & MMO tools research
-│   ├── architecture/                # System architecture notes
-│   └── implementation/              # Prioritized P0–P2 roadmap
-├── internal/
-│   ├── httpjson/                    # Shared JSON response & error helpers
-│   ├── projects/                    # Studio project scanner, style detector, media & folder opener
-│   └── server/                      # Go API, TTS engine, AES-256-GCM cipher, SQLite store,
-│                                    # multi-platform adapters, 15s campaign/auto-video workers,
-│                                    # grounded AI research, Emergency Stop, MMO bulk scheduler
-├── frontend/                        # Vite + React + strict TypeScript + Tailwind + react-router-dom
-│   └── src/
-│       ├── shared/                  # DashboardShell, PlatformIcon, API clients, types
-│       └── features/                # overview (MMO Hub), publish, hub, video, voice, projects, memory
-├── skills/
-│   ├── khmer-video-studio/     # 10-style zero-manual Khmer video skill + CLI renderers
-│   └── khmer-slide-deck/            # Beginner-friendly Khmer slide deck skill
-└── studio/
-    ├── studio.db                    # SQLite DB (encrypted accounts, campaigns, jobs, research, logs, analytics)
-    ├── audio/                       # Saved voiceover takes
-    └── projects/                    # Generated video projects & series
-```
+- **Cloud-Safe Scheduling:** **YouTube** (`≥ 5 min` ahead) and **Facebook** (`≥ 10 min` ahead) upload immediately with native future publish times — **you can shut down your Mac** and they still publish on schedule. **Telegram, TikTok, and Instagram** run via the local 15s worker.
+- **Auto Facebook Video vs. Reel (`ffprobe`):**
+  - Long (`> 90s`) or widescreen (`16:9`) → posts automatically as a **Facebook Page Video** (`/{page_id}/videos`, resumable upload + title field).
+  - Short (`≤ 90s`) vertical (`9:16`) → posts automatically as a **Facebook Reel** (`/{page_id}/video_reels`).
+- **Auto Caption Formatting (`post.txt`):**
+  - **YouTube:** Keeps full title, description, `00:00` chapters, and CTA.
+  - **Facebook:** Automatically strips chapter lists, comment CTAs, and duplicate title lines so captions stay clean (body + hashtags only).
 
 ---
 
-## 5. Connecting Social Channels
+## 🎬 Video Skills (`khmer-video-studio`)
 
-You can connect multiple accounts per platform directly in **`http://localhost:8788/accounts`** (credentials are encrypted with AES-256-GCM in `studio/studio.db`).
-
-### A. Facebook Pages Setup (Meta 5-Step "Create an app" Wizard)
-
-Meta's Graph API lets you upload a 9:16 Reel or Feed post now and have Facebook publish it automatically at your scheduled time (even if your Mac/PC is off). **Works for Facebook Pages only** (not personal profiles or Groups).
-
-#### Step 1: Create a Meta Developer App
-1. Open [Meta for Developers](https://developers.facebook.com/apps/) and click **Create App**.
-2. **App details:**
-   - **App name:** `Khmer Reel Studio` (or any name)
-   - **App contact email:** your email → click **Next**.
-3. **Use cases:**
-   - Select **"Manage everything on your Page"** *(grants `pages_show_list`, `pages_read_engagement`, and `pages_manage_posts`)* → click **Next**.
-   - *(If you also want Instagram Reels in the same app, pick **Other → Business** instead.)*
-4. **Business:**
-   - Select **"I don't want to connect a business portfolio yet"** (or select your existing Business Portfolio) → click **Next**.
-5. **Requirements:**
-   - Review and click **Next** — no Business Verification or App Review is required while posting only to your own Facebook Page in **Development Mode**.
-6. **Overview:**
-   - Click **Go to dashboard**.
-   - Go to **App Settings → Basic** and copy your **App ID** and **App Secret**.
-
-#### Step 2: Generate a Short-Lived User Token
-1. Open Meta's [Graph API Explorer](https://developers.facebook.com/tools/explorer/).
-2. **Meta App:** select your new app.
-3. **User or Page:** select **User Token**.
-4. **Permissions:** add `pages_show_list`, `pages_read_engagement`, and `pages_manage_posts`.
-5. Click **Generate Access Token**, approve your Facebook Page, and copy the **Short-Lived User Token**.
-
-#### Step 3: Exchange for a 60-Day Long-Lived User Token
-```bash
-curl -G "https://graph.facebook.com/v26.0/oauth/access_token" \
-  --data-urlencode "grant_type=fb_exchange_token" \
-  --data-urlencode "client_id=YOUR_APP_ID" \
-  --data-urlencode "client_secret=YOUR_APP_SECRET" \
-  --data-urlencode "fb_exchange_token=YOUR_SHORT_LIVED_USER_TOKEN"
-```
-Copy the `access_token` from the JSON response.
-
-#### Step 4: Get `Page ID` & Never-Expiring `Page Access Token`
-```bash
-curl -G "https://graph.facebook.com/v26.0/me/accounts" \
-  --data-urlencode "fields=id,name,access_token" \
-  --data-urlencode "access_token=YOUR_LONG_LIVED_USER_TOKEN"
-```
-- `id` → **Page ID**
-- `access_token` → **Never-Expiring Page Access Token** *(verify `Expires: Never` in [Access Token Debugger](https://developers.facebook.com/tools/debug/accesstoken/))*
-
-#### Step 5: Add to Studio
-Open **`http://localhost:8788/accounts`** → **Add Account** → **Facebook Page** → paste **Page ID** and **Page Access Token** → **Save** → click **Verify**.
-
-> **Notes:** Schedule windows are `10 min – 29 days` for Reels (up to 30 API-published Reels/24h) and `10 min – 30 days` for Feed posts. Changing your Facebook password or losing Page admin invalidates the token (repeat Steps 2–4).
-
----
-
-### B. YouTube Data API v3 Setup
-
-YouTube uploads 9:16 Shorts (≤ 3 min) or widescreen MP4s immediately as `private` with a `publishAt` timestamp (`≥ 5 min` ahead) so YouTube publishes them automatically even when your Mac is off.
-
-1. **Enable API:** In [Google Cloud Console](https://console.cloud.google.com/), go to **APIs & Services → Library**, search **YouTube Data API v3**, and click **Enable**.
-2. **OAuth Consent Screen:** Choose **External**, fill in App name + email, and add your YouTube Google account under **Test users**. *(Click **Publish App** if you want refresh tokens that do not expire after 7 days.)*
-3. **Create OAuth Credentials:** Go to **Credentials → Create Credentials → OAuth client ID** → **Web application** → add Authorized redirect URI:
-   ```text
-   https://developers.google.com/oauthplayground
-   ```
-   Copy **Client ID** and **Client Secret**.
-4. **Get Refresh Token:** Open [Google OAuth 2.0 Playground](https://developers.google.com/oauthplayground/) → click the gear icon → check **Use your own OAuth credentials** → paste Client ID & Secret → ensure **Access type: Offline** → authorize:
-   - `https://www.googleapis.com/auth/youtube.upload`
-   - `https://www.googleapis.com/auth/youtube`
-   Exchange authorization code for tokens and copy **`refresh_token`**.
-5. **Add to Studio:** Open **`http://localhost:8788/accounts`** → **Add Account** → **YouTube Channel** → paste **Client ID**, **Client Secret**, and **Refresh Token** → **Save** → click **Verify**.
-
-> **Quota note:** YouTube's dedicated Video Uploads quota bucket allows up to **100 uploads/day** per project (separate from the 10,000 units/day metadata/thumbnail quota).
-
----
-
-### C. Telegram, TikTok & Instagram
-Connect any of these directly in **`http://localhost:8788/accounts`**:
-- **Telegram Channel:** Add your Bot Token (`@BotFather`) + Channel `@username` or `-100...` Chat ID (make the bot an admin of the channel; Bot API `sendVideo` supports MP4s up to 50 MB).
-- **TikTok Account:** Add OAuth Access Token (`video.publish` / `video.upload` scope) with `direct` or `inbox` (Creator Drafts) mode.
-- **Instagram Professional Account:** Add your `IG User ID` and Meta Graph Access Token (`instagram_content_publish` scope).
-
----
-
-## 6. Bundled Skills & 10 Video Styles
-
-Link the skills to your local AI agents (`~/.agents`, `~/.gemini`, `~/.claude`, `~/.codex`):
+Link both bundled skills (`khmer-video-studio` & `khmer-slide-deck`) to your AI agents (`~/.agents`, `~/.gemini`, `~/.claude`, `~/.codex`):
 
 ```bash
 ./install-skill.sh
 ```
 
-Prompt **`khmer-video-studio`** for end-to-end production (Script → Voiceover → Word Alignment → Storyboard → Render → `qa_video.py` → `video.mp4`, `captions.srt`, `thumbnail.png`, `post.txt`):
+Then type **`khmer-video-studio`** in your agent chat (or see [skills/README.md](skills/README.md) for copy-paste prompts).
 
-| # | Style | Engine |
-| --- | --- | --- |
-| **1** | Story Stick-Cartoon / Stickman | `scripts/render_stickman.py` |
-| **2** | 2D Story / Paper Cutout / What-If | 2D Engine |
-| **3** | 3D Pixar Story | SceneKit / Cocoa |
-| **4** | Coding / UI-UX / AI News | Visual Studio (`scene.m`) |
-| **5** | Camera / YouTuber / Edit Footage | FFmpeg Pipeline |
-| **6** | Gemini Omni Video | Gemini Omni |
-| **7** | Chibi Story Stick-Cartoon | `scripts/render_chibi_story.py` |
-| **8** | Khmer Voice Only + SRT | TTS + `align_captions.py` |
-| **9** | 2D Card-in-3D World Cartoon | `scripts/render_cartoon3d.py` (Three.js + Remotion) |
-| **10** | Stylized 3D ModernGL Cartoon | `scripts/render_moderngl3d.py` (Python ModernGL) |
+### Reels & Shorts (`9:16` — `9A`–`9H`)
+
+| Code | Style | ពន្យល់ខ្លីៗ (Khmer) | Copy-Paste Prompt |
+| :--- | :--- | :--- | :--- |
+| **`9A`** | **2D Sitcom + Vector UI** *(San Tin)* | តុក្កតា 2D បន្ទប់ដេក/ធ្វើការ លាយ Popup Error និង Bot AI (`$0`) | `ប្រើ khmer-video-studio (Style 9A, 9:16, 45s) អំពី៖ [ប្រធានបទ]` |
+| **`9B`** | **Ghibli / Anime Contrast** | រូប Anime ស្អាតៗ បែប Studio Ghibli បង្ហាញជីវិតប្រចាំថ្ងៃ | `ប្រើ khmer-video-studio (Style 9B, 9:16, 45s) អំពី៖ [ប្រធានបទ]` |
+| **`9C`** | **Claymation / Stop-Motion** | តុក្កតាដីឥដ្ឋធ្វើដោយដៃ មើលទៅគួរឱ្យស្រឡាញ់ និងកំប្លែង | `ប្រើ khmer-video-studio (Style 9C, 9:16, 35s) អំពី៖ [ប្រធានបទ]` |
+| **`9D`** | **Pixar 3D Twist Mini-Movie** | តុក្កតា 3D បែប Pixar សាច់រឿងខ្លី មានចំណុចភ្ញាក់ផ្អើលចុងក្រោយ | `ប្រើ khmer-video-studio (Style 9D, 9:16, 45s) អំពី៖ [ប្រធានបទ]` |
+| **`9E`** | **Mind-Bending Facts / What-If** | ចំណេះដឹងប្លែកៗ ឬសាកល្បង «ចុះបើ...» រហ័ស ទាក់ទាញភ្នែក | `ប្រើ khmer-video-studio (Style 9E, 9:16, 35s) អំពី៖ [ប្រធានបទ]` |
+| **`9F`** | **Stoic & Dark Psychology** | រូបគំនូរបែប Noir ងងឹតៗ ពន្យល់ចិត្តវិទ្យា និងគំនិតរឹងមាំ | `ប្រើ khmer-video-studio (Style 9F, 9:16, 40s) អំពី៖ [ប្រធានបទ]` |
+| **`9G`** | **30s AI Tool / Tech Bite** | បង្ហាញ UI ពិត Zoom ចំៗ ណែនាំ AI Tool ឬគន្លឹះកូដ (`$0`) | `ប្រើ khmer-video-studio (Style 9G, 9:16, 35s) អំពី៖ [ប្រធានបទ]` |
+| **`9H`** | **Absurdist Meme Loop** | កំប្លែងប្លែកៗ ខ្លីៗ អាចលេងវិលជុំ (Loop) ឱ្យគេមើលម្ដងទៀត | `ប្រើ khmer-video-studio (Style 9H, 9:16, 25s) អំពី៖ [ប្រធានបទ]` |
+
+### YouTube Long-Form (`16:9` — `11A`–`11M`)
+
+| Code | Style | ពន្យល់ខ្លីៗ (Khmer) | Copy-Paste Prompt |
+| :--- | :--- | :--- | :--- |
+| **`11A`** | **Cinematic Anime Documentary** *(Default)* | វីដេអូឯកសារ Anime ស្អាតៗ សម្រាប់ចិត្តវិទ្យា និងអភិវឌ្ឍខ្លួន | `ប្រើ khmer-video-studio (Style 11A, 16:9, 8m) អំពី៖ [ប្រធានបទ]` |
+| **`11B`** | **Flat Vector Explainer** *(Kurzgesagt)* | គំនូរ Vector ពណ៌ស្រស់ ពន្យល់វិទ្យាសាស្ត្រ សុខភាព និងសេដ្ឋកិច្ច | `ប្រើ khmer-video-studio (Style 11B, 16:9, 8m) អំពី៖ [ប្រធានបទ]` |
+| **`11C`** | **Whiteboard / Paper Sketch** | គំនូរគូសលើក្រដាសស-លឿង ងាយយល់ សម្រាប់ហិរញ្ញវត្ថុ និងការសិក្សា | `ប្រើ khmer-video-studio (Style 11C, 16:9, 8m) អំពី៖ [ប្រធានបទ]` |
+| **`11D`** | **Dark Editorial / Vox Case Study** | ផ្ទៃងងឹត លាយក្រាហ្វិកទិន្នន័យ សម្រាប់វិភាគអាជីវកម្ម និងក្រុមហ៊ុន | `ប្រើ khmer-video-studio (Style 11D, 16:9, 10m) អំពី៖ [ប្រធានបទ]` |
+| **`11E`** | **Cozy Lo-Fi Night Talk** | បន្ទប់ភ្លើងលឿងកក់ក្ដៅ ភ្លៀងធ្លាក់ និយាយរឿងផ្លូវចិត្ត និងការសម្រាក | `ប្រើ khmer-video-studio (Style 11E, 16:9, 10m) អំពី៖ [ប្រធានបទ]` |
+| **`11F`** | **Neo-Tech / AI Workflow Teardown** | បច្ចេកវិទ្យាអនាគត ដ្យាក្រាមប្រព័ន្ធ AI និងបង្រៀនសរសេរកូដស៊ីជម្រៅ | `ប្រើ khmer-video-studio (Style 11F, 16:9, 10m) អំពី៖ [ប្រធានបទ]` |
+| **`11G`** | **3D Isometric Diorama / Clay** | បន្ទប់ 3D ខ្នាតតូចស្អាតៗ សម្រាប់រឿងការងារ និងជីវិតប្រចាំថ្ងៃ | `ប្រើ khmer-video-studio (Style 11G, 16:9, 8m) អំពី៖ [ប្រធានបទ]` |
+| **`11H`** | **Noir Mystery & Dark Psychology** | ពន្លឺងងឹតអាថ៌កំបាំង សម្រាប់ចិត្តវិទ្យាងងឹត រឿងបោកប្រាស់ ឬស៊ើបអង្កេត | `ប្រើ khmer-video-studio (Style 11H, 16:9, 10m) អំពី៖ [ប្រធានបទ]` |
+| **`11I`** | **2D Sitcom + Vector UI** *(San Tin)* | សាច់រឿងកំប្លែង Developer វែង (5–10 នាទី) មានតួអង្គ 2D និង Bot AI | `ប្រើ khmer-video-studio (Style 11I, 16:9, 6m) អំពី៖ [ប្រធានបទ]` |
+| **`11J`** | **Historical & Map Documentary** | ផែនទីមានចលនា និងរូបប្រវត្តិសាស្ត្រ សម្រាប់រឿងប្រវត្តិសាស្ត្រ និងភូមិសាស្ត្រ | `ប្រើ khmer-video-studio (Style 11J, 16:9, 12m) អំពី៖ [ប្រធានបទ]` |
+| **`11K`** | **Dark Fantasy / Graphic Novel** | គំនូរសៀវភៅកំប្លែងងងឹតៗ សម្រាប់ទស្សនវិជ្ជា និងរឿងនិទានអាថ៌កំបាំង | `ប្រើ khmer-video-studio (Style 11K, 16:9, 10m) អំពី៖ [ប្រធានបទ]` |
+| **`11L`** | **"What If" Science Simulation** | រូបភាពសាកល្បងវិទ្យាសាស្ត្រ និងប្រៀបធៀប «ចុះបើរឿងនេះកើតឡើង?» | `ប្រើ khmer-video-studio (Style 11L, 16:9, 8m) អំពី៖ [ប្រធានបទ]` |
+| **`11M`** | **Full Book Reading / Audiobook** | **អានសៀវភៅពេញគ្រប់ជំពូក (មិនមែនសង្ខេប)** សំឡេងស្ងប់ស្ងាត់ `20–120m+` | `ប្រើ khmer-video-studio (Style 11M, 16:9) អានសៀវភៅពេញ៖ [ឈ្មោះសៀវភៅ]` |
+
+<details>
+<summary><strong>Classic Local Engines & Voice-Only (Styles 1–8 & 10 — ពន្យល់ជាភាសាខ្មែរ + Prompt)</strong></summary>
+
+| # | Style | ពន្យល់ខ្លីៗ (Khmer) | Copy-Paste Prompt |
+| :--- | :--- | :--- | :--- |
+| **1** | **Khmer Comedy Animation** | តុក្កតាកំប្លែង Stickman / 2D Vector / Chibi / ក្រដាស | `ប្រើ khmer-video-studio (Style 1: Stickman/Chibi, 9:16, 45s) អំពី៖ [ប្រធានបទ]` |
+| **2** | **Cinematic Khmer Storytelling** | រឿងខ្លី ឬឯកសារបែបភាពយន្ត មានបរិយាកាសខ្មែរពិតៗ | `ប្រើ khmer-video-studio (Style 2, 16:9, 3m) អំពី៖ [ប្រធានបទ]` |
+| **3** | **3D Animated Characters** | តុក្កតា 3D បែប Pixar / SceneKit / ModernGL / Blender | `ប្រើ khmer-video-studio (Style 3: 3D Pixar, 9:16, 45s) អំពី៖ [ប្រធានបទ]` |
+| **4** | **Realistic AI Cinema / Camera Edit** | កាត់តវីដេអូថតផ្ទាល់ ឬ AI ភាពយន្តពិតៗ និងផ្សព្វផ្សាយ | `ប្រើ khmer-video-studio (Style 4, 9:16, 45s) អំពី៖ [ប្រធានបទ]` |
+| **5** | **Tech & Coding Explainer** | បង្រៀនសរសេរកូដ បង្ហាញ Terminal / IDE / UI-UX | `ប្រើ khmer-video-studio (Style 5, 16:9, 5m) អំពី៖ [ប្រធានបទ]` |
+| **6** | **Funny AI Situations (Omni)** | ស្ថានភាពកំប្លែងបែប AI មានចលនាដៃជើង និងរូបវន្តរលូន | `ប្រើ khmer-video-studio (Style 6: Gemini Omni, 9:16, 45s) អំពី៖ [ប្រធានបទ]` |
+| **7** | **Cambodian Everyday Life** | គំនូរជីវិតប្រចាំថ្ងៃខ្មែរកក់ក្ដៅ (ភ្នំពេញ កាហ្វេ ម៉ូតូ ការងារ) | `ប្រើ khmer-video-studio (Style 7, 9:16, 45s) អំពី៖ [ប្រធានបទ]` |
+| **8** | **Futuristic Sci-Fi** | ភ្នំពេញអនាគត បច្ចេកវិទ្យា AI និងពិភព Sci-Fi 3D | `ប្រើ khmer-video-studio (Style 8, 9:16, 45s) អំពី៖ [ប្រធានបទ]` |
+| **10** | **Khmer Voice Only + SRT** | បង្កើតតែសំឡេងនិយាយខ្មែរធម្មជាតិ (`Charon`) + ឯកសារ `.srt` | `ប្រើ khmer-video-studio (Style 10) បង្កើតសំឡេងខ្មែរ + SRT អំពី៖ [ប្រធានបទ]` |
+
+</details>
 
 ---
 
-## 7. Development & Verification
+## 🔗 Connect Channels
 
-```bash
-# Backend build & unit tests
-go build -o gemini-tts-studio .
-go test -v ./internal/server ./internal/projects
+Add and verify multiple accounts per platform in **`http://localhost:8788/accounts`** (stored encrypted with AES-256-GCM in `studio/studio.db`).
 
-# Frontend typecheck & production build
-cd frontend && npm run build
+<details>
+<summary><strong>Facebook Page Setup (Never-Expiring Page Token)</strong></summary>
+
+Works for **Facebook Pages** (not personal profiles). Supports Reels (`10m–29d` schedule), Page Videos (`10m–180d`), and Feed posts (`10m–30d`).
+
+1. **Create App:** Open [Meta for Developers](https://developers.facebook.com/apps/) → **Create App** → choose **"Manage everything on your Page"** → finish wizard → copy **App ID** & **App Secret** from **App Settings → Basic**.
+2. **Short-Lived User Token:** Open [Graph API Explorer](https://developers.facebook.com/tools/explorer/) → pick your app → **User Token** → add `pages_show_list`, `pages_read_engagement`, `pages_manage_posts` → **Generate Access Token**.
+3. **60-Day User Token:**
+   ```bash
+   curl -G "https://graph.facebook.com/v26.0/oauth/access_token" \
+     --data-urlencode "grant_type=fb_exchange_token" \
+     --data-urlencode "client_id=YOUR_APP_ID" \
+     --data-urlencode "client_secret=YOUR_APP_SECRET" \
+     --data-urlencode "fb_exchange_token=YOUR_SHORT_LIVED_USER_TOKEN"
+   ```
+4. **Never-Expiring Page Token:**
+   ```bash
+   curl -G "https://graph.facebook.com/v26.0/me/accounts" \
+     --data-urlencode "fields=id,name,access_token" \
+     --data-urlencode "access_token=YOUR_LONG_LIVED_USER_TOKEN"
+   ```
+   Verify `Expires: Never` in Meta's [Access Token Debugger](https://developers.facebook.com/tools/debug/accesstoken/).
+5. **Save:** Open `http://localhost:8788/accounts` → **Add Account → Facebook Page** → paste **Page ID** + **Page Access Token** → **Verify**.
+
+</details>
+
+<details>
+<summary><strong>YouTube Channel Setup (Data API v3 OAuth)</strong></summary>
+
+Supports Shorts (`9:16`) and long-form (`16:9`) native scheduling (`≥ 5 min` ahead) + custom thumbnails + `.srt` captions (up to 100 uploads/day).
+
+1. **Enable API:** In [Google Cloud Console](https://console.cloud.google.com/), enable **YouTube Data API v3**.
+2. **OAuth Consent:** Choose **External** and add your Google account under **Test users** *(or click **Publish App** so refresh tokens don't expire after 7 days)*.
+3. **OAuth Client:** Create **Web application** credentials with redirect URI `https://developers.google.com/oauthplayground` → copy **Client ID** & **Client Secret**.
+4. **Refresh Token:** Open [OAuth 2.0 Playground](https://developers.google.com/oauthplayground/) → gear icon → check **Use your own OAuth credentials** → **Access type: Offline** → authorize `youtube.upload` and `youtube` → exchange for **`refresh_token`**.
+5. **Save:** Open `http://localhost:8788/accounts` → **Add Account → YouTube Channel** → paste credentials → **Verify**.
+
+</details>
+
+<details>
+<summary><strong>Telegram, TikTok & Instagram Setup</strong></summary>
+
+- **Telegram:** Add Bot Token (`@BotFather`) + Channel `@username` or `-100...` Chat ID (bot must be channel admin; up to 50 MB).
+- **TikTok:** Add OAuth Access Token (`video.publish` / `video.upload`) in `direct` or `inbox` mode.
+- **Instagram:** Add Professional `IG User ID` + Meta Graph Access Token (`instagram_content_publish`).
+
+</details>
+
+---
+
+## 🗂️ Architecture & Dev Commands
+
+```text
+gemini-tts-studio/
+├── start_studio.py              # 1-command cross-platform launcher + auto-start
+├── internal/
+│   ├── captionfmt/              # Platform caption formatter (YouTube chapters vs clean Facebook)
+│   ├── facebook/                # Auto Page Video vs Reel upload + ffprobe metadata
+│   ├── hub/                     # Multi-platform adapters, 15s workers, AI research, bulk schedule
+│   ├── projects/                # Project scanner, media routes & folder opener
+│   ├── tts/ & video/            # Gemini/Edge Khmer TTS & local agent job runner
+│   └── db/ & server/            # SQLite store (AES-256-GCM creds) & HTTP router
+├── frontend/                    # React + strict TypeScript + Tailwind dashboard (:8788)
+├── skills/
+│   ├── khmer-video-studio/      # All-in-one Khmer Reels, YouTube Long & Audiobook skill
+│   └── khmer-slide-deck/        # Beginner-friendly Khmer slide deck skill
+└── studio/                      # SQLite DB, audio takes & generated video projects
 ```
 
-## Credits & Licenses
+```bash
+# Run Go tests & build
+go test ./internal/...
+go build -o gemini-tts-studio .
 
-- Style 9 engine adapted from MIT-licensed `WinkLore/cartoon-shorts-kit` (`studio/cartoon-shorts-kit/LICENSE`, `NOTICE.md`).
-- Style 10 engine adapted from Apache 2.0 `nocodehack/animation-engine` (`studio/animation-engine/LICENSE`, `NOTICE`).
+# Typecheck & build frontend
+cd frontend && npx tsc --noEmit && npm run build
+```
+
+<details>
+<summary><strong>Credits & Licenses</strong></summary>
+
+- 2D-in-3D World engine adapted from MIT-licensed `WinkLore/cartoon-shorts-kit` (`studio/cartoon-shorts-kit/LICENSE`).
+- ModernGL 3D engine adapted from Apache 2.0 `nocodehack/animation-engine` (`studio/animation-engine/LICENSE`).
+
+</details>
