@@ -5,7 +5,7 @@ A fast, repeatable, high-retention **16:9 (`1920×1080`, `30 fps`) Khmer YouTube
 ## Visual & Audio Architecture
 
 - **Canvas & Motion:** `1920×1080` (`16:9`), `30 fps`, H.264 `yuv420p` (`CRF 20`, `+faststart`).
-  - Generate **1–2 text-free photorealistic 16:9 scenes per chapter** (moody cinematic lighting, Southeast Asian / relatable modern settings, zero baked-in text or watermarks).
+  - **Safe Original Visual Style (No Real-Person Photos):** Generate **1–2 text-free 16:9 scenes per chapter** using **cinematic anime** (Makoto Shinkai / Ghibli-inspired lighting, moody atmospheric storytelling — default), **stylized 2D/3D illustration**, or **faceless/silhouette environmental art** (scenery, workspaces, symbolic visuals) so no realistic human likeness or unpermitted real-person photo is ever used. Zero baked-in text or watermarks.
   - Animate each scene with alternating slow **Ken Burns motion** (`1.00× → 1.07×` zoom-in / `1.07× → 1.00×` zoom-out) at `2560×1440` internal supersampling, subtle vignette (`PI/5`), and `0.8s` dip-to-black chapter transitions.
 - **Khmer Typography & On-Screen Overlays (`Kantumruy Pro Bold` via CoreText / HarfBuzz `libraqm`):**
   - **Lower-Left Chapter Title Card (`0.6s–5.0s` of each chapter):** Dark translucent glass panel (`rgba(12, 15, 22, 0.80)`, `16px` radius, subtle white border), `#FACC15` gold left accent bar (`10px`), gold chapter label (`ជំពូកទី ១`..`N`, `34px`), crisp white Khmer title (`64px`), `0.35s` alpha fade in/out.
