@@ -1,10 +1,11 @@
 # Khmer Video & Slide Skills (មគ្គុទ្ទេសក៍ និង Prompt គ្រប់ Style)
 
-មានតែ **2 Skills** ប៉ុណ្ណោះ — ងាយស្រួលប្រើ ទាំងលើ Local Agents និង Web Chatbots៖
+Only **3 skills** to install — clean, modular, and ready for local agents or web chatbots:
 
 | Skill | ប្រើសម្រាប់ (Khmer) |
 | :--- | :--- |
-| [`khmer-video-studio`](khmer-video-studio/SKILL.md) | **ធ្វើវីដេអូខ្មែរគ្រប់ប្រភេទ** — Reels/Shorts (`9:16`, `9A`–`9H`), YouTube វែង (`16:9`, `11A`–`11M` រួមទាំងអានសៀវភៅពេញ & 2D Sitcom), សំឡេងខ្មែរ + `.srt`, Thumbnail និង `post.txt` |
+| [`khmer-video-studio`](khmer-video-studio/SKILL.md) | **ធ្វើវីដេអូខ្មែរគ្រប់ប្រភេទ** — Reels/Shorts (`9:16`, `9A`–`9H`), YouTube វែង (`16:9`, `11A`–`11N` រួមទាំងអានសៀវភៅពេញ & 2D Sitcom), សំឡេងខ្មែរ + `.srt`, Thumbnail និង `post.txt` |
+| [`khmer-book-summary`](khmer-book-summary/SKILL.md) | **សង្ខេបសៀវភៅ PDF ឬប្រភពឯកសារជាវីដេអូ 16:9** (ដូច *The Secret*) — ចែកជំពូក ១–៥, បញ្ជាក់ប្រភពដើម, សំឡេង `Charon`, `.srt`, Thumbnail & `post.txt` |
 | [`khmer-slide-deck`](khmer-slide-deck/SKILL.md) | **ធ្វើស្លាយខ្មែរសម្រាប់អ្នកថ្មី** — HTML, PDF, PPTX, Google Slides ឬ Social Carousel |
 
 ---
@@ -46,7 +47,7 @@ khmer-video-studio
 
 ---
 
-## 🎬 2. YouTube Long-Form (`16:9` — `11A`–`11M`)
+## 🎬 2. YouTube Long-Form (`16:9` — `11A`–`11N`)
 
 | Code | Style | ពន្យល់ជាភាសាខ្មែរ | Copy-Paste Prompt |
 | :--- | :--- | :--- | :--- |
@@ -63,6 +64,7 @@ khmer-video-studio
 | **`11K`** | **Dark Fantasy / Graphic Novel** | គំនូរសៀវភៅកំប្លែងងងឹតៗ មានថាមពល សម្រាប់ទស្សនវិជ្ជា និងរឿងនិទានអាថ៌កំបាំង | `ប្រើ khmer-video-studio (Style 11K, 16:9, 10m) អំពី៖ [ប្រធានបទ]` |
 | **`11L`** | **"What If" Science Simulation** | រូបភាពសាកល្បងវិទ្យាសាស្ត្រ និងប្រៀបធៀប «ចុះបើរឿងនេះកើតឡើង?» | `ប្រើ khmer-video-studio (Style 11L, 16:9, 8m) អំពី៖ [ប្រធានបទ]` |
 | **`11M`** | **Full Book Reading / Audiobook** | **អានសៀវភៅពេញគ្រប់ជំពូក (មិនសង្ខេប)** សំឡេងស្ងប់ស្ងាត់ សម្រាប់ស្ដាប់វែង `20–120m+` | `ប្រើ khmer-video-studio (Style 11M, 16:9) អានសៀវភៅពេញ៖ [ឈ្មោះសៀវភៅ]` |
+| **`11N`** | **Book Summary & Source Breakdown** | **សង្ខេបសៀវភៅ PDF ឬប្រភពឯកសារ** (ដូច *The Secret*) ចែកជំពូកច្បាស់ + បញ្ជាក់ប្រភព `8–15m` | `ប្រើ khmer-video-studio (Style 11N, 16:9, 10m) សង្ខេបសៀវភៅ/ប្រភព៖ [ឈ្មោះសៀវភៅ ឬ Link]` |
 
 ---
 

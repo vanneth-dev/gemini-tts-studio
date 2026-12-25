@@ -68,7 +68,7 @@ docker compose --profile docker-backend up -d --build
 
 ## 🎬 Video Skills (`khmer-video-studio`)
 
-Link both bundled skills (`khmer-video-studio` & `khmer-slide-deck`) to your AI agents (`~/.agents`, `~/.gemini`, `~/.claude`, `~/.codex`):
+Link the bundled skills (`khmer-video-studio`, `khmer-book-summary`, `khmer-slide-deck`) to your AI agents (`~/.agents`, `~/.gemini`, `~/.claude`, `~/.codex`):
 
 ```bash
 ./install-skill.sh
@@ -89,7 +89,7 @@ Then type **`khmer-video-studio`** in your agent chat (or see [skills/README.md]
 | **`9G`** | **30s AI Tool / Tech Bite** | បង្ហាញ UI ពិត Zoom ចំៗ ណែនាំ AI Tool ឬគន្លឹះកូដ (`$0`) | `ប្រើ khmer-video-studio (Style 9G, 9:16, 35s) អំពី៖ [ប្រធានបទ]` |
 | **`9H`** | **Absurdist Meme Loop** | កំប្លែងប្លែកៗ ខ្លីៗ អាចលេងវិលជុំ (Loop) ឱ្យគេមើលម្ដងទៀត | `ប្រើ khmer-video-studio (Style 9H, 9:16, 25s) អំពី៖ [ប្រធានបទ]` |
 
-### YouTube Long-Form (`16:9` — `11A`–`11M`)
+### YouTube Long-Form (`16:9` — `11A`–`11N`)
 
 | Code | Style | ពន្យល់ខ្លីៗ (Khmer) | Copy-Paste Prompt |
 | :--- | :--- | :--- | :--- |
@@ -106,6 +106,7 @@ Then type **`khmer-video-studio`** in your agent chat (or see [skills/README.md]
 | **`11K`** | **Dark Fantasy / Graphic Novel** | គំនូរសៀវភៅកំប្លែងងងឹតៗ សម្រាប់ទស្សនវិជ្ជា និងរឿងនិទានអាថ៌កំបាំង | `ប្រើ khmer-video-studio (Style 11K, 16:9, 10m) អំពី៖ [ប្រធានបទ]` |
 | **`11L`** | **"What If" Science Simulation** | រូបភាពសាកល្បងវិទ្យាសាស្ត្រ និងប្រៀបធៀប «ចុះបើរឿងនេះកើតឡើង?» | `ប្រើ khmer-video-studio (Style 11L, 16:9, 8m) អំពី៖ [ប្រធានបទ]` |
 | **`11M`** | **Full Book Reading / Audiobook** | **អានសៀវភៅពេញគ្រប់ជំពូក (មិនមែនសង្ខេប)** សំឡេងស្ងប់ស្ងាត់ `20–120m+` | `ប្រើ khmer-video-studio (Style 11M, 16:9) អានសៀវភៅពេញ៖ [ឈ្មោះសៀវភៅ]` |
+| **`11N`** | **Book Summary & Source Breakdown** | **សង្ខេបសៀវភៅ ឬឯកសារប្រភព** (ដូច *The Secret*) ចែកជំពូកច្បាស់ + បញ្ជាក់ប្រភព `8–15m` | `ប្រើ khmer-video-studio (Style 11N, 16:9, 10m) សង្ខេបសៀវភៅ/ប្រភព៖ [ឈ្មោះសៀវភៅ ឬ Link]` |
 
 <details>
 <summary><strong>Classic Local Engines & Voice-Only (Styles 1–8 & 10 — ពន្យល់ជាភាសាខ្មែរ + Prompt)</strong></summary>

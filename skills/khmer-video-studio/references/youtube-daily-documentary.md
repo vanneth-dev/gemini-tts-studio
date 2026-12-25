@@ -1,12 +1,12 @@
-# Style 11: YouTube Long-Form Video Studio (16:9 — 13 Viral Visual Styles)
+# Style 11: YouTube Long-Form Video Studio (16:9 — 14 Viral Visual Styles)
 
-A fast, repeatable, high-retention **16:9 (`1920×1080`, `30 fps`) Khmer YouTube Long-Form** production system for daily or weekly videos (`5–120+ min`) across psychology, self-improvement, full audiobooks, tech, business, science, history, finance, and dev comedy — ready for Khmer Reel Studio's `/publish` workflow (YouTube + auto Facebook Page Video).
+A fast, repeatable, high-retention **16:9 (`1920×1080`, `30 fps`) Khmer YouTube Long-Form** production system for daily or weekly videos (`5–120+ min`) across psychology, self-improvement, full audiobooks, book/source summaries, tech, business, science, history, finance, and dev comedy — ready for Khmer Reel Studio's `/publish` workflow (YouTube + auto Facebook Page Video).
 
 ---
 
-## 1. Choose a Visual Style (13 Built-In Presets: `11A`–`11M`)
+## 1. Choose a Visual Style (14 Built-In Presets: `11A`–`11N`)
 
-Pick 1 style explicitly or auto-match by topic. **All 13 styles use 100% original, text-free, watermark-free visuals with zero real-person photos.**
+Pick 1 style explicitly or auto-match by topic. **All 14 styles use 100% original, text-free, watermark-free visuals with zero real-person photos.**
 
 | Code    | Style Name                                                                | Tier / Engine                         | Visual Look & Palette                                                                                                                                       | Motion & Overlays                                                                     | BGM Mood                                                         | Best Topics                                                       |
 | :------ | :------------------------------------------------------------------------ | :------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------ | :--------------------------------------------------------------- | :---------------------------------------------------------------- |
@@ -23,11 +23,13 @@ Pick 1 style explicitly or auto-match by topic. **All 13 styles use 100% origina
 | **11K** | **Dark Fantasy / Graphic Novel Lore**                                     | Tier 1 (Image/I2V Panels)             | Ink-heavy comic book panels, high-contrast dramatic shadows, burnt gold `#EAB308` & deep crimson                                                            | Panel-to-panel camera pans, dramatic lighting reveals, bold quote cards               | Epic dark cinematic synth / low brass drone                      | Philosophy Lore, Deep Fiction, Mythology, Mindset Epics           |
 | **11L** | **"What If" / Science & Physics Simulation**                              | Tier 1/2 (Sim Video + Overlays)       | Stylized 3D/2D simulation visuals, split-screen before/after comparisons, `#0B1120` + `#38BDF8`                                                             | Step-by-step escalation cuts, animated gauges & comparison bars                       | Curious cinematic electronic / subtle tension build              | "What If" Scenarios, Physics/Earth Sims, Tech Stress Tests        |
 | **11M** | **Full Book Reading / Khmer Audiobook** _(Full Verbatim, Not Summary)_    | Tier 0/1 (Cozy Scene + Chunked Audio) | Warm cozy library/desk with open book, soft amber lamplight, subtle rain; `#1E1B18` + `#D97706`                                                             | Ultra-calm slow drift (`1.00×↔1.03×`), `1.2s` soft chapter fades, clean chapter badge | Ultra-soft ambient pad/rain (`-36 to -38 LUFS`) or voice-only    | Full Book Readings, Chapter-by-Chapter Audiobooks (`20–120+ min`) |
+| **11N** | **Book Summary & Source Breakdown** _(The Secret Style)_                  | Tier 0/1 (Image + Ken Burns)          | Atmospheric illustrated/anime symbolic scenes per key principle; dark glass + emerald `#10B981` / gold `#FACC15`                                            | Slow Ken Burns (`1.00×↔1.07×`), numbered chapter cards (`ជំពូកទី ១–៥`), takeaway pills | Warm reflective ambient synth (`-34 LUFS`)                       | Book Summaries, PDFs, Research Papers, Articles & Podcasts (`8–15 min`) |
 
 ### Auto-Match Quick Guide
 
 - Self-improvement / psychology / habits → **`11A`** (or **`11E`** for calm late-night talks)
 - Full book / chapter-by-chapter audiobook → **`11M`** _(never summarize)_
+- Book summary / PDF / article / source breakdown → **`11N`** _(structured chapters + source citation)_
 - Dev comedy / AI bots / relatable character episodes → **`11I`** _(Tier 0, zero AI flicker)_
 - Coding teardown / AI stack / business deep dive → **`11F`** or **`11D`**
 - Science / finance / book summary / study system → **`11B`** or **`11C`**
@@ -52,6 +54,7 @@ Always append: **`16:9 widescreen, no text, no letters, no logos, no watermarks,
 - **11K (Dark Fantasy / Graphic Novel):** `High-contrast graphic novel ink illustration, dramatic cel shadows, moody dark fantasy atmosphere with burnt gold rim light illustrating [scene]`
 - **11L ("What If" Simulation):** `Clean stylized 3D scientific simulation render, crisp cross-section diagram perspective, dramatic studio lighting visualizing [hypothetical scenario]`
 - **11M (Full Book Reading / Audiobook):** `Cozy quiet night study library desk, open hardcover book under warm amber table lamp, steaming tea cup, soft rain on wooden window, peaceful warm atmospheric anime/illustrated art`
+- **11N (Book Summary & Source Breakdown):** `Cinematic atmospheric anime/editorial symbolic illustration visualizing [core book principle], warm golden rim light and rich twilight depth, serene inspirational storytelling mood`
 
 ---
 
@@ -61,7 +64,7 @@ Always append: **`16:9 widescreen, no text, no letters, no logos, no watermarks,
   - Standard documentaries (`11A`–`11H`, `11J`–`11L`): generate **1–2 scenes per chapter** (or 1 scene every `25–45s`), animated at `2560×1440` supersampling with alternating Ken Burns / pan motion and `0.6–0.8s` dip-to-black (or `220ms` editorial slide for `11D`/`11F`).
 - **Khmer Typography & Overlays (`Kantumruy Pro Bold` via CoreText / HarfBuzz `libraqm`):**
   - **Lower-Left Chapter Title Card (`0.6s–5.0s` of each chapter):** Translucent glass panel (`16px` radius), `10px` left accent bar matched to style:
-    - `11A` `#FACC15` · `11B` `#14B8A6` · `11C` `#2563EB` _(light paper card)_ · `11D` `#3B82F6` · `11E` `#F59E0B` · `11F` `#06B6D4` · `11G` `#F97316` · `11H` `#DC2626` · `11I` `#FACC15` · `11J` `#D97706` · `11K` `#EAB308` · `11L` `#38BDF8` · `11M` `#D97706` _(warm cream text `#F5EFE6`)_.
+    - `11A` `#FACC15` · `11B` `#14B8A6` · `11C` `#2563EB` _(light paper card)_ · `11D` `#3B82F6` · `11E` `#F59E0B` · `11F` `#06B6D4` · `11G` `#F97316` · `11H` `#DC2626` · `11I` `#FACC15` · `11J` `#D97706` · `11K` `#EAB308` · `11L` `#38BDF8` · `11M` `#D97706` _(warm cream text `#F5EFE6`)_ · `11N` `#10B981` _(emerald/gold takeaway pills + source citation in `post.txt`)_.
     - Chapter label (`ជំពូកទី ១`..`N`, `34px`), title (`64px`), `0.35s` fade in/out.
   - **Bottom-Center Key Callout Pills (synced to highlights & numbered steps):** Centered pill at `y = H - box_h - 72` (clear of YouTube's scrub bar), `48px` bold Khmer text.
   - **Subtitles Policy:**
