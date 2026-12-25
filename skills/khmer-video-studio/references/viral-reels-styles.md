@@ -54,10 +54,12 @@ Modeled on high-engagement Khmer dev sitcom animations (_San Tin_ style) — **z
 
 ---
 
-## 4. Viral Shorts Rules, Audio Mix & Deliverables (`9A`–`9H`)
+## 4. 2026 Viral Shorts Pacing, Audio Mix & Deliverables (`9A`–`9H`)
 
-- **3-Second Visual Hook:** Never open on a slow fade or black Frame 0. Start mid-action, mid-problem, or with an unmistakable visual contrast; shift visual beat every `2.0–3.0s`.
-- **Character Consistency & Loopable Ending:** Lock character design with a reusable 2D rig (`9A`) or multi-angle reference sheet (`9B`–`9D`); write the final line to flow cleanly back into Frame 0 for replay boosts.
+- **1.5-Second Swipe-Stopper:** Never open on a slow fade, greeting, or black Frame 0. Land an incomplete visual + bold Khmer hook within the first `1.5s` so the thumb stops scrolling.
+- **Sub-2-Second Visual Beat Rule:** Shift focal point every `1.5–2.0s` (crop zoom, expression swap, popup burst, or B-roll cut) — static framing kills Shorts retention.
+- **Seamless Micro-Loop Ending:** Write the final clause so it flows grammatically back into Frame 0 (`...ហើយនេះជាមូលហេតុដែល...` → Frame 0 hook) to push average view percentage above the `65%+` viral gate.
+- **Character Consistency:** Lock character design with a reusable 2D rig (`9A`) or multi-angle reference sheet (`9B`–`9D`) so faces never drift between cuts.
 - **Audio Mix (`style-sheet.md`):** Native Phnom Penh `Charon` `km-KH` voiceover (`-16 LUFS`, `<= -1.5 dBTP`), ducked BGM (`-22` to `-24 dB` under speech), crisp frame-locked SFX (`pop`, `error ding`, `click`, `lightbulb chime`, `whoosh`) at `-18` to `-14 dB`, master `<= -1.0 dBTP`.
 - **Deliverables (`studio/projects/<parent>/<topic-slug>/output/`):** `reel.mp4` (`1080×1920`, `30 fps`, H.264 `yuv420p`), `thumbnail.png`, `captions.srt`, and 1-option `post.txt`.
   - **Cross-Posting:** Khmer Reel Studio automatically publishes `<= 90s` vertical videos to **Facebook Reels** (`/{page_id}/video_reels`) with a clean caption (no duplicate title or comment CTA clutter) and to **YouTube Shorts** with full `TITLE`, `CAPTION`, and `TAGS`.

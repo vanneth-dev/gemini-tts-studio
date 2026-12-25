@@ -1,6 +1,6 @@
 ---
 name: khmer-slide-deck
-description: Create clean, beautiful, beginner-friendly Khmer slide decks (HTML slides, PDF, social carousel images, or Google Slides) with simple Khmer text, clear diagrams, and matching illustrations. Use whenever the user asks to generate, design, or explain any topic as slides, a slide deck, presentation, Google Slides, carousel, visual guide, or beginner explainer in Khmer ("gen slide deck", "ធ្វើស្លាយ", "Google Slides", "ពន្យល់ជា slide", "សម្រាប់អ្នកថ្មី", or post-project Khmer summary slides).
+description: Use when asked to create, design, revise, or explain any topic as Khmer slides, a slide deck, presentation, Google Slides, PPTX, PDF deck, social carousel (4:5 or 1:1), or beginner visual guide ("gen slide deck", "ធ្វើស្លាយ", "Google Slides", "ពន្យល់ជា slide", "សម្រាប់អ្នកថ្មី", or post-project Khmer summary slides).
 ---
 
 # Khmer Slide Deck
@@ -98,3 +98,13 @@ When the template is absent, return complete HTML with inline CSS, JS and SVG. U
 - **Icons & Visuals:** Always use **colored inline SVG icons** (`stroke="currentColor"`, never dark emoji on dark cards), clean HTML/SVG diagrams (Flow, Roadmap `#01–#07`, verified ratio bar, Debug Terminal, Quiz `Option A vs B`, Do/Don't), and text-free illustration prompts if images are needed.
 - Keep Khmer runs intact. No per-letter spans, added tracking, forced breaks or fixed-height label boxes. Wait for the font before export.
 - Use a two-column cover, then 3 equal flexible HTML nodes with arrows between them and one highlighted step. For Dark Tech add a terminal panel with Latin code and Khmer explanation outside the code. For Light Neutral use paired action and caution cards.
+
+## 5. Common Mistakes to Avoid
+
+| Mistake | Fix |
+| :--- | :--- |
+| Rendering Khmer text inside AI-generated images | Keep generated art 100% text-free; overlay real HTML/SVG `Kantumruy Pro` text |
+| Fixed-height boxes clipping Khmer subscripts (`ជើងអក្សរ`) | Use `min-height` + `line-height: 1.6–1.65`; test dense words (`ស្ត្រី សង្គ្រោះ កម្មវិធី`) |
+| Cramming > 4 bullets or paragraphs onto one slide | Split into 2 slides; keep ≥ 30% whitespace and 6–12 words per point |
+| Using dark emojis on dark cards or low-contrast text | Use colored inline SVG icons (`stroke="currentColor"`) and ≥ 4.5:1 contrast |
+| Trusting offline `.pptx` viewers for Khmer glyphs | Verify in Google Slides (native `Kantumruy Pro`) or HTML/PDF export |

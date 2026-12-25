@@ -5,7 +5,7 @@ Only **3 skills** to install — clean, modular, and ready for local agents or w
 | Skill | ប្រើសម្រាប់ (Khmer) |
 | :--- | :--- |
 | [`khmer-video-studio`](khmer-video-studio/SKILL.md) | **ធ្វើវីដេអូខ្មែរគ្រប់ប្រភេទ** — Reels/Shorts (`9:16`, `9A`–`9H`), YouTube វែង (`16:9`, `11A`–`11N` រួមទាំងអានសៀវភៅពេញ & 2D Sitcom), សំឡេងខ្មែរ + `.srt`, Thumbnail និង `post.txt` |
-| [`khmer-book-summary`](khmer-book-summary/SKILL.md) | **សង្ខេបសៀវភៅ PDF ឬប្រភពឯកសារជាវីដេអូ 16:9** (ដូច *The Secret*) — ចែកជំពូក ១–៥, បញ្ជាក់ប្រភពដើម, សំឡេង `Charon`, `.srt`, Thumbnail & `post.txt` |
+| [`khmer-summary-video`](khmer-summary-video/SKILL.md) | **សង្ខេបសៀវភៅ PDF ឬប្រភពឯកសារជាវីដេអូ 16:9** (ដូច *The Secret*) — ចែកជំពូក ១–៥, បញ្ជាក់ប្រភពដើម, សំឡេង `Charon`, `.srt`, Thumbnail & `post.txt` |
 | [`khmer-slide-deck`](khmer-slide-deck/SKILL.md) | **ធ្វើស្លាយខ្មែរសម្រាប់អ្នកថ្មី** — HTML, PDF, PPTX, Google Slides ឬ Social Carousel |
 
 ---

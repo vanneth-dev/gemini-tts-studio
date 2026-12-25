@@ -1,6 +1,6 @@
 ---
 name: khmer-video-studio
-description: Use when planning, scripting, storyboarding, prompting, generating, editing, repairing timing on, or auditing Cambodian/Khmer videos of any format — vertical Shorts/Reels (9:16, styles 9A–9H including 2D character sitcoms), horizontal YouTube long-form documentaries, explainers, 2D sitcoms, full verbatim Khmer audiobooks, and book/source summaries (16:9, styles 11A–11N), or square social (1:1) — plus Khmer voiceovers, live captions, thumbnails, and multi-platform post.txt.
+description: Use when creating, scripting, storyboarding, editing, repairing sync on, or auditing Cambodian/Khmer videos (9:16 Reels/Shorts 9A–9H, 16:9 YouTube long-form 11A–11N, 2D sitcoms, full verbatim audiobooks 11M, source summaries 11N, 1:1 social) or Khmer voiceovers, captions, thumbnails, and post.txt ("ធ្វើវីដេអូ", "Reels", "YouTube", "អានសៀវភៅពេញ").
 ---
 
 # Khmer AI Video Director & Studio (Shared Core & Modular Router)

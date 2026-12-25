@@ -68,7 +68,7 @@ docker compose --profile docker-backend up -d --build
 
 ## 🎬 Video Skills (`khmer-video-studio`)
 
-Link the bundled skills (`khmer-video-studio`, `khmer-book-summary`, `khmer-slide-deck`) to your AI agents (`~/.agents`, `~/.gemini`, `~/.claude`, `~/.codex`):
+Link the bundled skills (`khmer-video-studio`, `khmer-summary-video`, `khmer-slide-deck`) to your AI agents (`~/.agents`, `~/.gemini`, `~/.claude`, `~/.codex`):
 
 ```bash
 ./install-skill.sh

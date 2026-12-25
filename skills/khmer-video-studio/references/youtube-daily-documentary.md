@@ -32,8 +32,16 @@ Pick 1 style explicitly or auto-match by topic. **All 14 styles use 100% origina
 - Book summary / PDF / article / source breakdown → **`11N`** _(structured chapters + source citation)_
 - Dev comedy / AI bots / relatable character episodes → **`11I`** _(Tier 0, zero AI flicker)_
 - Coding teardown / AI stack / business deep dive → **`11F`** or **`11D`**
-- Science / finance / book summary / study system → **`11B`** or **`11C`**
+- Science / finance / study system → **`11B`** or **`11C`**
 - History / mystery / dark psychology / what-if sim → **`11J`**, **`11H`**, **`11K`**, or **`11L`**
+
+### 2026 Long-Form Retention Architecture (Apply to `11A`–`11L`, `11N`)
+
+- **0–3s Cold Open (Match Thumbnail Promise):** Open straight on the core tension, surprising fact, or payoff — zero channel intro, zero logo bumper, zero "សួស្ដីអ្នកទាំងអស់គ្នា" throat-clearing.
+- **3–15s Core Conflict + Open Loop:** Frame the central question that only resolves later in the video.
+- **15–30s Retention Bridge:** Preview the clear chapter roadmap so the viewer's brain sees structure and stays.
+- **60–90s Pattern Interrupt + 40% Mid-Hook:** Shift visual framing/scene or drop BGM briefly every `60–90s`; place a **Mid-Hook** around the 40% mark teasing the most valuable chapter ahead to prevent mid-video drop-off.
+- **Chapter Open-Loop Ladder:** End each chapter by resolving 1 mini-question and opening curiosity for the next chapter. *(Exception: `11M` Full Book Reading uses calm, unhurried verbatim pacing instead of hype hooks.)*
 
 ---
 

@@ -223,7 +223,7 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
   if (selectedStyle.code === "11M") {
     autoPrompt = `ប្រើ khmer-video-studio (Style 11M, 16:9, ${duration}, Voice ${voice}) អានសៀវភៅពេញ៖ ${effectiveTopic}`;
   } else if (selectedStyle.code === "11N") {
-    autoPrompt = `ប្រើ khmer-book-summary (${duration}, Voice ${voice}) សង្ខេបសៀវភៅ/ប្រភព៖ ${effectiveTopic}`;
+    autoPrompt = `ប្រើ khmer-summary-video (${duration}, Voice ${voice}) សង្ខេបសៀវភៅ/ប្រភព៖ ${effectiveTopic}`;
   }
   if (script.trim().length > 0) {
     autoPrompt = `${autoPrompt}\nScript: ${script.trim()}`;
@@ -231,7 +231,7 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
 
   const guidedPrompt =
     selectedStyle.code === "11N"
-      ? `ប្រើ khmer-book-summary`
+      ? `ប្រើ khmer-summary-video`
       : `ប្រើ khmer-video-studio (Style ${selectedStyle.code}: ${selectedStyle.name}, ${format})`;
 
   useEffect(() => {
