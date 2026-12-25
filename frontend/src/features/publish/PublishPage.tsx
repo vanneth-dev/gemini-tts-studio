@@ -59,6 +59,7 @@ import {
   type YouTubeVideoItem,
 } from "../youtube/api";
 import { YouTubePlaylistsModal } from "../youtube/YouTubePlaylistsModal";
+import { PlaylistPicker } from "../hub/PlaylistPicker";
 import { parsePostTxt } from "./parsePostTxt";
 import { PublishQueuePanel } from "./PublishQueuePanel";
 import { BatchSchedulePanel } from "./BatchSchedulePanel";
@@ -206,7 +207,25 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
   const [loadingAiTags, setLoadingAiTags] = useState(false);
 
   const [scheduleMode, setScheduleMode] = useState<ScheduleMode>("schedule");
-  const [scheduleInput, setScheduleInput] = useState<string>(defaultScheduleInput);
+  const [scheduleInput, setScheduleInput] = useState<string>(() => {
+    const urlDate = searchParams.get("date");
+    if (urlDate && /^\d{4}-\d{2}-\d{2}$/.test(urlDate)) {
+      const urlTime = searchParams.get("time");
+      const timePart = urlTime && /^\d{2}:\d{2}$/.test(urlTime) ? urlTime : "19:30";
+      return `${urlDate}T${timePart}`;
+    }
+    return defaultScheduleInput();
+  });
+
+  useEffect(() => {
+    const urlDate = searchParams.get("date");
+    if (urlDate && /^\d{4}-\d{2}-\d{2}$/.test(urlDate)) {
+      const urlTime = searchParams.get("time");
+      const timePart = urlTime && /^\d{2}:\d{2}$/.test(urlTime) ? urlTime : "19:30";
+      setScheduleMode("schedule");
+      setScheduleInput(`${urlDate}T${timePart}`);
+    }
+  }, [searchParams]);
   const [confirmDuplicateOverride, setConfirmDuplicateOverride] = useState(false);
 
   const [pendingAction, setPendingAction] = useState<ScheduleMode | null>(null);
@@ -1439,6 +1458,21 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                     })}
                   </div>
                 )}
+
+                <PlaylistPicker
+                  hasYouTube={selectedPlatforms.some((p) => p.id === "youtube")}
+                  hasFacebook={selectedPlatforms.some((p) => p.id === "facebook")}
+                  youtubePlaylistId={overrides.youtube?.playlistId ?? ""}
+                  onYouTubePlaylistChange={(playlistId) =>
+                    setOverrides((prev) => ({
+                      ...prev,
+                      youtube: {
+                        ...prev.youtube,
+                        playlistId: playlistId || undefined,
+                      },
+                    }))
+                  }
+                />
               </div>
             </section>
 

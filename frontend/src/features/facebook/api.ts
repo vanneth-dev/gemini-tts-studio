@@ -253,3 +253,30 @@ export async function deleteFacebookScheduledPost(
     headers: buildOverrideHeaders(override),
   });
 }
+
+export interface FacebookPlaylistItem {
+  id: string;
+  title: string;
+  description?: string;
+  thumbnailUrl?: string;
+  itemCount: number;
+}
+
+export async function listFacebookPlaylists(
+  override?: FacebookCredentialOverride,
+): Promise<{
+  pageId: string;
+  playlists: FacebookPlaylistItem[];
+}> {
+  const res = await publicApi.get<{
+    ok: boolean;
+    pageId?: string;
+    playlists?: FacebookPlaylistItem[];
+  }>("/facebook/playlists", {
+    headers: buildOverrideHeaders(override),
+  });
+  return {
+    pageId: res.data.pageId ?? "",
+    playlists: res.data.playlists ?? [],
+  };
+}

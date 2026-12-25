@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { CalendarQuickAddModal } from "./CalendarQuickAddModal";
 import {
   AlertCircle,
   CheckCircle2,
@@ -196,7 +196,7 @@ const STATUS_STYLE: Record<
 };
 
 export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => {
-  const navigate = useNavigate();
+  const [quickAddDate, setQuickAddDate] = useState<string | null>(null);
   const [campaigns, setCampaigns] = useState<PublishCampaign[]>([]);
   const [ytVideos, setYtVideos] = useState<YouTubeVideoItem[]>([]);
   const [fbPosts, setFbPosts] = useState<FacebookScheduledPost[]>([]);
@@ -908,7 +908,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
 
           <button
             type="button"
-            onClick={() => navigate("/publish")}
+            onClick={() => setQuickAddDate(anchorDate)}
             className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] bg-[var(--studio-primary)] hover:bg-[var(--studio-primary-hover)] text-white text-xs font-medium transition-colors"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -1154,18 +1154,21 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
               return (
                 <div
                   key={cell.key}
-                  className={`min-h-[144px] p-2 flex flex-col gap-1.5 transition-colors ${
+                  onClick={() => setQuickAddDate(cell.key)}
+                  title={`Click to add post on ${cell.key}`}
+                  className={`min-h-[144px] p-2 flex flex-col gap-1.5 cursor-pointer transition-colors ${
                     isToday
-                      ? "bg-[#F8FAFF]"
+                      ? "bg-[#F8FAFF] hover:bg-[#EEF2FF]/70"
                       : cell.inMonth
-                        ? "bg-white"
-                        : "bg-[var(--studio-surface-subtle)] text-[var(--studio-muted)]"
+                        ? "bg-white hover:bg-[#F5F7FF]"
+                        : "bg-[var(--studio-surface-subtle)] text-[var(--studio-muted)] hover:bg-[#EEF2FF]/50"
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation();
                         setAnchorDate(cell.key);
                         setViewMode("day");
                       }}
@@ -1174,6 +1177,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                           ? "bg-[var(--studio-primary)] text-white"
                           : "hover:bg-[var(--studio-surface-subtle)] text-[var(--studio-ink)]"
                       }`}
+                      title={`Open day view for ${cell.key}`}
                     >
                       {cell.dayNum}
                     </button>
@@ -1191,6 +1195,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                       return (
                         <div
                           key={post.id}
+                          onClick={(e) => e.stopPropagation()}
                           className={`flex items-center gap-1 rounded-[2px] border border-l-[3px] ${st.border} transition-colors min-w-0 ${
                             isSelected
                               ? "bg-[var(--studio-accent-soft)] border-[#93C5FD]"
@@ -1239,7 +1244,8 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                     {items.length > 4 && (
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           setAnchorDate(cell.key);
                           setViewMode("day");
                         }}
@@ -1309,7 +1315,11 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                     </span>
                   </button>
 
-                  <div className="p-2 space-y-2 flex-1">
+                  <div
+                    onClick={() => setQuickAddDate(day.key)}
+                    title={`Click to add post on ${day.key}`}
+                    className="p-2 space-y-2 flex-1 cursor-pointer hover:bg-[#F5F7FF]/60 transition-colors"
+                  >
                     {items.length === 0 ? (
                       <div className="h-full min-h-[120px] flex items-center justify-center text-center text-[11px] text-[var(--studio-muted)]">
                         No posts
@@ -1321,6 +1331,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                         return (
                           <div
                             key={post.id}
+                            onClick={(e) => e.stopPropagation()}
                             className={`rounded-[3px] border border-l-[3px] ${st.border} transition-colors ${
                               isSelected
                                 ? "border-[#93C5FD] bg-[var(--studio-accent-soft)]"
@@ -1416,17 +1427,23 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
           </div>
 
           {dayPosts.length === 0 ? (
-            <div className="p-12 text-center space-y-3">
+            <div
+              onClick={() => setQuickAddDate(anchorDate)}
+              className="p-12 text-center space-y-3 cursor-pointer hover:bg-[#F5F7FF]/60 transition-colors"
+            >
               <p className="text-sm text-[var(--studio-muted)]">
                 No posts scheduled or published on this day.
               </p>
               <button
                 type="button"
-                onClick={() => navigate("/publish")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setQuickAddDate(anchorDate);
+                }}
                 className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] bg-[var(--studio-primary)] hover:bg-[var(--studio-primary-hover)] text-white text-xs font-medium transition-colors"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Schedule for this day
+                Schedule for {anchorDate}
               </button>
             </div>
           ) : (
@@ -1899,6 +1916,17 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
         onClose={() => setPlaylistsModalOpen(false)}
         selectedVideos={playlistModalVideos}
         onCompleted={(msg) => showNotice(msg)}
+      />
+
+      <CalendarQuickAddModal
+        open={Boolean(quickAddDate)}
+        dateKey={quickAddDate || anchorDate}
+        projects={projects}
+        onClose={() => setQuickAddDate(null)}
+        onScheduled={(msg) => {
+          showNotice(msg);
+          void load();
+        }}
       />
     </div>
   );

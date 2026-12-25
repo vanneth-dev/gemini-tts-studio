@@ -41,6 +41,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/facebook/posts/schedule", h.handleFacebookSchedulePost)
 	mux.HandleFunc("POST /api/facebook/reels/schedule", h.handleFacebookScheduleReel)
 	mux.HandleFunc("GET /api/facebook/reels/status/{videoId}", h.handleFacebookReelStatus)
+	mux.HandleFunc("GET /api/facebook/playlists", h.handleFacebookListPlaylists)
 	mux.HandleFunc("DELETE /api/facebook/posts/{postId}", h.handleFacebookDeletePost)
 }
 
@@ -865,5 +866,68 @@ func (h *Handler) handleFacebookDeletePost(w http.ResponseWriter, r *http.Reques
 		"ok":     true,
 		"postId": postID,
 		"raw":    data,
+	})
+}
+
+func (h *Handler) handleFacebookListPlaylists(w http.ResponseWriter, r *http.Request) {
+	pageID, token := h.resolveFacebookCreds(r, "", "")
+	if pageID == "" || token == "" {
+		httpjson.Write(w, http.StatusOK, map[string]any{
+			"ok":        true,
+			"pageId":    pageID,
+			"playlists": []map[string]any{},
+		})
+		return
+	}
+
+	params := url.Values{}
+	params.Set("fields", "id,title,description,thumbnail,videos.limit(0).summary(true)")
+	params.Set("limit", "50")
+	params.Set("access_token", token)
+
+	endpoint := fmt.Sprintf("%s/%s/video_lists?%s", h.fbGraphRoot(), url.PathEscape(pageID), params.Encode())
+	data, _, err := h.fbDoJSON(r.Context(), http.MethodGet, endpoint, nil)
+	if err != nil {
+		httpjson.Write(w, http.StatusOK, map[string]any{
+			"ok":        true,
+			"pageId":    pageID,
+			"playlists": []map[string]any{},
+			"warning":   err.Error(),
+		})
+		return
+	}
+
+	rawList, _ := data["data"].([]any)
+	playlists := make([]map[string]any, 0, len(rawList))
+	for _, raw := range rawList {
+		m, _ := raw.(map[string]any)
+		id, _ := m["id"].(string)
+		if id == "" {
+			continue
+		}
+		title, _ := m["title"].(string)
+		desc, _ := m["description"].(string)
+		thumb, _ := m["thumbnail"].(string)
+		itemCount := 0
+		if videosMap, ok := m["videos"].(map[string]any); ok {
+			if summary, ok := videosMap["summary"].(map[string]any); ok {
+				if total, ok := summary["total_count"].(float64); ok {
+					itemCount = int(total)
+				}
+			}
+		}
+		playlists = append(playlists, map[string]any{
+			"id":           id,
+			"title":        title,
+			"description":  desc,
+			"thumbnailUrl": thumb,
+			"itemCount":    itemCount,
+		})
+	}
+
+	httpjson.Write(w, http.StatusOK, map[string]any{
+		"ok":        true,
+		"pageId":    pageID,
+		"playlists": playlists,
 	})
 }
