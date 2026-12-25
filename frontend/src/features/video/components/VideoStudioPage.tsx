@@ -1,35 +1,102 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, Check, Copy, Film, Play, Sparkles, Square } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  Film,
+  Play,
+  Search,
+  Sparkles,
+  Square,
+} from "lucide-react";
 import {
   VIDEO_STYLES,
   extractErrorMessage,
   type StudioConfig,
   type StudioProject,
   type VideoJob,
+  type VideoStyleCategory,
+  type VideoStyleOption,
 } from "../../../shared/types/studio";
 import {
   SearchableSelect,
   type SelectOption,
 } from "../../../shared/components/SearchableSelect";
-import { cancelVideoJob, getVideoJob, startVideoJob } from "../services/videoService";
+import {
+  cancelVideoJob,
+  getVideoJob,
+  startVideoJob,
+} from "../services/videoService";
 
 const FORMAT_OPTIONS: SelectOption[] = [
   { value: "9:16", label: "9:16 Shorts / Reels" },
-  { value: "16:9", label: "16:9 YouTube" },
+  { value: "16:9", label: "16:9 YouTube Long" },
 ];
 
 const DURATION_OPTIONS: SelectOption[] = [
-  { value: "15-20s", label: "15–20s Fast Test" },
+  { value: "15-20s", label: "15–20s Fast Loop" },
+  { value: "30-45s", label: "30–45s Punchy Reel" },
   { value: "45-60s", label: "45–60s Standard Reel" },
   { value: "75-90s", label: "75–90s Deep Story" },
-  { value: "2-3min", label: "2–3 min YouTube" },
+  { value: "5-10min", label: "5–10 min YouTube" },
+  { value: "20-60min", label: "20–60+ min Full Book" },
+];
+
+type CategoryFilter = "all" | VideoStyleCategory;
+
+const CATEGORY_TABS: { id: CategoryFilter; label: string }[] = [
+  { id: "all", label: "ទាំងអស់ (All)" },
+  { id: "reels", label: "Reels / Shorts (9A–9H)" },
+  { id: "youtube", label: "YouTube វែង (11A–11M)" },
+  { id: "classic", label: "Classic & Voice" },
 ];
 
 interface VideoStudioPageProps {
   config: StudioConfig | null;
   projects: StudioProject[];
   onJobDone: () => Promise<void>;
+}
+
+function resolveExampleProjects(
+  style: VideoStyleOption,
+  projects: StudioProject[],
+): StudioProject[] {
+  const matched: StudioProject[] = [];
+  const seen = new Set<string>();
+
+  for (const proj of projects) {
+    if (proj.hasVideo && proj.styleId === style.id && !seen.has(proj.slug)) {
+      seen.add(proj.slug);
+      matched.push(proj);
+      if (matched.length >= 6) {
+        return matched;
+      }
+    }
+  }
+
+  const bySlug = new Map<string, StudioProject>();
+  for (const proj of projects) {
+    if (proj.hasVideo) {
+      bySlug.set(proj.slug, proj);
+    }
+  }
+
+  for (const slug of style.exampleProjectSlugs) {
+    if (seen.has(slug)) {
+      continue;
+    }
+    const found = bySlug.get(slug);
+    if (found) {
+      seen.add(slug);
+      matched.push(found);
+      if (matched.length >= 6) {
+        return matched;
+      }
+    }
+  }
+
+  return matched;
 }
 
 export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
@@ -39,19 +106,32 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
 }) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const initialStyle = searchParams.get("style") || "";
-  const matchedStyle = VIDEO_STYLES.find((s) => s.id === initialStyle);
-
-  const [selectedStyleId, setSelectedStyleId] = useState(
-    matchedStyle ? matchedStyle.id : "cartoon-3d-world",
+  const initialStyleParam = searchParams.get("style") || "";
+  const matchedStyle = VIDEO_STYLES.find(
+    (s) =>
+      s.id === initialStyleParam ||
+      s.code.toLowerCase() === initialStyleParam.toLowerCase(),
   );
+
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedStyleId, setSelectedStyleId] = useState(
+    matchedStyle ? matchedStyle.id : VIDEO_STYLES[0].id,
+  );
+  const [activeExampleSlug, setActiveExampleSlug] = useState<string>("");
   const [topic, setTopic] = useState(() => searchParams.get("topic") || "");
   const [projectName, setProjectName] = useState("");
   const [script, setScript] = useState("");
-  const [format, setFormat] = useState<"9:16" | "16:9">("9:16");
-  const [duration, setDuration] = useState("45-60s");
+  const [format, setFormat] = useState<"9:16" | "16:9">(
+    matchedStyle ? matchedStyle.defaultFormat : VIDEO_STYLES[0].defaultFormat,
+  );
+  const [duration, setDuration] = useState(
+    matchedStyle ? matchedStyle.defaultDuration : VIDEO_STYLES[0].defaultDuration,
+  );
   const [voice, setVoice] = useState(config?.voices[0]?.id ?? "Charon");
-  const [model, setModel] = useState(config?.models[0]?.id ?? "gemini-3.8-flash-tts");
+  const [model, setModel] = useState(
+    config?.models[0]?.id ?? "gemini-3.8-flash-tts",
+  );
   const [job, setJob] = useState<VideoJob | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,9 +139,56 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
   const [copiedGuided, setCopiedGuided] = useState(false);
 
   const selectedStyle =
-    VIDEO_STYLES.find((s) => s.id === selectedStyleId) ?? VIDEO_STYLES[8];
+    VIDEO_STYLES.find((s) => s.id === selectedStyleId) ?? VIDEO_STYLES[0];
 
   const hasLocalAgents = (config?.localAgents?.length ?? 0) > 0;
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<CategoryFilter, number> = {
+      all: VIDEO_STYLES.length,
+      reels: 0,
+      youtube: 0,
+      classic: 0,
+    };
+    for (const s of VIDEO_STYLES) {
+      counts[s.category] += 1;
+    }
+    return counts;
+  }, []);
+
+  const examplesByStyleId = useMemo(() => {
+    const map = new Map<string, StudioProject[]>();
+    for (const s of VIDEO_STYLES) {
+      map.set(s.id, resolveExampleProjects(s, projects));
+    }
+    return map;
+  }, [projects]);
+
+  const filteredStyles = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return VIDEO_STYLES.filter((s) => {
+      if (categoryFilter !== "all" && s.category !== categoryFilter) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      const haystack = `${s.code} ${s.name} ${s.khmerLabel} ${s.khmerSummary} ${s.khmerBestFor} ${s.engine}`.toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [categoryFilter, searchQuery]);
+
+  const exampleProjects = useMemo<StudioProject[]>(() => {
+    return examplesByStyleId.get(selectedStyle.id) ?? [];
+  }, [examplesByStyleId, selectedStyle.id]);
+
+  const activeExample = useMemo<StudioProject | null>(() => {
+    if (exampleProjects.length === 0) {
+      return null;
+    }
+    const found = exampleProjects.find((p) => p.slug === activeExampleSlug);
+    return found ?? exampleProjects[0];
+  }, [activeExampleSlug, exampleProjects]);
 
   const voiceOptions = useMemo<SelectOption[]>(() => {
     return (config?.voices ?? []).map((v) => ({
@@ -79,55 +206,28 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
     }));
   }, [config?.models]);
 
-  const exampleProjects = useMemo<StudioProject[]>(() => {
-    const matched: StudioProject[] = [];
-    const seen = new Set<string>();
-
-    for (const proj of projects) {
-      if (proj.hasVideo && proj.styleId === selectedStyle.id && !seen.has(proj.slug)) {
-        seen.add(proj.slug);
-        matched.push(proj);
-        if (matched.length >= 6) {
-          return matched;
-        }
-      }
-    }
-
-    const bySlug = new Map<string, StudioProject>();
-    for (const proj of projects) {
-      if (proj.hasVideo) {
-        bySlug.set(proj.slug, proj);
-      }
-    }
-
-    for (const slug of selectedStyle.exampleProjectSlugs) {
-      if (seen.has(slug)) {
-        continue;
-      }
-      const found = bySlug.get(slug);
-      if (found) {
-        seen.add(slug);
-        matched.push(found);
-        if (matched.length >= 6) {
-          return matched;
-        }
-      }
-    }
-
-    return matched;
-  }, [projects, selectedStyle.exampleProjectSlugs, selectedStyle.id]);
+  const handleSelectStyle = (style: VideoStyleOption) => {
+    setSelectedStyleId(style.id);
+    setFormat(style.defaultFormat);
+    setDuration(style.defaultDuration);
+    const list = examplesByStyleId.get(style.id) ?? [];
+    setActiveExampleSlug(list[0]?.slug ?? "");
+  };
 
   const effectiveTopic =
     topic.trim().length > 0
       ? topic.trim()
-      : selectedStyle.exampleTopics[0] ?? "your Khmer topic here";
+      : selectedStyle.exampleTopics[0] ?? "ប្រធានបទរបស់អ្នក";
 
-  let autoPrompt = `Use khmer-video-studio in AUTO MODE, Style ${selectedStyle.number} (${selectedStyle.name}). Topic: ${effectiveTopic} (${duration}, ${format}, Voice ${voice}).`;
+  let autoPrompt =
+    selectedStyle.code === "11M"
+      ? `ប្រើ khmer-video-studio (Style 11M, 16:9, ${duration}, Voice ${voice}) អានសៀវភៅពេញ៖ ${effectiveTopic}`
+      : `ប្រើ khmer-video-studio (Style ${selectedStyle.code}: ${selectedStyle.name}, ${format}, ${duration}, Voice ${voice}) អំពី៖ ${effectiveTopic}`;
   if (script.trim().length > 0) {
-    autoPrompt = `${autoPrompt} Script: ${script.trim()}`;
+    autoPrompt = `${autoPrompt}\nScript: ${script.trim()}`;
   }
 
-  const guidedPrompt = `Use khmer-video-studio, Style ${selectedStyle.number} (${selectedStyle.name}).`;
+  const guidedPrompt = `ប្រើ khmer-video-studio (Style ${selectedStyle.code}: ${selectedStyle.name}, ${format})`;
 
   useEffect(() => {
     if (!job || job.status !== "running") {
@@ -151,7 +251,7 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
   const handleStart = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!topic.trim() && !script.trim()) {
-      setError("Enter a topic or Khmer script first.");
+      setError("សូមបញ្ចូលប្រធានបទ ឬ Script ជាមុនសិន។");
       return;
     }
     setBusy(true);
@@ -164,7 +264,7 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
         sourceBaseName: "",
         format,
         duration,
-        visualStyle: `Style ${selectedStyle.number}: ${selectedStyle.name}`,
+        visualStyle: `Style ${selectedStyle.code}: ${selectedStyle.name}`,
         theme: "clean",
         voice,
         model,
@@ -213,12 +313,16 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
   };
 
   return (
-    <div className="space-y-3">
-      <div>
-        <h2 className="text-base font-semibold tracking-tight">Video Studio (10 Styles)</h2>
-        <p className="text-xs text-[#6B7280] mt-0.5">
-          Pick any style, inspect real example videos, click an example topic, and copy or run a ready-made prompt.
-        </p>
+    <div className="space-y-3" style={{ fontFamily: "'Kantumruy Pro', 'Inter', sans-serif" }}>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold tracking-tight text-[#14171F]">
+            Video Studio · ជ្រើសរើស Style វីដេអូ ({VIDEO_STYLES.length} Styles)
+          </h2>
+          <p className="text-xs text-[#6B7280] mt-0.5">
+            រើស Style (Reels 9A–9H · YouTube វែង 11A–11M · Classic) មើលការពន្យល់ជាភាសាខ្មែរ និងវីដេអូគំរូ រួច Copy Prompt ឬ Run ផ្ទាល់។
+          </p>
+        </div>
       </div>
 
       {error && (
@@ -227,127 +331,272 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
         </div>
       )}
 
-      <div className="studio-card p-3">
-        <div className="text-xs font-semibold text-[#374151] mb-2">1. Choose Video Style</div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-          {VIDEO_STYLES.map((style) => {
+      <div className="studio-card p-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {CATEGORY_TABS.map((tab) => {
+              const active = categoryFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setCategoryFilter(tab.id)}
+                  className={`px-2.5 py-1 text-xs font-medium rounded-[4px] border transition-colors ${
+                    active
+                      ? "bg-[#14171F] text-white border-[#14171F]"
+                      : "bg-white text-[#374151] border-[#E5E7EB] hover:bg-[#F9FAFB]"
+                  }`}
+                >
+                  {tab.label}{" "}
+                  <span className={active ? "text-[#D1D5DB]" : "text-[#9CA3AF]"}>
+                    ({categoryCounts[tab.id]})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="h-3.5 w-3.5 text-[#9CA3AF] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="ស្វែងរក Style (ឧ. 9A, 11M, សៀវភៅ)..."
+              className="w-full pl-8 pr-2.5 py-1 text-xs rounded-[4px] border border-[#D8DCE6] bg-white focus:outline-none focus:border-[#3B82F6]"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 max-h-[340px] overflow-y-auto pr-0.5">
+          {filteredStyles.map((style) => {
             const active = style.id === selectedStyleId;
+            const styleExamples = examplesByStyleId.get(style.id) ?? [];
             return (
               <button
                 key={style.id}
                 type="button"
-                onClick={() => setSelectedStyleId(style.id)}
-                className={`p-2 rounded-[4px] border text-left transition-colors ${
+                onClick={() => handleSelectStyle(style)}
+                className={`p-2.5 rounded-[4px] border text-left transition-colors relative overflow-hidden ${
                   active
                     ? "bg-[#EFF6FF] border-[#3B82F6]"
                     : "bg-white border-[#E5E7EB] hover:bg-[#F9FAFB]"
                 }`}
               >
-                <div className="flex items-center justify-between text-[10px] text-[#6B7280]">
-                  <span>Style {style.number}</span>
-                  <span className="truncate max-w-[110px]">{style.engine}</span>
+                <span
+                  className="absolute left-0 top-0 bottom-0 w-1"
+                  style={{ backgroundColor: style.accentColor }}
+                />
+                <div className="pl-1.5 space-y-1">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded-[3px] bg-[#14171F] text-white shrink-0">
+                        {style.code}
+                      </span>
+                      <span className="px-1.5 py-0.5 text-[10px] font-medium rounded-[3px] bg-[#F3F4F6] text-[#4B5563] shrink-0">
+                        {style.defaultFormat}
+                      </span>
+                    </div>
+                    {styleExamples.length > 0 && (
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-medium rounded-[3px] bg-[#ECFDF5] text-[#15803D] border border-[#BBF7D0] shrink-0">
+                        <Film className="h-2.5 w-2.5" />
+                        គំរូ ({styleExamples.length})
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs font-semibold text-[#14171F] truncate">
+                    {style.khmerLabel}
+                  </div>
+                  <div className="text-[11px] text-[#6B7280] truncate">{style.name}</div>
+                  <p className="text-[11px] text-[#4B5563] line-clamp-2 leading-relaxed">
+                    {style.khmerSummary}
+                  </p>
                 </div>
-                <div className="text-xs font-semibold text-[#14171F] mt-0.5 truncate">
-                  {style.name}
-                </div>
-                <div className="text-[11px] text-[#6B7280] truncate">{style.khmerLabel}</div>
               </button>
             );
           })}
-        </div>
-      </div>
-
-      <div className="studio-card p-3 space-y-2.5">
-        <div className="flex flex-wrap items-start justify-between gap-2 pb-2 border-b border-[#E5E7EB]">
-          <div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded-[3px] bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]">
-                Style #{selectedStyle.number}
-              </span>
-              <h3 className="text-sm font-semibold text-[#14171F]">{selectedStyle.name}</h3>
-              <span className="text-xs text-[#6B7280]">{selectedStyle.khmerLabel}</span>
+          {filteredStyles.length === 0 && (
+            <div className="col-span-full py-6 text-center text-xs text-[#6B7280]">
+              រកមិនឃើញ Style ដែលត្រូវនឹងពាក្យ «{searchQuery}» ទេ។
             </div>
-            <p className="text-xs text-[#374151] mt-1">{selectedStyle.summary}</p>
-            <p className="text-[11px] text-[#6B7280] mt-0.5">
-              <span className="font-medium text-[#374151]">Best for:</span> {selectedStyle.bestFor}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="px-1.5 py-0.5 text-[10px] font-medium rounded-[3px] bg-[#F3F4F6] text-[#374151] border border-[#E5E7EB]">
-              {selectedStyle.engine}
-            </span>
-            <span className="px-1.5 py-0.5 text-[10px] font-medium rounded-[3px] bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]">
-              {selectedStyle.speedHint}
-            </span>
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#374151]">
-            <Sparkles className="h-3.5 w-3.5 text-[#3B82F6]" />
-            <span>Example Topics (Click to Fill)</span>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {selectedStyle.exampleTopics.map((exampleTopic) => {
-              const isSelectedTopic = topic.trim() === exampleTopic;
-              return (
-                <button
-                  key={exampleTopic}
-                  type="button"
-                  onClick={() => setTopic(exampleTopic)}
-                  className={`px-2 py-1 text-xs rounded-[4px] border text-left transition-colors ${
-                    isSelectedTopic
-                      ? "bg-[#EFF6FF] border-[#3B82F6] text-[#1D4ED8] font-medium"
-                      : "bg-[#F9FAFB] border-[#E5E7EB] text-[#374151] hover:bg-[#F3F4F6]"
-                  }`}
-                >
-                  {exampleTopic}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <div className="text-xs font-semibold text-[#374151]">Real Example Videos</div>
-          {exampleProjects.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {exampleProjects.map((proj) => (
-                <button
-                  key={proj.slug}
-                  type="button"
-                  onClick={() => navigate(`/projects/${proj.slug}`)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-[4px] border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE] transition-colors"
-                >
-                  <Film className="h-3.5 w-3.5 shrink-0" />
-                  <span>{proj.slug}</span>
-                  <span className="inline-flex items-center gap-0.5 text-[11px] text-[#2563EB] ml-0.5">
-                    Watch Example <ArrowRight className="h-3 w-3" />
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-[#6B7280] bg-[#F9FAFB] border border-[#E5E7EB] rounded-[4px] px-2.5 py-1.5">
-              No rendered example yet — copy the prompt below to create your first one.
-            </p>
           )}
         </div>
       </div>
 
-      <form
-        onSubmit={handleStart}
-        className="studio-card p-3 space-y-2.5"
-      >
+      <div className="studio-card p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-7 space-y-3">
+          <div className="pb-2.5 border-b border-[#E5E7EB] space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className="px-2 py-0.5 text-[11px] font-semibold rounded-[3px] text-white"
+                  style={{ backgroundColor: "#14171F" }}
+                >
+                  Style {selectedStyle.code}
+                </span>
+                <h3 className="text-sm font-semibold text-[#14171F]">
+                  {selectedStyle.khmerLabel}
+                </h3>
+                <span className="text-xs text-[#6B7280]">({selectedStyle.name})</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-1.5 py-0.5 text-[10px] font-medium rounded-[3px] bg-[#F3F4F6] text-[#374151] border border-[#E5E7EB]">
+                  {selectedStyle.defaultFormat}
+                </span>
+                <span className="px-1.5 py-0.5 text-[10px] font-medium rounded-[3px] bg-[#F3F4F6] text-[#374151] border border-[#E5E7EB]">
+                  {selectedStyle.engine}
+                </span>
+                <span className="px-1.5 py-0.5 text-[10px] font-medium rounded-[3px] bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]">
+                  {selectedStyle.speedHint}
+                </span>
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] space-y-1">
+              <div className="text-[11px] font-semibold text-[#374151]">
+                ពន្យល់ជាភាសាខ្មែរ
+              </div>
+              <p className="text-xs text-[#1F2937] leading-relaxed">
+                {selectedStyle.khmerSummary}
+              </p>
+              <p className="text-[11px] text-[#4B5563] pt-0.5">
+                <span className="font-semibold text-[#14171F]">ស័ក្តិសមសម្រាប់៖ </span>
+                {selectedStyle.khmerBestFor}
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#374151]">
+              <Sparkles className="h-3.5 w-3.5 text-[#3B82F6]" />
+              <span>ប្រធានបទគំរូ (ចុចដើម្បីបំពេញស្វ័យប្រវត្តិ)</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {selectedStyle.exampleTopics.map((exampleTopic) => {
+                const isSelectedTopic = topic.trim() === exampleTopic;
+                return (
+                  <button
+                    key={exampleTopic}
+                    type="button"
+                    onClick={() => setTopic(exampleTopic)}
+                    className={`px-2.5 py-1 text-xs rounded-[4px] border text-left transition-colors ${
+                      isSelectedTopic
+                        ? "bg-[#EFF6FF] border-[#3B82F6] text-[#1D4ED8] font-medium"
+                        : "bg-[#F9FAFB] border-[#E5E7EB] text-[#374151] hover:bg-[#F3F4F6]"
+                    }`}
+                  >
+                    {exampleTopic}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#374151]">
+              <Film className="h-3.5 w-3.5 text-[#3B82F6]" />
+              <span>វីដេអូគំរូ (Video Example)</span>
+            </div>
+            {activeExample && (
+              <button
+                type="button"
+                onClick={() => navigate(`/projects/${activeExample.slug}`)}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2563EB] hover:underline"
+              >
+                បើក Project <ArrowRight className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+
+          {activeExample && activeExample.videoUrl ? (
+            <div className="space-y-2">
+              <div className="rounded-[4px] overflow-hidden border border-[#E5E7EB] bg-[#0F1115]">
+                <video
+                  key={activeExample.videoUrl}
+                  src={activeExample.videoUrl}
+                  poster={activeExample.thumbnailUrl}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="w-full max-h-[250px] object-contain bg-[#0F1115]"
+                />
+              </div>
+              {exampleProjects.length > 1 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {exampleProjects.map((proj) => {
+                    const isCurrent = proj.slug === activeExample.slug;
+                    return (
+                      <button
+                        key={proj.slug}
+                        type="button"
+                        onClick={() => setActiveExampleSlug(proj.slug)}
+                        className={`px-2 py-0.5 text-[11px] rounded-[3px] border transition-colors ${
+                          isCurrent
+                            ? "bg-[#EFF6FF] border-[#3B82F6] text-[#1D4ED8] font-medium"
+                            : "bg-white border-[#E5E7EB] text-[#4B5563] hover:bg-[#F9FAFB]"
+                        }`}
+                      >
+                        {proj.name || proj.slug}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-[4px] border border-[#E5E7EB] bg-[#0F1115] text-[#F5F7FA] p-3.5 space-y-2.5 min-h-[190px] flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className="px-2 py-0.5 text-[10px] font-semibold rounded-[3px] text-[#0F1115]"
+                  style={{ backgroundColor: selectedStyle.accentColor }}
+                >
+                  Style {selectedStyle.code} · {selectedStyle.defaultFormat}
+                </span>
+                <span className="text-[10px] text-[#9CA3AF]">
+                  មិនទាន់មាន MP4 គំរូនៅឡើយទេ
+                </span>
+              </div>
+              <div className="space-y-1">
+                <div className="text-xs font-semibold text-white">
+                  រូបរាងវីដេអូគំរូ (Visual Look)
+                </div>
+                <p className="text-xs text-[#D1D5DB] leading-relaxed">
+                  {selectedStyle.visualPreviewHint}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyAuto}
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-[4px] bg-white text-[#14171F] hover:bg-[#F3F4F6] w-full"
+              >
+                {copiedAuto ? (
+                  <Check className="h-3.5 w-3.5 text-[#16A34A]" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+                {copiedAuto
+                  ? "បាន Copy Prompt រួចរាល់!"
+                  : "Copy Prompt ដើម្បីបង្កើតវីដេអូគំរូដំបូង"}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <form onSubmit={handleStart} className="studio-card p-3 space-y-2.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           <label className="block sm:col-span-2">
-            <span className="text-xs font-medium text-[#374151]">Topic (Khmer or English)</span>
+            <span className="text-xs font-medium text-[#374151]">
+              ប្រធានបទ (Topic — Khmer or English)
+            </span>
             <input
               type="text"
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
-              placeholder="ឧ. កែតែ ១ បន្ទាត់ទេ តែ Server ដាច់ទាំងអស់"
-              className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-md border border-[#D8DCE6] focus:outline-none focus:border-[#3B82F6]"
+              placeholder="ឧ. គេង ៨ ម៉ោង តែនៅតែហត់? ៥ មូលហេតុលាក់កំបាំង"
+              className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-[4px] border border-[#D8DCE6] focus:outline-none focus:border-[#3B82F6]"
             />
           </label>
 
@@ -368,13 +617,15 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
           />
 
           <label className="block">
-            <span className="text-xs font-medium text-[#374151]">Project Slug (optional)</span>
+            <span className="text-xs font-medium text-[#374151]">
+              Project Slug (optional)
+            </span>
             <input
               type="text"
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
               placeholder="my-video-slug"
-              className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-md border border-[#D8DCE6]"
+              className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-[4px] border border-[#D8DCE6]"
             />
           </label>
 
@@ -397,13 +648,15 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
         </div>
 
         <label className="block">
-          <span className="text-xs font-medium text-[#374151]">Optional Draft Script</span>
+          <span className="text-xs font-medium text-[#374151]">
+            Optional Draft Script
+          </span>
           <textarea
             rows={2}
             value={script}
             onChange={(e) => setScript(e.target.value)}
-            placeholder="Leave empty to let the skill write the spoken Khmer script automatically..."
-            className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-md border border-[#D8DCE6]"
+            placeholder="ទុកទទេ ដើម្បីឱ្យ Skill សរសេរ Script ភាសាខ្មែរនិយាយធម្មជាតិដោយស្វ័យប្រវត្តិ..."
+            className="mt-1 w-full px-2.5 py-1.5 text-xs rounded-[4px] border border-[#D8DCE6]"
           />
         </label>
 
@@ -412,12 +665,12 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
             <div>
               <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="text-xs font-semibold text-[#14171F]">
-                  AUTO MODE Prompt (Zero Manual Steps)
+                  AUTO MODE Prompt (Copy ទៅដាក់ក្នុង Agent)
                 </span>
                 <button
                   type="button"
                   onClick={handleCopyAuto}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F3F4F6] shrink-0"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-[4px] border border-[#D8DCE6] bg-white hover:bg-[#F3F4F6] shrink-0"
                 >
                   {copiedAuto ? (
                     <Check className="h-3.5 w-3.5 text-[#16A34A]" />
@@ -427,7 +680,7 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
                   {copiedAuto ? "Copied" : "Copy"}
                 </button>
               </div>
-              <div className="p-2 rounded-[4px] bg-white border border-[#E5E7EB] text-[11px] font-mono text-[#374151] break-words">
+              <div className="p-2 rounded-[4px] bg-white border border-[#E5E7EB] text-[11px] font-mono text-[#374151] break-words whitespace-pre-wrap">
                 {autoPrompt}
               </div>
             </div>
@@ -437,12 +690,12 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
             <div>
               <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="text-xs font-semibold text-[#14171F]">
-                  Guided Mode Prompt (Let AI Suggest Topics First)
+                  Guided Mode Prompt (ឱ្យ AI ជួយណែនាំប្រធានបទមុន)
                 </span>
                 <button
                   type="button"
                   onClick={handleCopyGuided}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-[#D8DCE6] bg-white hover:bg-[#F3F4F6] shrink-0"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-[4px] border border-[#D8DCE6] bg-white hover:bg-[#F3F4F6] shrink-0"
                 >
                   {copiedGuided ? (
                     <Check className="h-3.5 w-3.5 text-[#16A34A]" />
