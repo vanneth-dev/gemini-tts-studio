@@ -318,3 +318,37 @@ export async function deleteYouTubePlaylist(
     { headers: buildHeaders(accessToken) },
   );
 }
+
+export interface UploadYouTubePlaylistImageResponse {
+  ok: boolean;
+  playlistId: string;
+  imageId?: string;
+  action: "insert" | "update" | string;
+  width?: number;
+  height?: number;
+  croppedToSquare?: boolean;
+}
+
+export async function uploadYouTubePlaylistImage(
+  playlistId: string,
+  file: File,
+  accessToken?: string,
+): Promise<UploadYouTubePlaylistImageResponse> {
+  const form = new FormData();
+  form.append("image", file);
+  if (accessToken?.trim()) {
+    form.append("accessToken", accessToken.trim());
+  }
+  const res = await publicApi.post<UploadYouTubePlaylistImageResponse>(
+    APP_CONFIG.youtube.endpoints.playlistImage(playlistId),
+    form,
+    {
+      timeout: 120000,
+      headers: {
+        "Content-Type": "multipart/form-data",
+        ...buildHeaders(accessToken),
+      },
+    },
+  );
+  return res.data;
+}

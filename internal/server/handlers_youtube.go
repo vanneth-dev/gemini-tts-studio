@@ -3,9 +3,16 @@ package server
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/draw"
+	"image/jpeg"
+	"image/png"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -1271,5 +1278,251 @@ func (s *Server) handleYouTubeDeletePlaylist(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":         true,
 		"playlistId": playlistID,
+	})
+}
+
+const maxPlaylistImageBytes = 20 << 20 // 20 MiB
+
+// normalizePlaylistImage ensures the image is JPEG or PNG and conforms to YouTube's 1:1 square requirement.
+func normalizePlaylistImage(raw []byte, filename string) (outBytes []byte, contentType string, width int, height int, cropped bool, err error) {
+	img, format, decErr := image.Decode(bytes.NewReader(raw))
+	if decErr != nil {
+		return nil, "", 0, 0, false, fmt.Errorf("unsupported or invalid image file (please upload JPG or PNG): %w", decErr)
+	}
+	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if w <= 0 || h <= 0 {
+		return nil, "", 0, 0, false, fmt.Errorf("image has invalid dimensions")
+	}
+
+	// YouTube playlistImages API requires 1:1 aspect ratio within 5% tolerance.
+	maxDim := float64(w)
+	if float64(h) > maxDim {
+		maxDim = float64(h)
+	}
+	needsCrop := math.Abs(float64(w-h))/maxDim > 0.045
+	isJPEGOrPNG := format == "jpeg" || format == "png"
+
+	if !needsCrop && isJPEGOrPNG {
+		ct := "image/jpeg"
+		if format == "png" {
+			ct = "image/png"
+		}
+		return raw, ct, w, h, false, nil
+	}
+
+	side := w
+	if h < side {
+		side = h
+	}
+	x0 := b.Min.X + (w-side)/2
+	y0 := b.Min.Y + (h-side)/2
+	square := image.NewRGBA(image.Rect(0, 0, side, side))
+	draw.Draw(square, square.Bounds(), img, image.Pt(x0, y0), draw.Src)
+
+	var buf bytes.Buffer
+	ext := strings.ToLower(filepath.Ext(filename))
+	if format == "png" || ext == ".png" {
+		if encErr := png.Encode(&buf, square); encErr != nil {
+			return nil, "", 0, 0, false, fmt.Errorf("failed to encode PNG: %w", encErr)
+		}
+		return buf.Bytes(), "image/png", side, side, needsCrop, nil
+	}
+	if encErr := jpeg.Encode(&buf, square, &jpeg.Options{Quality: 92}); encErr != nil {
+		return nil, "", 0, 0, false, fmt.Errorf("failed to encode JPEG: %w", encErr)
+	}
+	return buf.Bytes(), "image/jpeg", side, side, needsCrop, nil
+}
+
+func (s *Server) ytUploadPlaylistImageMultipart(ctx context.Context, method, endpoint, accessToken string, metaPayload any, imgContentType string, imgBytes []byte) (map[string]any, int, error) {
+	metaJSON, err := json.Marshal(metaPayload)
+	if err != nil {
+		return nil, http.StatusInternalServerError, err
+	}
+
+	var randBuf [16]byte
+	_, _ = rand.Read(randBuf[:])
+	boundary := "yt_playlist_img_" + hex.EncodeToString(randBuf[:])
+
+	var body bytes.Buffer
+	fmt.Fprintf(&body, "--%s\r\n", boundary)
+	body.WriteString("Content-Type: application/json; charset=UTF-8\r\n\r\n")
+	body.Write(metaJSON)
+	body.WriteString("\r\n")
+	fmt.Fprintf(&body, "--%s\r\n", boundary)
+	fmt.Fprintf(&body, "Content-Type: %s\r\n\r\n", imgContentType)
+	body.Write(imgBytes)
+	fmt.Fprintf(&body, "\r\n--%s--\r\n", boundary)
+
+	req, err := http.NewRequestWithContext(ctx, method, endpoint, &body)
+	if err != nil {
+		return nil, http.StatusInternalServerError, err
+	}
+	req.Header.Set("Authorization", "Bearer "+accessToken)
+	req.Header.Set("Content-Type", "multipart/related; boundary="+boundary)
+	req.ContentLength = int64(body.Len())
+
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return nil, http.StatusBadGateway, err
+	}
+	defer resp.Body.Close()
+
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, resp.StatusCode, fmt.Errorf("%s", parseYouTubeError(raw, resp.StatusCode))
+	}
+
+	var decoded map[string]any
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return map[string]any{"ok": true}, resp.StatusCode, nil
+	}
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		return nil, http.StatusBadGateway, fmt.Errorf("failed to parse YouTube response: %w", err)
+	}
+	return decoded, resp.StatusCode, nil
+}
+
+func (s *Server) findExistingYouTubePlaylistHeroImageID(ctx context.Context, playlistID, accessToken string) (string, error) {
+	endpoint := fmt.Sprintf("%s/youtube/v3/playlistImages?part=snippet&parent=%s&maxResults=10", s.ytAPIBase(), url.QueryEscape(playlistID))
+	data, _, err := s.ytDoJSON(ctx, http.MethodGet, endpoint, accessToken)
+	if err != nil {
+		return "", err
+	}
+	items, _ := data["items"].([]any)
+	var fallbackID string
+	for _, raw := range items {
+		item, _ := raw.(map[string]any)
+		id, _ := item["id"].(string)
+		if id == "" {
+			continue
+		}
+		if fallbackID == "" {
+			fallbackID = id
+		}
+		if snip, ok := item["snippet"].(map[string]any); ok {
+			if t, _ := snip["type"].(string); strings.EqualFold(t, "hero") {
+				return id, nil
+			}
+		}
+	}
+	return fallbackID, nil
+}
+
+func (s *Server) handleYouTubeUploadPlaylistImage(w http.ResponseWriter, r *http.Request) {
+	playlistID := strings.TrimSpace(r.PathValue("playlistId"))
+	if playlistID == "" {
+		writeError(w, http.StatusBadRequest, "playlistId is required.")
+		return
+	}
+	if err := r.ParseMultipartForm(maxPlaylistImageBytes); err != nil {
+		writeError(w, http.StatusBadRequest, "Failed to parse multipart form: "+err.Error())
+		return
+	}
+
+	var (
+		imgBytes []byte
+		filename string
+	)
+	for _, field := range []string{"image", "photo", "thumbnail"} {
+		f, h, err := r.FormFile(field)
+		if err == nil {
+			data, readErr := io.ReadAll(io.LimitReader(f, maxPlaylistImageBytes+1))
+			_ = f.Close()
+			if readErr != nil {
+				writeError(w, http.StatusBadRequest, "Failed to read image upload: "+readErr.Error())
+				return
+			}
+			if len(data) > maxPlaylistImageBytes {
+				writeError(w, http.StatusBadRequest, "Image file exceeds 20 MB limit.")
+				return
+			}
+			imgBytes = data
+			filename = h.Filename
+			break
+		}
+	}
+	if len(imgBytes) == 0 {
+		writeError(w, http.StatusBadRequest, "Image file is required (multipart field 'image').")
+		return
+	}
+
+	normBytes, imgCT, width, height, cropped, err := normalizePlaylistImage(imgBytes, filename)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	token, err := s.resolveYouTubeAccessToken(r.Context(), r, r.FormValue("accessToken"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	// Try playlistImages.insert first (POST /upload/youtube/v3/playlistImages?uploadType=multipart&part=snippet).
+	// If a hero image already exists (409 imageTypeAlreadyExists), fetch its ID and call playlistImages.update (PUT).
+	insertURL := s.ytAPIBase() + "/upload/youtube/v3/playlistImages?uploadType=multipart&part=snippet"
+	insertMeta := map[string]any{
+		"snippet": map[string]any{
+			"playlistId": playlistID,
+			"type":       "hero",
+		},
+	}
+
+	action := "insert"
+	result, status, uploadErr := s.ytUploadPlaylistImageMultipart(r.Context(), http.MethodPost, insertURL, token, insertMeta, imgCT, normBytes)
+	if uploadErr != nil && status == http.StatusConflict {
+		existingID, listErr := s.findExistingYouTubePlaylistHeroImageID(r.Context(), playlistID, token)
+		if listErr != nil || existingID == "" {
+			msg := uploadErr.Error()
+			if listErr != nil {
+				msg = listErr.Error()
+			}
+			writeError(w, http.StatusBadGateway, "Playlist already has a cover image, but failed to look up its image ID for update: "+msg)
+			return
+		}
+		// Per YouTube Data API v3 playlistImages.update spec: PUT with id only (no snippet, no part query param).
+		updateURL := s.ytAPIBase() + "/upload/youtube/v3/playlistImages?uploadType=multipart"
+		updateMeta := map[string]any{
+			"id": existingID,
+		}
+		action = "update"
+		result, status, uploadErr = s.ytUploadPlaylistImageMultipart(r.Context(), http.MethodPut, updateURL, token, updateMeta, imgCT, normBytes)
+	}
+
+	if uploadErr != nil {
+		if s.socialDB != nil {
+			_ = s.socialDB.InsertLog(PublishLogEntry{
+				Platform:     "youtube",
+				Action:       "upload_playlist_image",
+				RemoteID:     playlistID,
+				Status:       "error",
+				ErrorMessage: uploadErr.Error(),
+				Detail:       uploadErr.Error(),
+			})
+		}
+		writeError(w, status, uploadErr.Error())
+		return
+	}
+
+	imageID, _ := result["id"].(string)
+	if s.socialDB != nil {
+		_ = s.socialDB.InsertLog(PublishLogEntry{
+			Platform: "youtube",
+			Action:   "upload_playlist_image",
+			RemoteID: playlistID,
+			Status:   "ok",
+			Detail:   fmt.Sprintf("Uploaded playlist cover image (%s, %dx%d)", action, width, height),
+		})
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":              true,
+		"playlistId":      playlistID,
+		"imageId":         imageID,
+		"action":          action,
+		"width":           width,
+		"height":          height,
+		"croppedToSquare": cropped,
 	})
 }

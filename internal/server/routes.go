@@ -42,6 +42,7 @@ func (s *Server) registerRoutes(mux *http.ServeMux, webRoot fs.FS) {
 	mux.HandleFunc("GET /api/youtube/playlists", s.handleYouTubeListPlaylists)
 	mux.HandleFunc("POST /api/youtube/playlists", s.handleYouTubeCreatePlaylist)
 	mux.HandleFunc("POST /api/youtube/playlists/{playlistId}/items", s.handleYouTubeAddPlaylistItems)
+	mux.HandleFunc("POST /api/youtube/playlists/{playlistId}/image", s.handleYouTubeUploadPlaylistImage)
 	mux.HandleFunc("DELETE /api/youtube/playlists/{playlistId}", s.handleYouTubeDeletePlaylist)
 
 	mux.HandleFunc("GET /api/publish/logs", s.handleListPublishLogs)

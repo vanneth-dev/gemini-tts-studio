@@ -35,6 +35,8 @@ export const APP_CONFIG = {
       playlists: "/youtube/playlists",
       playlistItems: (playlistId: string) =>
         `/youtube/playlists/${encodeURIComponent(playlistId)}/items`,
+      playlistImage: (playlistId: string) =>
+        `/youtube/playlists/${encodeURIComponent(playlistId)}/image`,
       deletePlaylist: (playlistId: string) =>
         `/youtube/playlists/${encodeURIComponent(playlistId)}`,
     },
