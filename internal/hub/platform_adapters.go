@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"gemini-tts-studio/go/internal/captionfmt"
 	"gemini-tts-studio/go/internal/db"
+	"gemini-tts-studio/go/internal/facebook"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -296,7 +297,7 @@ func (h *Handler) PublishToDestination(ctx context.Context, d db.SocialDestinati
 	}
 	switch d.Platform {
 	case "facebook":
-		return h.publishFacebookReel(ctx, d, creds, req)
+		return h.publishFacebookAuto(ctx, d, creds, req)
 	case "youtube":
 		return h.publishYouTubeVideo(ctx, d, creds, req)
 	case "telegram":
@@ -308,6 +309,70 @@ func (h *Handler) PublishToDestination(ctx context.Context, d db.SocialDestinati
 	default:
 		return AdapterPublishResult{}, fmt.Errorf("unsupported platform: %s", d.Platform)
 	}
+}
+
+func (h *Handler) publishFacebookAuto(ctx context.Context, d db.SocialDestination, creds map[string]string, req AdapterPublishRequest) (AdapterPublishResult, error) {
+	meta, err := facebook.ProbeVideoMeta(ctx, req.VideoPath)
+	if err == nil && facebook.ShouldPublishAsPageVideo(meta) {
+		return h.publishFacebookPageVideo(ctx, d, creds, req)
+	}
+	return h.publishFacebookReel(ctx, d, creds, req)
+}
+
+func (h *Handler) publishFacebookPageVideo(ctx context.Context, d db.SocialDestination, creds map[string]string, req AdapterPublishRequest) (AdapterPublishResult, error) {
+	pageID := firstNonEmpty(creds["pageId"], d.AccountIdentifier)
+	token := creds["accessToken"]
+	if pageID == "" || token == "" {
+		return AdapterPublishResult{}, fmt.Errorf("missing Facebook pageId or accessToken")
+	}
+
+	desc := captionfmt.StripLeadingTitle(captionfmt.FormatForPlatform(req.Caption, "facebook"), req.Title)
+	publishNow := true
+	var scheduledUnix int64
+	if req.ScheduledAt != nil && req.ScheduledAt.After(time.Now().UTC().Add(10*time.Minute)) {
+		publishNow = false
+		scheduledUnix = req.ScheduledAt.Unix()
+	}
+
+	res, err := facebook.UploadPageVideoResumable(ctx, h.httpClient, facebook.PageVideoUploadParams{
+		GraphBaseURL:         h.cfg.Facebook.GraphBaseURL,
+		GraphAPIVersion:      h.cfg.Facebook.GraphAPIVersion,
+		PageID:               pageID,
+		AccessToken:          token,
+		VideoPath:            req.VideoPath,
+		Title:                req.Title,
+		Description:          desc,
+		PublishNow:           publishNow,
+		ScheduledPublishTime: scheduledUnix,
+	})
+	if err != nil {
+		return AdapterPublishResult{}, err
+	}
+
+	status := "published"
+	if res.VideoState == "SCHEDULED" {
+		status = "scheduled_remote"
+	}
+
+	var warnings []string
+	thumbOK := false
+	if req.UseThumbnail && req.ThumbnailPath != "" {
+		if err := h.uploadFacebookThumbnailWithToken(ctx, res.VideoID, req.ThumbnailPath, token); err != nil {
+			warnings = append(warnings, "thumbnail: "+err.Error())
+		} else {
+			thumbOK = true
+		}
+	}
+
+	webBase := strings.Replace(strings.TrimRight(h.cfg.Facebook.GraphBaseURL, "/"), "graph.", "www.", 1)
+	return AdapterPublishResult{
+		Status:            status,
+		RemoteID:          res.VideoID,
+		RemoteURL:         fmt.Sprintf("%s/%s/videos/%s/", webBase, url.PathEscape(pageID), url.PathEscape(res.VideoID)),
+		ThumbnailUploaded: thumbOK,
+		FirstCommentID:    "",
+		Warning:           strings.Join(warnings, "; "),
+	}, nil
 }
 
 // 1. Facebook Page Reels (Meta Graph API 3-phase upload + optional thumbnail + optional first comment)
@@ -374,10 +439,7 @@ func (h *Handler) publishFacebookReel(ctx context.Context, d db.SocialDestinatio
 	finishForm.Set("upload_phase", "finish")
 	finishForm.Set("video_id", startData.VideoID)
 	finishForm.Set("access_token", token)
-	desc := captionfmt.FormatForPlatform(req.Caption, "facebook")
-	if req.Title != "" && !strings.Contains(desc, req.Title) {
-		desc = strings.TrimSpace(req.Title + "\n\n" + desc)
-	}
+	desc := captionfmt.StripLeadingTitle(captionfmt.FormatForPlatform(req.Caption, "facebook"), req.Title)
 	finishForm.Set("description", desc)
 
 	status := "published"

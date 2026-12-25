@@ -49,6 +49,7 @@ export interface ScheduleFeedPostResponse {
 
 export interface ScheduleReelProjectPayload extends FacebookCredentialOverride {
   projectSlug: string;
+  title?: string;
   description: string;
   firstComment?: string;
   scheduledPublishTime?: number;
@@ -61,6 +62,7 @@ export interface ScheduleReelResponse {
   ok: boolean;
   videoId: string;
   pageId: string;
+  publishType?: "reel" | "video";
   videoState: "SCHEDULED" | "PUBLISHED";
   scheduledPublishTime?: number;
   thumbnailUploaded?: boolean;

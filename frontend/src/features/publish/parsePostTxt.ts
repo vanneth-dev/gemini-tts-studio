@@ -68,6 +68,42 @@ const TIMESTAMP_LINE_RE =
 const CHAPTER_HEADER_RE =
   /^\s*(?:[^\p{L}\p{N}\s]\s*)*(?:ជំពូក(?:ក្នុងវីដេអូ)?|មាតិកា(?:ក្នុងវីដេអូ|វីដេអូ)?|(?:video\s+)?chapters?|timestamps?|timecodes?|table\s+of\s+contents)(?:\s*\([^)]*\))?\s*[:：៖-]?\s*$/iu;
 
+const ENGAGEMENT_CTA_RE =
+  /(?:ខមិន|ខំមិន|បញ្ចេញមតិ|ចែករំលែកខាងក្រោម|សរសេរខាងក្រោម|កុំភ្លេចចុច\s*(?:like|share|follow|subscribe)|comment\s+below|drop\s+a\s+comment|leave\s+a\s+comment|let\s+(?:me|us)\s+know\s+in\s+the\s+comments?|don'?t\s+forget\s+to\s+(?:like|subscribe|follow|share))/i;
+
+export function stripEngagementCTAs(caption: string): string {
+  const normalized = caption.replace(/\r\n?/g, "\n");
+  if (!normalized.trim()) return "";
+  const kept = normalized.split("\n").filter((line) => {
+    const trimmed = line.trim();
+    if (
+      trimmed &&
+      trimmed.length <= 160 &&
+      !trimmed.startsWith("#") &&
+      ENGAGEMENT_CTA_RE.test(trimmed)
+    ) {
+      return false;
+    }
+    return true;
+  });
+  return kept
+    .map((line) => line.replace(/[ \t]+$/, ""))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+export function stripLeadingTitle(caption: string, title: string): string {
+  const normalized = caption.replace(/\r\n?/g, "\n").trim();
+  const cleanTitle = title.trim();
+  if (!normalized || !cleanTitle) return normalized;
+  const lines = normalized.split("\n");
+  if (lines[0].trim().toLowerCase() === cleanTitle.toLowerCase()) {
+    return lines.slice(1).join("\n").trim();
+  }
+  return normalized;
+}
+
 /**
  * Returns true when the caption contains YouTube-style chapter timestamp lines (e.g. "00:00 Intro").
  */
@@ -136,8 +172,13 @@ export function formatCaptionForPlatform(
   platform: string,
 ): string {
   const normalized = caption.replace(/\r\n?/g, "\n");
-  if (platform.trim().toLowerCase() === "youtube") {
+  const p = platform.trim().toLowerCase();
+  if (p === "youtube") {
     return normalized.trim();
   }
-  return stripVideoChapters(normalized);
+  const cleaned = stripVideoChapters(normalized);
+  if (p === "facebook") {
+    return stripEngagementCTAs(cleaned);
+  }
+  return cleaned;
 }

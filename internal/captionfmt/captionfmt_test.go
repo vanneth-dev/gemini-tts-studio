@@ -56,3 +56,37 @@ func TestStripVideoChapters_PlainCaptionUnchanged(t *testing.T) {
 		t.Fatalf("plain caption should not be modified.\ngot:\n%q\nwant:\n%q", got, input)
 	}
 }
+
+func TestFormatForPlatform_FacebookStripsChaptersCTAAndTitle(t *testing.T) {
+	title := "គេង ៨ ម៉ោង តែនៅតែហត់? ៥ មូលហេតុលាក់កំបាំង និង ៤ ជំហានស្ដារថាមពលឡើងវិញ"
+	input := title + `
+
+គេងគ្រប់ ៨-៩ ម៉ោងរាល់យប់ តែភ្ញាក់ឡើងនៅតែធ្ងន់ខ្លួន ស្ពឹកខួរក្បាល និងអស់កម្លាំងមែនទេ? តាមពិត «ការគេង» និង «ការសម្រាក» មិនមែនជារឿងតែមួយនោះទេ។
+
+ក្នុងវីដេអូនេះ យើងនឹងបកស្រាយពីមូលហេតុវិទ្យាសាស្ត្រទាំង ៥ ដែលកំពុងបូមយកថាមពលខួរក្បាលរបស់អ្នកស្ងាត់ៗជារៀងរាល់ថ្ងៃ រួមទាំង ៤ ជំហានងាយៗដែលអ្នកអាចអនុវត្តបានភ្លាម ដើម្បីស្ដារថាមពលពិតប្រាកដត្រឡប់មកវិញ។
+
+ជំពូកក្នុងវីដេអូ (Chapters):
+00:00 សេចក្ដីផ្ដើម — ហេតុអ្វីអ្នកតែងតែអស់កម្លាំង?
+00:58 ជំពូកទី ១: ការគេង ទល់នឹង ការសម្រាក
+07:48 សេចក្ដីសន្និដ្ឋាន — ការសម្រាកពិតប្រាកដ
+
+តើចំណុចមួយណាដែលត្រូវនឹងអ្នកជាងគេ? ខមិនចែករំលែកខាងក្រោមផង!
+
+#Khmer #SelfImprovement #Psychology #Productivity #RealRest`
+
+	want := `គេងគ្រប់ ៨-៩ ម៉ោងរាល់យប់ តែភ្ញាក់ឡើងនៅតែធ្ងន់ខ្លួន ស្ពឹកខួរក្បាល និងអស់កម្លាំងមែនទេ? តាមពិត «ការគេង» និង «ការសម្រាក» មិនមែនជារឿងតែមួយនោះទេ។
+
+ក្នុងវីដេអូនេះ យើងនឹងបកស្រាយពីមូលហេតុវិទ្យាសាស្ត្រទាំង ៥ ដែលកំពុងបូមយកថាមពលខួរក្បាលរបស់អ្នកស្ងាត់ៗជារៀងរាល់ថ្ងៃ រួមទាំង ៤ ជំហានងាយៗដែលអ្នកអាចអនុវត្តបានភ្លាម ដើម្បីស្ដារថាមពលពិតប្រាកដត្រឡប់មកវិញ។
+
+#Khmer #SelfImprovement #Psychology #Productivity #RealRest`
+
+	got := StripLeadingTitle(FormatForPlatform(input, "facebook"), title)
+	if got != want {
+		t.Fatalf("facebook clean caption mismatch.\ngot:\n%s\nwant:\n%s", got, want)
+	}
+
+	gotYT := FormatForPlatform(input, "youtube")
+	if !strings.Contains(gotYT, "00:00") || !strings.Contains(gotYT, "ខមិនចែករំលែកខាងក្រោមផង") {
+		t.Fatalf("youtube caption should keep chapters and CTA.\ngot:\n%s", gotYT)
+	}
+}

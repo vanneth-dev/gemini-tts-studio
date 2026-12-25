@@ -50,6 +50,7 @@ const (
 	fbMinLeadSeconds  = 10 * 60
 	fbFeedMaxDays     = 30
 	fbReelsMaxDays    = 29
+	fbVideoMaxDays    = 180
 	fbMaxUploadMemory = 64 << 20 // 64 MiB multipart form buffer
 	maxThumbnailBytes = 10 << 20 // 10 MiB max thumbnail
 )
@@ -66,6 +67,7 @@ type fbScheduleFeedRequest struct {
 
 type fbScheduleReelJSONRequest struct {
 	ProjectSlug          string `json:"projectSlug"`
+	Title                string `json:"title,omitempty"`
 	Description          string `json:"description"`
 	FirstComment         string `json:"firstComment,omitempty"`
 	ScheduledPublishTime int64  `json:"scheduledPublishTime,omitempty"`
@@ -507,6 +509,7 @@ func (h *Handler) handleFacebookSchedulePost(w http.ResponseWriter, r *http.Requ
 func (h *Handler) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Request) {
 	var (
 		projectSlug          string
+		title                string
 		description          string
 		firstComment         string
 		scheduledPublishTime int64
@@ -514,6 +517,7 @@ func (h *Handler) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Requ
 		useThumbnail         = true
 		bodyPageID           string
 		bodyToken            string
+		videoPath            string
 		videoReader          io.Reader
 		videoSize            int64
 		thumbBytes           []byte
@@ -528,6 +532,7 @@ func (h *Handler) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Requ
 			return
 		}
 		projectSlug = strings.TrimSpace(r.FormValue("projectSlug"))
+		title = strings.TrimSpace(r.FormValue("title"))
 		description = strings.TrimSpace(r.FormValue("description"))
 		firstComment = strings.TrimSpace(r.FormValue("firstComment"))
 		publishNow = strings.EqualFold(strings.TrimSpace(r.FormValue("publishNow")), "true")
@@ -556,16 +561,43 @@ func (h *Handler) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Requ
 		}
 
 		if file, header, err := r.FormFile("video"); err == nil {
-			videoReader = file
-			videoSize = header.Size
-			cleanup = func() { _ = file.Close() }
+			tmpFile, tmpErr := os.CreateTemp("", "fb-upload-*.mp4")
+			if tmpErr != nil {
+				_ = file.Close()
+				httpjson.Error(w, http.StatusInternalServerError, "Failed to buffer uploaded video: "+tmpErr.Error())
+				return
+			}
+			written, copyErr := io.Copy(tmpFile, file)
+			_ = file.Close()
+			if copyErr != nil {
+				_ = tmpFile.Close()
+				_ = os.Remove(tmpFile.Name())
+				httpjson.Error(w, http.StatusInternalServerError, "Failed to read uploaded video: "+copyErr.Error())
+				return
+			}
+			if _, seekErr := tmpFile.Seek(0, io.SeekStart); seekErr != nil {
+				_ = tmpFile.Close()
+				_ = os.Remove(tmpFile.Name())
+				httpjson.Error(w, http.StatusInternalServerError, "Failed to rewind uploaded video: "+seekErr.Error())
+				return
+			}
+			videoPath = tmpFile.Name()
+			videoReader = tmpFile
+			videoSize = written
+			if videoSize == 0 {
+				videoSize = header.Size
+			}
+			cleanup = func() {
+				_ = tmpFile.Close()
+				_ = os.Remove(tmpFile.Name())
+			}
 		} else if projectSlug != "" {
-			videoPath, ok := h.projects.ResolveVideoPath(projectSlug)
+			resolvedPath, ok := h.projects.ResolveVideoPath(projectSlug)
 			if !ok {
 				httpjson.Error(w, http.StatusNotFound, "Rendered MP4 not found for project: "+projectSlug)
 				return
 			}
-			f, err := os.Open(videoPath)
+			f, err := os.Open(resolvedPath)
 			if err != nil {
 				httpjson.Error(w, http.StatusInternalServerError, "Failed to open project video: "+err.Error())
 				return
@@ -576,6 +608,7 @@ func (h *Handler) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Requ
 				httpjson.Error(w, http.StatusInternalServerError, "Failed to inspect project video: "+err.Error())
 				return
 			}
+			videoPath = resolvedPath
 			videoReader = f
 			videoSize = info.Size()
 			cleanup = func() { _ = f.Close() }
@@ -594,12 +627,12 @@ func (h *Handler) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Requ
 			httpjson.Error(w, http.StatusBadRequest, "projectSlug is required (or upload an MP4 via multipart/form-data).")
 			return
 		}
-		videoPath, ok := h.projects.ResolveVideoPath(projectSlug)
+		resolvedPath, ok := h.projects.ResolveVideoPath(projectSlug)
 		if !ok {
 			httpjson.Error(w, http.StatusNotFound, "Rendered MP4 not found for project: "+projectSlug)
 			return
 		}
-		f, err := os.Open(videoPath)
+		f, err := os.Open(resolvedPath)
 		if err != nil {
 			httpjson.Error(w, http.StatusInternalServerError, "Failed to open project video: "+err.Error())
 			return
@@ -610,9 +643,11 @@ func (h *Handler) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Requ
 			httpjson.Error(w, http.StatusInternalServerError, "Failed to inspect project video: "+err.Error())
 			return
 		}
+		videoPath = resolvedPath
 		videoReader = f
 		videoSize = info.Size()
 		cleanup = func() { _ = f.Close() }
+		title = strings.TrimSpace(req.Title)
 		description = strings.TrimSpace(req.Description)
 		firstComment = strings.TrimSpace(req.FirstComment)
 		scheduledPublishTime = req.ScheduledPublishTime
@@ -626,7 +661,7 @@ func (h *Handler) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Requ
 	if cleanup != nil {
 		defer cleanup()
 	}
-	description = captionfmt.FormatForPlatform(description, "facebook")
+	description = captionfmt.StripLeadingTitle(captionfmt.FormatForPlatform(description, "facebook"), title)
 
 	// Load project's output/thumbnail.png automatically if enabled and no custom upload was given
 	if useThumbnail && len(thumbBytes) == 0 && projectSlug != "" {
@@ -644,76 +679,113 @@ func (h *Handler) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	publishAsVideo := false
+	if videoPath != "" {
+		if meta, probeErr := ProbeVideoMeta(r.Context(), videoPath); probeErr == nil && ShouldPublishAsPageVideo(meta) {
+			publishAsVideo = true
+		}
+	}
+
 	if !publishNow {
-		if err := validateFacebookScheduleWindow(scheduledPublishTime, fbReelsMaxDays); err != nil {
+		maxDays := fbReelsMaxDays
+		if publishAsVideo {
+			maxDays = fbVideoMaxDays
+		}
+		if err := validateFacebookScheduleWindow(scheduledPublishTime, maxDays); err != nil {
 			httpjson.Error(w, http.StatusBadRequest, err.Error())
 			return
 		}
 	}
 
-	reelsEndpoint := fmt.Sprintf("%s/%s/video_reels", h.fbGraphRoot(), url.PathEscape(pageID))
+	var (
+		videoID    string
+		videoState string
+		finishResp map[string]any
+	)
 
-	// Step 1: Initialize Reels upload session
-	startResp, status, err := h.fbDoJSON(r.Context(), http.MethodPost, reelsEndpoint, map[string]any{
-		"upload_phase": "start",
-		"access_token": token,
-	})
-	if err != nil {
-		httpjson.Error(w, status, "Reel start phase failed: "+err.Error())
-		return
-	}
-
-	videoID, _ := startResp["video_id"].(string)
-	uploadURL, _ := startResp["upload_url"].(string)
-	if videoID == "" || uploadURL == "" {
-		httpjson.Error(w, http.StatusBadGateway, "Facebook did not return video_id and upload_url.")
-		return
-	}
-
-	// Step 2: Upload MP4 bytes to rupload.facebook.com
-	uploadReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, uploadURL, videoReader)
-	if err != nil {
-		httpjson.Error(w, http.StatusInternalServerError, "Failed to build Reel upload request: "+err.Error())
-		return
-	}
-	uploadReq.Header.Set("Authorization", "OAuth "+token)
-	uploadReq.Header.Set("offset", "0")
-	uploadReq.Header.Set("file_size", strconv.FormatInt(videoSize, 10))
-	uploadReq.Header.Set("Content-Type", "application/octet-stream")
-	uploadReq.ContentLength = videoSize
-
-	uploadResp, err := h.httpClient.Do(uploadReq)
-	if err != nil {
-		httpjson.Error(w, http.StatusBadGateway, "Reel binary upload failed: "+err.Error())
-		return
-	}
-	uploadBody, _ := io.ReadAll(io.LimitReader(uploadResp.Body, 2<<20))
-	_ = uploadResp.Body.Close()
-	if uploadResp.StatusCode < 200 || uploadResp.StatusCode >= 300 {
-		httpjson.Error(w, uploadResp.StatusCode, "Reel upload phase failed: "+parseFBGraphError(uploadBody, uploadResp.StatusCode))
-		return
-	}
-
-	// Step 3: Finish and schedule (or publish now)
-	finishPayload := map[string]any{
-		"upload_phase": "finish",
-		"video_id":     videoID,
-		"access_token": token,
-	}
-	if description != "" {
-		finishPayload["description"] = description
-	}
-	if publishNow {
-		finishPayload["video_state"] = "PUBLISHED"
+	if publishAsVideo {
+		uploadRes, err := UploadPageVideoResumable(r.Context(), h.httpClient, PageVideoUploadParams{
+			GraphBaseURL:         h.cfg.Facebook.GraphBaseURL,
+			GraphAPIVersion:      h.cfg.Facebook.GraphAPIVersion,
+			PageID:               pageID,
+			AccessToken:          token,
+			VideoPath:            videoPath,
+			Title:                title,
+			Description:          description,
+			PublishNow:           publishNow,
+			ScheduledPublishTime: scheduledPublishTime,
+		})
+		if err != nil {
+			httpjson.Error(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		videoID = uploadRes.VideoID
+		videoState = uploadRes.VideoState
+		finishResp = uploadRes.Raw
 	} else {
-		finishPayload["video_state"] = "SCHEDULED"
-		finishPayload["scheduled_publish_time"] = scheduledPublishTime
-	}
+		reelsEndpoint := fmt.Sprintf("%s/%s/video_reels", h.fbGraphRoot(), url.PathEscape(pageID))
 
-	finishResp, status, err := h.fbDoJSON(r.Context(), http.MethodPost, reelsEndpoint, finishPayload)
-	if err != nil {
-		httpjson.Error(w, status, "Reel finish phase failed: "+err.Error())
-		return
+		startResp, status, err := h.fbDoJSON(r.Context(), http.MethodPost, reelsEndpoint, map[string]any{
+			"upload_phase": "start",
+			"access_token": token,
+		})
+		if err != nil {
+			httpjson.Error(w, status, "Reel start phase failed: "+err.Error())
+			return
+		}
+
+		videoID, _ = startResp["video_id"].(string)
+		uploadURL, _ := startResp["upload_url"].(string)
+		if videoID == "" || uploadURL == "" {
+			httpjson.Error(w, http.StatusBadGateway, "Facebook did not return video_id and upload_url.")
+			return
+		}
+
+		uploadReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, uploadURL, videoReader)
+		if err != nil {
+			httpjson.Error(w, http.StatusInternalServerError, "Failed to build Reel upload request: "+err.Error())
+			return
+		}
+		uploadReq.Header.Set("Authorization", "OAuth "+token)
+		uploadReq.Header.Set("offset", "0")
+		uploadReq.Header.Set("file_size", strconv.FormatInt(videoSize, 10))
+		uploadReq.Header.Set("Content-Type", "application/octet-stream")
+		uploadReq.ContentLength = videoSize
+
+		uploadResp, err := h.httpClient.Do(uploadReq)
+		if err != nil {
+			httpjson.Error(w, http.StatusBadGateway, "Reel binary upload failed: "+err.Error())
+			return
+		}
+		uploadBody, _ := io.ReadAll(io.LimitReader(uploadResp.Body, 2<<20))
+		_ = uploadResp.Body.Close()
+		if uploadResp.StatusCode < 200 || uploadResp.StatusCode >= 300 {
+			httpjson.Error(w, uploadResp.StatusCode, "Reel upload phase failed: "+parseFBGraphError(uploadBody, uploadResp.StatusCode))
+			return
+		}
+
+		finishPayload := map[string]any{
+			"upload_phase": "finish",
+			"video_id":     videoID,
+			"access_token": token,
+		}
+		if description != "" {
+			finishPayload["description"] = description
+		}
+		if publishNow {
+			videoState = "PUBLISHED"
+			finishPayload["video_state"] = videoState
+		} else {
+			videoState = "SCHEDULED"
+			finishPayload["video_state"] = videoState
+			finishPayload["scheduled_publish_time"] = scheduledPublishTime
+		}
+
+		finishResp, status, err = h.fbDoJSON(r.Context(), http.MethodPost, reelsEndpoint, finishPayload)
+		if err != nil {
+			httpjson.Error(w, status, "Reel finish phase failed: "+err.Error())
+			return
+		}
 	}
 
 	// Step 4 (optional): Upload custom preferred thumbnail via /{video_id}/thumbnails
@@ -743,10 +815,19 @@ func (h *Handler) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Requ
 			ScheduledUnix: scheduledPublishTime,
 		})
 	}
+	publishType := "reel"
 	action := "schedule_reel"
+	if publishAsVideo {
+		publishType = "video"
+		action = "schedule_video"
+	}
 	schedStr := ""
 	if publishNow {
-		action = "publish_reel"
+		if publishAsVideo {
+			action = "publish_video"
+		} else {
+			action = "publish_reel"
+		}
 	} else if scheduledPublishTime > 0 {
 		schedStr = time.Unix(scheduledPublishTime, 0).UTC().Format(time.RFC3339)
 	}
@@ -774,7 +855,8 @@ func (h *Handler) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Requ
 		"ok":                   true,
 		"videoId":              videoID,
 		"pageId":               pageID,
-		"videoState":           finishPayload["video_state"],
+		"publishType":          publishType,
+		"videoState":           videoState,
 		"scheduledPublishTime": scheduledPublishTime,
 		"thumbnailUploaded":    thumbnailUploaded,
 		"raw":                  finishResp,

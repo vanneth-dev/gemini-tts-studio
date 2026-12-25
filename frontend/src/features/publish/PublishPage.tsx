@@ -65,6 +65,7 @@ import {
   formatCaptionForPlatform,
   hasVideoChapters,
   parsePostTxt,
+  stripLeadingTitle,
 } from "./parsePostTxt";
 import { PublishQueuePanel } from "./PublishQueuePanel";
 import { BatchSchedulePanel } from "./BatchSchedulePanel";
@@ -520,7 +521,11 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
       const ov = overrides[plat];
       const effTitle = (ov?.title ?? "").trim() || title.trim();
       const rawCaption = (ov?.caption ?? "").trim() || caption.trim();
-      const effCaption = formatCaptionForPlatform(rawCaption, plat);
+      const formattedCaption = formatCaptionForPlatform(rawCaption, plat);
+      const effCaption =
+        plat === "facebook"
+          ? stripLeadingTitle(formattedCaption, effTitle)
+          : formattedCaption;
       const meta = PLATFORM_ORDER.find((p) => p.id === plat)!;
       const captionTooLong = effCaption.length > meta.charLimit;
       const titleTooLong = meta.titleLimit ? effTitle.length > meta.titleLimit : false;
@@ -670,7 +675,11 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
     const next: Record<string, PlatformOverride> = { ...overrides };
 
     for (const p of selectedPlatforms) {
-      const platCap = formatCaptionForPlatform(baseCap, p.id);
+      const formattedCap = formatCaptionForPlatform(baseCap, p.id);
+      const platCap =
+        p.id === "facebook"
+          ? stripLeadingTitle(formattedCap, baseTitle)
+          : formattedCap;
       if (p.id === "youtube") {
         let ytTitle = baseTitle;
         if (!ytTitle.toLowerCase().includes("#shorts") && ytTitle.length <= 92) {

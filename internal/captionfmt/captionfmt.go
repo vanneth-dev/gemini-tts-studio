@@ -26,18 +26,55 @@ var (
 
 	// Collapses 3+ consecutive newlines into a single blank line.
 	multiBlankLineRe = regexp.MustCompile(`\n{3,}`)
+
+	// Matches standalone engagement/comment/subscribe CTA lines (Khmer and English)
+	// that clutter Facebook captions.
+	engagementCTARe = regexp.MustCompile(`(?i)(?:ខមិន|ខំមិន|បញ្ចេញមតិ|ចែករំលែកខាងក្រោម|សរសេរខាងក្រោម|កុំភ្លេចចុច\s*(?:like|share|follow|subscribe)|comment\s+below|drop\s+a\s+comment|leave\s+a\s+comment|let\s+(?:me|us)\s+know\s+in\s+the\s+comments?|don'?t\s+forget\s+to\s+(?:like|subscribe|follow|share))`)
 )
 
-// FormatForPlatform adapts a caption for a target social platform.
-// YouTube keeps chapter headers and timestamps verbatim so YouTube can auto-generate chapters.
-// All other platforms (Facebook, TikTok, Instagram, Telegram, etc.) strip chapter headers and
-// timestamp lines cleanly so captions stay concise and readable.
 func FormatForPlatform(caption, platform string) string {
 	normalized := normalizeNewlines(caption)
-	if strings.EqualFold(strings.TrimSpace(platform), "youtube") {
+	p := strings.ToLower(strings.TrimSpace(platform))
+	if p == "youtube" {
 		return strings.TrimSpace(normalized)
 	}
-	return StripVideoChapters(normalized)
+	cleaned := StripVideoChapters(normalized)
+	if p == "facebook" {
+		cleaned = StripEngagementCTAs(cleaned)
+	}
+	return cleaned
+}
+
+func StripLeadingTitle(caption, title string) string {
+	normalized := strings.TrimSpace(normalizeNewlines(caption))
+	cleanTitle := strings.TrimSpace(title)
+	if normalized == "" || cleanTitle == "" {
+		return normalized
+	}
+	lines := strings.Split(normalized, "\n")
+	if strings.EqualFold(strings.TrimSpace(lines[0]), cleanTitle) {
+		return strings.TrimSpace(strings.Join(lines[1:], "\n"))
+	}
+	return normalized
+}
+
+func StripEngagementCTAs(caption string) string {
+	normalized := normalizeNewlines(caption)
+	if strings.TrimSpace(normalized) == "" {
+		return ""
+	}
+	lines := strings.Split(normalized, "\n")
+	var kept []string
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed != "" && len([]rune(trimmed)) <= 160 && !strings.HasPrefix(trimmed, "#") && engagementCTARe.MatchString(trimmed) {
+			continue
+		}
+		kept = append(kept, strings.TrimRight(line, " \t"))
+	}
+	joined := strings.Join(kept, "\n")
+	joined = multiBlankLineRe.ReplaceAllString(joined, "\n\n")
+	return strings.TrimSpace(joined)
 }
 
 // StripVideoChapters removes chapter section headers and timestamp lines from a caption,

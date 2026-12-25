@@ -18,6 +18,11 @@ import {
   type StudioProject,
 } from "../../shared/types/studio";
 import {
+  formatCaptionForPlatform,
+  parsePostTxt,
+  stripLeadingTitle,
+} from "../publish";
+import {
   ProjectVideoPicker,
   type VideoPickerSource,
 } from "../publish/ProjectVideoPicker";
@@ -125,7 +130,12 @@ export const FacebookPage: React.FC<FacebookPageProps> = ({ projects }) => {
       .then((r) => (r.ok ? r.text() : ""))
       .then((text) => {
         if (!cancelled && text.trim()) {
-          setReelCaption(text.trim());
+          const parsed = parsePostTxt(text, selectedSlug);
+          const cleaned = stripLeadingTitle(
+            formatCaptionForPlatform(parsed.caption, "facebook"),
+            parsed.title,
+          );
+          setReelCaption(cleaned);
         }
       })
       .catch(() => {});
@@ -214,10 +224,11 @@ export const FacebookPage: React.FC<FacebookPageProps> = ({ projects }) => {
             })();
 
       setLastVideoId(res.videoId);
+      const kindLabel = res.publishType === "video" ? "Facebook Video" : "Reel";
       setSuccessMsg(
         res.videoState === "PUBLISHED"
-          ? `Reel sent to Facebook for immediate publishing (Video ID: ${res.videoId}).`
-          : `Reel scheduled on Facebook for ${formatUnixTime(res.scheduledPublishTime)} (Video ID: ${res.videoId}).`,
+          ? `${kindLabel} sent to Facebook for immediate publishing (Video ID: ${res.videoId}).`
+          : `${kindLabel} scheduled on Facebook for ${formatUnixTime(res.scheduledPublishTime)} (Video ID: ${res.videoId}).`,
       );
       void refreshScheduledPosts();
     } catch (err) {
