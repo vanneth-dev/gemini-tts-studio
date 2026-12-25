@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -9,6 +9,7 @@ import {
   Loader2,
   Play,
   Plus,
+  RefreshCw,
   Trash2,
   XCircle,
 } from "lucide-react";
@@ -22,6 +23,10 @@ import {
   scheduleFacebookReelFromProject,
   type FacebookCredentialOverride,
 } from "../facebook/api";
+import {
+  getMMOUnscheduled,
+  type MMOUnscheduledProject,
+} from "../hub/api";
 import { scheduleYouTubeVideoFromProject } from "../youtube/api";
 import { parsePostTxt } from "./parsePostTxt";
 
@@ -84,19 +89,107 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
   const [dayGap, setDayGap] = useState<number>(1);
   const [items, setItems] = useState<BatchScheduleItem[]>([]);
   const [running, setRunning] = useState(false);
+  const [mmoVideos, setMmoVideos] = useState<MMOUnscheduledProject[]>([]);
+  const [showSkipped, setShowSkipped] = useState(false);
+  const [syncingPosted, setSyncingPosted] = useState(false);
+
+  const loadPostedStatus = useCallback(async () => {
+    setSyncingPosted(true);
+    try {
+      const res = await getMMOUnscheduled();
+      setMmoVideos(res.allVideos ?? res.projects ?? []);
+    } catch {
+      // Keep existing list if unavailable
+    } finally {
+      setSyncingPosted(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPostedStatus();
+  }, [loadPostedStatus]);
+
+  const postedInfoBySlug = useMemo(() => {
+    const map = new Map<string, MMOUnscheduledProject>();
+    for (const v of mmoVideos) {
+      map.set(v.slug, v);
+    }
+    return map;
+  }, [mmoVideos]);
+
+  const isPostedOnPlatform = useCallback(
+    (slug: string, targetPlatform: "facebook" | "youtube"): boolean => {
+      const info = postedInfoBySlug.get(slug);
+      if (!info?.postedPlatforms || info.postedPlatforms.length === 0) {
+        return false;
+      }
+      return info.postedPlatforms.some(
+        (p) => p.toLowerCase() === targetPlatform.toLowerCase(),
+      );
+    },
+    [postedInfoBySlug],
+  );
+
+  const { readyAllProjects, skippedAllProjects } = useMemo(() => {
+    const ready: StudioProject[] = [];
+    const skipped: Array<{
+      project: StudioProject;
+      status: string;
+      platforms: string[];
+    }> = [];
+    for (const p of projects) {
+      if (isPostedOnPlatform(p.slug, platform)) {
+        const info = postedInfoBySlug.get(p.slug);
+        skipped.push({
+          project: p,
+          status: info?.postedStatus || "posted",
+          platforms: info?.postedPlatforms ?? [platform],
+        });
+      } else {
+        ready.push(p);
+      }
+    }
+    return { readyAllProjects: ready, skippedAllProjects: skipped };
+  }, [projects, platform, isPostedOnPlatform, postedInfoBySlug]);
+
+  useEffect(() => {
+    setItems((prev) => {
+      const filtered = prev.filter(
+        (item) =>
+          item.status === "done" || !isPostedOnPlatform(item.slug, platform),
+      );
+      if (filtered.length === prev.length) return prev;
+      return filtered.map((item, idx) => ({
+        ...item,
+        scheduleDateTime: computeDayDateTime(
+          startDate,
+          postTime,
+          idx,
+          dayGap,
+          postTime2,
+        ),
+      }));
+    });
+  }, [platform, isPostedOnPlatform, startDate, postTime, dayGap, postTime2]);
 
   const seriesList = useMemo(() => {
     const set = new Set<string>();
-    projects.forEach((p) => {
+    readyAllProjects.forEach((p) => {
       if (p.series) set.add(p.series);
     });
     return Array.from(set).sort();
-  }, [projects]);
+  }, [readyAllProjects]);
+
+  useEffect(() => {
+    if (seriesFilter !== "all" && !seriesList.includes(seriesFilter)) {
+      setSeriesFilter("all");
+    }
+  }, [seriesFilter, seriesList]);
 
   const filteredProjects = useMemo(() => {
-    if (seriesFilter === "all") return projects;
-    return projects.filter((p) => p.series === seriesFilter);
-  }, [projects, seriesFilter]);
+    if (seriesFilter === "all") return readyAllProjects;
+    return readyAllProjects.filter((p) => p.series === seriesFilter);
+  }, [readyAllProjects, seriesFilter]);
 
   const recalcDates = (
     list: BatchScheduleItem[],
@@ -189,6 +282,14 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
     for (const item of items) {
       if (item.status === "done") continue;
 
+      if (isPostedOnPlatform(item.slug, platform)) {
+        updateItem(item.slug, {
+          status: "done",
+          resultNote: `Skipped (already posted on ${platform === "youtube" ? "YouTube" : "Facebook"})`,
+        });
+        continue;
+      }
+
       updateItem(item.slug, { status: "uploading", resultNote: "Uploading..." });
 
       try {
@@ -251,10 +352,12 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
     }
 
     setRunning(false);
+    await loadPostedStatus();
     onBatchFinished();
   };
 
   const pendingCount = items.filter((i) => i.status !== "done").length;
+  const platformLabel = platform === "youtube" ? "YouTube" : "Facebook";
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
@@ -263,22 +366,35 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
           <div>
             <h2 className="text-xs font-semibold text-[#14171F]">
-              1. Pick Videos ({filteredProjects.length})
+              1. Pick Videos ({filteredProjects.length} ready)
             </h2>
             <p className="text-[11px] text-[#6B7280]">
-              Click projects to add as Day 1, Day 2, Day 3...
+              Auto-skips videos already posted on {platformLabel}
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void addProjectsToBatch(filteredProjects)}
-            disabled={filteredProjects.length === 0}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE] text-[11px] font-medium disabled:opacity-50"
-          >
-            <Plus className="h-3 w-3" />
-            Add All Shown
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void loadPostedStatus()}
+              disabled={syncingPosted}
+              title="Refresh posted status"
+              className="p-1 rounded-[4px] border border-[#D1D5DB] bg-white text-[#525866] hover:bg-[#F3F4F6] disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-3 w-3 ${syncingPosted ? "animate-spin" : ""}`}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => void addProjectsToBatch(filteredProjects)}
+              disabled={filteredProjects.length === 0}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE] text-[11px] font-medium disabled:opacity-50"
+            >
+              <Plus className="h-3 w-3" />
+              Add All Shown
+            </button>
+          </div>
         </div>
 
         {seriesList.length > 0 && (
@@ -292,7 +408,7 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
                   : "bg-white text-[#525866] border-[#D1D5DB]"
               }`}
             >
-              All ({projects.length})
+              All ({readyAllProjects.length})
             </button>
             {seriesList.map((s) => (
               <button
@@ -311,59 +427,111 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
           </div>
         )}
 
-        <div className="space-y-1.5 max-h-[520px] overflow-y-auto pr-0.5">
-          {filteredProjects.map((p) => {
-            const addedIndex = items.findIndex((i) => i.slug === p.slug);
-            const isAdded = addedIndex >= 0;
-            return (
-              <button
-                key={p.slug}
-                type="button"
-                onClick={() =>
-                  isAdded ? removeItem(p.slug) : void addProjectsToBatch([p])
-                }
-                className={`w-full flex items-center gap-2.5 p-2 rounded-[4px] border text-left transition-colors ${
-                  isAdded
-                    ? "bg-[#EFF6FF] border-[#BFDBFE]"
-                    : "bg-[#F9FAFB] border-[#E5E7EB] hover:border-[#9CA3AF]"
-                }`}
-              >
-                {p.hasThumbnail && p.thumbnailUrl ? (
-                  <img
-                    src={p.thumbnailUrl}
-                    alt={p.slug}
-                    className="h-12 w-7 object-cover rounded-[3px] bg-[#0F1115] shrink-0 border border-[#D1D5DB]"
-                  />
-                ) : (
-                  <div className="h-12 w-7 rounded-[3px] bg-[#0F1115] shrink-0 flex items-center justify-center text-[#9CA3AF]">
-                    <ImageIcon className="h-3.5 w-3.5" />
-                  </div>
-                )}
+        {filteredProjects.length === 0 ? (
+          <div className="p-5 rounded-[4px] bg-[#F9FAFB] border border-[#E5E7EB] text-center text-xs text-[#6B7280]">
+            All rendered videos are already scheduled or posted on {platformLabel}.
+          </div>
+        ) : (
+          <div className="space-y-1.5 max-h-[520px] overflow-y-auto pr-0.5">
+            {filteredProjects.map((p) => {
+              const addedIndex = items.findIndex((i) => i.slug === p.slug);
+              const isAdded = addedIndex >= 0;
+              const info = postedInfoBySlug.get(p.slug);
+              const otherPosted = (info?.postedPlatforms ?? []).filter(
+                (pl) => pl.toLowerCase() !== platform,
+              );
+              return (
+                <button
+                  key={p.slug}
+                  type="button"
+                  onClick={() =>
+                    isAdded ? removeItem(p.slug) : void addProjectsToBatch([p])
+                  }
+                  className={`w-full flex items-center gap-2.5 p-2 rounded-[4px] border text-left transition-colors ${
+                    isAdded
+                      ? "bg-[#EFF6FF] border-[#BFDBFE]"
+                      : "bg-[#F9FAFB] border-[#E5E7EB] hover:border-[#9CA3AF]"
+                  }`}
+                >
+                  {p.hasThumbnail && p.thumbnailUrl ? (
+                    <img
+                      src={p.thumbnailUrl}
+                      alt={p.slug}
+                      className="h-12 w-7 object-cover rounded-[3px] bg-[#0F1115] shrink-0 border border-[#D1D5DB]"
+                    />
+                  ) : (
+                    <div className="h-12 w-7 rounded-[3px] bg-[#0F1115] shrink-0 flex items-center justify-center text-[#9CA3AF]">
+                      <ImageIcon className="h-3.5 w-3.5" />
+                    </div>
+                  )}
 
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-medium text-[#14171F] truncate">
-                    {p.slug}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-medium text-[#14171F] truncate">
+                      {p.slug}
+                    </div>
+                    <div className="text-[11px] text-[#6B7280] flex flex-wrap items-center gap-1.5 mt-0.5">
+                      <span className="font-mono">{formatBytes(p.sizeBytes)}</span>
+                      {p.hasPost && <span className="text-[#15803D]">· post.txt</span>}
+                      {p.hasThumbnail && <span className="text-[#1D4ED8]">· thumb</span>}
+                      {otherPosted.length > 0 && (
+                        <span className="px-1 py-0.5 rounded-[2px] bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] text-[10px] font-medium leading-none">
+                          Posted: {otherPosted.join(", ")}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-[11px] text-[#6B7280] flex items-center gap-1.5 mt-0.5">
-                    <span className="font-mono">{formatBytes(p.sizeBytes)}</span>
-                    {p.hasPost && <span className="text-[#15803D]">· post.txt</span>}
-                    {p.hasThumbnail && <span className="text-[#1D4ED8]">· thumb</span>}
-                  </div>
-                </div>
 
-                {isAdded ? (
-                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[3px] bg-[#1D4ED8] text-white shrink-0">
-                    {dayGap === 0
-                      ? `Day ${Math.floor(addedIndex / 2) + 1} · ${(addedIndex % 2) + 1}/2`
-                      : `Day ${addedIndex + 1}`}
-                  </span>
-                ) : (
-                  <Plus className="h-3.5 w-3.5 text-[#6B7280] shrink-0" />
-                )}
-              </button>
-            );
-          })}
-        </div>
+                  {isAdded ? (
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[3px] bg-[#1D4ED8] text-white shrink-0">
+                      {dayGap === 0
+                        ? `Day ${Math.floor(addedIndex / 2) + 1} · ${(addedIndex % 2) + 1}/2`
+                        : `Day ${addedIndex + 1}`}
+                    </span>
+                  ) : (
+                    <Plus className="h-3.5 w-3.5 text-[#6B7280] shrink-0" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {skippedAllProjects.length > 0 && (
+          <div className="pt-1 space-y-1.5 border-t border-[#F3F4F6]">
+            <button
+              type="button"
+              onClick={() => setShowSkipped((v) => !v)}
+              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#15803D] hover:underline"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              {skippedAllProjects.length} already posted on {platformLabel} (auto-skipped)
+              <span className="text-[#6B7280] font-normal">
+                {showSkipped ? "· Hide" : "· View"}
+              </span>
+            </button>
+
+            {showSkipped && (
+              <div className="max-h-40 overflow-y-auto rounded-[4px] border border-[#BBF7D0] bg-[#F0FDF4] divide-y divide-[#DCFCE7]">
+                {skippedAllProjects.map(({ project, status, platforms }) => (
+                  <div
+                    key={project.slug}
+                    className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]"
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-[#166534] truncate">
+                      <CheckCircle2 className="h-3 w-3 shrink-0" />
+                      <span className="truncate font-medium">
+                        {project.name || project.slug}
+                      </span>
+                    </span>
+                    <span className="shrink-0 px-1.5 py-0.5 rounded-[2px] bg-white border border-[#BBF7D0] text-[10px] font-medium text-[#166534] capitalize">
+                      {status} · {platforms.join(", ")}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* RIGHT: Day 1, Day 2, Day 3... Schedule Builder */}
@@ -396,7 +564,7 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
             )}
             {running
               ? "Scheduling..."
-              : `Schedule All ${pendingCount} on ${platform === "youtube" ? "YouTube" : "Facebook"}`}
+              : `Schedule All ${pendingCount} on ${platformLabel}`}
           </button>
         </div>
 

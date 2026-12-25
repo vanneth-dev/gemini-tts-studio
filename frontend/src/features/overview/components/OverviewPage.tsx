@@ -26,10 +26,6 @@ import {
 } from "lucide-react";
 import { PlatformIcon } from "../../../shared/components/PlatformIcon";
 import {
-  KpiValueSkeleton,
-  ListRowsSkeleton,
-} from "../../../shared/components/PageLoader";
-import {
   formatBytes,
   type AudioFileItem,
   type StudioConfig,
@@ -869,15 +865,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               </span>
               <ArrowUpRight className="h-3.5 w-3.5 text-[var(--studio-muted)] group-hover:text-[var(--studio-ink)] shrink-0" />
             </div>
-            {loading ? (
-              <KpiValueSkeleton className="mt-2 h-7 w-16" />
-            ) : (
-              <div
-                className={`mt-1.5 text-2xl font-semibold tracking-tight font-mono tabular-nums ${kpi.valueClass}`}
-              >
-                {kpi.value}
-              </div>
-            )}
+            <div
+              className={`mt-1.5 text-2xl font-semibold tracking-tight font-mono tabular-nums ${kpi.valueClass}`}
+            >
+              {kpi.value}
+            </div>
             <div className="mt-1 text-xs text-[var(--studio-muted)] truncate">
               {kpi.sub}
             </div>
@@ -1545,13 +1537,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             </button>
           </div>
 
-          {loading ? (
-            <ListRowsSkeleton
-              rows={4}
-              label="Syncing upcoming schedule..."
-              detail="YouTube & Facebook (ICT)"
-            />
-          ) : upcoming.length === 0 ? (
+          {upcoming.length === 0 ? (
             <div className="px-4 py-10 text-center space-y-2">
               <p className="text-xs text-[var(--studio-muted)]">
                 No upcoming posts scheduled yet.

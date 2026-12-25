@@ -7,60 +7,83 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
-	"gemini-tts-studio/go/internal/httpjson"
+	"gemini-tts-studio/go/internal/activity"
+	"gemini-tts-studio/go/internal/config"
+	"gemini-tts-studio/go/internal/crypto"
+	"gemini-tts-studio/go/internal/db"
+	"gemini-tts-studio/go/internal/facebook"
+	"gemini-tts-studio/go/internal/hub"
+	"gemini-tts-studio/go/internal/memory"
 	"gemini-tts-studio/go/internal/projects"
+	"gemini-tts-studio/go/internal/tts"
+	"gemini-tts-studio/go/internal/video"
+	"gemini-tts-studio/go/internal/youtube"
 )
 
 type Server struct {
-	cfg        AppConfig
-	memory     *MemoryStore
-	socialDB   *SocialDB
-	cipher     *TokenCipher
-	videoJobs  *VideoJobManager
-	projects   *projects.Handler
-	httpClient *http.Client
-
-	autoGenMu   sync.Mutex
-	autoGenLive AutoGenLiveState
+	cfg      config.AppConfig
+	activity *activity.Handler
+	memory   *memory.Handler
+	tts      *tts.Handler
+	video    *video.Handler
+	facebook *facebook.Handler
+	youtube  *youtube.Handler
+	hub      *hub.Handler
+	projects *projects.Handler
 }
 
-func New(cfg AppConfig) *Server {
-	db := newSocialDB(cfg.DBPath)
-	db.InitHubSchema()
-	db.InitResearchSchema()
-	db.InitActivitySchema()
-	srv := &Server{
-		cfg:       cfg,
-		memory:    newMemoryStore(cfg.MemoryPath),
-		socialDB:  db,
-		cipher:    newTokenCipher(cfg.StudioRoot),
-		videoJobs: newVideoJobManager(),
-		projects:  projects.NewHandler(filepath.Join("studio", "projects")),
-		httpClient: &http.Client{
-			Timeout: 5 * time.Minute,
-		},
+func New(cfg config.AppConfig) *Server {
+	socialDB := db.NewSocialDB(cfg.DBPath)
+	socialDB.InitHubSchema()
+	socialDB.InitResearchSchema()
+	socialDB.InitActivitySchema()
+
+	cipher := crypto.NewTokenCipher(cfg.StudioRoot)
+	memStore := memory.NewStore(cfg.MemoryPath)
+	httpClient := &http.Client{Timeout: 5 * time.Minute}
+
+	projHandler := projects.NewHandler(filepath.Join("studio", "projects"))
+	activityHandler := activity.NewHandler(cfg, socialDB)
+	memoryHandler := memory.NewHandler(cfg, memStore)
+	ttsHandler := tts.NewHandler(cfg, memStore, httpClient)
+	videoHandler := video.NewHandler(cfg, video.NewJobManager())
+	fbHandler := facebook.NewHandler(cfg, socialDB, cipher, projHandler, httpClient)
+	ytHandler := youtube.NewHandler(cfg, socialDB, cipher, projHandler, httpClient)
+	hubHandler := hub.NewHandler(cfg, socialDB, cipher, projHandler, videoHandler, fbHandler, ytHandler, httpClient)
+
+	hubHandler.SeedEnvDestinations()
+	hubHandler.ReencryptLegacyDestinations()
+	hubHandler.StartWorker()
+
+	return &Server{
+		cfg:      cfg,
+		activity: activityHandler,
+		memory:   memoryHandler,
+		tts:      ttsHandler,
+		video:    videoHandler,
+		facebook: fbHandler,
+		youtube:  ytHandler,
+		hub:      hubHandler,
+		projects: projHandler,
 	}
-	srv.seedEnvDestinations()
-	srv.reencryptLegacyDestinations()
-	srv.startCampaignWorker()
-	return srv
 }
 
 func (s *Server) Handler(webFS fs.FS) (http.Handler, error) {
-	webRoot, err := fs.Sub(webFS, "web")
-	if err != nil {
-		return nil, err
+	webRoot := webFS
+	if sub, err := fs.Sub(webFS, "web"); err == nil {
+		if _, statErr := fs.Stat(sub, "index.html"); statErr == nil {
+			webRoot = sub
+		}
 	}
 	mux := http.NewServeMux()
 	s.registerRoutes(mux, webRoot)
-	return s.withActivityLogging(mux), nil
+	return withLocalCORS(s.activity.WithLogging(mux)), nil
 }
 
 func Run(webFS fs.FS) {
-	cfg := loadConfig()
+	cfg := config.Load()
 	if err := os.MkdirAll(cfg.OutputDir, 0o755); err != nil {
 		log.Fatalf("failed to ensure output dir %s: %v", cfg.OutputDir, err)
 	}
@@ -87,12 +110,4 @@ func Run(webFS fs.FS) {
 	if err := http.ListenAndServe(addr, handler); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
-}
-
-func writeJSON(w http.ResponseWriter, status int, payload any) {
-	httpjson.Write(w, status, payload)
-}
-
-func writeError(w http.ResponseWriter, status int, msg string) {
-	httpjson.Error(w, status, msg)
 }

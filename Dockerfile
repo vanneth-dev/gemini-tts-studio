@@ -3,12 +3,12 @@ FROM golang:bookworm AS builder
 WORKDIR /src
 ENV GOTOOLCHAIN=auto
 COPY go.mod ./
-COPY main.go ./
+COPY cmd ./cmd
 COPY internal ./internal
 COPY web ./web
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/gemini-tts-studio .
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/gemini-tts-studio ./cmd/server
 
 FROM python:3.12-slim-bookworm
 RUN apt-get update \
