@@ -24,7 +24,9 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { AnimatedCounter } from "../../../shared/components/AnimatedCounter";
 import { PlatformIcon } from "../../../shared/components/PlatformIcon";
+import { SearchableSelect } from "../../../shared/components/SearchableSelect";
 import {
   formatBytes,
   type AudioFileItem,
@@ -195,6 +197,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const [bulkRunning, setBulkRunning] = useState(false);
 
   const [loading, setLoading] = useState(true);
+  const [countersReady, setCountersReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [checkingId, setCheckingId] = useState<string | null>(null);
@@ -321,6 +324,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       setError(err instanceof Error ? err.message : "Failed to load MMO Hub.");
     } finally {
       setLoading(false);
+      setCountersReady(true);
     }
   }, []);
 
@@ -704,7 +708,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         {notice ?? ""}
       </div>
 
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <header className="studio-fade-up flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-[var(--studio-ink)]">
             MMO Studio Overview
@@ -816,27 +820,43 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
       <section
         aria-label="Studio metrics"
-        className="studio-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--studio-border)] overflow-hidden"
+        className="studio-card studio-fade-up studio-delay-1 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--studio-border)] overflow-hidden"
       >
         {[
           {
             label: "Unscheduled MP4s",
             value: unscheduled.length,
-            sub: `${renderedVideos.length} rendered · ${files.length} voices`,
+            sub: (
+              <>
+                <AnimatedCounter value={renderedVideos.length} ready={countersReady} /> rendered ·{" "}
+                <AnimatedCounter value={files.length} ready={countersReady} /> voices
+              </>
+            ),
             valueClass: "text-[#4F46E5]",
             to: "/projects",
           },
           {
             label: "Scheduled Queue",
             value: stats.scheduledTotal,
-            sub: `${summary?.pendingApproval ?? 0} pending approval`,
+            sub: (
+              <>
+                <AnimatedCounter value={summary?.pendingApproval ?? 0} ready={countersReady} /> pending
+                approval
+              </>
+            ),
             valueClass: "text-[#0284C7]",
             to: "/calendar",
           },
           {
             label: "Published Today",
             value: stats.publishedToday,
-            sub: `${summary?.publishedJobs ?? 0} total · ${summary?.connectedPlatforms ?? 0} platforms`,
+            sub: (
+              <>
+                <AnimatedCounter value={summary?.publishedJobs ?? 0} ready={countersReady} /> total ·{" "}
+                <AnimatedCounter value={summary?.connectedPlatforms ?? 0} ready={countersReady} />{" "}
+                platforms
+              </>
+            ),
             valueClass: "text-[#059669]",
             to: "/analytics",
           },
@@ -844,11 +864,17 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             label: "Needs Attention",
             value: totalFailed,
             sub:
-              totalFailed > 0
-                ? "Click to inspect failed jobs"
-                : autoConfig?.autoGenEnabled
-                  ? `Autopilot ${autoConfig.autoGenDailyTarget || 1}/day`
-                  : "All queues healthy",
+              totalFailed > 0 ? (
+                "Click to inspect failed jobs"
+              ) : autoConfig?.autoGenEnabled ? (
+                <>
+                  Autopilot{" "}
+                  <AnimatedCounter value={autoConfig.autoGenDailyTarget || 1} ready={countersReady} />
+                  /day
+                </>
+              ) : (
+                "All queues healthy"
+              ),
             valueClass: totalFailed > 0 ? "text-[#E11D48]" : "text-[#D97706]",
             to: totalFailed > 0 ? "/publish?tab=queue" : "/automation",
           },
@@ -857,18 +883,18 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             key={kpi.label}
             type="button"
             onClick={() => navigate(kpi.to)}
-            className="group p-4 text-left hover:bg-[var(--studio-surface-subtle)] transition-colors"
+            className="group p-4 text-left hover:bg-[var(--studio-surface-subtle)] transition-all duration-200"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-[var(--studio-muted)]">
                 {kpi.label}
               </span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-[var(--studio-muted)] group-hover:text-[var(--studio-ink)] shrink-0" />
+              <ArrowUpRight className="h-3.5 w-3.5 text-[var(--studio-muted)] group-hover:text-[var(--studio-ink)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-200 shrink-0" />
             </div>
             <div
               className={`mt-1.5 text-2xl font-semibold tracking-tight font-mono tabular-nums ${kpi.valueClass}`}
             >
-              {kpi.value}
+              <AnimatedCounter value={kpi.value} ready={countersReady} />
             </div>
             <div className="mt-1 text-xs text-[var(--studio-muted)] truncate">
               {kpi.sub}
@@ -878,7 +904,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       </section>
 
       <section
-        className={`grid grid-cols-1 lg:grid-cols-12 gap-5 ${bulkListExpanded ? "items-start" : "items-stretch"}`}
+        className={`studio-fade-up studio-delay-2 grid grid-cols-1 lg:grid-cols-12 gap-5 ${bulkListExpanded ? "items-start" : "items-stretch"}`}
       >
         <div className="lg:col-span-5 studio-card flex flex-col justify-between">
           <div className="p-4 space-y-4">
@@ -1000,7 +1026,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 </p>
               </div>
               <span className="px-2 py-0.5 rounded-[2px] bg-[var(--studio-accent-soft)] border border-[#BFDBFE] text-[var(--studio-accent)] text-xs font-mono font-semibold tabular-nums shrink-0">
-                {unscheduled.length} ready
+                <AnimatedCounter value={unscheduled.length} ready={countersReady} /> ready
               </span>
             </div>
 
@@ -1097,20 +1123,26 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      aria-label="Select YouTube playlist"
+                    <SearchableSelect
                       value={bulkPlaylistId}
-                      onChange={(e) => setBulkPlaylistId(e.target.value)}
-                      className="flex-1 min-w-[200px] h-8 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
-                    >
-                      <option value="">No playlist (upload only)</option>
-                      {ytPlaylists.map((pl) => (
-                        <option key={pl.id} value={pl.id}>
-                          {pl.title} ({pl.itemCount} video
-                          {pl.itemCount === 1 ? "" : "s"} · {pl.privacyStatus})
-                        </option>
-                      ))}
-                    </select>
+                      onChange={setBulkPlaylistId}
+                      placeholder="No playlist (upload only)"
+                      searchPlaceholder="Search YouTube playlists..."
+                      className="flex-1 min-w-[220px]"
+                      options={[
+                        {
+                          value: "",
+                          label: "No playlist (upload only)",
+                          description: "Upload directly without adding to a playlist",
+                        },
+                        ...ytPlaylists.map((pl) => ({
+                          value: pl.id,
+                          label: pl.title,
+                          description: `${pl.itemCount} video${pl.itemCount === 1 ? "" : "s"} · ${pl.privacyStatus}`,
+                          thumbnailUrl: pl.thumbnailUrl || undefined,
+                        })),
+                      ]}
+                    />
                   </div>
 
                   {showCreatePlaylist && (
@@ -1517,7 +1549,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         </div>
       </section>
 
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <section className="studio-fade-up studio-delay-3 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-7 studio-card overflow-hidden">
           <div className="px-4 py-3 flex items-center justify-between border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)]">
             <div>
@@ -1704,11 +1736,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         </div>
       </section>
 
-      <section className="space-y-3">
+      <section className="studio-fade-up studio-delay-4 space-y-3">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-sm font-semibold text-[var(--studio-ink)]">
-              Ready Videos ({renderedVideos.length})
+              Ready Videos (<AnimatedCounter value={renderedVideos.length} ready={countersReady} />)
             </h2>
             <p className="text-xs text-[var(--studio-muted)]">
               Jump directly to publish with caption and cover thumbnail
@@ -1734,7 +1766,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             {renderedVideos.slice(0, 6).map((project) => (
               <article
                 key={project.slug}
-                className="studio-card overflow-hidden flex flex-col"
+                className="studio-card overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--studio-border-strong)] hover:shadow-sm"
               >
                 <button
                   type="button"
@@ -1745,7 +1777,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                     <img
                       src={project.thumbnailUrl}
                       alt={project.name || project.slug}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-[#A1A1AA]">
