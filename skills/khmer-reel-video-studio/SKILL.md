@@ -61,7 +61,20 @@ Do **not** blindly force one AI model on every task. Before generating, execute 
 
 ## 3. Guided Mode (2 Choices → Auto-All) & Project Conventions
 
-- **Paths:** Set `STUDIO` to the studio root (ancestor containing `go.mod` and `skills/khmer-reel-video-studio/`) and `SKILL=$STUDIO/skills/khmer-reel-video-studio`. Create new projects in `$STUDIO/studio/projects/<topic-slug>/` (`assets/`, `timings.json`, `output/`). Share learnings in `$STUDIO/.video-template/`.
+- **Paths & Smart Parent/Child Folder Structure:** Set `STUDIO` to the studio root (ancestor containing `go.mod` and `skills/khmer-reel-video-studio/`) and `SKILL=$STUDIO/skills/khmer-reel-video-studio`. Share learnings in `$STUDIO/.video-template/`.
+  - **Mandatory 2-Level `<parent>/<child>` Layout:** Always place every project inside a clean parent category/series folder: `$STUDIO/studio/projects/<parent>/<topic-slug>/` (`assets/`, `timings.json`, `output/`). **Never** leave new video projects flat at the root of `studio/projects/` and **never** delete `studio/projects/go.mod`.
+  - **Smart Auto-Routing (Reuse Existing Parent First, Create If New):** Before creating a project, inspect existing parent folders in `$STUDIO/studio/projects/` or run:
+    ```sh
+    python3 "$SKILL/scripts/organize_project.py" --resolve-path --slug "<topic-slug>" --topic "<topic>" --style "<style>"
+    ```
+    Reuse an existing parent folder when the topic matches (e.g., C++ videos → `c++/<topic-slug>/`, developer tools/student packs/IDE guides → `dev-tools/<topic-slug>/`, 2D/3D dev comedy skits & relatable dev stories → `dev-comedy/<topic-slug>/`), or auto-create a clean lowercase kebab-case parent folder when starting a new series/category (e.g., `python/`, `go/`, `docker/`, `git/`, `web-dev/`, `ai-tools/`, `khmer-stories/`).
+  - **Smart Move & Clean on Generate:** If a project was created flat at `studio/projects/<slug>/` or in the wrong parent folder, automatically move it into `<parent>/<slug>/`, sync `project_slug` in `studio/studio.db`, and strip any leftover `output/tmp*/` directories via:
+    ```sh
+    python3 "$SKILL/scripts/organize_project.py" --move "<slug>" --topic "<topic>" --style "<style>"
+    # or clean & organize all flat projects at once:
+    python3 "$SKILL/scripts/organize_project.py" --auto
+    ```
+  - **Clean `output/` Gate:** `output/` inside each child project must contain ONLY final deliverables (`reel.mp4` or `video.mp4`, `thumbnail.png`, `captions.srt`, `post.txt`) — never temp render dirs (`tmp*`).
 - **Revision Clock Rule:** Keep one locked narration source (`assets/audio/voice.wav`). Any audio retake/trim requires re-running alignment, scene triggers, captions, mix, and export; visual-only edits keep the locked clock.
 - **Guided Mode (Skip if Style & Topic Are Already Given):**
   1. **Choice 1 — Pick Style:** Ask `បងចង់ធ្វើវីដេអូ Style ណាថ្ងៃនេះ?` and offer the **9 Signature Creative Styles** (plus Voice-Only).

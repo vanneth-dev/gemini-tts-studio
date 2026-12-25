@@ -131,14 +131,8 @@ func (h *Handler) StartJob(req VideoGenRequest) (*VideoJob, error) {
 		return nil, fmt.Errorf("no local coding agent (agy, codex, or claude) installed for full video generation")
 	}
 
-	slug := tts.SanitizeBaseName(req.ProjectName)
-	if slug == "" {
-		slug = tts.SanitizeBaseName(req.SourceBaseName)
-	}
-	if slug == "" {
-		slug = "video_" + time.Now().Format("20060102_150405")
-	}
-	projectDir := filepath.Join(h.cfg.VideoOutputDir, slug)
+	parent, slug := resolveProjectParentAndSlug(h.cfg.VideoOutputDir, req)
+	projectDir := filepath.Join(h.cfg.VideoOutputDir, parent, slug)
 	if err := os.MkdirAll(projectDir, 0o755); err != nil {
 		return nil, fmt.Errorf("failed to create project folder: %w", err)
 	}
