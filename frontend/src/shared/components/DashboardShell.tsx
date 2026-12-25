@@ -202,9 +202,9 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           className="flex items-center gap-2 text-left min-w-0"
         >
           <img
-            src="/favicon.svg"
-            alt=""
-            className="h-6 w-6 rounded-[3px] shrink-0 border border-[var(--studio-border)]"
+            src="/logo.png"
+            alt="Khmer Reel Studio"
+            className="h-7 w-7 rounded-[6px] shrink-0 object-cover border border-[var(--studio-border)] shadow-xs"
           />
           <div className="min-w-0">
             <div className="text-[13px] font-semibold tracking-tight text-[var(--studio-ink)] truncate">
