@@ -134,3 +134,11 @@ Between stops, decide with the references and keep going.
 - Music very low; no sound effect that sounds like a voice.
 - What the user approved is not touched again. At most two rounds per piece, and only for serious faults.
 - Study a style by measuring it; never copy another channel's scripts, characters, shots, frames, voices or sounds.
+- **Direct-Post `output/post.txt` Format (Mandatory for Khmer Reel Studio `/publish`):** Always write **ONLY 1 final, ready-to-publish post** in `output/post.txt` using the exact 4-field schema parsed by `/publish` (`TITLE:`, `TAGS:`, `FIRST_COMMENT:`, `CAPTION:`). **NEVER** include `=== FACEBOOK REELS / TIKTOK ===`, `=== YOUTUBE SHORTS ===`, `=== PINNED COMMENT ===`, multiple options, or extra labels that force the user to manually delete text before posting:
+  ```text
+  TITLE: <1 final clear, natural Khmer/English title, <= 90 chars>
+  TAGS: tag1, tag2, tag3, shorts
+  FIRST_COMMENT: <1 short natural pinned/first comment, or leave blank>
+  CAPTION:
+  <1 final clean, human-written Khmer/English caption (2–3 short lines + 3–5 hashtags)>
+  ```
