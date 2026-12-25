@@ -3,7 +3,7 @@
 Local 2D stickman & **Story Stick-Cartoon** (*Timeless Moments* style) renderer using Python 3 + Pillow + NumPy + FFmpeg + macOS CoreText Khmer shaping (`scripts/render_text_macos.swift`).
 
 ## Styles
-- **`story` (Default):** Big round ivory faces, thick charcoal outlines, expressive eyes/brows, hair (`bob`, `bun`, `curly`, `spiky`, `short`), colored outfits, thin stick limbs, illustrated `bg_image` backdrops, bold outlined Khmer/English captions.
+- **`story` (Default):** Big round ivory faces, thick charcoal outlines, expressive eyes/brows, clean minimalist hair/headwear (default to `short`, `bun`, `bald`, `bob`, or `hair: null` + `accessory: "cap"` — avoid `spiky`/`curly` unless explicitly requested), colored outfits, thin stick limbs, illustrated `bg_image` backdrops, bold outlined Khmer/English captions.
 - **`classic`:** Clean whiteboard / dark / notebook line-drawn stickman.
 
 ## Workflow (Inside `khmer-reel-video-studio` Auto-All)

@@ -35,7 +35,7 @@
 | `ease` | `"ease_in_out"`, `"linear"`, `"ease_out"`, `"ease_in"`, `"ease_out_back"` |
 | `facing` | `"right"` (default) or `"left"` |
 | `outfit` | Outfit color for `story` style (`burgundy`, `crimson`, `orange`, `navy`, `blue`, `teal`, `green`, `purple`, `amber`, `brown`, or `#HEX`) |
-| `hair` | `null`, `"bob"`, `"bun"`, `"curly"`, `"spiky"`, `"short"`, `"bald"` |
+| `hair` | Recommended minimalist defaults: `"short"`, `"bun"`, `"bald"`, `"bob"`, or `null` paired with `"accessory": "cap"` (supported legacy options: `"curly"`, `"spiky"` — avoid by default as jagged/bumpy vector hair clashes with clean circle heads) |
 | `hair_color` | Hair color (`black`, `brown`, `blonde`, `orange`, `red`, `gray`, or `#HEX`) |
 | `skin` | Face fill color (default warm ivory `#FCF3E8`) |
 | `accessory` | `null`, `"glasses"`, `"cap"`, `"tie"`, `"krama"`, `"crown"`, `"headband"` |

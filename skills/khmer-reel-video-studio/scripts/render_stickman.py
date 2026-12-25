@@ -548,6 +548,7 @@ def draw_hair(
             )
 
 
+
 def draw_character(
     draw: ImageDraw.ImageDraw,
     x: float,
