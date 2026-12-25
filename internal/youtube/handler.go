@@ -157,6 +157,70 @@ func (h *Handler) uploadYouTubeThumbnail(ctx context.Context, videoID, token, fi
 	return nil
 }
 
+func detectSRTLanguage(srtBytes []byte) (langCode, trackName string) {
+	for _, r := range string(srtBytes) {
+		if r >= 0x1780 && r <= 0x17FF {
+			return "km", "Khmer"
+		}
+	}
+	return "en", "English"
+}
+
+// UploadCaptions uploads an SRT subtitle track to a YouTube video via captions.insert (multipart/related).
+// Requires the https://www.googleapis.com/auth/youtube.force-ssl OAuth scope.
+func (h *Handler) UploadCaptions(ctx context.Context, videoID, accessToken string, srtBytes []byte) error {
+	if strings.TrimSpace(videoID) == "" || len(bytes.TrimSpace(srtBytes)) == 0 {
+		return nil
+	}
+	lang, name := detectSRTLanguage(srtBytes)
+	metaJSON, err := json.Marshal(map[string]any{
+		"snippet": map[string]any{
+			"videoId":  videoID,
+			"language": lang,
+			"name":     name,
+			"isDraft":  false,
+		},
+	})
+	if err != nil {
+		return err
+	}
+
+	var randBuf [16]byte
+	_, _ = rand.Read(randBuf[:])
+	boundary := "yt_captions_srt_" + hex.EncodeToString(randBuf[:])
+
+	var body bytes.Buffer
+	fmt.Fprintf(&body, "--%s\r\n", boundary)
+	body.WriteString("Content-Type: application/json; charset=UTF-8\r\n\r\n")
+	body.Write(metaJSON)
+	body.WriteString("\r\n")
+	fmt.Fprintf(&body, "--%s\r\n", boundary)
+	body.WriteString("Content-Type: application/octet-stream\r\n\r\n")
+	body.Write(srtBytes)
+	fmt.Fprintf(&body, "\r\n--%s--\r\n", boundary)
+
+	endpoint := h.APIBase() + "/upload/youtube/v3/captions?uploadType=multipart&part=snippet&sync=false"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, &body)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+accessToken)
+	req.Header.Set("Content-Type", "multipart/related; boundary="+boundary)
+	req.ContentLength = int64(body.Len())
+
+	resp, err := h.httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("%s", ParseError(respBody, resp.StatusCode))
+	}
+	return nil
+}
+
 func (h *Handler) postYouTubeComment(ctx context.Context, videoID, token, text string) (string, error) {
 	payload, err := json.Marshal(map[string]any{
 		"snippet": map[string]any{
@@ -766,6 +830,16 @@ func (h *Handler) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
+	// Auto-load project's output/captions.srt if present
+	var captionsBytes []byte
+	if projectSlug != "" {
+		if srtPath, ok := h.projects.ResolveCaptionsPath(projectSlug); ok {
+			if data, err := os.ReadFile(srtPath); err == nil && len(bytes.TrimSpace(data)) > 0 {
+				captionsBytes = data
+			}
+		}
+	}
+
 	if title == "" {
 		httpjson.Error(w, http.StatusBadRequest, "Video title is required.")
 		return
@@ -892,18 +966,21 @@ func (h *Handler) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
-	// Step 4 (optional): Post first comment via commentThreads.insert (YouTube API does not support auto-pin)
-	firstCommentID := ""
-	firstCommentWarning := ""
-	if firstComment != "" && videoID != "" {
-		if !publishNow || statusObj["privacyStatus"] == "private" {
-			firstCommentWarning = "YouTube blocks comments on private/scheduled videos until published; post & pin manually once live."
-		} else if cid, cErr := h.postYouTubeComment(r.Context(), videoID, token, firstComment); cErr != nil {
-			firstCommentWarning = cErr.Error()
+	// Step 3b (optional): Upload SRT closed captions via /upload/youtube/v3/captions
+	captionsUploaded := false
+	captionsWarning := ""
+	if len(captionsBytes) > 0 && videoID != "" {
+		if err := h.UploadCaptions(r.Context(), videoID, token, captionsBytes); err != nil {
+			captionsWarning = err.Error()
 		} else {
-			firstCommentID = cid
+			captionsUploaded = true
 		}
 	}
+
+	// Step 4: First comment is kept in post.txt for manual copy/paste and skipped on publish.
+	_ = firstComment
+	firstCommentID := ""
+	firstCommentWarning := ""
 
 	pubAtStr, _ := statusObj["publishAt"].(string)
 	privStr, _ := statusObj["privacyStatus"].(string)
@@ -955,6 +1032,11 @@ func (h *Handler) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Requ
 	if thumbnailWarning != "" {
 		detailParts = append(detailParts, "thumb: "+thumbnailWarning)
 	}
+	if captionsUploaded {
+		detailParts = append(detailParts, "cc: uploaded")
+	} else if captionsWarning != "" {
+		detailParts = append(detailParts, "cc: "+captionsWarning)
+	}
 	if firstCommentWarning != "" {
 		detailParts = append(detailParts, "comment: "+firstCommentWarning)
 	}
@@ -980,10 +1062,14 @@ func (h *Handler) handleYouTubeScheduleVideo(w http.ResponseWriter, r *http.Requ
 		"privacyStatus":     statusObj["privacyStatus"],
 		"publishAt":         statusObj["publishAt"],
 		"thumbnailUploaded": thumbnailUploaded,
+		"captionsUploaded":  captionsUploaded,
 		"raw":               uploaded,
 	}
 	if thumbnailWarning != "" {
 		respObj["thumbnailWarning"] = thumbnailWarning
+	}
+	if captionsWarning != "" {
+		respObj["captionsWarning"] = captionsWarning
 	}
 	if firstCommentID != "" {
 		respObj["firstCommentId"] = firstCommentID

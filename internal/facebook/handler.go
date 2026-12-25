@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"gemini-tts-studio/go/internal/captionfmt"
 	"gemini-tts-studio/go/internal/config"
 	"gemini-tts-studio/go/internal/crypto"
 	"gemini-tts-studio/go/internal/db"
@@ -416,7 +417,7 @@ func (h *Handler) handleFacebookSchedulePost(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	req.Message = strings.TrimSpace(req.Message)
+	req.Message = captionfmt.FormatForPlatform(req.Message, "facebook")
 	req.Link = strings.TrimSpace(req.Link)
 	if req.Message == "" && req.Link == "" {
 		httpjson.Error(w, http.StatusBadRequest, "Either message or link is required.")
@@ -452,18 +453,10 @@ func (h *Handler) handleFacebookSchedulePost(w http.ResponseWriter, r *http.Requ
 	}
 
 	postID, _ := result["id"].(string)
-	firstComment := strings.TrimSpace(req.FirstComment)
+	// First comment is kept in post.txt for manual copy/paste and skipped on publish.
+	_ = req.FirstComment
 	firstCommentID := ""
 	firstCommentWarning := ""
-	if firstComment != "" && postID != "" {
-		if !req.PublishNow {
-			firstCommentWarning = "Facebook blocks API comments on unpublished scheduled posts; post & pin manually once live."
-		} else if cid, cErr := h.postFacebookComment(r.Context(), postID, token, firstComment); cErr != nil {
-			firstCommentWarning = cErr.Error()
-		} else {
-			firstCommentID = cid
-		}
-	}
 
 	if !req.PublishNow && postID != "" {
 		_ = h.socialDB.UpsertCacheItem(db.CachedSocialItem{
@@ -633,6 +626,7 @@ func (h *Handler) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Requ
 	if cleanup != nil {
 		defer cleanup()
 	}
+	description = captionfmt.FormatForPlatform(description, "facebook")
 
 	// Load project's output/thumbnail.png automatically if enabled and no custom upload was given
 	if useThumbnail && len(thumbBytes) == 0 && projectSlug != "" {
@@ -733,18 +727,10 @@ func (h *Handler) handleFacebookScheduleReel(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
-	// Step 5 (optional): Post first comment on published Reel (Facebook Graph API does not support auto-pin)
+	// Step 5: First comment is kept in post.txt for manual copy/paste and skipped on publish.
+	_ = firstComment
 	firstCommentID := ""
 	firstCommentWarning := ""
-	if firstComment != "" && videoID != "" {
-		if !publishNow {
-			firstCommentWarning = "Facebook blocks API comments on unpublished scheduled Reels; post & pin manually once live."
-		} else if cid, cErr := h.postFacebookComment(r.Context(), videoID, token, firstComment); cErr != nil {
-			firstCommentWarning = cErr.Error()
-		} else {
-			firstCommentID = cid
-		}
-	}
 
 	if !publishNow && videoID != "" {
 		_ = h.socialDB.UpsertCacheItem(db.CachedSocialItem{

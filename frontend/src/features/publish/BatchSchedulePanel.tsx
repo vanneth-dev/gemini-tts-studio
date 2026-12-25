@@ -28,7 +28,7 @@ import {
   type MMOUnscheduledProject,
 } from "../hub/api";
 import { scheduleYouTubeVideoFromProject } from "../youtube/api";
-import { parsePostTxt } from "./parsePostTxt";
+import { formatCaptionForPlatform, parsePostTxt } from "./parsePostTxt";
 
 export interface BatchScheduleItem {
   slug: string;
@@ -226,7 +226,7 @@ export const BatchSchedulePanel: React.FC<BatchSchedulePanelProps> = ({
           project: proj,
           title: parsed.title,
           tags: parsed.tags,
-          caption: parsed.caption,
+          caption: formatCaptionForPlatform(parsed.caption, platform),
           useThumbnail: proj.hasThumbnail,
           scheduleDateTime: "",
           status: "pending" as const,

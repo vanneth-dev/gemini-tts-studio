@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Copy,
   Film,
   Hash,
   Image as ImageIcon,
@@ -60,7 +61,11 @@ import {
 } from "../youtube/api";
 import { YouTubePlaylistsModal } from "../youtube/YouTubePlaylistsModal";
 import { PlaylistPicker } from "../hub/PlaylistPicker";
-import { parsePostTxt } from "./parsePostTxt";
+import {
+  formatCaptionForPlatform,
+  hasVideoChapters,
+  parsePostTxt,
+} from "./parsePostTxt";
 import { PublishQueuePanel } from "./PublishQueuePanel";
 import { BatchSchedulePanel } from "./BatchSchedulePanel";
 
@@ -244,6 +249,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [playlistsModalOpen, setPlaylistsModalOpen] = useState(false);
   const skipNextPostTxtRef = useRef(false);
+  const userPickedVideoRef = useRef(false);
 
   useEffect(() => {
     if (!pendingAction) return;
@@ -376,17 +382,37 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
     return set;
   }, [postedBySlug, connectedPlatforms]);
 
+  const activeCampaignSlugs = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of campaigns) {
+      if (c.status === "canceled") continue;
+      const hasLiveOrSched = c.jobs.some(
+        (j) => j.status === "published" || j.status === "scheduled_remote" || j.status === "queued" || j.status === "publishing",
+      );
+      if (hasLiveOrSched) set.add(c.projectSlug);
+    }
+    return set;
+  }, [campaigns]);
+
   useEffect(() => {
-    if (!selectedSlug && videoProjects.length > 0) {
-      const urlSlug = searchParams.get("project");
-      if (urlSlug && videoProjects.some((p) => p.slug === urlSlug)) {
-        setSelectedSlug(urlSlug);
-      } else {
-        const firstUnposted = videoProjects.find((p) => !fullyPostedSlugs.has(p.slug));
-        setSelectedSlug((firstUnposted ?? videoProjects[0]).slug);
+    if (videoProjects.length === 0) return;
+    const urlSlug = searchParams.get("project");
+    if (!selectedSlug && urlSlug && videoProjects.some((p) => p.slug === urlSlug)) {
+      userPickedVideoRef.current = true;
+      setSelectedSlug(urlSlug);
+      return;
+    }
+    // While user hasn't manually picked a video, default to the latest unposted/unscheduled video
+    if (!userPickedVideoRef.current) {
+      const isPosted = (slug: string) =>
+        fullyPostedSlugs.has(slug) || activeCampaignSlugs.has(slug);
+      const firstUnposted = videoProjects.find((p) => !isPosted(p.slug));
+      const preferred = (firstUnposted ?? videoProjects[0]).slug;
+      if (!selectedSlug || (!loadingData && isPosted(selectedSlug) && preferred !== selectedSlug)) {
+        setSelectedSlug(preferred);
       }
     }
-  }, [videoProjects, selectedSlug, searchParams, fullyPostedSlugs]);
+  }, [videoProjects, selectedSlug, searchParams, fullyPostedSlugs, activeCampaignSlugs, loadingData]);
 
   const selectedProject = useMemo(
     () => videoProjects.find((p) => p.slug === selectedSlug) ?? null,
@@ -493,7 +519,8 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
     (plat: SocialPlatform) => {
       const ov = overrides[plat];
       const effTitle = (ov?.title ?? "").trim() || title.trim();
-      const effCaption = (ov?.caption ?? "").trim() || caption.trim();
+      const rawCaption = (ov?.caption ?? "").trim() || caption.trim();
+      const effCaption = formatCaptionForPlatform(rawCaption, plat);
       const meta = PLATFORM_ORDER.find((p) => p.id === plat)!;
       const captionTooLong = effCaption.length > meta.charLimit;
       const titleTooLong = meta.titleLimit ? effTitle.length > meta.titleLimit : false;
@@ -534,6 +561,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
     const destSet = new Set(selectedDestIds);
     const hardConflicts: string[] = [];
     const softConflicts: string[] = [];
+    const coveredDestIds = new Set<string>();
 
     for (const c of campaigns) {
       if (c.status === "canceled" || c.projectSlug !== selectedSlug) continue;
@@ -541,6 +569,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
         (j) => destSet.has(j.destinationId) && j.status !== "canceled" && j.status !== "failed",
       );
       if (overlappingJobs.length === 0) continue;
+      for (const j of overlappingJobs) coveredDestIds.add(j.destinationId);
 
       const cTs = c.scheduledAt ? new Date(c.scheduledAt).getTime() : new Date(c.createdAt).getTime();
       const nearSameTime =
@@ -553,9 +582,9 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
       const desc = `${names} (${when})`;
 
       if (nearSameTime && (c.status === "pending" || c.status === "running")) {
-        hardConflicts.push(desc);
+        if (!hardConflicts.includes(desc)) hardConflicts.push(desc);
       } else {
-        softConflicts.push(desc);
+        if (!softConflicts.includes(desc)) softConflicts.push(desc);
       }
     }
 
@@ -563,11 +592,15 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
     if (postedInfo && postedInfo.platforms.length > 0) {
       const postedPlatSet = new Set(postedInfo.platforms.map((p) => p.toLowerCase()));
       const matchedDests = destinations.filter(
-        (d) => destSet.has(d.id) && postedPlatSet.has(d.platform.toLowerCase()),
+        (d) =>
+          destSet.has(d.id) &&
+          !coveredDestIds.has(d.id) &&
+          postedPlatSet.has(d.platform.toLowerCase()),
       );
       if (matchedDests.length > 0) {
         const names = matchedDests.map((d) => d.name).join(", ");
-        const desc = `${names} (already ${postedInfo.status} on ${postedInfo.platforms.join(", ")})`;
+        const plats = Array.from(new Set(matchedDests.map((d) => d.platform))).join(", ");
+        const desc = `${names} (already ${postedInfo.status} on ${plats})`;
         if (!softConflicts.includes(desc) && !hardConflicts.includes(desc)) {
           softConflicts.push(desc);
         }
@@ -637,6 +670,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
     const next: Record<string, PlatformOverride> = { ...overrides };
 
     for (const p of selectedPlatforms) {
+      const platCap = formatCaptionForPlatform(baseCap, p.id);
       if (p.id === "youtube") {
         let ytTitle = baseTitle;
         if (!ytTitle.toLowerCase().includes("#shorts") && ytTitle.length <= 92) {
@@ -646,23 +680,23 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
         next.youtube = {
           ...next.youtube,
           title: ytTitle,
-          caption: baseCap.slice(0, 5000),
+          caption: platCap.slice(0, 5000),
         };
       } else if (p.id === "telegram") {
         const tgCap =
-          baseCap.length > 1024 ? baseCap.slice(0, 1020).trim() + "..." : baseCap;
+          platCap.length > 1024 ? platCap.slice(0, 1020).trim() + "..." : platCap;
         next.telegram = { ...next.telegram, caption: tgCap };
       } else if (p.id === "tiktok" || p.id === "instagram") {
         const shortCap =
-          baseCap.length > 2200 ? baseCap.slice(0, 2196).trim() + "..." : baseCap;
+          platCap.length > 2200 ? platCap.slice(0, 2196).trim() + "..." : platCap;
         next[p.id] = { ...next[p.id], caption: shortCap };
       } else if (p.id === "facebook") {
-        next.facebook = { ...next.facebook, caption: baseCap };
+        next.facebook = { ...next.facebook, caption: platCap };
       }
     }
 
     setOverrides(next);
-    showNotice("Adapted titles and captions to each selected platform's limits.");
+    showNotice("Adapted titles & captions (chapters kept for YouTube, stripped for other platforms).");
   };
 
   const handleSuggestAIHashtags = async () => {
@@ -743,6 +777,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
   const handleRestoreDraft = () => {
     if (!savedDraft) return;
     skipNextPostTxtRef.current = true;
+    userPickedVideoRef.current = true;
     setSelectedSlug(savedDraft.projectSlug);
     setSelectedDestIds(savedDraft.selectedDestIds);
     setTitle(savedDraft.title);
@@ -1261,6 +1296,7 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                               key={proj.slug}
                               type="button"
                               onClick={() => {
+                                userPickedVideoRef.current = true;
                                 setSelectedSlug(proj.slug);
                                 setVideoPickerOpen(false);
                               }}
@@ -1578,21 +1614,44 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                         placeholder="Write your Khmer / English caption and call to action..."
                         className="w-full px-3 py-2 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)] leading-relaxed"
                       />
+                      {hasVideoChapters(caption) && (
+                        <p className="mt-1 text-[11px] text-[var(--studio-muted)]">
+                          Smart chapters active: YouTube keeps timestamps; Facebook, TikTok, Instagram &amp; Telegram auto-strip chapter lines on publish.
+                        </p>
+                      )}
                     </label>
 
-                    <label className="block">
+                    <div className="block">
                       <span className="text-xs font-medium text-[var(--studio-secondary)] block mb-1">
                         First Comment{" "}
-                        <span className="font-normal text-[var(--studio-muted)]">(optional)</span>
+                        <span className="font-normal text-[var(--studio-muted)]">
+                          (copy &amp; paste manually — skipped on publish)
+                        </span>
                       </span>
-                      <input
-                        type="text"
-                        value={firstComment}
-                        onChange={(e) => setFirstComment(e.target.value)}
-                        placeholder="e.g. Link / GitHub / question to boost comments..."
-                        className="w-full h-9 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
-                      />
-                    </label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={firstComment}
+                          onChange={(e) => setFirstComment(e.target.value)}
+                          placeholder="Generated from post.txt for manual copy/paste..."
+                          className="flex-1 h-9 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
+                        />
+                        <button
+                          type="button"
+                          disabled={!firstComment.trim()}
+                          onClick={() => {
+                            if (!firstComment.trim()) return;
+                            void navigator.clipboard
+                              .writeText(firstComment.trim())
+                              .then(() => showNotice("First comment copied to clipboard."));
+                          }}
+                          className="h-9 px-2.5 inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white hover:bg-[var(--studio-surface-subtle)] text-xs font-medium text-[var(--studio-ink)] disabled:opacity-40 shrink-0"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          Copy
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 ) : (
                   (() => {
@@ -1683,9 +1742,14 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                                 },
                               }))
                             }
-                            placeholder={caption || "Inherits main caption..."}
+                            placeholder={eff.caption || "Inherits main caption..."}
                             className="w-full px-3 py-2 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)] leading-relaxed"
                           />
+                          {activeOverrideTab !== "youtube" && !ov.caption && hasVideoChapters(caption) && (
+                            <p className="mt-1 text-[11px] text-[var(--studio-muted)]">
+                              Chapters &amp; timestamps will be stripped automatically for {platMeta.title}.
+                            </p>
+                          )}
                         </label>
                       </div>
                     );

@@ -9,6 +9,7 @@ import {
   ThumbsUp,
   Youtube,
 } from "lucide-react";
+import { formatCaptionForPlatform } from "./parsePostTxt";
 
 interface LivePostPreviewProps {
   platform: "facebook" | "youtube";
@@ -31,6 +32,8 @@ export const LivePostPreview: React.FC<LivePostPreviewProps> = ({
   link,
   scheduleSummary,
 }) => {
+  const formattedCaption = formatCaptionForPlatform(caption, platform);
+
   // Facebook Feed Post Preview
   if (platform === "facebook" && fbMode === "feed") {
     return (
@@ -55,8 +58,8 @@ export const LivePostPreview: React.FC<LivePostPreviewProps> = ({
 
           {/* Body */}
           <div className="px-3 py-3 text-xs text-[#14171F] whitespace-pre-wrap min-h-[96px]">
-            {caption.trim() ? (
-              caption
+            {formattedCaption ? (
+              formattedCaption
             ) : (
               <span className="text-[#9CA3AF]">
                 Your Facebook post text will appear here as you type...
@@ -93,7 +96,7 @@ export const LivePostPreview: React.FC<LivePostPreviewProps> = ({
   const isYouTube = platform === "youtube";
   const displayHeadline = isYouTube
     ? title.trim() || "Your YouTube Short title..."
-    : caption.trim() || "Your Reel caption will appear here...";
+    : formattedCaption || "Your Reel caption will appear here...";
 
   return (
     <div className="flex flex-col items-center">

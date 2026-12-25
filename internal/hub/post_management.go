@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"gemini-tts-studio/go/internal/captionfmt"
 	"gemini-tts-studio/go/internal/db"
 	"gemini-tts-studio/go/internal/httpjson"
 	"io"
@@ -44,7 +45,7 @@ func (h *Handler) EditDestinationPost(ctx context.Context, d db.SocialDestinatio
 		if err != nil {
 			return err
 		}
-		fullCaption := strings.TrimSpace(caption)
+		fullCaption := captionfmt.FormatForPlatform(caption, "telegram")
 		if title != "" && !strings.Contains(fullCaption, title) {
 			fullCaption = strings.TrimSpace(title + "\n\n" + fullCaption)
 		}
@@ -79,7 +80,7 @@ func (h *Handler) EditDestinationPost(ctx context.Context, d db.SocialDestinatio
 		if token == "" {
 			return fmt.Errorf("missing Facebook Page Access Token")
 		}
-		fullCaption := strings.TrimSpace(caption)
+		fullCaption := captionfmt.FormatForPlatform(caption, "facebook")
 		if strings.TrimSpace(title) != "" && !strings.Contains(fullCaption, strings.TrimSpace(title)) {
 			if fullCaption == "" {
 				fullCaption = strings.TrimSpace(title)
@@ -802,8 +803,9 @@ func (h *Handler) handleFacebookEditPost(w http.ResponseWriter, r *http.Request)
 		httpjson.Error(w, http.StatusBadRequest, "Missing Facebook Page Access Token")
 		return
 	}
+	cleanMessage := captionfmt.FormatForPlatform(req.Message, "facebook")
 	form := url.Values{}
-	form.Set("message", strings.TrimSpace(req.Message))
+	form.Set("message", cleanMessage)
 	form.Set("access_token", token)
 	endpoint := fmt.Sprintf("%s/%s/%s", h.cfg.Facebook.GraphBaseURL, h.cfg.Facebook.GraphAPIVersion, url.PathEscape(postID))
 	httpReq, _ := http.NewRequestWithContext(r.Context(), http.MethodPost, endpoint, strings.NewReader(form.Encode()))

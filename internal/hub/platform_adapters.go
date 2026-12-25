@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"gemini-tts-studio/go/internal/captionfmt"
 	"gemini-tts-studio/go/internal/db"
 	"io"
 	"mime/multipart"
@@ -28,6 +29,7 @@ type AdapterPublishRequest struct {
 	ProjectSlug   string
 	VideoPath     string
 	ThumbnailPath string
+	CaptionsPath  string
 	Title         string
 	Caption       string
 	FirstComment  string
@@ -42,6 +44,7 @@ type AdapterPublishResult struct {
 	RemoteID          string
 	RemoteURL         string
 	ThumbnailUploaded bool
+	CaptionsUploaded  bool
 	FirstCommentID    string
 	Warning           string
 }
@@ -371,7 +374,7 @@ func (h *Handler) publishFacebookReel(ctx context.Context, d db.SocialDestinatio
 	finishForm.Set("upload_phase", "finish")
 	finishForm.Set("video_id", startData.VideoID)
 	finishForm.Set("access_token", token)
-	desc := strings.TrimSpace(req.Caption)
+	desc := captionfmt.FormatForPlatform(req.Caption, "facebook")
 	if req.Title != "" && !strings.Contains(desc, req.Title) {
 		desc = strings.TrimSpace(req.Title + "\n\n" + desc)
 	}
@@ -407,16 +410,8 @@ func (h *Handler) publishFacebookReel(ctx context.Context, d db.SocialDestinatio
 			thumbOK = true
 		}
 	}
+	// First comment is kept in post.txt for manual copy/paste and skipped on publish.
 	commentID := ""
-	if strings.TrimSpace(req.FirstComment) != "" {
-		if status == "scheduled_remote" {
-			warnings = append(warnings, "first comment skipped on scheduled FB reel (Meta Graph blocks comments before publish)")
-		} else if cid, err := h.postFacebookCommentWithToken(ctx, startData.VideoID, req.FirstComment, token); err != nil {
-			warnings = append(warnings, "first comment: "+err.Error())
-		} else {
-			commentID = cid
-		}
-	}
 
 	return AdapterPublishResult{
 		Status:            status,
@@ -524,21 +519,23 @@ func (h *Handler) publishYouTubeVideo(ctx context.Context, d db.SocialDestinatio
 			thumbOK = true
 		}
 	}
+	captionsOK := false
+	if req.CaptionsPath != "" && h.youtube != nil {
+		if srtBytes, err := os.ReadFile(req.CaptionsPath); err == nil && len(bytes.TrimSpace(srtBytes)) > 0 {
+			if err := h.youtube.UploadCaptions(ctx, vidResp.ID, accessToken, srtBytes); err != nil {
+				warnings = append(warnings, "captions: "+err.Error())
+			} else {
+				captionsOK = true
+			}
+		}
+	}
 	if plID := strings.TrimSpace(req.PlaylistID); plID != "" {
 		if _, err := h.youtube.AddVideoToPlaylist(ctx, plID, vidResp.ID, accessToken); err != nil {
 			warnings = append(warnings, "playlist: "+err.Error())
 		}
 	}
+	// First comment is kept in post.txt for manual copy/paste and skipped on publish.
 	commentID := ""
-	if strings.TrimSpace(req.FirstComment) != "" {
-		if pubStatus == "scheduled_remote" {
-			warnings = append(warnings, "first comment skipped on private scheduled YouTube video")
-		} else if cid, err := h.postYouTubeCommentWithToken(ctx, vidResp.ID, req.FirstComment, accessToken); err != nil {
-			warnings = append(warnings, "first comment: "+err.Error())
-		} else {
-			commentID = cid
-		}
-	}
 
 	// Keep local SQLite YouTube cache 100% in sync with Multi-Platform Hub uploads
 	if h.socialDB != nil && vidResp.ID != "" {
@@ -588,6 +585,7 @@ func (h *Handler) publishYouTubeVideo(ctx context.Context, d db.SocialDestinatio
 		RemoteID:          vidResp.ID,
 		RemoteURL:         "https://www.youtube.com/shorts/" + vidResp.ID,
 		ThumbnailUploaded: thumbOK,
+		CaptionsUploaded:  captionsOK,
 		FirstCommentID:    commentID,
 		Warning:           strings.Join(warnings, "; "),
 	}, nil
@@ -618,7 +616,7 @@ func (h *Handler) publishTelegramVideo(ctx context.Context, d db.SocialDestinati
 	_ = mw.WriteField("chat_id", chatID)
 	_ = mw.WriteField("supports_streaming", "true")
 
-	caption := strings.TrimSpace(req.Caption)
+	caption := captionfmt.FormatForPlatform(req.Caption, "telegram")
 	if req.Title != "" && !strings.Contains(caption, req.Title) {
 		caption = strings.TrimSpace(req.Title + "\n\n" + caption)
 	}
@@ -705,7 +703,7 @@ func (h *Handler) publishTikTokVideo(ctx context.Context, d db.SocialDestination
 		}
 	} else {
 		initURL = fmt.Sprintf("%s/v2/post/publish/video/init/", base)
-		caption := strings.TrimSpace(req.Caption)
+		caption := captionfmt.FormatForPlatform(req.Caption, "tiktok")
 		if req.Title != "" && !strings.Contains(caption, req.Title) {
 			caption = strings.TrimSpace(req.Title + " " + caption)
 		}
@@ -803,7 +801,7 @@ func (h *Handler) publishInstagramReel(ctx context.Context, d db.SocialDestinati
 	form := url.Values{}
 	form.Set("media_type", "REELS")
 	form.Set("upload_type", "resumable")
-	caption := strings.TrimSpace(req.Caption)
+	caption := captionfmt.FormatForPlatform(req.Caption, "instagram")
 	if req.Title != "" && !strings.Contains(caption, req.Title) {
 		caption = strings.TrimSpace(req.Title + "\n\n" + caption)
 	}
@@ -1204,6 +1202,34 @@ func (h *Handler) uploadFacebookThumbnailWithToken(ctx context.Context, videoID,
 		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, truncateErr(raw))
 	}
 	return nil
+}
+
+// PostFirstComment posts a deferred first comment to a newly published Facebook or YouTube item.
+func (h *Handler) PostFirstComment(ctx context.Context, d db.SocialDestination, remoteID, message string) (string, error) {
+	message = strings.TrimSpace(message)
+	if message == "" || strings.TrimSpace(remoteID) == "" {
+		return "", nil
+	}
+	creds, err := h.cipher.DecryptMap(d.EncryptedCreds)
+	if err != nil {
+		return "", fmt.Errorf("failed to decrypt credentials: %w", err)
+	}
+	switch d.Platform {
+	case "facebook":
+		token := firstNonEmpty(creds["accessToken"], h.cfg.Facebook.PageAccessToken)
+		if token == "" {
+			return "", fmt.Errorf("missing Facebook accessToken")
+		}
+		return h.postFacebookCommentWithToken(ctx, remoteID, message, token)
+	case "youtube":
+		accessToken, err := h.exchangeYouTubeRefreshToken(ctx, creds["clientId"], creds["clientSecret"], creds["refreshToken"])
+		if err != nil {
+			return "", err
+		}
+		return h.postYouTubeCommentWithToken(ctx, remoteID, message, accessToken)
+	default:
+		return "", nil
+	}
 }
 
 func (h *Handler) postFacebookCommentWithToken(ctx context.Context, objectID, message, token string) (string, error) {

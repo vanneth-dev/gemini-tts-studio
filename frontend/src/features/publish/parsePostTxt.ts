@@ -61,3 +61,83 @@ export function parsePostTxt(raw: string, fallbackName: string): ParsedPostTxt {
     caption: text,
   };
 }
+
+const TIMESTAMP_LINE_RE =
+  /^\s*(?:[-•*–—▪▸►⏳⏱⏰🕒📍👉🔹🔸]\s*|\ufe0f\s*)*[\[(]?\d{1,2}:\d{2}(?::\d{2})?[\])]?(?:\s*[-–—|:]\s*|\s+|$)/;
+
+const CHAPTER_HEADER_RE =
+  /^\s*(?:[^\p{L}\p{N}\s]\s*)*(?:ជំពូក(?:ក្នុងវីដេអូ)?|មាតិកា(?:ក្នុងវីដេអូ|វីដេអូ)?|(?:video\s+)?chapters?|timestamps?|timecodes?|table\s+of\s+contents)(?:\s*\([^)]*\))?\s*[:：៖-]?\s*$/iu;
+
+/**
+ * Returns true when the caption contains YouTube-style chapter timestamp lines (e.g. "00:00 Intro").
+ */
+export function hasVideoChapters(caption: string): boolean {
+  const lines = caption.replace(/\r\n?/g, "\n").split("\n");
+  return lines.some((line) => TIMESTAMP_LINE_RE.test(line.trim()));
+}
+
+/**
+ * Strips video chapter section headers and timestamp lines (00:00, 00:58, ...)
+ * and collapses extra blank lines so non-YouTube captions stay clean.
+ */
+export function stripVideoChapters(caption: string): string {
+  const normalized = caption.replace(/\r\n?/g, "\n");
+  if (!normalized.trim()) return "";
+
+  const lines = normalized.split("\n");
+  const drop = new Array<boolean>(lines.length).fill(false);
+
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (!trimmed) continue;
+    if (TIMESTAMP_LINE_RE.test(trimmed) || CHAPTER_HEADER_RE.test(trimmed)) {
+      drop[i] = true;
+    }
+  }
+
+  // Drop short custom header lines ending with ':' or '៖' sitting directly above a timestamp block
+  for (let i = 0; i < lines.length; i++) {
+    if (drop[i]) continue;
+    const trimmed = lines[i].trim();
+    if (!trimmed || trimmed.length > 80) continue;
+    if (!/[:：៖]$/.test(trimmed)) continue;
+
+    let nextIdx = -1;
+    for (let j = i + 1; j < lines.length; j++) {
+      if (lines[j].trim()) {
+        nextIdx = j;
+        break;
+      }
+    }
+    if (
+      nextIdx !== -1 &&
+      nextIdx - i <= 2 &&
+      TIMESTAMP_LINE_RE.test(lines[nextIdx].trim())
+    ) {
+      drop[i] = true;
+    }
+  }
+
+  return lines
+    .filter((_, idx) => !drop[idx])
+    .map((line) => line.replace(/[ \t]+$/, ""))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/**
+ * Formats a caption for a target platform:
+ * - YouTube: keeps chapter headers & timestamps verbatim for auto-chapters.
+ * - Facebook, TikTok, Instagram, Telegram, etc.: strips chapter headers & timestamps cleanly.
+ */
+export function formatCaptionForPlatform(
+  caption: string,
+  platform: string,
+): string {
+  const normalized = caption.replace(/\r\n?/g, "\n");
+  if (platform.trim().toLowerCase() === "youtube") {
+    return normalized.trim();
+  }
+  return stripVideoChapters(normalized);
+}

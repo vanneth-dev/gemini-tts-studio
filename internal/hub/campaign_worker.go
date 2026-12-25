@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"fmt"
+	"gemini-tts-studio/go/internal/captionfmt"
 	"gemini-tts-studio/go/internal/db"
 	"log"
 	"strings"
@@ -116,6 +117,7 @@ func (h *Handler) reconcileRemoteScheduledJobs() {
 			if nextURL != "" {
 				j.RemoteURL = nextURL
 			}
+
 			if err := h.socialDB.UpdateJob(j); err == nil {
 				campaignChanged = true
 				_ = h.socialDB.InsertLog(db.PublishLogEntry{
@@ -232,6 +234,7 @@ func (h *Handler) dispatchCampaign(campaignID string, onlyJobID string) {
 		return
 	}
 	thumbPath, _ := h.projects.ResolveThumbnailPath(target.ProjectSlug)
+	captionsPath, _ := h.projects.ResolveCaptionsPath(target.ProjectSlug)
 
 	now := time.Now().UTC()
 	var schedPtr *time.Time
@@ -272,7 +275,7 @@ func (h *Handler) dispatchCampaign(campaignID string, onlyJobID string) {
 		wg.Add(1)
 		go func(j db.CampaignJob) {
 			defer wg.Done()
-			h.executeSingleJob(*target, j, videoPath, thumbPath, schedPtr)
+			h.executeSingleJob(*target, j, videoPath, thumbPath, captionsPath, schedPtr)
 		}(job)
 	}
 	wg.Wait()
@@ -280,7 +283,7 @@ func (h *Handler) dispatchCampaign(campaignID string, onlyJobID string) {
 	_ = h.socialDB.RecomputeCampaignStatus(campaignID)
 }
 
-func (h *Handler) executeSingleJob(c db.PublishCampaign, j db.CampaignJob, videoPath, thumbPath string, schedPtr *time.Time) {
+func (h *Handler) executeSingleJob(c db.PublishCampaign, j db.CampaignJob, videoPath, thumbPath, captionsPath string, schedPtr *time.Time) {
 	dest, err := h.socialDB.GetDestination(j.DestinationID)
 	if err != nil {
 		j.Status = "failed"
@@ -327,6 +330,7 @@ func (h *Handler) executeSingleJob(c db.PublishCampaign, j db.CampaignJob, video
 			playlistID = strings.TrimSpace(ov.PlaylistID)
 		}
 	}
+	caption = captionfmt.FormatForPlatform(caption, dest.Platform)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
@@ -335,6 +339,7 @@ func (h *Handler) executeSingleJob(c db.PublishCampaign, j db.CampaignJob, video
 		ProjectSlug:   c.ProjectSlug,
 		VideoPath:     videoPath,
 		ThumbnailPath: thumbPath,
+		CaptionsPath:  captionsPath,
 		Title:         title,
 		Caption:       caption,
 		FirstComment:  firstComment,

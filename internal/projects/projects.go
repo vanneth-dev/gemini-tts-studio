@@ -399,6 +399,17 @@ func (h *Handler) ResolveThumbnailPath(slug string) (string, bool) {
 	return target, ok
 }
 
+// ResolveCaptionsPath validates a project slug and returns the path to its SRT captions file.
+func (h *Handler) ResolveCaptionsPath(slug string) (string, bool) {
+	if !isValidSlug(slug) {
+		return "", false
+	}
+	parts := strings.Split(slug, "/")
+	dir := filepath.Join(append([]string{h.RootDir}, parts...)...)
+	target, _, ok := findProjectCaptions(dir)
+	return target, ok
+}
+
 // ResolvePostPath validates a project slug and returns the path to its post.txt caption file.
 func (h *Handler) ResolvePostPath(slug string) (string, bool) {
 	if !isValidSlug(slug) {
