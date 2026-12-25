@@ -24,9 +24,9 @@ CATEGORY_RULES = [
     ("web-dev", [r"\breact\b", r"\bnext\.?js\b", r"\btypescript\b", r"\bjavascript\b", r"\btailwind\b", r"\bfrontend\b", r"\bbackend\b", r"\bhtml\b", r"\bcss\b"]),
     ("ai-tools", [r"\bgemini\b", r"\bclaude\b", r"\bchatgpt\b", r"\bllm\b", r"\bmcp\b", r"\bcopilot\b", r"\bvibe-?coding\b", r"\bai-?agent\b"]),
     ("dev-tools", [r"\bgithub-?student\b", r"\bvscode\b", r"\bvs-?code\b", r"\bterminal\b", r"\bcli\b", r"\blinux\b", r"\bssh\b", r"\bpostman\b", r"\bide\b", r"\bpack\b"]),
-    ("audiobooks", [r"\baudiobook\b", r"\bfull-?book\b", r"\bbook-?reading\b", r"\b11m\b"]),
-    ("youtube-daily", [r"\byoutube-?daily\b", r"\bdocumentary\b", r"\bself-?improvement\b", r"\bpsychology\b", r"\bproductivity\b", r"\b11[a-hjkl]\b"]),
-    ("dev-comedy", [r"-3d$", r"-2d$", r"\bcomedy\b", r"\bsitcom\b", r"\bsan-?tin\b", r"\b9a\b", r"\b11i\b", r"\bskit\b", r"\bmeme\b", r"\bfunny\b", r"\blgtm\b", r"\bpassword\b", r"\bpixar\b", r"\bcartoon\b", r"\bstickman\b", r"\bfriday-?5pm\b", r"\bsix-?hours\b"]),
+    ("audiobooks", [r"\baudiobook\b", r"\bfull-?book\b", r"\bbook-?reading\b", r"\b11m\b", r"\by13\b"]),
+    ("youtube-daily", [r"\byoutube-?daily\b", r"\bdocumentary\b", r"\bself-?improvement\b", r"\bpsychology\b", r"\bproductivity\b", r"\b11[a-hjkl]\b", r"\by(?:[1-8]|1[0-2]|14)\b"]),
+    ("dev-comedy", [r"-3d$", r"-2d$", r"\bcomedy\b", r"\bsitcom\b", r"\bsan-?tin\b", r"\b9a\b", r"\b11i\b", r"\br1\b", r"\by9\b", r"\bskit\b", r"\bmeme\b", r"\bfunny\b", r"\blgtm\b", r"\bpassword\b", r"\bpixar\b", r"\bcartoon\b", r"\bstickman\b", r"\bfriday-?5pm\b", r"\bsix-?hours\b"]),
     ("khmer-stories", [r"\bcambodia\b", r"\bkhmer-?story\b", r"\bphnom-?penh\b", r"\beveryday\b", r"\bcinematic\b", r"\bculture\b"]),
 ]
 
@@ -111,11 +111,11 @@ def detect_parent(slug: str, topic: str = "", style: str = "", hints: str = "", 
 
     # 3. Fallback based on style
     style_l = style.lower()
-    if any(k in style_l for k in ["11m", "audiobook", "book-reading", "full book"]):
+    if any(k in style_l for k in ["y13", "11m", "audiobook", "book-reading", "full book"]):
         return "audiobooks"
-    if any(k in style_l for k in ["9a", "11i", "sitcom", "comedy", "3d", "pixar", "stickman", "chibi", "cartoon"]):
+    if any(k in style_l for k in ["r1", "y9", "t1", "t2", "9a", "11i", "sitcom", "comedy", "3d", "pixar", "stickman", "chibi", "cartoon"]):
         return "dev-comedy"
-    if any(k in style_l for k in ["11a", "11b", "11c", "11d", "11e", "11f", "11g", "11h", "11j", "11k", "11l", "documentary"]):
+    if any(k in style_l for k in ["y1", "y2", "y3", "y4", "y5", "y6", "y7", "y8", "y10", "y11", "y12", "y14", "11a", "11b", "11c", "11d", "11e", "11f", "11g", "11h", "11j", "11k", "11l", "11n", "documentary", "summary"]):
         return "youtube-daily"
     if any(k in style_l for k in ["story", "cinematic", "everyday"]):
         return "khmer-stories"

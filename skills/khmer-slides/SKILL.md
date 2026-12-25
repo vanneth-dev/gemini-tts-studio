@@ -1,5 +1,5 @@
 ---
-name: khmer-slide-deck
+name: khmer-slides
 description: Use when asked to create, design, revise, or explain any topic as Khmer slides, a slide deck, presentation, Google Slides, PPTX, PDF deck, social carousel (4:5 or 1:1), or beginner visual guide ("gen slide deck", "ធ្វើស្លាយ", "Google Slides", "ពន្យល់ជា slide", "សម្រាប់អ្នកថ្មី", or post-project Khmer summary slides).
 ---
 
@@ -87,7 +87,7 @@ Load [references/khmer-design-tokens.md](references/khmer-design-tokens.md) and 
    - Check stacked marks in `ស្ត្រី សង្គ្រោះ កម្មវិធី` in headings, nodes and PDF. Shorten copy if it crowds the frame.
    - Print/PDF layout rules and image relative paths are valid (check embedded assets or supplied links).
 2. **Visual Verification:** Only run browser automation/Playwright/screenshots if the user explicitly asks in that message; otherwise note `not verified in browser` and give the user the direct file link to open in their browser.
-3. **Final Reply:** Provide the actual artifact, link or inline content, summarize the slide outline in 1 short table, include quick tips (Press `←`/`→` to navigate, `Cmd+P` → Save as PDF), and optionally offer: `បងចង់ឱ្យខ្ញុំបង្កើត Khmer 2D/3D Reel ពីស្លាយនេះបន្ថែមអត់?` (routes to `khmer-video-studio`).
+3. **Final Reply:** Provide the actual artifact, link or inline content, summarize the slide outline in 1 short table, include quick tips (Press `←`/`→` to navigate, `Cmd+P` → Save as PDF), and optionally offer: `បងចង់ឱ្យខ្ញុំបង្កើត Khmer 2D/3D Reel ពីស្លាយនេះបន្ថែមអត់?` (routes to `khmer-video`).
 
 ## 4. Web Chat / Standalone Upload Mode (When Only `SKILL.md` Is Uploaded)
 

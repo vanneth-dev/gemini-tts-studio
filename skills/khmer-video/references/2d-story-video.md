@@ -1,6 +1,6 @@
 # 2D Story Styles, Living Objects & Layered Parallax Hub
 
-Shared visual styles, living-object rules, and **Layered Parallax 2D** workflow for `khmer-video-studio`.
+Shared visual styles, living-object rules, and **Layered Parallax 2D** workflow for `khmer-video`.
 
 - For **Pure Code-Drawn 2D (`$0` video credits → local MP4)**, load [khmer-code-2d-engine.md](khmer-code-2d-engine.md).
 - For **5-Stage What-If 2D-in-3D (10s end-frame chained prompts)**, load [khmer-what-if-2d-engine.md](khmer-what-if-2d-engine.md).

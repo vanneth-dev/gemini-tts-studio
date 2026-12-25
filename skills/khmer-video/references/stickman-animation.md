@@ -6,7 +6,7 @@ Local 2D stickman & **Story Stick-Cartoon** (*Timeless Moments* style) renderer 
 - **`story` (Default):** Big round ivory faces, thick charcoal outlines, expressive eyes/brows, clean minimalist hair/headwear (default to `short`, `bun`, `bald`, `bob`, or `hair: null` + `accessory: "cap"` — avoid `spiky`/`curly` unless explicitly requested), colored outfits, thin stick limbs, illustrated `bg_image` backdrops, bold outlined Khmer/English captions.
 - **`classic`:** Clean whiteboard / dark / notebook line-drawn stickman.
 
-## Workflow (Inside `khmer-video-studio` Auto-All)
+## Workflow (Inside `khmer-video` Auto-All)
 1. Generate dry single-take Khmer voiceover (`assets/audio/voice.wav`) and `timings.json` via the shared pipeline in `SKILL.md`.
 2. Run pre-render sync gate (`verify_sync.py --audio assets/audio/voice.wav --timings timings.json --write-srt assets/subtitles/captions.srt`).
 3. For `story` style, generate `2–4` clean illustrated backgrounds (`NO text, NO letters, NO characters, NO watermarks`) via `image-generator` and reference them via `bg_image` in `storyboard.json` (see [stickman-storyboard-schema.md](stickman-storyboard-schema.md)).

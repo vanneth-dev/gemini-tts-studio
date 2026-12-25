@@ -2,7 +2,7 @@
 
 Build vertical `9:16` (`1080×1920`) or horizontal `16:9` (`1920×1080`) `30 fps` story videos with **flat 2D card characters** (3D IK skeleton, planted feet, cylinder-wrapped clothes, light-following face shade, Khmer vowel lip-sync) inside a **painted 3D world** (Three.js + Remotion), controlled from a single clean **`storyboard.json`** inside `$STUDIO/studio/projects/<topic-slug>/`.
 
-> **Engine:** `skills/khmer-video-studio/scripts/render_cartoon3d.py` → `$STUDIO/studio/cartoon-shorts-kit/engine/` (built on MIT-licensed `WinkLore/cartoon-shorts-kit`).
+> **Engine:** `skills/khmer-video/scripts/render_cartoon3d.py` → `$STUDIO/studio/cartoon-shorts-kit/engine/` (built on MIT-licensed `WinkLore/cartoon-shorts-kit`).
 
 ---
 

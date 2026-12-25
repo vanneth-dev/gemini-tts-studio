@@ -47,9 +47,9 @@ type CategoryFilter = "all" | VideoStyleCategory;
 
 const CATEGORY_TABS: { id: CategoryFilter; label: string }[] = [
   { id: "all", label: "ទាំងអស់" },
-  { id: "reels", label: "Reels (9A–9H)" },
-  { id: "youtube", label: "YouTube វែង (11A–11N)" },
-  { id: "classic", label: "Classic & Voice" },
+  { id: "reels", label: "Reels (R1–R8)" },
+  { id: "youtube", label: "YouTube វែង (Y1–Y14)" },
+  { id: "classic", label: "Tools & Classic (T1–T6)" },
 ];
 
 interface VideoStudioPageProps {
@@ -219,10 +219,10 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
       ? topic.trim()
       : selectedStyle.exampleTopics[0] ?? "ប្រធានបទរបស់អ្នក";
 
-  let autoPrompt = `ប្រើ khmer-video-studio (Style ${selectedStyle.code}: ${selectedStyle.name}, ${format}, ${duration}, Voice ${voice}) អំពី៖ ${effectiveTopic}`;
-  if (selectedStyle.code === "11M") {
-    autoPrompt = `ប្រើ khmer-video-studio (Style 11M, 16:9, ${duration}, Voice ${voice}) អានសៀវភៅពេញ៖ ${effectiveTopic}`;
-  } else if (selectedStyle.code === "11N") {
+  let autoPrompt = `ប្រើ khmer-video (Style ${selectedStyle.code}: ${selectedStyle.name}, ${format}, ${duration}, Voice ${voice}) អំពី៖ ${effectiveTopic}`;
+  if (selectedStyle.code === "Y13") {
+    autoPrompt = `ប្រើ khmer-video (Style Y13, 16:9, ${duration}, Voice ${voice}) អានសៀវភៅពេញ៖ ${effectiveTopic}`;
+  } else if (selectedStyle.code === "Y14") {
     autoPrompt = `ប្រើ khmer-summary-video (${duration}, Voice ${voice}) សង្ខេបសៀវភៅ/ប្រភព៖ ${effectiveTopic}`;
   }
   if (script.trim().length > 0) {
@@ -230,9 +230,9 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
   }
 
   const guidedPrompt =
-    selectedStyle.code === "11N"
+    selectedStyle.code === "Y14"
       ? `ប្រើ khmer-summary-video`
-      : `ប្រើ khmer-video-studio (Style ${selectedStyle.code}: ${selectedStyle.name}, ${format})`;
+      : `ប្រើ khmer-video (Style ${selectedStyle.code}: ${selectedStyle.name}, ${format})`;
 
   useEffect(() => {
     if (!job || job.status !== "running") {
@@ -370,7 +370,7 @@ export const VideoStudioPage: React.FC<VideoStudioPageProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ស្វែងរក Style (9A, 11N, សៀវភៅ)..."
+              placeholder="ស្វែងរក Style (R1, Y10, Y14, សៀវភៅ)..."
               className="w-full pl-8 pr-2.5 py-1 text-xs rounded-[3px] border border-[var(--studio-border)] bg-white focus:outline-none focus:border-[var(--studio-primary)]"
             />
           </div>

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-generate_ai_video.py — Automated clip-by-clip AI video generator for khmer-video-studio.
+generate_ai_video.py — Automated clip-by-clip AI video generator for khmer-video.
 
 Parses `assets/veo_prompts.md` (or a JSON manifest) and automatically generates all
 missing `assets/raw/01.mp4 .. NN.mp4` clips using cloud video APIs:

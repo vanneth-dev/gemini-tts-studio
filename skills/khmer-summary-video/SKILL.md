@@ -1,13 +1,13 @@
 ---
 name: khmer-summary-video
-description: Use when turning a book, NotebookLM or Gemini link, web URL, PDF, research paper, article, or podcast into a 16:9 Khmer YouTube summary video ("សង្ខេបសៀវភៅ", "summary video", "NotebookLM", "សង្ខេបឯកសារ", "សង្ខេប Link"). Do not use for full verbatim book readings (use khmer-video-studio Style 11M).
+description: Use when turning a book, NotebookLM or Gemini link, web URL, PDF, research paper, article, or podcast into a 16:9 Khmer YouTube summary video ("សង្ខេបសៀវភៅ", "summary video", "NotebookLM", "សង្ខេបឯកសារ", "សង្ខេប Link"). Do not use for full verbatim book readings (use khmer-video Style Y13).
 ---
 
 # Khmer Book & Source Summary Video Studio (16:9)
 
 Repeatable **16:9 (`1920×1080`, `30 fps`, `8–15 min`)** Khmer video production skill for turning **any source** — books, NotebookLM / Gemini links, web URLs, PDFs, research papers, articles, or podcasts — into a calm, structured YouTube breakdown video.
 
-> **Summary vs. Full Book:** This skill creates **structured chaptered summaries (`8–15 min`)** with clear source attribution. If the user explicitly asks to read a book **full verbatim without summarizing**, route to `khmer-video-studio` **Style `11M`**.
+> **Summary vs. Full Book:** This skill creates **structured chaptered summaries (`8–15 min`)** with clear source attribution. If the user explicitly asks to read a book **full verbatim without summarizing**, route to `khmer-video` **Style `Y13`**.
 
 ---
 
@@ -102,7 +102,7 @@ CAPTION:
 
 | Mistake | Fix |
 | :--- | :--- |
-| Summarizing when user asked for full verbatim reading | Switch to `khmer-video-studio` **Style `11M`** (`អានសៀវភៅពេញ`) |
+| Summarizing when user asked for full verbatim reading | Switch to `khmer-video` **Style `Y13`** (`អានសៀវភៅពេញ`) |
 | Inventing quotes, studies, or author names not in source | Ground every claim in the supplied source or verified research; omit unverified claims |
 | Missing `ប្រភពសៀវភៅ/ឯកសារ` credit | Always attribute the source in Intro, Conclusion, and `output/post.txt` |
 | Asking AI image models to draw Khmer text | Generate 100% text-free art; composite `Kantumruy Pro` via CoreText/HarfBuzz |
