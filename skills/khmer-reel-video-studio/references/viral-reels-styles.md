@@ -1,27 +1,42 @@
 # Style 9: Viral AI Reels & Shorts Studio (9:16 — 8 Proven Styles: `9A`–`9H`)
 
-High-retention **`9:16` (`1080×1920`, `30 fps`, `25–60s`)** vertical video presets built from top-performing viral AI & animation formats on YouTube Shorts, Facebook Reels, and TikTok — adapted for Cambodian/Khmer storytelling.
+High-retention **`9:16` (`1080×1920`, `30 fps`, `15–60s`)** vertical video presets built from top-performing viral AI & animation formats on YouTube Shorts, Facebook Reels, and TikTok — adapted for Cambodian/Khmer storytelling and compliant with `style-sheet.md`.
 
 ---
 
 ## 1. Choose a Reel / Short Style (`9A`–`9H`)
 
-| Code   | Style Name                                                                | Visual Look & Signature Hooks                                                                                                                                                                                                                                                                  | Ideal Length | Best Topics                                                                 |
-| :----- | :------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------- | :-------------------------------------------------------------------------- |
-| **9A** | **2D Character Sitcom + Vector UI Pop-Ins** _(San Tin / Khmer Dev Style)_ | Cozy illustrated 2D room background + bold-outline cartoon character with fast expression swaps (tired red eyes, panic `!!`, `💢` vein, `💡` lightbulb, cool sunglasses `🕶️`), swarming `❌` error popups, code-line zoom, and cute flat-vector AI bot cards (`ChatGPT` / `Claude` / `Gemini`) | `35–60s`     | Dev comedy, AI vs human skits, office/student life, relatable Khmer stories |
-| **9B** | **Ghibli / Anime Emotional Contrast**                                     | Soft hand-drawn Studio Ghibli / Makoto Shinkai painterly lighting turning ordinary everyday problems into nostalgic cinema                                                                                                                                                                     | `30–45s`     | Life advice, nostalgia, Phnom Penh moments, relatable struggles             |
-| **9C** | **Claymation / Stop-Motion Micro-Story**                                  | Physical stop-motion clay texture, visible thumbprints, soft studio lighting, subtle `24fps` frame stutter                                                                                                                                                                                     | `25–45s`     | Funny skits, cute animal POV, wholesome twists, brand stories               |
-| **9D** | **Pixar 3D Character Twist Mini-Movie**                                   | Big-eyed expressive 3D characters (reference-locked), warm cinematic bounce light, strong 3-second twist ending                                                                                                                                                                                | `35–55s`     | Moral twists, family/friendship stories, heartwarming shorts                |
-| **9E** | **Rapid-Fire Mind-Bending Facts & "What If" Sim**                         | Instant 0–2s visual curiosity hook, surreal science/physics simulation shots, clean stat callouts, seamless end-to-start loop                                                                                                                                                                  | `25–40s`     | Science facts, "What if..." scenarios, trivia, space/nature                 |
-| **9F** | **Modern Stoic & Dark Psychology Micro-Lesson**                           | Ink-heavy graphic novel / dark fantasy or noir visuals + authoritative calm voice addressing a specific 2 AM pain point                                                                                                                                                                        | `30–45s`     | Psychology, stoicism, discipline, toxic habits, mindset                     |
-| **9G** | **30-Second AI Tool / Tech Bite**                                         | Crisp dark UI screen zoom, before/after split, animated cursor + `Say A → Highlight A` focus badges                                                                                                                                                                                            | `25–45s`     | New AI tools, hidden coding tricks, productivity hacks                      |
-| **9H** | **Absurdist Hybrid Meme / Seamless Loop**                                 | Surreal visual gag, snappy comedic timing, dramatic SFX, engineered to loop cleanly so viewers replay 2×                                                                                                                                                                                       | `15–30s`     | Viral comedy, meme skits, parody trends                                     |
+| Code   | Style Name                                                                | Tier / Engine                         | Visual Look & Signature Hooks                                                                                                                                                                                                                             | Ideal Length | Best Topics                                                                 |
+| :----- | :------------------------------------------------------------------------ | :------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------- | :-------------------------------------------------------------------------- |
+| **9A** | **2D Character Sitcom + Vector UI Pop-Ins** _(San Tin / Khmer Dev Style)_ | **Tier 0** (Local 2D Rig + Vector UI) | Cozy illustrated 2D room + bold-outline cartoon character with fast expression swaps (tired red eyes, panic `!!`, `💢`, `💡`, cool `🕶️`), swarming `❌` error popups, code-line zoom, and cute flat-vector AI bot cards (`ChatGPT` / `Claude` / `Gemini`) | `35–60s`     | Dev comedy, AI vs human skits, office/student life, relatable Khmer stories |
+| **9B** | **Ghibli / Anime Emotional Contrast**                                     | Tier 0/1 (Image + Ken Burns or I2V)   | Soft hand-drawn Studio Ghibli / Makoto Shinkai painterly lighting turning ordinary everyday problems into nostalgic cinema                                                                                                                                | `30–45s`     | Life advice, nostalgia, Phnom Penh moments, relatable struggles             |
+| **9C** | **Claymation / Stop-Motion Micro-Story**                                  | Tier 1/2 (I2V / Clay Render)          | Physical stop-motion clay texture, visible thumbprints, soft studio lighting, subtle `24fps` frame stutter                                                                                                                                                | `25–45s`     | Funny skits, cute animal POV, wholesome twists, brand stories               |
+| **9D** | **Pixar 3D Character Twist Mini-Movie**                                   | Tier 0 (`render_pixar.m`) or Tier 2   | Big-eyed expressive 3D characters (reference-locked), warm cinematic bounce light, strong 3-second twist ending                                                                                                                                           | `35–55s`     | Moral twists, family/friendship stories, heartwarming shorts                |
+| **9E** | **Rapid-Fire Mind-Bending Facts & "What If" Sim**                         | Tier 1 (Image/I2V + Stat Pills)       | Instant 0–2s visual curiosity hook, surreal science/physics simulation shots, clean stat callouts, seamless loop                                                                                                                                          | `25–40s`     | Science facts, "What if..." scenarios, trivia, space/nature                 |
+| **9F** | **Modern Stoic & Dark Psychology Micro-Lesson**                           | Tier 0/1 (Graphic Novel + Drift)      | Ink-heavy graphic novel / dark fantasy or noir visuals + authoritative calm voice addressing a specific 2 AM pain point                                                                                                                                   | `30–45s`     | Psychology, stoicism, discipline, toxic habits, mindset                     |
+| **9G** | **30-Second AI Tool / Tech Bite**                                         | **Tier 0** (Local UI/HyperFrames)     | Crisp dark UI screen zoom, before/after split, animated cursor + `Say A → Highlight A` focus badges                                                                                                                                                       | `25–45s`     | New AI tools, hidden coding tricks, productivity hacks                      |
+| **9H** | **Absurdist Hybrid Meme / Seamless Loop**                                 | Tier 1 (Short I2V + Snappy SFX)       | Surreal visual gag, snappy comedic timing, dramatic SFX, engineered to loop cleanly so viewers replay 2×                                                                                                                                                  | `15–30s`     | Viral comedy, meme skits, parody trends                                     |
 
 ---
 
-## 2. Signature Recipe: `9A` — 2D Character Sitcom + Vector UI Pop-Ins
+## 2. Scene Prompt Starters (Per Style)
 
-Modeled on high-engagement Khmer dev sitcom animations (_San Tin_ style) — **zero AI flicker, ultra-fast to produce, works in both `9:16` Reels and `16:9` YouTube episodes**:
+Always append: **`9:16 vertical, no text, no letters, no logos, no watermarks, no real human photographs`** to every image/video prompt.
+
+- **9A (2D Character Sitcom — San Tin Style):** `Cozy 2D flat cel-shaded cartoon bedroom at midnight, bold clean dark outlines, warm desk lamp, dual-monitor coding desk, steaming coffee mug, window with crescent moon and stars` _(render character swaps & UI overlays deterministically at Tier 0 — zero AI flicker)_
+- **9B (Ghibli / Anime Contrast):** `Painterly Studio Ghibli inspired anime scene, warm golden-hour sunlight over quiet Phnom Penh street balcony, soft clouds, nostalgic hand-painted atmosphere showing [moment]`
+- **9C (Claymation / Stop-Motion):** `Handmade stop-motion claymation diorama, visible gentle thumbprints on soft matte clay character, warm tabletop studio lighting, shallow depth of field, [action]`
+- **9D (Pixar 3D Twist Mini-Movie):** `Stylized 3D animated film still, expressive big-eyed character locked to character sheet, soft subsurface scattering, warm cinematic rim light, [emotional beat]`
+- **9E (Mind-Bending Facts / What-If Sim):** `Crisp surreal 3D scientific visualization, dramatic cross-section lighting, high-contrast focal object on clean dark backdrop illustrating [fact or simulation]`
+- **9F (Stoic / Dark Psychology):** `High-contrast graphic novel ink illustration, moody rain-lit silhouette in quiet night room, deep slate shadows with subtle amber or crimson rim light, [theme]`
+- **9G (30s AI Tool / Tech Bite):** _(Tier 0 local — use real cropped UI screenshots + crisp vector callouts + dark `#0F1115` backdrop; no AI video needed)_
+- **9H (Absurdist Hybrid Meme):** `Playful surreal stylized 3D comedy shot, exaggerated expressive lighting, clean centered framing for instant punchline showing [absurd visual gag]`
+
+---
+
+## 3. Signature Recipe: `9A` — 2D Character Sitcom + Vector UI Pop-Ins
+
+Modeled on high-engagement Khmer dev sitcom animations (_San Tin_ style) — **zero AI flicker, Tier 0 local cost (`$0`), works identically in `9:16` Reels and `16:9` (`11I`) YouTube episodes**:
 
 1. **Reusable Cozy Location Background (1 art asset per scene):**
    - Example: Warm midnight bedroom/desk with glowing monitor, laptop, steaming `</>` coffee mug, AC unit, window with crescent moon & stars, Cambodia map on the wall.
@@ -32,20 +47,17 @@ Modeled on high-engagement Khmer dev sitcom animations (_San Tin_ style) — **z
 3. **Punchy Vector UI & Cute Bot Overlays:**
    - **Topic Pop-Ins:** Big flat logo card (e.g. yellow `JS`), swarming red `❌` error popups piling onto the monitor, spinning analog clock for time-skip, full-screen dark code snippet highlighting 1 tiny bug (`total = price * qty█ ❌`).
    - **Cute Flat-Vector Mascot Cards (AI Bots / Roles):** Rounded dark cards with colored borders (`#FACC15` active speaker highlight), simple expressive robot faces (e.g. ChatGPT teal, Claude terracotta, Gemini blue), and a speech bubble holding 1 clear icon (`</>`, `🔍`, `🧪`, `✅`, `📄`, `🐞`).
-4. **9:16 Vertical Framing & Safe Zones:**
-   - Keep character + monitor centered in `y: 260..1240` (inside `style-sheet.md` safe zones).
-   - Stack bot cards horizontally in a 3-column strip at `y: 260..540` above the character, or cut full-frame to a single speaking bot card with large icon bubble.
-   - Place clean Khmer captions (`Kantumruy Pro Bold`, white with subtle dark pill/stroke) at `y: 1320..1460`.
-5. **Pacing & Audio:**
-   - Hook in `0–2.5s` (e.g., midnight coding pain or absurd goal).
-   - Visual beat shift every `2.0–3.0s` (crop cut, expression swap, or popup burst).
-   - Crisp comedic SFX (`pop`, `error ding`, `clock tick`, `lightbulb chime`, `whoosh`) at `-16 dB` under `Charon` `km-KH` voiceover (`-16 LUFS`).
+4. **9:16 Vertical Framing & Safe Zones (`style-sheet.md`):**
+   - Keep character + monitor centered in `x: 72..930`, `y: 260..1240`.
+   - Stack bot cards horizontally in a 3-column strip at `y: 260..540` above the character, or cut full-frame to a single speaking bot card with a large icon bubble.
+   - Place clean Khmer karaoke/dialogue captions (`Kantumruy Pro Bold`, `#FFFFFF` base, `#FACC15` active word, `rgba(15, 17, 21, 0.72)` pill) at `y: 1320..1480`.
 
 ---
 
-## 3. Viral Shorts Rules (Apply to All `9A`–`9H`)
+## 4. Viral Shorts Rules, Audio Mix & Deliverables (`9A`–`9H`)
 
-1. **3-Second Visual Hook:** Never open on a slow fade or black frame. Start mid-action, mid-problem, or with an unmistakable visual contrast.
-2. **Character Consistency:** Lock character design with a reusable 2D rig (`9A`) or multi-angle reference sheet (`9B`–`9D`) so faces never drift between cuts.
-3. **Loopable Ending:** End the final sentence so it flows naturally back into Frame 0 for higher average view duration.
-4. **Safe Original Visuals:** Zero real-person photos, zero baked-in watermarks, clean `Kantumruy Pro` Khmer text shaped as full lines.
+- **3-Second Visual Hook:** Never open on a slow fade or black Frame 0. Start mid-action, mid-problem, or with an unmistakable visual contrast; shift visual beat every `2.0–3.0s`.
+- **Character Consistency & Loopable Ending:** Lock character design with a reusable 2D rig (`9A`) or multi-angle reference sheet (`9B`–`9D`); write the final line to flow cleanly back into Frame 0 for replay boosts.
+- **Audio Mix (`style-sheet.md`):** Native Phnom Penh `Charon` `km-KH` voiceover (`-16 LUFS`, `<= -1.5 dBTP`), ducked BGM (`-22` to `-24 dB` under speech), crisp frame-locked SFX (`pop`, `error ding`, `click`, `lightbulb chime`, `whoosh`) at `-18` to `-14 dB`, master `<= -1.0 dBTP`.
+- **Deliverables (`studio/projects/<parent>/<topic-slug>/output/`):** `reel.mp4` (`1080×1920`, `30 fps`, H.264 `yuv420p`), `thumbnail.png`, `captions.srt`, and 1-option `post.txt`.
+  - **Cross-Posting:** Khmer Reel Studio automatically publishes `<= 90s` vertical videos to **Facebook Reels** (`/{page_id}/video_reels`) with a clean caption (no duplicate title or comment CTA clutter) and to **YouTube Shorts** with full `TITLE`, `CAPTION`, and `TAGS`.
