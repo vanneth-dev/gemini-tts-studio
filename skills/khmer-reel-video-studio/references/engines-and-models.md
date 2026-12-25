@@ -32,21 +32,21 @@ Apply the [quality criteria](../SKILL.md) before choosing a renderer. Treat rank
 | **1** | **Blender 3D Cinema / Hybrid 3D Hook (Blender MCP / EEVEE Next)** | Use **only when true 3D makes the video noticeably better** (3D hardware/RAM/server metaphors, 3D product showcases, PBR studio lighting, depth-of-field, or a cinematic 3D opening hook spliced into a Cocoa 2D tutorial). Composite Khmer captions outside Blender (never Blender 3D Khmer text). If Blender isn't needed or unavailable, keep existing engines below. | [blender-3d-production.md](blender-3d-production.md) · Blender MCP / `blender -b` |
 | **2** | **Pixar 3D Character-Locked Keyframes + Cinematic Cocoa Motion** | For shots that require a consistent approved character and controlled camera movement without video generation credits. | [pixar-keyframes-motion.md](pixar-keyframes-motion.md) · `scripts/render_pixar.m` |
 | **3** | **Code-Driven 3D Motion Graphics** | Precision camera moves, procedural 3D, or developer stories without AI video APIs (Swift SceneKit `Chibi.swift` / `CartoonLead.swift` / `AnimeLead.swift`, or Remotion + Three.js). | [camera-production.md](camera-production.md) · `references/Chibi.swift` |
-| **4** | **3D Gen Lively Video (Veo 3.1 / Gemini Omni)** | Real moving cloud AI-generated 3D/cinematic video clips when requested or best for the shot (do NOT install or use local AI video servers like Phosphene, WanGP, or ComfyUI). Never silently substitute stills/2D when the user chooses this mode. | [veo-3d-scene-to-scene.md](veo-3d-scene-to-scene.md) · `scripts/generate_ai_video.py` |
+| **4** | **3D Gen Lively Video (Veo 3.1 / Gemini Omni / Kling 4.0 / MiniMax H3 / Seedance 2.6)** | Real moving cloud AI-generated 3D/cinematic video clips when requested or best for the shot (see [video-models-reference.md](video-models-reference.md) for verified Dec 2026 specs, pricing, and Cambodia API access; do NOT install local AI video servers like Phosphene, WanGP, or ComfyUI, and NEVER recommend discontinued OpenAI Sora). Never silently substitute stills/2D when the user chooses this mode. | [video-models-reference.md](video-models-reference.md) · [veo-3d-scene-to-scene.md](veo-3d-scene-to-scene.md) · `scripts/generate_ai_video.py` |
 
 ### Guided Mode Khmer Prompt for 3D Customization
 
 Choose automatically. Show these options only if the user asks to customize the renderer.
 1. **Pixar 3D Character-Locked Keyframes + Cinematic Motion** — exact `thumbnail.png` Pixar character in every scene, fast local Cocoa render, zero video API key.
 2. **Code-Driven 3D Motion Graphics** — Swift SceneKit or Remotion + Three.js locked to `timings.json`.
-3. **3D Gen Lively Video (Veo 3.1 / Gemini Omni)** — full-motion cloud AI video clips (or Hybrid 3D hook + 2D/3D motion).
+3. **3D Gen Lively Video (Veo 3.1 / MiniMax H3 / Kling 4.0 / Gemini Omni)** — full-motion cloud AI video clips (or Hybrid 3D hook + 2D/3D motion). See [video-models-reference.md](video-models-reference.md) for current pricing & specs.
 
 ### Rules for AI Lively Video (Option 3)
 
 - **Full One-Shot First, Clip-by-Clip Only When Needed:** If the active video model can generate the entire target duration in one pass, generate one full video directly (`assets/raw/full.mp4`). Split into chained clips (`01.mp4 .. NN.mp4`) and merge seamlessly only when duration exceeds the single-shot limit.
 - **Zero-Manual-Shell Execution:** For local production with shell access, execute every step end-to-end automatically (`generate_ai_video.py` → strip AI audio → sync voice + captions → `output/reel.mp4`). Never install or run local AI video servers (Phosphene, WanGP, ComfyUI). Never ask the user to manually run shell scripts unless the host blocks shell execution.
-- **Silent Video Handoff:** Always lock narration first, request silent 9:16 video (no dialogue, music, SFX, or text), strip any returned audio (`ffmpeg -i raw.mp4 -map 0:v:0 -c:v copy -an shot.mp4`), and composite locked voice + captions + SFX once at 1080×1920 @ 30fps.
-- **Character Continuity:** Default Chibi lead (`references/Chibi.swift` — orange hoodie, big expressive eyes, red sneakers) with expressive upper-62% gestures and pose-to-pose continuity. Skip personal avatar questions for default 3D.
+- **Silent Video Handoff:** Always lock narration first, request silent 9:16/16:9/1:1 video (no dialogue, music, SFX, or text), strip any returned audio (`ffmpeg -i raw.mp4 -map 0:v:0 -c:v copy -an shot.mp4`), and composite locked voice + captions + SFX once at target resolution @ 30fps.
+- **Character Continuity:** Lock the Character Bible verbatim ([prompt-engineering-templates.md](prompt-engineering-templates.md)) + Hero Reference Keyframe (`assets/thumb_bg.jpg` or FLUX.2 `[pro]` turnaround sheet). Default Chibi lead (`references/Chibi.swift` — orange hoodie, big expressive eyes, red sneakers) with expressive upper-62% gestures and pose-to-pose continuity.
 
 ---
 

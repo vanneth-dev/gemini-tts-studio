@@ -56,4 +56,4 @@ Follow the shared **Living Objects, Camera Energy & Safe Zone rules** in [2d-sto
 3. **Mandatory QA Gates:**
    - Run **post-render `verify_sync.py`** + `ffprobe` duration/dimensions check.
    - Visually inspect (`read_file`) peak frames for **every scene (`1..N`)** and a dedicated high-CTR `output/thumbnail.png` (confirm zero text overflow, intact Khmer subscripts, crisp contrast, clean character proportions).
-4. **Deliver:** `output/reel.mp4`, `output/captions.srt`, `output/thumbnail.png`, `output/post.txt` (3 Khmer hooks, Facebook/TikTok/YouTube Shorts posts, pinned comment), and offer the 1-click **Khmer Slide Deck** add-on.
+4. **Deliver:** `output/reel.mp4`, `output/captions.srt`, `output/thumbnail.png`, `output/post.txt` (strict 1-option direct-post format ONLY: `TITLE:`, `TAGS:`, `FIRST_COMMENT:`, `CAPTION:` — NO `=== FACEBOOK ===` / `=== YOUTUBE ===` headers or multiple options, ready for 1-click `/publish`), and offer the 1-click **Khmer Slide Deck** add-on.
