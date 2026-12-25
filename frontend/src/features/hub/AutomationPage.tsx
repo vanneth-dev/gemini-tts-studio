@@ -33,6 +33,7 @@ import {
   type AutomationRun,
   type DestinationGroup,
 } from "./api";
+import { AutomationPageSkeleton } from "../../shared/components/PageLoader";
 
 const PRESETS: Array<{
   id: AutomationConfig["preset"];
@@ -455,10 +456,7 @@ export const AutomationPage: React.FC = () => {
       )}
 
       {loading || !config ? (
-        <div className="bg-white border border-[#E5E7EB] rounded-lg p-10 flex items-center justify-center gap-2 text-xs text-[#6B7280]">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Loading automation configuration...
-        </div>
+        <AutomationPageSkeleton />
       ) : (
         <>
           {/* Live Status Summary Bar */}

@@ -4,15 +4,19 @@ import {
   AlertCircle,
   ArrowUpRight,
   Bot,
+  Check,
   CheckCircle2,
   Clapperboard,
   Clock,
   CloudUpload,
   ExternalLink,
   Film,
+  Folder,
+  ListVideo,
   Loader2,
   Maximize2,
   Minimize2,
+  Plus,
   RefreshCw,
   RotateCcw,
   Search,
@@ -21,6 +25,10 @@ import {
   X,
 } from "lucide-react";
 import { PlatformIcon } from "../../../shared/components/PlatformIcon";
+import {
+  KpiValueSkeleton,
+  ListRowsSkeleton,
+} from "../../../shared/components/PageLoader";
 import {
   formatBytes,
   type AudioFileItem,
@@ -33,7 +41,10 @@ import {
   type FacebookScheduledPost,
 } from "../../facebook/api";
 import {
+  createYouTubePlaylist,
+  listYouTubePlaylists,
   listYouTubeScheduledVideosWithMeta,
+  type YouTubePlaylistItem,
   type YouTubeVideoItem,
 } from "../../youtube/api";
 import {
@@ -120,12 +131,28 @@ function toMs(iso?: string): number {
   return Number.isNaN(ms) ? 0 : ms;
 }
 
+function getProjectFolder(p: MMOUnscheduledProject): string {
+  const series = (p.series || "").trim();
+  if (series) return series;
+  const slashIdx = p.slug.indexOf("/");
+  if (slashIdx > 0) return p.slug.slice(0, slashIdx);
+  return "standalone";
+}
+
 const STATUS_META: Record<
   UpcomingItem["status"],
   { label: string; dot: string; text: string }
 > = {
-  scheduled: { label: "Scheduled", dot: "bg-[#1D4ED8]", text: "text-[#1D4ED8]" },
-  pending_approval: { label: "Pending", dot: "bg-[#B45309]", text: "text-[#92400E]" },
+  scheduled: {
+    label: "Scheduled",
+    dot: "bg-[#1D4ED8]",
+    text: "text-[#1D4ED8]",
+  },
+  pending_approval: {
+    label: "Pending",
+    dot: "bg-[#B45309]",
+    text: "text-[#92400E]",
+  },
   failed: { label: "Failed", dot: "bg-[#B91C1C]", text: "text-[#991B1B]" },
 };
 
@@ -157,8 +184,17 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const [bulkPerDay, setBulkPerDay] = useState<1 | 2>(1);
   const [bulkDestIds, setBulkDestIds] = useState<string[]>([]);
   const [bulkSelectedSlugs, setBulkSelectedSlugs] = useState<string[]>([]);
+  const [bulkFolder, setBulkFolder] = useState<string>("all");
   const [bulkSearch, setBulkSearch] = useState("");
   const [bulkListExpanded, setBulkListExpanded] = useState(false);
+  const [ytPlaylists, setYtPlaylists] = useState<YouTubePlaylistItem[]>([]);
+  const [bulkPlaylistId, setBulkPlaylistId] = useState<string>("");
+  const [showCreatePlaylist, setShowCreatePlaylist] = useState(false);
+  const [newPlaylistTitle, setNewPlaylistTitle] = useState("");
+  const [newPlaylistPrivacy, setNewPlaylistPrivacy] = useState<
+    "public" | "unlisted" | "private"
+  >("public");
+  const [creatingPlaylist, setCreatingPlaylist] = useState(false);
   const [confirmBulkModal, setConfirmBulkModal] = useState(false);
   const [bulkRunning, setBulkRunning] = useState(false);
 
@@ -171,7 +207,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const connectedDests = useMemo(
     () =>
       destinations.filter(
-        (d) => d.enabled && d.status !== "needs_reconnect" && d.status !== "error",
+        (d) =>
+          d.enabled && d.status !== "needs_reconnect" && d.status !== "error",
       ),
     [destinations],
   );
@@ -181,7 +218,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       bulkDestIds.length > 0
         ? connectedDests.filter((d) => bulkDestIds.includes(d.id))
         : connectedDests;
-    return Array.from(new Set(activeDests.map((d) => d.platform.toLowerCase())));
+    return Array.from(
+      new Set(activeDests.map((d) => d.platform.toLowerCase())),
+    );
   }, [connectedDests, bulkDestIds]);
 
   const { unscheduled, alreadyPosted } = useMemo(() => {
@@ -189,7 +228,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     const hidden: MMOAlreadyPostedProject[] = [];
 
     for (const v of allMMOVideos) {
-      const postedSet = new Set((v.postedPlatforms ?? []).map((p) => p.toLowerCase()));
+      const postedSet = new Set(
+        (v.postedPlatforms ?? []).map((p) => p.toLowerCase()),
+      );
       const isFullyPostedOnSelected =
         postedSet.size > 0 &&
         (selectedBulkPlatforms.length === 0 ||
@@ -242,6 +283,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         unschedRes,
         ytRes,
         fbRes,
+        playlistList,
       ] = await Promise.all([
         getDashboardSummary(),
         listDestinations(),
@@ -261,6 +303,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         listFacebookScheduledPostsWithMeta(undefined, false).catch(() => ({
           posts: [] as FacebookScheduledPost[],
         })),
+        listYouTubePlaylists().catch(() => [] as YouTubePlaylistItem[]),
       ]);
       setSummary(summaryRes);
       setDestinations(destList);
@@ -270,6 +313,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       setAllMMOVideos(unschedRes.allVideos ?? unschedRes.projects ?? []);
       setYtVideos(ytRes.videos ?? []);
       setFbPosts(fbRes.posts ?? []);
+      setYtPlaylists(playlistList ?? []);
 
       setBulkDestIds((prev) => {
         if (prev.length > 0) return prev;
@@ -319,7 +363,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         style: quickStyle || undefined,
       });
       setAutoGenLive(res.live);
-      setNotice("Auto-Gen Worker started: researching, rendering MP4, and scheduling.");
+      setNotice(
+        "Auto-Gen Worker started: researching, rendering MP4, and scheduling.",
+      );
     } catch (err) {
       setError(
         err instanceof Error
@@ -331,13 +377,45 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     }
   };
 
+  const handleCreatePlaylist = async () => {
+    const title = newPlaylistTitle.trim();
+    if (!title || creatingPlaylist) return;
+    setCreatingPlaylist(true);
+    setError(null);
+    try {
+      const res = await createYouTubePlaylist({
+        title,
+        privacyStatus: newPlaylistPrivacy,
+      });
+      const created = res.playlist;
+      setYtPlaylists((prev) => [
+        created,
+        ...prev.filter((p) => p.id !== created.id),
+      ]);
+      setBulkPlaylistId(created.id);
+      setNewPlaylistTitle("");
+      setShowCreatePlaylist(false);
+      setNotice(`Created YouTube playlist "${created.title}".`);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to create YouTube playlist.",
+      );
+    } finally {
+      setCreatingPlaylist(false);
+    }
+  };
+
   const handleBulkSchedule = async () => {
     const orderedSelectedSlugs = unscheduled
       .filter((p) => bulkSelectedSlugs.includes(p.slug))
       .map((p) => p.slug);
     if (bulkRunning || orderedSelectedSlugs.length === 0) return;
     if (bulkDestIds.length === 0) {
-      setError("Select at least one connected channel for 1-Click Bulk Schedule.");
+      setError(
+        "Select at least one connected channel for 1-Click Bulk Schedule.",
+      );
       return;
     }
     setBulkRunning(true);
@@ -350,6 +428,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         videosPerDay: bulkPerDay,
         times: bulkPerDay === 2 ? ["12:00", "19:30"] : ["19:30"],
         maxVideos: orderedSelectedSlugs.length,
+        youtubePlaylistId:
+          selectedBulkPlatforms.includes("youtube") && bulkPlaylistId
+            ? bulkPlaylistId
+            : undefined,
       });
       setConfirmBulkModal(false);
       setBulkSelectedSlugs([]);
@@ -375,22 +457,55 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     );
   };
 
+  const availableFolders = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of unscheduled) {
+      const folder = getProjectFolder(p);
+      counts.set(folder, (counts.get(folder) ?? 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => {
+        if (a.name === "standalone" && b.name !== "standalone") return 1;
+        if (b.name === "standalone" && a.name !== "standalone") return -1;
+        return a.name.localeCompare(b.name);
+      });
+  }, [unscheduled]);
+
+  useEffect(() => {
+    if (
+      bulkFolder !== "all" &&
+      !availableFolders.some((f) => f.name === bulkFolder)
+    ) {
+      setBulkFolder("all");
+    }
+  }, [bulkFolder, availableFolders]);
+
   const filteredUnscheduled = useMemo(() => {
     const q = bulkSearch.trim().toLowerCase();
-    if (!q) return unscheduled;
-    return unscheduled.filter(
-      (p) =>
+    return unscheduled.filter((p) => {
+      if (bulkFolder !== "all" && getProjectFolder(p) !== bulkFolder) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         (p.name || "").toLowerCase().includes(q) ||
-        p.slug.toLowerCase().includes(q),
-    );
-  }, [unscheduled, bulkSearch]);
+        p.slug.toLowerCase().includes(q)
+      );
+    });
+  }, [unscheduled, bulkFolder, bulkSearch]);
+
+  const selectedPlaylist = useMemo(
+    () => ytPlaylists.find((p) => p.id === bulkPlaylistId) ?? null,
+    [ytPlaylists, bulkPlaylistId],
+  );
 
   const selectAllBulkVideos = () => {
-    setBulkSelectedSlugs(unscheduled.map((p) => p.slug));
+    setBulkSelectedSlugs(filteredUnscheduled.map((p) => p.slug));
   };
 
   const selectFirstNBulkVideos = (n: number) => {
-    setBulkSelectedSlugs(unscheduled.slice(0, n).map((p) => p.slug));
+    setBulkSelectedSlugs(filteredUnscheduled.slice(0, n).map((p) => p.slug));
   };
 
   const clearBulkVideos = () => {
@@ -409,9 +524,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     let publishedToday = 0;
     let failedToday = 0;
     const seenRemote = new Set<string>();
-    const fbCampaignKeys: Array<{ ms: number; titleNorm: string; captionNorm: string }> = [];
+    const fbCampaignKeys: Array<{
+      ms: number;
+      titleNorm: string;
+      captionNorm: string;
+    }> = [];
     const ytCampaignKeys: Array<{ ms: number; titleNorm: string }> = [];
-    const norm = (s?: string) => (s || "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 60);
+    const norm = (s?: string) =>
+      (s || "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 60);
     const list: UpcomingItem[] = [];
     const nowMs = Date.now();
 
@@ -507,7 +627,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           title: v.title,
           isoTime: iso,
           sortMs: vMs,
-          platforms: [{ platform: "youtube", accountName: v.channelTitle || "YouTube" }],
+          platforms: [
+            { platform: "youtube", accountName: v.channelTitle || "YouTube" },
+          ],
           status: "scheduled",
           thumbnailUrl: v.thumbnailUrl,
           externalUrl: v.watchUrl,
@@ -601,7 +723,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               Autopilot {summary?.automationEnabled ? "Active" : "Paused"}
             </span>
             <span aria-hidden="true">·</span>
-            <span>Native cloud scheduling for YouTube &amp; Facebook (Asia/Phnom_Penh)</span>
+            <span>
+              Native cloud scheduling for YouTube &amp; Facebook
+              (Asia/Phnom_Penh)
+            </span>
           </div>
         </div>
 
@@ -620,7 +745,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             disabled={loading}
             className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] bg-[var(--studio-surface)] hover:bg-[var(--studio-surface-subtle)] border border-[var(--studio-border-strong)] text-xs font-medium text-[var(--studio-ink)] disabled:opacity-50 transition-colors"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+            />
             Refresh
           </button>
         </div>
@@ -726,10 +853,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 : autoConfig?.autoGenEnabled
                   ? `Autopilot ${autoConfig.autoGenDailyTarget || 1}/day`
                   : "All queues healthy",
-            valueClass:
-              totalFailed > 0
-                ? "text-[#E11D48]"
-                : "text-[#D97706]",
+            valueClass: totalFailed > 0 ? "text-[#E11D48]" : "text-[#D97706]",
             to: totalFailed > 0 ? "/publish?tab=queue" : "/automation",
           },
         ].map((kpi) => (
@@ -746,7 +870,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <ArrowUpRight className="h-3.5 w-3.5 text-[var(--studio-muted)] group-hover:text-[var(--studio-ink)] shrink-0" />
             </div>
             {loading ? (
-              <div className="mt-2 h-7 w-14 rounded-[2px] bg-[#E4E4E7] animate-pulse" />
+              <KpiValueSkeleton className="mt-2 h-7 w-16" />
             ) : (
               <div
                 className={`mt-1.5 text-2xl font-semibold tracking-tight font-mono tabular-nums ${kpi.valueClass}`}
@@ -761,7 +885,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         ))}
       </section>
 
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <section
+        className={`grid grid-cols-1 lg:grid-cols-12 gap-5 ${bulkListExpanded ? "items-start" : "items-stretch"}`}
+      >
         <div className="lg:col-span-5 studio-card flex flex-col justify-between">
           <div className="p-4 space-y-4">
             <div className="flex items-start justify-between gap-2 pb-3 border-b border-[var(--studio-border)]">
@@ -770,7 +896,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   1. Quick Create Video
                 </h2>
                 <p className="text-xs text-[var(--studio-muted)] mt-0.5">
-                  Enter a Khmer topic or pick a preset to generate MP4 &amp; captions.
+                  Enter a Khmer topic or pick a preset to generate MP4 &amp;
+                  captions.
                 </p>
               </div>
               <button
@@ -795,7 +922,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 value={quickTopic}
                 onChange={(e) => setQuickTopic(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && quickTopic.trim()) handleQuickCreate();
+                  if (e.key === "Enter" && quickTopic.trim())
+                    handleQuickCreate();
                 }}
                 placeholder="e.g. កំហុស coding ១ ជួរដែលធ្វើឱ្យ server គាំង..."
                 className="w-full h-9 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)] placeholder:text-[var(--studio-muted)]"
@@ -949,13 +1077,95 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                           }`}
                         >
                           <PlatformIcon platform={d.platform} size={14} />
-                          <span className="truncate max-w-[130px]">{d.name}</span>
+                          <span className="truncate max-w-[130px]">
+                            {d.name}
+                          </span>
                         </button>
                       );
                     })}
                   </div>
                 )}
               </div>
+
+              {selectedBulkPlatforms.includes("youtube") && (
+                <div className="xl:col-span-2 pt-2.5 border-t border-[var(--studio-border)] space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--studio-secondary)]">
+                      <ListVideo className="h-3.5 w-3.5 text-[#DC2626]" />
+                      YouTube Playlist (optional)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowCreatePlaylist((v) => !v)}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--studio-accent)] hover:underline"
+                    >
+                      <Plus className="h-3 w-3" />
+                      {showCreatePlaylist ? "Cancel" : "New Playlist"}
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label="Select YouTube playlist"
+                      value={bulkPlaylistId}
+                      onChange={(e) => setBulkPlaylistId(e.target.value)}
+                      className="flex-1 min-w-[200px] h-8 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
+                    >
+                      <option value="">No playlist (upload only)</option>
+                      {ytPlaylists.map((pl) => (
+                        <option key={pl.id} value={pl.id}>
+                          {pl.title} ({pl.itemCount} video
+                          {pl.itemCount === 1 ? "" : "s"} · {pl.privacyStatus})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {showCreatePlaylist && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <input
+                        type="text"
+                        value={newPlaylistTitle}
+                        onChange={(e) => setNewPlaylistTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && newPlaylistTitle.trim()) {
+                            void handleCreatePlaylist();
+                          }
+                        }}
+                        placeholder="New playlist title (e.g. C++ Basics in Khmer)..."
+                        className="flex-1 min-w-[180px] h-8 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)] placeholder:text-[var(--studio-muted)]"
+                      />
+                      <select
+                        aria-label="New playlist privacy"
+                        value={newPlaylistPrivacy}
+                        onChange={(e) =>
+                          setNewPlaylistPrivacy(
+                            e.target.value as "public" | "unlisted" | "private",
+                          )
+                        }
+                        className="h-8 px-2 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-xs text-[var(--studio-ink)]"
+                      >
+                        <option value="public">Public</option>
+                        <option value="unlisted">Unlisted</option>
+                        <option value="private">Private</option>
+                      </select>
+                      <button
+                        type="button"
+                        disabled={creatingPlaylist || !newPlaylistTitle.trim()}
+                        onClick={() => void handleCreatePlaylist()}
+                        className="h-8 inline-flex items-center gap-1 px-3 rounded-[3px] bg-[var(--studio-accent)] hover:bg-[var(--studio-accent-hover)] text-white text-xs font-medium disabled:opacity-50"
+                      >
+                        {creatingPlaylist ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Plus className="h-3 w-3" />
+                        )}
+                        Create
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="space-y-2.5">
@@ -1017,6 +1227,47 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 )}
               </div>
 
+              {availableFolders.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setBulkFolder("all")}
+                    className={`h-7 inline-flex items-center gap-1 px-2 rounded-[3px] border text-xs font-medium transition-colors ${
+                      bulkFolder === "all"
+                        ? "bg-[var(--studio-primary)] border-[var(--studio-primary)] text-white"
+                        : "bg-white border-[var(--studio-border-strong)] text-[var(--studio-secondary)] hover:bg-[var(--studio-surface-subtle)]"
+                    }`}
+                  >
+                    <Folder className="h-3 w-3" />
+                    All
+                    <span className="font-mono text-[10px] opacity-80">
+                      {unscheduled.length}
+                    </span>
+                  </button>
+                  {availableFolders.map((folder) => {
+                    const active = bulkFolder === folder.name;
+                    return (
+                      <button
+                        key={folder.name}
+                        type="button"
+                        onClick={() => setBulkFolder(folder.name)}
+                        className={`h-7 inline-flex items-center gap-1 px-2 rounded-[3px] border text-xs font-medium transition-colors ${
+                          active
+                            ? "bg-[var(--studio-accent-soft)] border-[#93C5FD] text-[var(--studio-accent)]"
+                            : "bg-white border-[var(--studio-border-strong)] text-[var(--studio-secondary)] hover:bg-[var(--studio-surface-subtle)]"
+                        }`}
+                      >
+                        <Folder className="h-3 w-3" />
+                        <span>{folder.name}</span>
+                        <span className="font-mono text-[10px] opacity-75">
+                          {folder.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               {unscheduled.length > 4 && (
                 <div className="relative">
                   <label htmlFor="bulk-video-search" className="sr-only">
@@ -1050,20 +1301,27 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 </div>
               ) : filteredUnscheduled.length === 0 ? (
                 <div className="p-6 rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-center space-y-2 text-xs text-[var(--studio-muted)]">
-                  <p>No videos match &ldquo;{bulkSearch}&rdquo;.</p>
+                  <p>
+                    No videos match
+                    {bulkFolder !== "all" ? ` folder "${bulkFolder}"` : ""}
+                    {bulkSearch ? ` "${bulkSearch}"` : ""}.
+                  </p>
                   <button
                     type="button"
-                    onClick={() => setBulkSearch("")}
+                    onClick={() => {
+                      setBulkFolder("all");
+                      setBulkSearch("");
+                    }}
                     className="h-7 px-2.5 rounded-[3px] border border-[var(--studio-border-strong)] bg-white text-[var(--studio-ink)] font-medium"
                   >
-                    Clear Search
+                    Reset Filters
                   </button>
                 </div>
               ) : (
                 <div
                   className={`${
-                    bulkListExpanded ? "max-h-[640px]" : "max-h-[380px]"
-                  } overflow-y-auto rounded-[3px] border border-[var(--studio-border)] divide-y divide-[var(--studio-border)] bg-white`}
+                    bulkListExpanded ? "max-h-[760px]" : "max-h-[98px]"
+                  } overflow-y-auto rounded-[3px] border border-[var(--studio-border)] divide-y divide-[var(--studio-border)] bg-white transition-[max-height] duration-200`}
                 >
                   {(() => {
                     const orderMap = new Map<string, number>();
@@ -1084,24 +1342,38 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                       return (
                         <label
                           key={proj.slug}
-                          className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors ${
+                          className={`group flex items-center cursor-pointer select-none border-l-2 transition-colors ${
+                            bulkListExpanded
+                              ? "gap-3 px-3 py-2.5"
+                              : "gap-2.5 px-2.5 py-1.5"
+                          } ${
                             checked
-                              ? "bg-[var(--studio-accent-soft)]/60"
-                              : "hover:bg-[var(--studio-surface-subtle)]"
+                              ? "border-l-[var(--studio-accent)] bg-[var(--studio-accent-soft)]/70"
+                              : "border-l-transparent hover:bg-[var(--studio-surface-subtle)]"
                           }`}
                         >
                           <input
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleBulkVideo(proj.slug)}
-                            className="h-4 w-4 rounded-[2px] border-[var(--studio-border-strong)] shrink-0"
+                            className="sr-only"
                           />
+                          <span
+                            aria-hidden="true"
+                            className={`h-5 w-5 rounded-[4px] border-2 flex items-center justify-center shrink-0 transition-all ${
+                              checked
+                                ? "border-[var(--studio-accent)] bg-[var(--studio-accent)] text-white shadow-xs"
+                                : "border-[var(--studio-border-strong)] bg-white text-transparent group-hover:border-[var(--studio-accent)]/75"
+                            }`}
+                          >
+                            <Check className="h-3.5 w-3.5" strokeWidth={3.5} />
+                          </span>
 
                           <span
-                            className={`w-7 h-6 rounded-[2px] text-xs font-mono font-semibold flex items-center justify-center shrink-0 tabular-nums ${
+                            className={`min-w-[28px] h-5 px-1.5 rounded-[4px] text-[11px] leading-none font-mono font-bold flex items-center justify-center shrink-0 tabular-nums transition-colors ${
                               orderIdx
-                                ? "bg-[var(--studio-primary)] text-white"
-                                : "bg-[var(--studio-surface-subtle)] text-[var(--studio-muted)]"
+                                ? "bg-white border border-[#93C5FD] text-[var(--studio-accent)]"
+                                : "border border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] text-[var(--studio-muted)]/70"
                             }`}
                           >
                             {orderIdx ? `#${orderIdx}` : "—"}
@@ -1111,44 +1383,64 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                             <img
                               src={proj.thumbnailUrl}
                               alt=""
-                              className="h-12 w-9 rounded-[2px] object-cover bg-[#18181B] border border-[var(--studio-border)] shrink-0"
+                              className={`${
+                                bulkListExpanded ? "h-12 w-9" : "h-9 w-7"
+                              } rounded-[3px] object-cover bg-[#18181B] border border-[var(--studio-border)] shrink-0`}
                             />
                           ) : (
-                            <div className="h-12 w-9 rounded-[2px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-[var(--studio-muted)] flex items-center justify-center shrink-0">
+                            <div
+                              className={`${
+                                bulkListExpanded ? "h-12 w-9" : "h-9 w-7"
+                              } rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-[var(--studio-muted)] flex items-center justify-center shrink-0`}
+                            >
                               <Film className="h-4 w-4" />
                             </div>
                           )}
 
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <div className="text-[13px] font-medium text-[var(--studio-ink)] line-clamp-1">
+                          <div
+                            className={`min-w-0 flex-1 ${bulkListExpanded ? "space-y-1" : "space-y-0.5"}`}
+                          >
+                            <div
+                              className={`${bulkListExpanded ? "text-[13px]" : "text-xs"} font-medium text-[var(--studio-ink)] line-clamp-1`}
+                            >
                               {proj.name || proj.slug}
                             </div>
-                            <div className="text-xs text-[var(--studio-muted)] flex flex-wrap items-center gap-1.5">
+                            <div className="text-[11px] text-[var(--studio-muted)] flex flex-wrap items-center gap-1.5">
+                              {bulkFolder === "all" && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-[var(--studio-secondary)] font-medium leading-none">
+                                  <Folder className="h-2.5 w-2.5" />
+                                  {getProjectFolder(proj)}
+                                </span>
+                              )}
                               <span className="font-mono tabular-nums">
                                 {formatBytes(proj.sizeBytes)}
                               </span>
                               {daySlot && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] bg-white border border-[#BFDBFE] text-[var(--studio-accent)] font-medium text-xs">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-white border border-[#BFDBFE] text-[var(--studio-accent)] font-medium leading-none">
                                   <Clock className="h-3 w-3" />
                                   {daySlot}
                                 </span>
                               )}
                               {proj.hasPost && (
-                                <span className="px-1.5 py-0.5 rounded-[2px] bg-[var(--studio-success-bg)] border border-[var(--studio-success-border)] text-[var(--studio-success-ink)] font-medium text-xs">
+                                <span className="px-1.5 py-0.5 rounded-[3px] bg-[var(--studio-success-bg)] border border-[var(--studio-success-border)] text-[var(--studio-success-ink)] font-medium leading-none">
                                   post.txt
                                 </span>
                               )}
-                              {proj.postedPlatforms && proj.postedPlatforms.length > 0 && (
-                                <span className="px-1.5 py-0.5 rounded-[2px] bg-[var(--studio-success-bg)] border border-[var(--studio-success-border)] text-[var(--studio-success-ink)] font-medium text-xs">
-                                  Posted: {proj.postedPlatforms.join(", ")}
-                                  {(() => {
-                                    const rem = selectedBulkPlatforms.filter(
-                                      (pl) => !proj.postedPlatforms?.includes(pl),
-                                    );
-                                    return rem.length > 0 ? ` · Ready for ${rem.join(", ")}` : "";
-                                  })()}
-                                </span>
-                              )}
+                              {proj.postedPlatforms &&
+                                proj.postedPlatforms.length > 0 && (
+                                  <span className="px-1.5 py-0.5 rounded-[3px] bg-[var(--studio-success-bg)] border border-[var(--studio-success-border)] text-[var(--studio-success-ink)] font-medium leading-none">
+                                    Posted: {proj.postedPlatforms.join(", ")}
+                                    {(() => {
+                                      const rem = selectedBulkPlatforms.filter(
+                                        (pl) =>
+                                          !proj.postedPlatforms?.includes(pl),
+                                      );
+                                      return rem.length > 0
+                                        ? ` · Ready for ${rem.join(", ")}`
+                                        : "";
+                                    })()}
+                                  </span>
+                                )}
                             </div>
                           </div>
                         </label>
@@ -1181,7 +1473,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                         >
                           <span className="inline-flex items-center gap-1.5 text-[var(--studio-success-ink)] truncate">
                             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                            <span className="truncate font-medium">{p.name || p.slug}</span>
+                            <span className="truncate font-medium">
+                              {p.name || p.slug}
+                            </span>
                           </span>
                           <span className="shrink-0 px-1.5 py-0.5 rounded-[2px] bg-white border border-[var(--studio-success-border)] text-xs font-medium text-[var(--studio-success-ink)] capitalize">
                             {p.status} · {p.platforms.join(", ") || "posted"}
@@ -1198,7 +1492,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <div className="p-4 border-t border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled={bulkRunning || bulkSelectedSlugs.length === 0 || bulkDestIds.length === 0}
+              disabled={
+                bulkRunning ||
+                bulkSelectedSlugs.length === 0 ||
+                bulkDestIds.length === 0
+              }
               onClick={() => setConfirmBulkModal(true)}
               className="flex-1 h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-[3px] bg-[var(--studio-accent)] hover:bg-[var(--studio-accent-hover)] text-white text-xs font-medium transition-colors disabled:opacity-45"
             >
@@ -1248,17 +1546,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           </div>
 
           {loading ? (
-            <div className="divide-y divide-[var(--studio-border)]">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="px-4 py-3 flex items-center gap-3 animate-pulse">
-                  <div className="h-9 w-9 rounded-[2px] bg-[#E4E4E7] shrink-0" />
-                  <div className="flex-1 space-y-1.5">
-                    <div className="h-3.5 w-2/3 bg-[#E4E4E7] rounded-[2px]" />
-                    <div className="h-3 w-1/3 bg-[#F4F4F5] rounded-[2px]" />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <ListRowsSkeleton
+              rows={4}
+              label="Syncing upcoming schedule..."
+              detail="YouTube & Facebook (ICT)"
+            />
           ) : upcoming.length === 0 ? (
             <div className="px-4 py-10 text-center space-y-2">
               <p className="text-xs text-[var(--studio-muted)]">
@@ -1314,8 +1606,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                                 key={`${pl.platform}-${idx}`}
                                 className="inline-flex items-center gap-1"
                               >
-                                <PlatformIcon platform={pl.platform} size={13} />
-                                <span className="truncate max-w-[110px]">{pl.accountName}</span>
+                                <PlatformIcon
+                                  platform={pl.platform}
+                                  size={13}
+                                />
+                                <span className="truncate max-w-[110px]">
+                                  {pl.accountName}
+                                </span>
                               </span>
                             ))}
                           </span>
@@ -1327,7 +1624,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                       <span
                         className={`inline-flex items-center gap-1.5 text-xs font-medium ${st.text}`}
                       >
-                        <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${st.dot}`}
+                        />
                         {st.label}
                       </span>
                       {item.externalUrl && (
@@ -1392,9 +1691,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                           {dest.name}
                         </div>
                         <div className="flex items-center gap-1.5 text-xs text-[var(--studio-muted)] mt-0.5">
-                          <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${st.dot}`}
+                          />
                           <span>{st.label}</span>
-                          {dest.handle && <span className="truncate">· {dest.handle}</span>}
+                          {dest.handle && (
+                            <span className="truncate">· {dest.handle}</span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1422,7 +1725,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               Ready Videos ({renderedVideos.length})
             </h2>
             <p className="text-xs text-[var(--studio-muted)]">
-              Jump directly to publish with caption and cover thumbnail preloaded.
+              Jump directly to publish with caption and cover thumbnail
+              preloaded.
             </p>
           </div>
           <button
@@ -1436,7 +1740,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
         {renderedVideos.length === 0 ? (
           <div className="studio-card p-8 text-center text-xs text-[var(--studio-muted)]">
-            No rendered MP4 videos yet. Use <strong>Quick Create Video</strong> above to generate your first Reel.
+            No rendered MP4 videos yet. Use <strong>Quick Create Video</strong>{" "}
+            above to generate your first Reel.
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -1481,7 +1786,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        navigate(`/publish?project=${encodeURIComponent(project.slug)}`)
+                        navigate(
+                          `/publish?project=${encodeURIComponent(project.slug)}`,
+                        )
                       }
                       className="text-[var(--studio-accent)] hover:underline"
                     >
@@ -1504,7 +1811,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         >
           <div className="w-full max-w-md rounded-[3px] bg-[var(--studio-surface)] border border-[var(--studio-border-strong)] overflow-hidden">
             <div className="px-4 py-3 border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] flex items-center justify-between">
-              <h3 id="bulk-confirm-title" className="text-sm font-semibold text-[var(--studio-ink)]">
+              <h3
+                id="bulk-confirm-title"
+                className="text-sm font-semibold text-[var(--studio-ink)]"
+              >
                 Confirm Bulk Schedule
               </h3>
               <button
@@ -1521,15 +1831,22 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <div className="p-4 space-y-3.5 text-xs">
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] p-2.5">
-                  <div className="text-xs text-[var(--studio-muted)]">Selected Videos</div>
+                  <div className="text-xs text-[var(--studio-muted)]">
+                    Selected Videos
+                  </div>
                   <div className="mt-0.5 text-sm font-semibold text-[var(--studio-ink)] font-mono tabular-nums">
-                    {bulkSelectedSlugs.length} video{bulkSelectedSlugs.length === 1 ? "" : "s"}
+                    {bulkSelectedSlugs.length} video
+                    {bulkSelectedSlugs.length === 1 ? "" : "s"}
                   </div>
                 </div>
                 <div className="rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] p-2.5">
-                  <div className="text-xs text-[var(--studio-muted)]">Daily Pace (ICT)</div>
+                  <div className="text-xs text-[var(--studio-muted)]">
+                    Daily Pace (ICT)
+                  </div>
                   <div className="mt-0.5 text-sm font-semibold text-[var(--studio-ink)]">
-                    {bulkPerDay === 1 ? "1 / day · 7:30 PM" : "2 / day · 12 & 7:30 PM"}
+                    {bulkPerDay === 1
+                      ? "1 / day · 7:30 PM"
+                      : "2 / day · 12 & 7:30 PM"}
                   </div>
                 </div>
               </div>
@@ -1553,6 +1870,19 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 </div>
               </div>
 
+              {selectedBulkPlatforms.includes("youtube") &&
+                selectedPlaylist && (
+                  <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] text-xs">
+                    <span className="inline-flex items-center gap-1.5 text-[var(--studio-secondary)] font-medium">
+                      <ListVideo className="h-3.5 w-3.5 text-[#DC2626]" />
+                      YouTube Playlist
+                    </span>
+                    <span className="font-semibold text-[var(--studio-ink)] truncate">
+                      {selectedPlaylist.title}
+                    </span>
+                  </div>
+                )}
+
               <div className="space-y-1.5">
                 <div className="text-xs font-medium text-[var(--studio-secondary)]">
                   Videos to Schedule
@@ -1561,9 +1891,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   {unscheduled
                     .filter((p) => bulkSelectedSlugs.includes(p.slug))
                     .map((p, idx) => {
-                      const alreadyOnSelected = (p.postedPlatforms ?? []).filter((pl) =>
-                        selectedBulkPlatforms.includes(pl),
-                      );
+                      const alreadyOnSelected = (
+                        p.postedPlatforms ?? []
+                      ).filter((pl) => selectedBulkPlatforms.includes(pl));
                       return (
                         <div
                           key={p.slug}
@@ -1573,7 +1903,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                             <span className="font-mono text-[var(--studio-muted)] w-5 shrink-0 tabular-nums">
                               {idx + 1}.
                             </span>
-                            <span className="truncate font-medium">{p.name || p.slug}</span>
+                            <span className="truncate font-medium">
+                              {p.name || p.slug}
+                            </span>
                           </div>
                           {alreadyOnSelected.length > 0 && (
                             <span className="shrink-0 px-1.5 py-0.5 rounded-[2px] bg-[var(--studio-success-bg)] border border-[var(--studio-success-border)] text-xs font-medium text-[var(--studio-success-ink)]">
@@ -1587,7 +1919,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               </div>
 
               <div className="p-2.5 rounded-[3px] bg-[var(--studio-accent-soft)] border border-[#BFDBFE] text-xs text-[#1E3A8A]">
-                YouTube &amp; Facebook upload immediately with native future publish dates so your Mac can sleep safely.
+                YouTube &amp; Facebook upload immediately with native future
+                publish dates so your Mac can sleep safely.
               </div>
             </div>
 
@@ -1611,7 +1944,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 ) : (
                   <CloudUpload className="h-3.5 w-3.5" />
                 )}
-                {bulkRunning ? "Scheduling & Uploading..." : "Confirm & Schedule"}
+                {bulkRunning
+                  ? "Scheduling & Uploading..."
+                  : "Confirm & Schedule"}
               </button>
             </div>
           </div>

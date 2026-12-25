@@ -44,6 +44,7 @@ import {
   type SocialPlatform,
 } from "../hub/api";
 import { PlatformIcon } from "../../shared/components/PlatformIcon";
+import { ShimmerBlock } from "../../shared/components/PageLoader";
 import {
   extractErrorMessage,
   formatBytes,
@@ -238,6 +239,12 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
     setNotice(msg);
     setErrorMsg(null);
   }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   const loadHubData = useCallback(
     async (forceSyncRemote = false) => {
@@ -1339,8 +1346,15 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                     {Array.from({ length: 2 }).map((_, idx) => (
                       <div
                         key={idx}
-                        className="h-12 rounded-[3px] bg-[var(--studio-surface-subtle)] border border-[var(--studio-border)] animate-pulse"
-                      />
+                        className="h-14 px-3 rounded-[3px] bg-[var(--studio-surface)] border border-[var(--studio-border)] flex items-center gap-2.5"
+                      >
+                        <ShimmerBlock className="h-4 w-4 shrink-0" />
+                        <ShimmerBlock className="h-5 w-5 shrink-0" />
+                        <div className="flex-1 space-y-1.5">
+                          <ShimmerBlock className="h-3 w-2/3" />
+                          <ShimmerBlock className="h-2.5 w-1/3" />
+                        </div>
+                      </div>
                     ))}
                   </div>
                 ) : destinations.length === 0 ? (

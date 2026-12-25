@@ -9,6 +9,11 @@ import (
 	"time"
 )
 
+var (
+	remoteSyncMu        sync.Mutex
+	remoteSyncLastCheck = map[string]time.Time{}
+)
+
 // startCampaignWorker recovers interrupted jobs after server restart and polls scheduled campaigns every 15s.
 func (s *Server) startCampaignWorker() {
 	if s.socialDB == nil || !s.socialDB.ready {
@@ -29,15 +34,106 @@ func (s *Server) startCampaignWorker() {
 		}
 	}
 
+	go s.reconcileRemoteScheduledJobs()
+
 	go func() {
 		ticker := time.NewTicker(15 * time.Second)
 		defer ticker.Stop()
 		for range ticker.C {
 			s.tickScheduledCampaigns()
+			s.reconcileRemoteScheduledJobs()
 			s.tickAutoVideoGeneration()
 		}
 	}()
 	log.Printf("Multi-platform campaign & auto-video worker started (15s poll, Asia/Phnom_Penh aware)")
+}
+
+// reconcileRemoteScheduledJobs checks YouTube/Facebook/etc. APIs for any scheduled_remote jobs
+// whose scheduled publish time has passed, and transitions them to published when confirmed live.
+func (s *Server) reconcileRemoteScheduledJobs() {
+	if s.socialDB == nil || !s.socialDB.ready {
+		return
+	}
+	campaigns, err := s.socialDB.ListCampaigns(100)
+	if err != nil {
+		return
+	}
+	now := time.Now().UTC()
+
+	for _, c := range campaigns {
+		if c.Status == "canceled" || strings.TrimSpace(c.ScheduledAt) == "" {
+			continue
+		}
+		schedTime, err := time.Parse(time.RFC3339, c.ScheduledAt)
+		if err != nil || schedTime.After(now) {
+			continue
+		}
+
+		campaignChanged := false
+		for _, j := range c.Jobs {
+			if j.Status != "scheduled_remote" || strings.TrimSpace(j.RemotePostID) == "" {
+				continue
+			}
+
+			remoteSyncMu.Lock()
+			lastCheck := remoteSyncLastCheck[j.ID]
+			if !lastCheck.IsZero() && now.Sub(lastCheck) < 2*time.Minute {
+				remoteSyncMu.Unlock()
+				continue
+			}
+			remoteSyncLastCheck[j.ID] = now
+			remoteSyncMu.Unlock()
+
+			dest, dErr := s.socialDB.GetDestination(j.DestinationID)
+			if dErr != nil || dest == nil {
+				continue
+			}
+
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			nextStatus, nextURL, detail, rErr := s.RefreshDestinationPostStatus(ctx, *dest, j.RemotePostID)
+			cancel()
+			if rErr != nil {
+				log.Printf("auto-sync status for %s (%s) failed: %v", j.DestinationName, j.Platform, rErr)
+				continue
+			}
+			if nextStatus == "" || nextStatus == "scheduled_remote" {
+				continue
+			}
+
+			if nextStatus == "deleted" {
+				j.Status = "canceled"
+				j.ErrorMessage = detail
+			} else {
+				j.Status = nextStatus
+				if nextStatus == "failed" {
+					j.ErrorMessage = detail
+				} else {
+					j.ErrorMessage = ""
+					j.PublishedAt = now.Format(time.RFC3339)
+				}
+			}
+			if nextURL != "" {
+				j.RemoteURL = nextURL
+			}
+			if err := s.socialDB.UpdateJob(j); err == nil {
+				campaignChanged = true
+				_ = s.socialDB.InsertLog(PublishLogEntry{
+					Platform:        dest.Platform,
+					DestinationID:   dest.ID,
+					DestinationName: dest.Name,
+					Action:          "auto_status_sync",
+					ProjectSlug:     c.ProjectSlug,
+					RemoteID:        j.RemotePostID,
+					Title:           c.Title,
+					Status:          "ok",
+					Detail:          fmt.Sprintf("Confirmed %s via API (%s)", j.Status, detail),
+				})
+			}
+		}
+		if campaignChanged {
+			_ = s.socialDB.RecomputeCampaignStatus(c.ID)
+		}
+	}
 }
 
 // canScheduleNativelyNow reports whether a platform's API supports uploading the video
@@ -209,6 +305,7 @@ func (s *Server) executeSingleJob(c PublishCampaign, j CampaignJob, videoPath, t
 	caption := c.BaseCaption
 	firstComment := c.FirstComment
 	privacy := ""
+	playlistID := ""
 	if ov, ok := c.PlatformOverrides[dest.Platform]; ok {
 		if strings.TrimSpace(ov.Title) != "" {
 			title = strings.TrimSpace(ov.Title)
@@ -225,6 +322,9 @@ func (s *Server) executeSingleJob(c PublishCampaign, j CampaignJob, videoPath, t
 		if strings.TrimSpace(ov.PrivacyLevel) != "" {
 			privacy = strings.TrimSpace(ov.PrivacyLevel)
 		}
+		if strings.TrimSpace(ov.PlaylistID) != "" {
+			playlistID = strings.TrimSpace(ov.PlaylistID)
+		}
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
@@ -238,6 +338,7 @@ func (s *Server) executeSingleJob(c PublishCampaign, j CampaignJob, videoPath, t
 		Caption:       caption,
 		FirstComment:  firstComment,
 		PrivacyLevel:  privacy,
+		PlaylistID:    playlistID,
 		UseThumbnail:  c.UseThumbnail,
 		ScheduledAt:   schedPtr,
 	})

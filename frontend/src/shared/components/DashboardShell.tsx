@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import type { DashboardSection } from "../types/studio";
 import { trackActivity } from "../../features/hub/api";
+import { TopLoadingBar } from "./PageLoader";
 
 interface DashboardShellProps {
   onRefresh: () => void;
@@ -299,7 +300,8 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 bg-[var(--studio-surface)] border-b border-[var(--studio-border)] px-4 md:px-6 h-12 flex items-center justify-between gap-3">
+        <header className="relative sticky top-0 z-30 bg-[var(--studio-surface)] border-b border-[var(--studio-border)] px-4 md:px-6 h-12 flex items-center justify-between gap-3">
+          <TopLoadingBar active={refreshing} />
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"

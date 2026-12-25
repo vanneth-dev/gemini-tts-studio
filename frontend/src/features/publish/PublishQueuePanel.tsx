@@ -30,6 +30,7 @@ import {
   SafeDeleteModal,
   type SafeDeleteTarget,
 } from "../../shared/components/SafeDeleteModal";
+import { ListRowsSkeleton } from "../../shared/components/PageLoader";
 import { extractErrorMessage } from "../../shared/types/studio";
 import type { FacebookScheduledPost } from "../facebook/api";
 import type { YouTubeVideoItem } from "../youtube/api";
@@ -224,6 +225,22 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
     return out;
   }, [safeCampaigns, remoteYtVideos, remoteFbPosts]);
 
+  const isCampaignScheduled = (c: PublishCampaign) =>
+    c.status !== "canceled" &&
+    (c.status === "pending" ||
+      c.status === "running" ||
+      c.jobs.some((j) => j.status === "queued" || j.status === "scheduled_remote"));
+
+  const isCampaignPublished = (c: PublishCampaign) =>
+    c.status !== "canceled" &&
+    c.jobs.some((j) => j.status === "published") &&
+    !c.jobs.some(
+      (j) =>
+        j.status === "queued" ||
+        j.status === "publishing" ||
+        j.status === "scheduled_remote",
+    );
+
   const counts = useMemo(() => {
     let scheduled = 0;
     let pendingApproval = 0;
@@ -232,15 +249,9 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
     for (const c of safeCampaigns) {
       if (c.status === "canceled") continue;
       if (c.approvalStatus === "pending_approval") pendingApproval++;
-      if (c.status === "completed") published++;
+      if (isCampaignPublished(c)) published++;
       if (c.status === "failed" || c.status === "partial_failed") failed++;
-      if (
-        c.status === "pending" ||
-        c.status === "running" ||
-        c.jobs.some((j) => j.status === "queued" || j.status === "scheduled_remote")
-      ) {
-        scheduled++;
-      }
+      if (isCampaignScheduled(c)) scheduled++;
     }
     for (const r of remoteItems) {
       if (r.status === "scheduled") scheduled++;
@@ -261,18 +272,13 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
       if (filter === "pending_approval" && c.approvalStatus !== "pending_approval") {
         return false;
       }
-      if (filter === "published" && c.status !== "completed") {
+      if (filter === "published" && !isCampaignPublished(c)) {
         return false;
       }
       if (filter === "failed" && c.status !== "failed" && c.status !== "partial_failed") {
         return false;
       }
-      if (
-        filter === "scheduled" &&
-        c.status !== "pending" &&
-        c.status !== "running" &&
-        !c.jobs.some((j) => j.status === "queued" || j.status === "scheduled_remote")
-      ) {
+      if (filter === "scheduled" && !isCampaignScheduled(c)) {
         return false;
       }
       if (!q) return true;
@@ -524,16 +530,12 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
       </div>
 
       {loading && safeCampaigns.length === 0 && remoteItems.length === 0 ? (
-        <div className="studio-card divide-y divide-[var(--studio-border)]">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="p-4 flex items-center gap-3 animate-pulse">
-              <div className="h-10 w-10 rounded-[2px] bg-[#E4E4E7] shrink-0" />
-              <div className="flex-1 space-y-2">
-                <div className="h-3.5 w-1/2 bg-[#E4E4E7] rounded-[2px]" />
-                <div className="h-3 w-1/3 bg-[#F4F4F5] rounded-[2px]" />
-              </div>
-            </div>
-          ))}
+        <div className="studio-card overflow-hidden">
+          <ListRowsSkeleton
+            rows={4}
+            label="Loading publishing queue..."
+            detail="Campaigns, YouTube & Facebook"
+          />
         </div>
       ) : filtered.length === 0 && filteredRemote.length === 0 ? (
         <div className="studio-card p-10 text-center space-y-2">
@@ -562,7 +564,13 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
       ) : (
         <div className="space-y-3">
           {filtered.map((c) => {
-            const cMeta = statusMeta(c.status);
+            const effectiveCampaignStatus =
+              c.status === "completed" && isCampaignScheduled(c)
+                ? "scheduled_remote"
+                : c.status === "completed" && isCampaignPublished(c)
+                  ? "published"
+                  : c.status;
+            const cMeta = statusMeta(effectiveCampaignStatus);
             const isEditableLocal =
               c.status === "pending" || c.approvalStatus === "pending_approval";
             const hasFailed = c.jobs.some((j) => j.status === "failed");
@@ -670,12 +678,13 @@ export const PublishQueuePanel: React.FC<PublishQueuePanelProps> = ({
                                 <CheckCircle2 className="h-3.5 w-3.5 text-[var(--studio-success-ink)]" />
                               )}
                             </div>
-                            {job.errorMessage && (
-                              <p className="mt-1 text-xs text-[var(--studio-danger-ink)] flex items-start gap-1">
-                                <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                                <span className="break-words">{job.errorMessage}</span>
-                              </p>
-                            )}
+                            {job.errorMessage &&
+                              !(job.status === "published" || job.status === "scheduled_remote") && (
+                                <p className="mt-1 text-xs text-[var(--studio-danger-ink)] flex items-start gap-1">
+                                  <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                                  <span className="break-words">{job.errorMessage}</span>
+                                </p>
+                              )}
                           </div>
                         </div>
 

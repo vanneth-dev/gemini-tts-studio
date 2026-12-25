@@ -48,6 +48,7 @@ type PlatformOverride struct {
 	Hashtags     string `json:"hashtags,omitempty"`
 	FirstComment string `json:"firstComment,omitempty"`
 	PrivacyLevel string `json:"privacyLevel,omitempty"`
+	PlaylistID   string `json:"playlistId,omitempty"`
 }
 
 type PublishCampaign struct {

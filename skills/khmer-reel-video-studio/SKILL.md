@@ -117,10 +117,11 @@ Do **not** blindly force one AI model on every task. Before generating, execute 
 2. **Visual & Cultural Inspection:** Inspect peak frames for every scene (`1..N`) + `output/thumbnail.png` against [audio-and-qa-checklist.md](references/audio-and-qa-checklist.md) (safe zones, Khmer subscripts, character lock, zero cultural bleed, clean hands/faces).
 3. **Viewer-Role Review & Auto-Improve:** Score as a real Cambodian phone viewer (`0–10`). If `qa_video.py` fails, defects appear, or score `< 8/10`, automatically fix top 1–3 issues, re-render, and re-verify (up to 2 repair passes).
 4. **Deliverables & 1-Option Human `output/post.txt`:** Export `output/video.mp4` (or `reel.mp4`), `output/captions.srt`, `output/thumbnail.png`, and `output/post.txt` containing **ONLY 1 ready-to-publish human-written Khmer/English version** (no A/B options, no dividers, 2–3 short natural lines, 3–5 hashtags, optional `FIRST_COMMENT:`):
+   - **`FIRST_COMMENT:` Rule (Short, Clean & Link-Aware):** Keep `FIRST_COMMENT:` short and clean (1–2 compact lines max, zero clutter or emoji spam). Whenever the video has a **reference/official link** (docs, tool, repo, or verified source from `assets/research.md`) and/or a **Google Drive Slide Deck link**, include the link(s) cleanly in `FIRST_COMMENT:` with a brief label (e.g., `Slide (Google Drive): <url> · Ref: <url>`). If there are no links, write 1 short natural comment/CTA or leave blank.
    ```text
    TITLE: <1 final natural Khmer/English title, <= 90 chars>
    TAGS: khmertech, coding, programming, shorts
-   FIRST_COMMENT: <optional 1 short natural comment/CTA, or leave blank>
+   FIRST_COMMENT: <optional short clean comment; include Reference/Official link and/or Google Drive Slide link when available, or leave blank>
    CAPTION:
    <1 final clean, human-written Khmer/English caption (2–3 short lines + 3–5 hashtags)>
    ```

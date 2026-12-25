@@ -24,10 +24,10 @@ services:
       - ./skills:/app/skills:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8787/api/config"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
+      interval: 2s
+      timeout: 2s
+      retries: 10
+      start_period: 2s
 
   gemini-tts-dashboard:
     build: ./frontend

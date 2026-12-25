@@ -12,6 +12,10 @@ import {
 } from "lucide-react";
 import { extractErrorMessage } from "../../shared/types/studio";
 import {
+  KpiValueSkeleton,
+  TableRowsSkeleton,
+} from "../../shared/components/PageLoader";
+import {
   getCachedAnalytics,
   PLATFORM_META,
   syncAnalyticsFromAPIs,
@@ -136,9 +140,13 @@ export const AnalyticsPage: React.FC = () => {
             </p>
             <Eye className="h-3.5 w-3.5 text-[var(--studio-primary)]" />
           </div>
-          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[var(--studio-primary)] tabular-nums">
-            {loading ? "—" : totals.views.toLocaleString()}
-          </p>
+          {loading ? (
+            <KpiValueSkeleton className="mt-2 h-7 w-20" />
+          ) : (
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[var(--studio-primary)] tabular-nums">
+              {totals.views.toLocaleString()}
+            </p>
+          )}
         </article>
         <article className="p-4">
           <div className="flex items-center justify-between">
@@ -147,9 +155,13 @@ export const AnalyticsPage: React.FC = () => {
             </p>
             <Heart className="h-3.5 w-3.5 text-[#E11D48]" />
           </div>
-          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[#E11D48] tabular-nums">
-            {loading ? "—" : totals.likes.toLocaleString()}
-          </p>
+          {loading ? (
+            <KpiValueSkeleton className="mt-2 h-7 w-16" />
+          ) : (
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[#E11D48] tabular-nums">
+              {totals.likes.toLocaleString()}
+            </p>
+          )}
         </article>
         <article className="p-4">
           <div className="flex items-center justify-between">
@@ -158,9 +170,13 @@ export const AnalyticsPage: React.FC = () => {
             </p>
             <MessageCircle className="h-3.5 w-3.5 text-[#059669]" />
           </div>
-          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[#059669] tabular-nums">
-            {loading ? "—" : totals.comments.toLocaleString()}
-          </p>
+          {loading ? (
+            <KpiValueSkeleton className="mt-2 h-7 w-16" />
+          ) : (
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[#059669] tabular-nums">
+              {totals.comments.toLocaleString()}
+            </p>
+          )}
         </article>
         <article className="p-4">
           <div className="flex items-center justify-between">
@@ -169,9 +185,13 @@ export const AnalyticsPage: React.FC = () => {
             </p>
             <Share2 className="h-3.5 w-3.5 text-[#0891B2]" />
           </div>
-          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[#0891B2] tabular-nums">
-            {loading ? "—" : totals.reach.toLocaleString()}
-          </p>
+          {loading ? (
+            <KpiValueSkeleton className="mt-2 h-7 w-20" />
+          ) : (
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[#0891B2] tabular-nums">
+              {totals.reach.toLocaleString()}
+            </p>
+          )}
         </article>
       </div>
 
@@ -221,15 +241,7 @@ export const AnalyticsPage: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-[var(--studio-border)]">
               {loading ? (
-                Array.from({ length: 5 }).map((_, rowIdx) => (
-                  <tr key={rowIdx} className="animate-pulse">
-                    {Array.from({ length: 6 }).map((__, colIdx) => (
-                      <td key={colIdx} className="px-4 py-3">
-                        <div className="h-3.5 rounded-[2px] bg-[var(--studio-border)] w-3/4" />
-                      </td>
-                    ))}
-                  </tr>
-                ))
+                <TableRowsSkeleton cols={6} rows={5} />
               ) : !data || data.snapshots.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-12 text-center">

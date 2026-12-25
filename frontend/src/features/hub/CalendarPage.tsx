@@ -28,6 +28,7 @@ import {
   SafeDeleteModal,
   type SafeDeleteTarget,
 } from "../../shared/components/SafeDeleteModal";
+import { CalendarGridSkeleton } from "../../shared/components/PageLoader";
 import type { StudioProject } from "../../shared/types/studio";
 import {
   deleteFacebookScheduledPost,
@@ -1136,15 +1137,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
       )}
 
       {loading ? (
-        <div className="studio-card p-6 grid grid-cols-1 md:grid-cols-7 gap-3 animate-pulse">
-          {Array.from({ length: 7 }).map((_, i) => (
-            <div key={i} className="space-y-2.5">
-              <div className="h-8 bg-[#E4E4E7] rounded-[2px]" />
-              <div className="h-24 bg-[#F4F4F5] rounded-[2px]" />
-              <div className="h-20 bg-[#F4F4F5] rounded-[2px]" />
-            </div>
-          ))}
-        </div>
+        <CalendarGridSkeleton />
       ) : viewMode === "month" ? (
         <div className="studio-card overflow-hidden">
           <div className="grid grid-cols-7 border-b border-[var(--studio-border)] bg-[var(--studio-surface-subtle)] text-[11px] font-semibold uppercase tracking-wider text-[var(--studio-muted)]">

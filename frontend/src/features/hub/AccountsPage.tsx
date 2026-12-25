@@ -22,6 +22,10 @@ import {
   type SafeDeleteTarget,
 } from "../../shared/components/SafeDeleteModal";
 import {
+  CardsGridSkeleton,
+  KpiValueSkeleton,
+} from "../../shared/components/PageLoader";
+import {
   checkDestination,
   createDestination,
   deleteDestination,
@@ -410,9 +414,13 @@ export const AccountsPage: React.FC = () => {
           <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)]">
             Connected Channels
           </p>
-          <p className="mt-1 text-2xl font-semibold tracking-tight text-[#0D9488] tabular-nums">
-            {loading ? "—" : destinations.length}
-          </p>
+          {loading ? (
+            <KpiValueSkeleton className="mt-1.5 h-7 w-12" />
+          ) : (
+            <p className="mt-1 text-2xl font-semibold tracking-tight text-[#0D9488] tabular-nums">
+              {destinations.length}
+            </p>
+          )}
           <p className="mt-0.5 text-xs text-[var(--studio-muted)]">
             {connectedCount} verified ready
           </p>
@@ -421,9 +429,13 @@ export const AccountsPage: React.FC = () => {
           <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)]">
             Active &amp; Enabled
           </p>
-          <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--studio-success-ink)] tabular-nums">
-            {loading ? "—" : enabledCount}
-          </p>
+          {loading ? (
+            <KpiValueSkeleton className="mt-1.5 h-7 w-12" />
+          ) : (
+            <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--studio-success-ink)] tabular-nums">
+              {enabledCount}
+            </p>
+          )}
           <p className="mt-0.5 text-xs text-[var(--studio-muted)]">
             Available in Publish Composer
           </p>
@@ -432,9 +444,13 @@ export const AccountsPage: React.FC = () => {
           <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)]">
             Platforms Covered
           </p>
-          <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--studio-primary)] tabular-nums">
-            {loading ? "—" : platformCount}
-          </p>
+          {loading ? (
+            <KpiValueSkeleton className="mt-1.5 h-7 w-12" />
+          ) : (
+            <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--studio-primary)] tabular-nums">
+              {platformCount}
+            </p>
+          )}
           <p className="mt-0.5 text-xs text-[var(--studio-muted)]">
             Out of {PLATFORMS.length} supported
           </p>
@@ -443,9 +459,13 @@ export const AccountsPage: React.FC = () => {
           <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)]">
             Publishing Groups
           </p>
-          <p className="mt-1 text-2xl font-semibold tracking-tight text-[#D97706] tabular-nums">
-            {loading ? "—" : groups.length}
-          </p>
+          {loading ? (
+            <KpiValueSkeleton className="mt-1.5 h-7 w-12" />
+          ) : (
+            <p className="mt-1 text-2xl font-semibold tracking-tight text-[#D97706] tabular-nums">
+              {groups.length}
+            </p>
+          )}
           <p className="mt-0.5 text-xs text-[var(--studio-muted)]">
             Reusable multi-channel bundles
           </p>
@@ -744,13 +764,7 @@ export const AccountsPage: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {loading ? (
-          Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="studio-card p-4 space-y-3 animate-pulse">
-              <div className="h-4 w-1/3 rounded-[2px] bg-[var(--studio-border)]" />
-              <div className="h-3 w-2/3 rounded-[2px] bg-[var(--studio-surface-subtle)]" />
-              <div className="h-8 w-full rounded-[2px] bg-[var(--studio-surface-subtle)]" />
-            </div>
-          ))
+          <CardsGridSkeleton count={4} label="Loading connected channels..." />
         ) : filtered.length === 0 ? (
           <div className="md:col-span-2 studio-card p-10 text-center">
             <p className="text-sm font-medium text-[var(--studio-ink)]">

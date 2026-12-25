@@ -31,6 +31,7 @@ type AdapterPublishRequest struct {
 	Caption       string
 	FirstComment  string
 	PrivacyLevel  string
+	PlaylistID    string
 	UseThumbnail  bool
 	ScheduledAt   *time.Time
 }
@@ -520,6 +521,11 @@ func (s *Server) publishYouTubeVideo(ctx context.Context, d SocialDestination, c
 			warnings = append(warnings, "thumbnail: "+err.Error())
 		} else {
 			thumbOK = true
+		}
+	}
+	if plID := strings.TrimSpace(req.PlaylistID); plID != "" {
+		if _, err := s.addYouTubeVideoToPlaylist(ctx, plID, vidResp.ID, accessToken); err != nil {
+			warnings = append(warnings, "playlist: "+err.Error())
 		}
 	}
 	commentID := ""

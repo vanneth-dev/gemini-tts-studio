@@ -42,6 +42,7 @@ export interface PlatformOverride {
   hashtags?: string;
   firstComment?: string;
   privacyLevel?: string;
+  playlistId?: string;
 }
 
 export interface CampaignJob {
@@ -773,6 +774,7 @@ export async function mmoBulkSchedule(payload: {
   times?: string[];
   maxVideos?: number;
   projectSlugs?: string[];
+  youtubePlaylistId?: string;
 }): Promise<{
   ok: boolean;
   scheduled: number;

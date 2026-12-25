@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 FROM golang:bookworm AS builder
 WORKDIR /src
 ENV GOTOOLCHAIN=auto
@@ -5,7 +6,9 @@ COPY go.mod ./
 COPY main.go ./
 COPY internal ./internal
 COPY web ./web
-RUN CGO_ENABLED=0 GOOS=linux go build -o /out/gemini-tts-studio .
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/gemini-tts-studio .
 
 FROM python:3.12-slim-bookworm
 RUN apt-get update \
@@ -27,7 +30,7 @@ ENV STUDIO_DB_PATH=/app/studio/studio.db
 
 EXPOSE 8787
 
-HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
+HEALTHCHECK --interval=2s --timeout=2s --start-period=2s --retries=10 \
     CMD curl -fsS http://127.0.0.1:8787/api/config >/dev/null || exit 1
 
 CMD ["/usr/local/bin/gemini-tts-studio"]

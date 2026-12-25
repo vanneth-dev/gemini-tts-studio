@@ -347,6 +347,21 @@ func (s *Server) handleListCampaigns(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	now := time.Now().UTC()
+	for _, c := range campaigns {
+		if c.Status == "canceled" || strings.TrimSpace(c.ScheduledAt) == "" {
+			continue
+		}
+		if schedTime, err := time.Parse(time.RFC3339, c.ScheduledAt); err == nil && !schedTime.After(now) {
+			for _, j := range c.Jobs {
+				if j.Status == "scheduled_remote" && strings.TrimSpace(j.RemotePostID) != "" {
+					go s.reconcileRemoteScheduledJobs()
+					goto respond
+				}
+			}
+		}
+	}
+respond:
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":        true,
 		"campaigns": campaigns,

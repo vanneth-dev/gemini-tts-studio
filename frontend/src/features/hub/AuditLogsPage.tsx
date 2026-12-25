@@ -18,6 +18,11 @@ import {
 } from "lucide-react";
 import { extractErrorMessage } from "../../shared/types/studio";
 import {
+  KpiValueSkeleton,
+  ShimmerBlock,
+  TableRowsSkeleton,
+} from "../../shared/components/PageLoader";
+import {
   clearActivityLogs,
   getActivitySummary,
   listActivityLogs,
@@ -75,19 +80,7 @@ function getRecommendationMeta(rec: string): { label: string; cls: string } {
 }
 
 function TableSkeleton({ cols, rows = 5 }: { cols: number; rows?: number }) {
-  return (
-    <>
-      {Array.from({ length: rows }).map((_, rowIdx) => (
-        <tr key={rowIdx} className="animate-pulse">
-          {Array.from({ length: cols }).map((__, colIdx) => (
-            <td key={colIdx} className="px-4 py-3">
-              <div className="h-3.5 rounded-[2px] bg-[var(--studio-border)] w-3/4" />
-            </td>
-          ))}
-        </tr>
-      ))}
-    </>
-  );
+  return <TableRowsSkeleton cols={cols} rows={rows} />;
 }
 
 export const AuditLogsPage: React.FC = () => {
@@ -417,9 +410,13 @@ export const AuditLogsPage: React.FC = () => {
               <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)]">
                 Total Tracked Events
               </p>
-              <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--studio-ink)] tabular-nums">
-                {loading ? "—" : totalEvents.toLocaleString()}
-              </p>
+              {loading ? (
+                <KpiValueSkeleton className="mt-1.5 h-7 w-16" />
+              ) : (
+                <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--studio-ink)] tabular-nums">
+                  {totalEvents.toLocaleString()}
+                </p>
+              )}
               <p className="mt-0.5 text-xs text-[var(--studio-muted)]">
                 Browser visits &amp; API requests
               </p>
@@ -429,9 +426,13 @@ export const AuditLogsPage: React.FC = () => {
               <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)]">
                 High Usage · Improve
               </p>
-              <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--studio-accent)] tabular-nums">
-                {loading ? "—" : highUsageCount}
-              </p>
+              {loading ? (
+                <KpiValueSkeleton className="mt-1.5 h-7 w-12" />
+              ) : (
+                <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--studio-accent)] tabular-nums">
+                  {highUsageCount}
+                </p>
+              )}
               <p className="mt-0.5 text-xs text-[var(--studio-muted)]">
                 Core workflows to invest in
               </p>
@@ -441,9 +442,13 @@ export const AuditLogsPage: React.FC = () => {
               <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)]">
                 Low / Zero Usage · Prune
               </p>
-              <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--studio-warning-ink)] tabular-nums">
-                {loading ? "—" : unusedCount}
-              </p>
+              {loading ? (
+                <KpiValueSkeleton className="mt-1.5 h-7 w-12" />
+              ) : (
+                <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--studio-warning-ink)] tabular-nums">
+                  {unusedCount}
+                </p>
+              )}
               <p className="mt-0.5 text-xs text-[var(--studio-muted)]">
                 Candidates to simplify or remove
               </p>
@@ -453,9 +458,13 @@ export const AuditLogsPage: React.FC = () => {
               <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--studio-muted)]">
                 Error Hotspots
               </p>
-              <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--studio-danger-ink)] tabular-nums">
-                {loading ? "—" : errorHotspots}
-              </p>
+              {loading ? (
+                <KpiValueSkeleton className="mt-1.5 h-7 w-12" />
+              ) : (
+                <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--studio-danger-ink)] tabular-nums">
+                  {errorHotspots}
+                </p>
+              )}
               <p className="mt-0.5 text-xs text-[var(--studio-muted)]">
                 Features with 25%+ error rate
               </p>
@@ -577,9 +586,18 @@ export const AuditLogsPage: React.FC = () => {
                 {copiedBrief ? "Copied" : "Copy Markdown"}
               </button>
             </div>
-            <pre className="p-4 bg-[var(--studio-surface)] text-[var(--studio-secondary)] text-xs font-mono leading-relaxed overflow-x-auto max-h-72 whitespace-pre-wrap">
-              {loading ? "Generating usage brief..." : agentBrief}
-            </pre>
+            {loading ? (
+              <div className="p-4 space-y-2.5 bg-[var(--studio-surface)]">
+                <ShimmerBlock className="h-3.5 w-2/3" />
+                <ShimmerBlock className="h-3.5 w-5/6" />
+                <ShimmerBlock className="h-3.5 w-1/2" />
+                <ShimmerBlock className="h-3.5 w-3/4" />
+              </div>
+            ) : (
+              <pre className="p-4 bg-[var(--studio-surface)] text-[var(--studio-secondary)] text-xs font-mono leading-relaxed overflow-x-auto max-h-72 whitespace-pre-wrap">
+                {agentBrief}
+              </pre>
+            )}
           </section>
         </section>
       )}

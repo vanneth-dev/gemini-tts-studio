@@ -42,6 +42,13 @@ func parsePostTxtBackend(raw, fallbackTitle string) (title, caption, firstCommen
 			title = strings.TrimSpace(trimmed[len("title:"):])
 			continue
 		}
+		if strings.HasPrefix(lower, "tags:") {
+			continue
+		}
+		if strings.HasPrefix(lower, "first_comment:") && firstComment == "" {
+			firstComment = strings.TrimSpace(trimmed[len("first_comment:"):])
+			continue
+		}
 		if strings.HasPrefix(lower, "first comment:") && firstComment == "" {
 			firstComment = strings.TrimSpace(trimmed[len("first comment:"):])
 			continue
@@ -393,11 +400,12 @@ func (s *Server) handleMMOUnscheduled(w http.ResponseWriter, r *http.Request) {
 // so the user's local Mac can go offline right after upload.
 func (s *Server) handleMMOBulkSchedule(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		DestinationIDs []string `json:"destinationIds"`
-		VideosPerDay   int      `json:"videosPerDay"` // 1 or 2
-		Times          []string `json:"times"`        // e.g. ["12:00", "19:30"]
-		MaxVideos      int      `json:"maxVideos"`    // default 10, max 20
-		ProjectSlugs   []string `json:"projectSlugs"` // optional explicit subset
+		DestinationIDs    []string `json:"destinationIds"`
+		VideosPerDay      int      `json:"videosPerDay"`      // 1 or 2
+		Times             []string `json:"times"`             // e.g. ["12:00", "19:30"]
+		MaxVideos         int      `json:"maxVideos"`         // default 10, max 20
+		ProjectSlugs      []string `json:"projectSlugs"`      // optional explicit subset
+		YouTubePlaylistID string   `json:"youtubePlaylistId"` // optional YouTube playlist ID
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 2<<20)).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid JSON payload")
@@ -573,6 +581,11 @@ func (s *Server) handleMMOBulkSchedule(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
+		overrides := map[string]PlatformOverride{}
+		if plID := strings.TrimSpace(req.YouTubePlaylistID); plID != "" {
+			overrides["youtube"] = PlatformOverride{PlaylistID: plID}
+		}
+
 		camp := PublishCampaign{
 			ID:                campaignID,
 			ProjectSlug:       item.slug,
@@ -580,7 +593,7 @@ func (s *Server) handleMMOBulkSchedule(w http.ResponseWriter, r *http.Request) {
 			BaseCaption:       caption,
 			FirstComment:      firstComment,
 			UseThumbnail:      hasThumb,
-			PlatformOverrides: map[string]PlatformOverride{},
+			PlatformOverrides: overrides,
 			ScheduledAt:       schedAt,
 			Timezone:          "Asia/Phnom_Penh",
 			ApprovalStatus:    "approved",

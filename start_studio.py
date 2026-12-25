@@ -2,6 +2,7 @@
 """Cross-platform Docker launcher and auto-start installer for Gemini TTS Studio (macOS, Windows, Linux)."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import os
 import platform
 import shutil
@@ -34,9 +35,30 @@ def ensure_runtime_paths() -> None:
 
 def require_docker() -> str:
     docker_bin = shutil.which("docker")
+    if not docker_bin and IS_MAC:
+        for candidate in (
+            Path.home() / ".orbstack" / "bin" / "docker",
+            Path("/opt/homebrew/bin/docker"),
+            Path("/usr/local/bin/docker"),
+            Path("/Applications/Docker.app/Contents/Resources/bin/docker"),
+        ):
+            if candidate.exists() and os.access(candidate, os.X_OK):
+                docker_bin = str(candidate)
+                break
     if not docker_bin:
         raise RuntimeError("Docker is not installed or not on PATH. Install OrbStack / Docker Desktop / Docker Engine first.")
     return docker_bin
+
+
+def docker_env(docker_bin: str) -> dict[str, str]:
+    env = os.environ.copy()
+    docker_dir = str(Path(docker_bin).parent)
+    if docker_dir not in env.get("PATH", "").split(os.pathsep):
+        env["PATH"] = f"{docker_dir}{os.pathsep}{env.get('PATH', '')}"
+    env.setdefault("DOCKER_BUILDKIT", "1")
+    env.setdefault("COMPOSE_DOCKER_CLI_BUILD", "1")
+    env.setdefault("COMPOSE_PARALLEL_LIMIT", "8")
+    return env
 
 
 def stop_legacy_native_backend() -> None:
@@ -48,42 +70,65 @@ def stop_legacy_native_backend() -> None:
         )
     else:
         subprocess.run(
-            ["pkill", "-f", str(BIN_PATH)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        subprocess.run(
-            ["pkill", "-f", "./gemini-tts-studio"],
+            ["pkill", "-f", f"{BIN_PATH}|\\./gemini-tts-studio"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
 
 
 def start_docker_stack(rebuild: bool) -> None:
-    require_docker()
+    docker_bin = require_docker()
     ensure_runtime_paths()
     stop_legacy_native_backend()
-    cmd = ["docker", "compose", "up", "-d"]
+    env = docker_env(docker_bin)
     if rebuild:
-        cmd.append("--build")
-    subprocess.run(cmd, cwd=str(ROOT), check=True)
+        subprocess.run(
+            [docker_bin, "compose", "build", "--parallel"],
+            cwd=str(ROOT),
+            env=env,
+            check=True,
+        )
+        subprocess.run(
+            [docker_bin, "compose", "up", "-d", "--no-build", "--remove-orphans"],
+            cwd=str(ROOT),
+            env=env,
+            check=True,
+        )
+    else:
+        subprocess.run(
+            [docker_bin, "compose", "up", "-d", "--remove-orphans"],
+            cwd=str(ROOT),
+            env=env,
+            check=True,
+        )
 
 
 def stop_docker_stack() -> None:
-    require_docker()
-    subprocess.run(["docker", "compose", "stop"], cwd=str(ROOT), check=True)
+    docker_bin = require_docker()
+    subprocess.run(
+        [docker_bin, "compose", "stop"],
+        cwd=str(ROOT),
+        env=docker_env(docker_bin),
+        check=True,
+    )
 
 
-def wait_healthy(url: str, timeout_sec: float = 30.0) -> bool:
-    deadline = time.time() + timeout_sec
-    while time.time() < deadline:
+def wait_healthy(url: str, timeout_sec: float = 30.0, poll_sec: float = 0.15) -> bool:
+    deadline = time.monotonic() + timeout_sec
+    while time.monotonic() < deadline:
         try:
-            with urllib.request.urlopen(url, timeout=2) as resp:
+            with urllib.request.urlopen(url, timeout=1.0) as resp:
                 if resp.status == 200:
                     return True
         except Exception:
-            time.sleep(0.5)
+            time.sleep(poll_sec)
     return False
+
+
+def wait_all_healthy(urls: list[str], timeout_sec: float = 30.0) -> bool:
+    with ThreadPoolExecutor(max_workers=len(urls)) as pool:
+        results = list(pool.map(lambda u: wait_healthy(u, timeout_sec=timeout_sec), urls))
+    return all(results)
 
 
 def remove_legacy_native_autostart() -> None:
@@ -229,15 +274,19 @@ def main() -> None:
         print("Stopped Gemini TTS Studio Docker containers.")
         return
 
+    started = time.monotonic()
     if args.install_autostart:
         install_autostart(rebuild=args.rebuild)
     else:
         start_docker_stack(rebuild=args.rebuild)
 
-    api_ok = wait_healthy("http://127.0.0.1:8787/api/config")
-    ui_ok = wait_healthy("http://127.0.0.1:8788/api/config")
-    if api_ok and ui_ok:
-        print("Ready -> Dashboard: http://localhost:8788 | API: http://localhost:8787")
+    ok = wait_all_healthy([
+        "http://127.0.0.1:8787/api/config",
+        "http://127.0.0.1:8788/api/config",
+    ])
+    elapsed = time.monotonic() - started
+    if ok:
+        print(f"Ready in {elapsed:.1f}s -> Dashboard: http://localhost:8788 | API: http://localhost:8787")
     else:
         print("Started Docker stack, but health check timed out. Inspect logs with: docker compose logs -f")
         sys.exit(1)

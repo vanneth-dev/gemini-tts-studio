@@ -265,7 +265,11 @@ func (s *Server) RefreshDestinationPostStatus(ctx context.Context, d SocialDesti
 		var out struct {
 			PermalinkURL string `json:"permalink_url"`
 			Status       struct {
-				VideoStatus string `json:"video_status"`
+				VideoStatus     string `json:"video_status"`
+				PublishingPhase struct {
+					Status        string `json:"status"`
+					PublishStatus string `json:"publish_status"`
+				} `json:"publishing_phase"`
 			} `json:"status"`
 		}
 		_ = json.Unmarshal(raw, &out)
@@ -273,7 +277,13 @@ func (s *Server) RefreshDestinationPostStatus(ctx context.Context, d SocialDesti
 		if strings.HasPrefix(link, "/") {
 			link = strings.Replace(s.cfg.Facebook.GraphBaseURL, "graph.", "www.", 1) + link
 		}
-		return "published", link, fmt.Sprintf("Meta video_status=%s", firstNonEmpty(out.Status.VideoStatus, "ready")), nil
+		mapped := "published"
+		if strings.EqualFold(out.Status.PublishingPhase.PublishStatus, "scheduled") ||
+			strings.EqualFold(out.Status.VideoStatus, "scheduled") {
+			mapped = "scheduled_remote"
+		}
+		phase := firstNonEmpty(out.Status.PublishingPhase.PublishStatus, out.Status.VideoStatus, "ready")
+		return mapped, link, fmt.Sprintf("Meta status=%s", phase), nil
 
 	case "instagram":
 		token := creds["accessToken"]
@@ -741,12 +751,23 @@ func (s *Server) handleRefreshCampaignJobStatus(w http.ResponseWriter, r *http.R
 		return
 	}
 	if nextStatus != "" {
-		job.Status = nextStatus
+		if nextStatus == "deleted" {
+			job.Status = "canceled"
+		} else {
+			job.Status = nextStatus
+		}
 	}
 	if nextURL != "" {
 		job.RemoteURL = nextURL
 	}
-	job.ErrorMessage = detail
+	if nextStatus == "failed" || nextStatus == "deleted" {
+		job.ErrorMessage = detail
+	} else {
+		job.ErrorMessage = ""
+	}
+	if nextStatus == "published" && job.PublishedAt == "" {
+		job.PublishedAt = time.Now().UTC().Format(time.RFC3339)
+	}
 	_ = s.socialDB.UpdateJob(*job)
 	_ = s.socialDB.RecomputeCampaignStatus(campaignID)
 

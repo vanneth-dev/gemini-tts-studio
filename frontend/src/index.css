@@ -92,4 +92,64 @@
   .studio-card {
     @apply bg-[var(--studio-surface)] border border-[var(--studio-border)] rounded-[3px];
   }
+
+  .studio-shimmer {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(
+      90deg,
+      #eceff8 0%,
+      #f8f9fe 48%,
+      #eceff8 100%
+    );
+    background-size: 220% 100%;
+    animation: studio-shimmer 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .studio-progress-track {
+    position: relative;
+    height: 2px;
+    width: 100%;
+    overflow: hidden;
+    background: var(--studio-indigo-soft);
+  }
+
+  .studio-progress-bar {
+    position: absolute;
+    inset-block: 0;
+    width: 42%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--studio-primary) 35%,
+      var(--studio-accent) 75%,
+      transparent 100%
+    );
+    animation: studio-progress-slide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+}
+
+@keyframes studio-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes studio-progress-slide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-shimmer,
+  .studio-progress-bar {
+    animation: none;
+  }
 }
