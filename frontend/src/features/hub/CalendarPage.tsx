@@ -908,7 +908,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
 
           <button
             type="button"
-            onClick={() => setQuickAddDate(anchorDate)}
+            onClick={() => setQuickAddDate(anchorDate < todayKey ? todayKey : anchorDate)}
             className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] bg-[var(--studio-primary)] hover:bg-[var(--studio-primary-hover)] text-white text-xs font-medium transition-colors"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -1151,17 +1151,26 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
             {monthCells.map((cell) => {
               const items = postsByDay[cell.key] ?? [];
               const isToday = cell.key === todayKey;
+              const isPast = cell.key < todayKey;
               return (
                 <div
                   key={cell.key}
-                  onClick={() => setQuickAddDate(cell.key)}
-                  title={`Click to add post on ${cell.key}`}
-                  className={`min-h-[144px] p-2 flex flex-col gap-1.5 cursor-pointer transition-colors ${
+                  onClick={() => {
+                    if (!isPast) setQuickAddDate(cell.key);
+                  }}
+                  title={isPast ? undefined : `Click to add post on ${cell.key}`}
+                  className={`min-h-[144px] p-2 flex flex-col gap-1.5 transition-colors ${
+                    isPast ? "cursor-default" : "cursor-pointer"
+                  } ${
                     isToday
                       ? "bg-[#F8FAFF] hover:bg-[#EEF2FF]/70"
-                      : cell.inMonth
-                        ? "bg-white hover:bg-[#F5F7FF]"
-                        : "bg-[var(--studio-surface-subtle)] text-[var(--studio-muted)] hover:bg-[#EEF2FF]/50"
+                      : isPast
+                        ? cell.inMonth
+                          ? "bg-[#FAFAFC]"
+                          : "bg-[var(--studio-surface-subtle)] text-[var(--studio-muted)]"
+                        : cell.inMonth
+                          ? "bg-white hover:bg-[#F5F7FF]"
+                          : "bg-[var(--studio-surface-subtle)] text-[var(--studio-muted)] hover:bg-[#EEF2FF]/50"
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -1266,11 +1275,12 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
             {weekDays.map((day) => {
               const items = postsByDay[day.key] ?? [];
               const isToday = day.key === todayKey;
+              const isPast = day.key < todayKey;
               return (
                 <div
                   key={day.key}
                   className={`min-h-[520px] flex flex-col ${
-                    isToday ? "bg-[#F8FAFF]/60" : "bg-white"
+                    isToday ? "bg-[#F8FAFF]/60" : isPast ? "bg-[#FAFAFC]" : "bg-white"
                   }`}
                 >
                   <button
@@ -1316,9 +1326,13 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
                   </button>
 
                   <div
-                    onClick={() => setQuickAddDate(day.key)}
-                    title={`Click to add post on ${day.key}`}
-                    className="p-2 space-y-2 flex-1 cursor-pointer hover:bg-[#F5F7FF]/60 transition-colors"
+                    onClick={() => {
+                      if (!isPast) setQuickAddDate(day.key);
+                    }}
+                    title={isPast ? undefined : `Click to add post on ${day.key}`}
+                    className={`p-2 space-y-2 flex-1 transition-colors ${
+                      isPast ? "cursor-default" : "cursor-pointer hover:bg-[#F5F7FF]/60"
+                    }`}
                   >
                     {items.length === 0 ? (
                       <div className="h-full min-h-[120px] flex items-center justify-center text-center text-[11px] text-[var(--studio-muted)]">
@@ -1428,23 +1442,29 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({ projects = [] }) => 
 
           {dayPosts.length === 0 ? (
             <div
-              onClick={() => setQuickAddDate(anchorDate)}
-              className="p-12 text-center space-y-3 cursor-pointer hover:bg-[#F5F7FF]/60 transition-colors"
+              onClick={() => {
+                if (anchorDate >= todayKey) setQuickAddDate(anchorDate);
+              }}
+              className={`p-12 text-center space-y-3 transition-colors ${
+                anchorDate >= todayKey ? "cursor-pointer hover:bg-[#F5F7FF]/60" : ""
+              }`}
             >
               <p className="text-sm text-[var(--studio-muted)]">
                 No posts scheduled or published on this day.
               </p>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setQuickAddDate(anchorDate);
-                }}
-                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] bg-[var(--studio-primary)] hover:bg-[var(--studio-primary-hover)] text-white text-xs font-medium transition-colors"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Schedule for {anchorDate}
-              </button>
+              {anchorDate >= todayKey && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setQuickAddDate(anchorDate);
+                  }}
+                  className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[3px] bg-[var(--studio-primary)] hover:bg-[var(--studio-primary-hover)] text-white text-xs font-medium transition-colors"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Schedule for {anchorDate}
+                </button>
+              )}
             </div>
           ) : (
             <div className="divide-y divide-[var(--studio-border)]">

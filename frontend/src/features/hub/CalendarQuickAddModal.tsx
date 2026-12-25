@@ -48,6 +48,41 @@ function destStatusDot(d: SocialDestination): string {
   return "bg-[#E11D48]";
 }
 
+const ICT_TZ = "Asia/Phnom_Penh";
+
+function getTodayICTKey(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: ICT_TZ });
+}
+
+function getSmartScheduleDefault(requestedDate: string): { date: string; time: string } {
+  const today = getTodayICTKey();
+  const safeDate = requestedDate >= today ? requestedDate : today;
+  if (safeDate > today) {
+    return { date: safeDate, time: "19:30" };
+  }
+  const minFuture = Date.now() + 15 * 60 * 1000;
+  for (const slot of ["12:00", "19:30", "20:30"]) {
+    const slotMs = new Date(`${safeDate}T${slot}:00+07:00`).getTime();
+    if (slotMs >= minFuture) {
+      return { date: safeDate, time: slot };
+    }
+  }
+  const soon = new Date(Date.now() + 30 * 60 * 1000);
+  const soonDate = soon.toLocaleDateString("en-CA", { timeZone: ICT_TZ });
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: ICT_TZ,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(soon);
+  const hh = parts.find((p) => p.type === "hour")?.value ?? "12";
+  const mm = parts.find((p) => p.type === "minute")?.value ?? "00";
+  if (soonDate > today) {
+    return { date: soonDate, time: "12:00" };
+  }
+  return { date: safeDate, time: `${hh}:${mm}` };
+}
+
 function formatDateLabel(dateKey: string): string {
   const d = new Date(`${dateKey}T12:00:00Z`);
   if (Number.isNaN(d.getTime())) return dateKey;
@@ -92,8 +127,9 @@ export const CalendarQuickAddModal: React.FC<CalendarQuickAddModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    setScheduleDate(dateKey);
-    setScheduleTime("19:30");
+    const smart = getSmartScheduleDefault(dateKey);
+    setScheduleDate(smart.date);
+    setScheduleTime(smart.time);
     setYoutubePlaylistId("");
     setErrorMsg(null);
     setVideoSearch("");
@@ -330,6 +366,7 @@ export const CalendarQuickAddModal: React.FC<CalendarQuickAddModalProps> = ({
               <input
                 type="date"
                 required
+                min={getTodayICTKey()}
                 value={scheduleDate}
                 onChange={(e) => setScheduleDate(e.target.value)}
                 className="w-full h-9 px-3 rounded-[3px] border border-[var(--studio-border-strong)] bg-white font-mono text-[var(--studio-ink)]"
@@ -358,20 +395,27 @@ export const CalendarQuickAddModal: React.FC<CalendarQuickAddModalProps> = ({
                   { label: "12:00", val: "12:00" },
                   { label: "19:30", val: "19:30" },
                   { label: "20:30", val: "20:30" },
-                ].map((slot) => (
-                  <button
-                    key={slot.val}
-                    type="button"
-                    onClick={() => setScheduleTime(slot.val)}
-                    className={`flex-1 h-9 rounded-[3px] border font-mono text-[11px] font-medium transition-colors ${
-                      scheduleTime === slot.val
-                        ? "bg-[var(--studio-indigo-soft)] border-[var(--studio-primary)] text-[var(--studio-indigo-ink)]"
-                        : "bg-white border-[var(--studio-border-strong)] text-[var(--studio-secondary)] hover:bg-[var(--studio-surface-subtle)]"
-                    }`}
-                  >
-                    {slot.label}
-                  </button>
-                ))}
+                ].map((slot) => {
+                  const slotPast =
+                    scheduleDate === getTodayICTKey() &&
+                    new Date(`${scheduleDate}T${slot.val}:00+07:00`).getTime() <
+                      Date.now() + 2 * 60 * 1000;
+                  return (
+                    <button
+                      key={slot.val}
+                      type="button"
+                      disabled={slotPast}
+                      onClick={() => setScheduleTime(slot.val)}
+                      className={`flex-1 h-9 rounded-[3px] border font-mono text-[11px] font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                        scheduleTime === slot.val
+                          ? "bg-[var(--studio-indigo-soft)] border-[var(--studio-primary)] text-[var(--studio-indigo-ink)]"
+                          : "bg-white border-[var(--studio-border-strong)] text-[var(--studio-secondary)] hover:bg-[var(--studio-surface-subtle)]"
+                      }`}
+                    >
+                      {slot.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
