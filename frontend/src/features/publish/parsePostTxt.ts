@@ -5,6 +5,49 @@ export interface ParsedPostTxt {
   caption: string;
 }
 
+export const SAFE_TITLE_MAX_CHARS = 95;
+
+/**
+ * Truncates text to at most `maxLen` UTF-16 code units without ever slicing
+ * inside a Khmer grapheme cluster (coeng + subscript consonant / dependent vowels).
+ * Prefers cutting at a clean word or separator boundary when one is nearby.
+ */
+export function truncateKhmerSafe(
+  input: string,
+  maxLen: number = SAFE_TITLE_MAX_CHARS,
+): string {
+  const clean = input.trim();
+  if (!clean || clean.length <= maxLen) return clean;
+
+  let graphemes: string[];
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    const segmenter = new Intl.Segmenter("km", { granularity: "grapheme" });
+    graphemes = Array.from(segmenter.segment(clean), (s) => s.segment);
+  } else {
+    graphemes = Array.from(clean);
+  }
+
+  let acc = "";
+  let lastBreakIdx = -1;
+  const minBreakIdx = Math.floor(maxLen * 0.6);
+
+  for (const g of graphemes) {
+    if (acc.length + g.length > maxLen) break;
+    acc += g;
+    if (/^[\s—–\-|,:;/]$/.test(g) && acc.length >= minBreakIdx) {
+      lastBreakIdx = acc.length;
+    }
+  }
+
+  let result = lastBreakIdx >= minBreakIdx ? acc.slice(0, lastBreakIdx) : acc;
+  // Strip dangling Khmer coeng (\u17D2), zero-width chars, and trailing separators
+  result = result
+    .replace(/[\u17D2\u200B-\u200D\s—–\-|,:;/]+$/u, "")
+    .trim();
+
+  return result;
+}
+
 /**
  * Parses the 1-option auto-post format:
  *   TITLE: ...
@@ -22,7 +65,7 @@ export function parsePostTxt(raw: string, fallbackName: string): ParsedPostTxt {
   const text = raw.replace(/\r\n/g, "\n").trim();
   if (!text) {
     return {
-      title: `${cleanFallback} #Shorts`,
+      title: truncateKhmerSafe(`${cleanFallback} #Shorts`, SAFE_TITLE_MAX_CHARS),
       tags: "khmertech, coding, programming, shorts",
       firstComment: "",
       caption: "",
@@ -36,7 +79,10 @@ export function parsePostTxt(raw: string, fallbackName: string): ParsedPostTxt {
   const captionMatch = text.match(/^CAPTION:\s*\n?([\s\S]+)$/im);
 
   if (titleMatch || captionMatch) {
-    const title = (titleMatch?.[1]?.trim() || `${cleanFallback} #Shorts`).slice(0, 100);
+    const title = truncateKhmerSafe(
+      titleMatch?.[1]?.trim() || `${cleanFallback} #Shorts`,
+      SAFE_TITLE_MAX_CHARS,
+    );
     const tags = tagsMatch?.[1]?.trim() || "khmertech, coding, programming, shorts";
     const firstComment = firstCommentMatch?.[1]?.trim() || "";
     const caption = captionMatch?.[1]?.trim() || text;
@@ -55,7 +101,7 @@ export function parsePostTxt(raw: string, fallbackName: string): ParsedPostTxt {
     .trim();
 
   return {
-    title: firstLine.slice(0, 100),
+    title: truncateKhmerSafe(firstLine, SAFE_TITLE_MAX_CHARS),
     tags: "khmertech, coding, programming, shorts",
     firstComment: "",
     caption: text,

@@ -112,8 +112,10 @@ studio/projects/<parent>/<topic-slug>/
 
 ### `output/post.txt` Format (Strict 1-Option Multi-Platform Schema)
 
+> **Strict `TITLE:` Limit:** Must be **strictly `< 100` Unicode characters** (`len(title) < 100`, target **≤ 85 chars**; Khmer vowels & subscripts count per character) so YouTube never rejects or clips the title.
+
 ```text
-TITLE: <1 final natural Khmer YouTube title, <= 90 chars>
+TITLE: <1 final natural Khmer YouTube title, strictly < 100 chars (target <= 85)>
 TAGS: khmer, selfimprovement, psychology, productivity, youtube
 FIRST_COMMENT: <1 short engaging Khmer question/CTA or reference link>
 CAPTION:

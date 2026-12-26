@@ -65,7 +65,9 @@ import {
   formatCaptionForPlatform,
   hasVideoChapters,
   parsePostTxt,
+  SAFE_TITLE_MAX_CHARS,
   stripLeadingTitle,
+  truncateKhmerSafe,
 } from "./parsePostTxt";
 import { PublishQueuePanel } from "./PublishQueuePanel";
 import { BatchSchedulePanel } from "./BatchSchedulePanel";
@@ -100,7 +102,7 @@ const PLATFORM_ORDER: Array<{
   titleLimit?: number;
 }> = [
   { id: "facebook", title: "Facebook Pages", charLimit: 63206 },
-  { id: "youtube", title: "YouTube Channels", charLimit: 5000, titleLimit: 100 },
+  { id: "youtube", title: "YouTube Channels", charLimit: 5000, titleLimit: SAFE_TITLE_MAX_CHARS },
   { id: "tiktok", title: "TikTok Accounts", charLimit: 2200 },
   { id: "telegram", title: "Telegram Channels", charLimit: 1024 },
   { id: "instagram", title: "Instagram Accounts", charLimit: 2200 },
@@ -437,7 +439,9 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
     }
 
     let cancelled = false;
-    fetch(`${APP_CONFIG.apiBaseUrl}/projects/media/post/${selectedSlug}`)
+    fetch(`${APP_CONFIG.apiBaseUrl}/projects/media/post/${selectedSlug}`, {
+      cache: "no-store",
+    })
       .then((r) => (r.ok ? r.text() : ""))
       .then((raw) => {
         if (cancelled) return;
@@ -682,10 +686,15 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
           : formattedCap;
       if (p.id === "youtube") {
         let ytTitle = baseTitle;
-        if (!ytTitle.toLowerCase().includes("#shorts") && ytTitle.length <= 92) {
+        if (
+          !ytTitle.toLowerCase().includes("#shorts") &&
+          ytTitle.length <= SAFE_TITLE_MAX_CHARS - 8
+        ) {
           ytTitle = `${ytTitle} #Shorts`;
         }
-        if (ytTitle.length > 100) ytTitle = ytTitle.slice(0, 97).trim() + "...";
+        if (ytTitle.length > SAFE_TITLE_MAX_CHARS) {
+          ytTitle = `${truncateKhmerSafe(ytTitle, SAFE_TITLE_MAX_CHARS - 3)}...`;
+        }
         next.youtube = {
           ...next.youtube,
           title: ytTitle,
@@ -1592,12 +1601,12 @@ export const PublishPage: React.FC<PublishPageProps> = ({ projects }) => {
                         <span className="font-medium text-[var(--studio-secondary)]">Title</span>
                         <span
                           className={`font-mono text-[11px] tabular-nums ${
-                            title.length > 100
+                            title.length > SAFE_TITLE_MAX_CHARS
                               ? "text-[var(--studio-danger-ink)] font-semibold"
                               : "text-[var(--studio-muted)]"
                           }`}
                         >
-                          {title.length} / 100
+                          {title.length} / {SAFE_TITLE_MAX_CHARS}
                         </span>
                       </div>
                       <input

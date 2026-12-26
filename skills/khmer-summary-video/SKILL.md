@@ -77,8 +77,10 @@ studio/projects/youtube-daily/<topic-slug>/
 
 ### `output/post.txt` Format
 
+> **Strict `TITLE:` Limit:** Must be **strictly `< 100` Unicode characters** (`len(title) < 100`, target **≤ 85 chars**; Khmer vowels & subscripts count per character) so YouTube never rejects or clips it.
+
 ```text
-TITLE: <Book/Source Khmer Title> — <Clear Benefit Hook, <= 90 chars>
+TITLE: <Book/Source Khmer Title> — <Short Hook, strictly < 100 chars (target <= 85)>
 TAGS: <Book Name Khmer>, សង្ខេបសៀវភៅ, អភិវឌ្ឍន៍ខ្លួនឯង, Khmer Self Improvement
 FIRST_COMMENT: <1 short engaging Khmer reflection question>
 CAPTION:
